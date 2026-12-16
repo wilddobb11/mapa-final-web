@@ -2,7 +2,7 @@
 
 What has been built, phase by phase, and how. Read this first to know the current state of the project. Plan: `docs/superpowers/plans/2026-12-15-friends-implementation.md`.
 
-**Current state:** Phase 0 approved and committed. Phase 1 approved and committed. Phase 2 in progress.
+**Current state:** Phase 0 approved and committed. Phases 0-2 approved and committed. Phase 3 in progress.
 
 ## Entry template
 
@@ -40,3 +40,12 @@ Append one entry per phase, newest at the bottom. Keep it factual and short.
 **Checks:** `npm test` -> 3 files, 50 tests passed. TDD RED/GREEN seen by each implementer. Task reviews (subagent): both approved, no Critical or Important. Review Focus 2 (malformed files) and 4 (delete cleans relations) are covered by passing tests.
 **Criteria covered:** logic of 9 and 10 (save/load format). The buttons come in Phase 6.
 **Pending / notes (Minor, parked):** `updateCharacter` strips `id` from patches but no test asserts it; patch fields like `color` are not validated; relation `type` is not validated as a string; a save drops all positions if any character lacks one (they are recalculated on load); diagonal values in files are ignored; role `nombre` empty is accepted.
+
+## Phase 2: CSV import — 2026-12-15 — approved by user: yes
+
+**Built:** `src/model/csv.js` (CSV parsing and import), `tests/csv.test.js` (15 tests).
+**How:** the import parses first, plans the additions after de-duplication, and only then adds, so a fatal error (no `nombre` header, empty file, more than 300 characters) leaves the role untouched. The separator (`;` or `,`) is detected from the header line ignoring quoted text; BOM, CRLF and lone CR are handled; quoted fields keep separators, doubled quotes and line breaks. `color` is used only when it is a valid hex, otherwise the default color is assigned. Other columns become properties and empty cells are skipped. Existing names, names repeated in the file and blank names are reported in `skipped` with Spanish reasons. `role.js` was not modified; characters are added through `addCharacter`.
+**Public interfaces:** `CsvError`, `parseCsv(text): string[][]`, `importCharactersFromCsv(role, text): { added: number, skipped: {name, reason}[] }`.
+**Checks:** `npm test` -> 4 files, 65 tests passed. TDD RED/GREEN seen. Task review (subagent): approved, no Critical or Important; adversarial inputs (unterminated quote, only separators, ragged rows, 5 MB cell, lone CR) did not crash. Review Focus 1 (Excel CSV) is covered by passing tests.
+**Criteria covered:** none of the 12 directly (CSV is an extra of the design). The Importar CSV button comes in Phase 6.
+**Pending / notes (Minor, parked):** 3-digit hex colors like `#abc` are stored as given (also in `fileFormat.js`); `<input type=color>` needs `#rrggbb`, so normalize colors at the model layer in Phase 4 before binding the color editor (shared `normalizeColor`, update tests). `parseCsv(undefined)` throws a raw TypeError (the UI always passes a string). An unterminated quote swallows the rest of the file into one cell without a warning. No test for overflow that dedup brings back under 300.
