@@ -1,0 +1,116 @@
+import { getRelation } from '../model/role.js';
+
+export function buildLinks(role) {
+  const visible = role.characters.filter((c) => c.visible);
+  const nodes = visible.map((c) => ({ id: c.id }));
+  const raw = [];
+  let max = 0;
+  for (let i = 0; i < visible.length; i++) {
+    for (let j = i + 1; j < visible.length; j++) {
+      const a = visible[i].id;
+      const b = visible[j].id;
+      const w = (getRelation(role, a, b).v + getRelation(role, b, a).v) / 2;
+      if (w === 0) continue;
+      raw.push({ a, b, w });
+      max = Math.max(max, Math.abs(w));
+    }
+  }
+  const links = max === 0 ? [] : raw.map((l) => ({ a: l.a, b: l.b, w: l.w / max }));
+  return { nodes, links };
+}
+
+function mulberry32(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function computeLayout(nodes, links, { seed = 1, iterations = 600, k = 130 } = {}) {
+  const n = nodes.length;
+  if (n === 0) return {};
+  const index = new Map(nodes.map((node, i) => [node.id, i]));
+  const rand = mulberry32(seed);
+  const x = new Float64Array(n);
+  const y = new Float64Array(n);
+  const radius = k * Math.max(1, Math.sqrt(n) / 2);
+  const phase = rand() * Math.PI * 2;
+  for (let i = 0; i < n; i++) {
+    const angle = phase + (i / n) * Math.PI * 2;
+    x[i] = Math.cos(angle) * radius + (rand() - 0.5) * k * 0.5;
+    y[i] = Math.sin(angle) * radius + (rand() - 0.5) * k * 0.5;
+  }
+  const edges = [];
+  for (const l of links) {
+    const i = index.get(l.a);
+    const j = index.get(l.b);
+    if (i !== undefined && j !== undefined && i !== j && l.w) edges.push([i, j, l.w]);
+  }
+
+  const k2 = k * k;
+  const fx = new Float64Array(n);
+  const fy = new Float64Array(n);
+  for (let it = 0; it < iterations; it++) {
+    const maxStep = 1.5 * k * (1 - it / iterations) + 0.001;
+    fx.fill(0);
+    fy.fill(0);
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        let dx = x[i] - x[j];
+        let dy = y[i] - y[j];
+        let d2 = dx * dx + dy * dy;
+        if (d2 < 1e-6) {
+          // Coincident points: deterministic separation.
+          const a = (i * 31 + j * 17) * 0.618;
+          dx = Math.cos(a);
+          dy = Math.sin(a);
+          d2 = 1;
+        }
+        const d = Math.sqrt(d2);
+        const f = k2 / d / d; // repulsion k^2/d, divided by d to scale the (dx, dy) vector
+        fx[i] += dx * f;
+        fy[i] += dy * f;
+        fx[j] -= dx * f;
+        fy[j] -= dy * f;
+      }
+    }
+    for (const [i, j, w] of edges) {
+      let dx = x[i] - x[j];
+      let dy = y[i] - y[j];
+      let d = Math.hypot(dx, dy);
+      if (d < 1e-3) {
+        dx = 1;
+        dy = 0;
+        d = 1;
+      }
+      // Positive: attraction w*d^2/k*1.2 (toward each other). Negative: extra repulsion |w|*k^2/d*2.5.
+      const mag = w > 0 ? -(w * d * d / k) * 1.2 : (-w * k2 / d) * 2.5;
+      const ux = dx / d;
+      const uy = dy / d;
+      fx[i] += ux * mag;
+      fy[i] += uy * mag;
+      fx[j] -= ux * mag;
+      fy[j] -= uy * mag;
+    }
+    for (let i = 0; i < n; i++) {
+      fx[i] -= 0.08 * x[i];
+      fy[i] -= 0.08 * y[i];
+      const len = Math.hypot(fx[i], fy[i]);
+      if (len > 0) {
+        const step = Math.min(len, maxStep) / len;
+        x[i] += fx[i] * step;
+        y[i] += fy[i] * step;
+      }
+    }
+  }
+
+  const out = {};
+  nodes.forEach((node, i) => {
+    out[node.id] = [Number.isFinite(x[i]) ? x[i] : 0, Number.isFinite(y[i]) ? y[i] : 0];
+  });
+  return out;
+}

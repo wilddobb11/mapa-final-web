@@ -2,7 +2,7 @@
 
 What has been built, phase by phase, and how. Read this first to know the current state of the project. Plan: `docs/superpowers/plans/2026-12-15-friends-implementation.md`.
 
-**Current state:** Phase 0 approved and committed. Phases 0-2 approved and committed. Phase 3 in progress.
+**Current state:** Phase 0 approved and committed. Phases 0-3 approved and committed. Phase 4 in progress.
 
 ## Entry template
 
@@ -49,3 +49,12 @@ Append one entry per phase, newest at the bottom. Keep it factual and short.
 **Checks:** `npm test` -> 4 files, 65 tests passed. TDD RED/GREEN seen. Task review (subagent): approved, no Critical or Important; adversarial inputs (unterminated quote, only separators, ragged rows, 5 MB cell, lone CR) did not crash. Review Focus 1 (Excel CSV) is covered by passing tests.
 **Criteria covered:** none of the 12 directly (CSV is an extra of the design). The Importar CSV button comes in Phase 6.
 **Pending / notes (Minor, parked):** 3-digit hex colors like `#abc` are stored as given (also in `fileFormat.js`); `<input type=color>` needs `#rrggbb`, so normalize colors at the model layer in Phase 4 before binding the color editor (shared `normalizeColor`, update tests). `parseCsv(undefined)` throws a raw TypeError (the UI always passes a string). An unterminated quote swallows the rest of the file into one cell without a warning. No test for overflow that dedup brings back under 300.
+
+## Phase 3: Map layout — 2026-12-15 — approved by user: yes
+
+**Built:** `src/layout/force.js` (link building and force layout), `tests/force.test.js` (11 tests).
+**How:** Fruchterman–Reingold variant with the spec's constants (k=130, 600 iterations, repulsion k²/d, attraction w·d²/k·1.2, extra repulsion for negative weights |w|·k²/d·2.5, gravity 0.08, step cap from 1.5k to almost 0). Initial positions on a circle with jitter from a seeded PRNG (mulberry32), so the same seed gives the same map. Coincident nodes are separated deterministically; output coordinates are always finite. `role.js` was not modified.
+**Public interfaces:** `buildLinks(role): { nodes: {id}[], links: {a, b, w}[] }` (visible characters only; `w = (vAB+vBA)/2` normalized by max |w|; zero-weight pairs omitted) and `computeLayout(nodes, links, { seed = 1, iterations = 600, k = 130 } = {}): Record<id, [x, y]>`.
+**Checks:** `npm test` -> 5 files, 76 tests passed. 300 nodes / 1,000 links lay out in about 355 ms. Task review (subagent): approved, no Critical or Important. Measured margins over 7 seeds: triangle clustering ratio 0.214–0.215 (threshold 0.5); negative pair about 800–1,050 units farther than an unrelated pair, always the farthest pair of the graph. Review Focus 3 (0 or 1 visible, all-zero weights) is covered by passing tests.
+**Criteria covered:** logic of 5 and 7 (proximity from weights, visible clustering). Drawing comes in Phase 5.
+**Pending / notes (Minor):** with the literal spec constants the layout spreads over about 1,000–2,000 units, so the map camera (`fitView`, Phase 5) must fit that scale. The negative-link test compares against one unrelated pair only (stronger: compare with the max). The 0.001 step floor means the last steps are not exactly 0 (matches "almost 0").

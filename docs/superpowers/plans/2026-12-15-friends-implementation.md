@@ -29,8 +29,8 @@ Update this table when a phase is approved by the user.
 | 0 | Scaffold | ✔ approved by the user |
 | 1 | Data model and JSON files | ✔ approved by the user |
 | 2 | CSV import | ✔ approved by the user |
-| 3 | Map layout | ◐ in progress |
-| 4 | Roles, characters and matrix UI | ☐ pending |
+| 3 | Map layout | ✔ approved by the user |
+| 4 | Roles, characters and matrix UI | ◐ in progress |
 | 5 | Map | ☐ pending |
 | 6 | Files and autosave | ☐ pending |
 | 7 | Tutorial, example and delivery | ☐ pending |
