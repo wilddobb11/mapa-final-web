@@ -6,7 +6,21 @@
     <title>Mapa de relaciones</title>
   </head>
   <body>
-    <h1>Mapa de relaciones</h1>
+    <header id="topbar-wrap">
+      <h1>Mapa de relaciones</h1>
+      <div id="topbar"></div>
+    </header>
+    <main id="layout">
+      <aside id="panel">
+        <div class="tabs" role="tablist">
+          <button type="button" role="tab" id="tab-characters" aria-selected="true" aria-controls="characters">Personajes</button>
+          <button type="button" role="tab" id="tab-matrix" aria-selected="false" aria-controls="matrix">Matriz</button>
+        </div>
+        <section id="characters" role="tabpanel" aria-labelledby="tab-characters"></section>
+        <section id="matrix" role="tabpanel" aria-labelledby="tab-matrix" hidden></section>
+      </aside>
+      <section id="map">Mapa</section>
+    </main>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

@@ -118,6 +118,15 @@ describe('parseRole', () => {
     expect(ana.color).toMatch(/^#[0-9a-f]{6}$/i);
   });
 
+  it('normalizes valid 3-digit and uppercase colors', () => {
+    const data = clone(SPEC_EXAMPLE);
+    data.personajes[0].color = '#ABC';
+    data.personajes[1].color = '#0A5CFF';
+    const role = parseRole(data);
+    expect(role.characters[0].color).toBe('#aabbcc');
+    expect(role.characters[1].color).toBe('#0a5cff');
+  });
+
   const bad = (label, mutate) =>
     it(`rejects ${label}`, () => {
       const data = clone(SPEC_EXAMPLE);

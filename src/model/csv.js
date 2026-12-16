@@ -1,4 +1,4 @@
-import { MAX_CHARACTERS, addCharacter } from './role.js';
+import { MAX_CHARACTERS, addCharacter, normalizeColor } from './role.js';
 
 export class CsvError extends Error {
   constructor(message) {
@@ -6,8 +6,6 @@ export class CsvError extends Error {
     this.name = 'CsvError';
   }
 }
-
-const HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
 function detectSeparator(text) {
   let commas = 0;
@@ -98,7 +96,7 @@ export function importCharactersFromCsv(role, text) {
       const value = (row[i] ?? '').trim();
       if (value) properties.push({ key: h, value });
     });
-    planned.push({ name, color: HEX_COLOR.test(rawColor) ? rawColor : undefined, properties });
+    planned.push({ name, color: normalizeColor(rawColor) ?? undefined, properties });
   }
 
   if (role.characters.length + planned.length > MAX_CHARACTERS) {

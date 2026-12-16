@@ -8,6 +8,7 @@ import {
   removeCharacter,
   setRelation,
   getRelation,
+  normalizeColor,
 } from '../src/model/role.js';
 
 function roleWith(...names) {
@@ -134,5 +135,31 @@ describe('removeCharacter', () => {
   it('throws on unknown id', () => {
     const role = createRole('r');
     expect(() => removeCharacter(role, 'nope')).toThrow(RoleError);
+  });
+});
+
+describe('normalizeColor', () => {
+  it('normalizes valid colors to lowercase #rrggbb', () => {
+    expect(normalizeColor('#abc')).toBe('#aabbcc');
+    expect(normalizeColor('#ABC')).toBe('#aabbcc');
+    expect(normalizeColor('#A1B2C3')).toBe('#a1b2c3');
+  });
+  it('returns null for invalid values', () => {
+    for (const bad of ['abc', '#abcd', '#12345g', 'rojo', '', undefined, null, 5]) {
+      expect(normalizeColor(bad)).toBeNull();
+    }
+  });
+  it('is used by addCharacter and updateCharacter', () => {
+    const role = createRole('T');
+    const a = addCharacter(role, { name: 'A', color: '#ABC' });
+    expect(a.color).toBe('#aabbcc');
+    const b = addCharacter(role, { name: 'B', color: 'nope' });
+    expect(b.color).toMatch(/^#[0-9a-f]{6}$/);
+    const c = addCharacter(role, { name: 'C' });
+    expect(c.color).toMatch(/^#[0-9a-f]{6}$/);
+    updateCharacter(role, a.id, { color: '#123' });
+    expect(a.color).toBe('#112233');
+    updateCharacter(role, a.id, { color: 'bad' });
+    expect(a.color).toBe('#112233');
   });
 });

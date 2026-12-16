@@ -1,0 +1,211 @@
+import { RoleError, MIN_VALUE, MAX_VALUE, setRelation, getRelation } from '../model/role.js';
+import { visibleRange } from '../map/viewport.js';
+
+const CELL_W = 44;
+const CELL_H = 36;
+const HEADER_W = 120;
+const HEADER_H = 36;
+
+function make(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  Object.assign(node, props);
+  node.append(...children);
+  return node;
+}
+
+function place(node, left, top, width, height) {
+  node.style.left = `${left}px`;
+  node.style.top = `${top}px`;
+  node.style.width = `${width}px`;
+  node.style.height = `${height}px`;
+  return node;
+}
+
+function describe(relation) {
+  return relation.t ? `${relation.v} (${relation.t})` : `${relation.v}`;
+}
+
+export function mountMatrix(el, store) {
+  let open = null; // { roleId, fromId, toId } while the editor is shown
+  let lastRoleId = store.getState().activeId;
+
+  const status = make('p', { className: 'status', role: 'alert' });
+  const scroller = make('div', { className: 'matrix-scroll' });
+  const sizer = make('div', { className: 'matrix-sizer' });
+  const colLayer = make('div', { className: 'matrix-cols' });
+  const corner = make('div', { className: 'matrix-corner' });
+  const cornerWrap = make('div', { className: 'matrix-corner-wrap' }, corner);
+  const body = make('div', { className: 'matrix-body' });
+  const rowLayer = make('div', { className: 'matrix-rows' });
+  const cellLayer = make('div', { className: 'matrix-cells' });
+  colLayer.append(cornerWrap);
+  body.append(rowLayer, cellLayer);
+  sizer.append(colLayer, body);
+  scroller.append(sizer);
+  const editor = make('div', { className: 'matrix-editor' });
+  const empty = make('p', { className: 'empty', textContent: 'Aún no hay personajes. Añádelos en la pestaña «Personajes» para ver la matriz.' });
+  el.replaceChildren(status, empty, scroller, editor);
+  place(corner, 0, 0, HEADER_W, HEADER_H);
+
+  const find = (role, id) => role.characters.find((c) => c.id === id);
+
+  function header(name, hidden, className) {
+    const label = hidden ? `${name} (oculto en el mapa)` : name;
+    const node = make('div', { className: `matrix-header ${className}${hidden ? ' dim' : ''}`, textContent: name, title: label });
+    node.setAttribute('aria-label', label);
+    return node;
+  }
+
+  function cell(role, from, to) {
+    const node = make('div', { className: 'matrix-cell' });
+    if (from.id === to.id) {
+      node.classList.add('blocked');
+      return node;
+    }
+    const rel = getRelation(role, from.id, to.id);
+    node.dataset.from = from.id;
+    node.dataset.to = to.id;
+    const hidden = !from.visible || !to.visible;
+    if (hidden) node.classList.add('dim');
+    node.title = `${from.name} → ${to.name}: ${rel.v === 0 && !rel.t ? 'sin relación' : describe(rel)}${hidden ? ' (oculto en el mapa)' : ''}`;
+    if (rel.v === 0) {
+      node.append(make('span', { className: 'none', textContent: '–' }));
+    } else {
+      const alpha = 0.15 + 0.75 * (Math.abs(rel.v) / MAX_VALUE);
+      node.style.background = rel.v > 0 ? `rgba(37, 99, 235, ${alpha})` : `rgba(220, 38, 38, ${alpha})`;
+      if (Math.abs(rel.v) >= 6) node.style.color = '#fff';
+      node.textContent = String(rel.v);
+    }
+    return node;
+  }
+
+  function renderGrid() {
+    const role = store.activeRole();
+    const chars = role.characters;
+    const n = chars.length;
+    sizer.style.width = `${HEADER_W + n * CELL_W}px`;
+    colLayer.style.width = `${HEADER_W + n * CELL_W}px`;
+    colLayer.style.height = `${HEADER_H}px`;
+    body.style.height = `${n * CELL_H}px`;
+    const [c0, c1] = visibleRange(scroller.scrollLeft, Math.max(0, scroller.clientWidth - HEADER_W), CELL_W, n);
+    const [r0, r1] = visibleRange(scroller.scrollTop, Math.max(0, scroller.clientHeight - HEADER_H), CELL_H, n);
+
+    const colHeaders = [];
+    for (let j = c0; j < c1; j++) {
+      colHeaders.push(place(header(chars[j].name, !chars[j].visible, 'col'), HEADER_W + j * CELL_W, 0, CELL_W, HEADER_H));
+    }
+    colLayer.replaceChildren(cornerWrap, ...colHeaders);
+
+    const rowHeaders = [];
+    const cells = [];
+    for (let i = r0; i < r1; i++) {
+      rowHeaders.push(place(header(chars[i].name, !chars[i].visible, 'row'), 0, i * CELL_H, HEADER_W, CELL_H));
+      for (let j = c0; j < c1; j++) {
+        cells.push(place(cell(role, chars[i], chars[j]), HEADER_W + j * CELL_W, i * CELL_H, CELL_W, CELL_H));
+      }
+    }
+    rowLayer.replaceChildren(...rowHeaders);
+    cellLayer.replaceChildren(...cells);
+  }
+
+  let frame = 0;
+  function scheduleGrid() {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      renderGrid();
+    });
+  }
+  scroller.addEventListener('scroll', scheduleGrid, { passive: true });
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(scheduleGrid).observe(scroller);
+
+  // Editor: built once per opened pair, so typing is never interrupted by store notifications.
+  let hint = null;
+  function closeEditor() {
+    open = null;
+    hint = null;
+    editor.replaceChildren();
+  }
+
+  function updateHint() {
+    if (!open || !hint) return;
+    const role = store.activeRole();
+    const rev = getRelation(role, open.toId, open.fromId);
+    const fwd = getRelation(role, open.fromId, open.toId);
+    const differs = rev.v !== fwd.v || rev.t !== fwd.t;
+    const to = find(role, open.toId);
+    const from = find(role, open.fromId);
+    hint.textContent = differs ? `Sentido contrario (${to.name} → ${from.name}): ${rev.v === 0 && !rev.t ? 'sin relación' : describe(rev)}` : '';
+  }
+
+  function openEditor(fromId, toId) {
+    const role = store.activeRole();
+    const from = find(role, fromId);
+    const to = find(role, toId);
+    if (!from || !to || fromId === toId) return;
+    open = { roleId: role.id, fromId, toId };
+    const rel = getRelation(role, fromId, toId);
+    const value = make('input', { type: 'number', min: MIN_VALUE, max: MAX_VALUE, step: 1, value: String(rel.v) });
+    value.setAttribute('aria-label', 'Valor de la relación');
+    const type = make('input', { type: 'text', value: rel.t, placeholder: 'Tipo de relación', maxLength: 100 });
+    type.setAttribute('aria-label', 'Tipo de relación');
+    const mutual = make('input', { type: 'checkbox', checked: true });
+    const mutualLabel = make('label', { className: 'check-row' }, mutual, ' Igual en ambos sentidos');
+    hint = make('p', { className: 'hint' });
+
+    const save = (val, typ) => {
+      if (!open) return;
+      const { fromId: a, toId: b } = open;
+      try {
+        store.commit((r) => setRelation(r, a, b, { value: val, type: typ }, mutual.checked));
+        status.textContent = '';
+        closeEditor();
+      } catch (error) {
+        if (!(error instanceof RoleError)) throw error;
+        status.textContent = error.message;
+      }
+    };
+    const saveButton = make('button', { type: 'button', textContent: 'Guardar' });
+    saveButton.addEventListener('click', () => save(value.valueAsNumber, type.value));
+    const removeButton = make('button', { type: 'button', className: 'danger', textContent: 'Quitar relación' });
+    removeButton.addEventListener('click', () => save(0, ''));
+    const cancelButton = make('button', { type: 'button', textContent: 'Cancelar' });
+    cancelButton.addEventListener('click', () => {
+      status.textContent = '';
+      closeEditor();
+    });
+    editor.replaceChildren(
+      make('h2', { textContent: `${from.name} → ${to.name}` }),
+      hint,
+      make('div', { className: 'edit-row' }, value, type),
+      mutualLabel,
+      make('div', { className: 'edit-row' }, saveButton, removeButton, cancelButton),
+    );
+    updateHint();
+    status.textContent = '';
+    value.focus();
+  }
+
+  cellLayer.addEventListener('click', (e) => {
+    const node = e.target.closest('.matrix-cell');
+    if (!node || !node.dataset.from) return;
+    openEditor(node.dataset.from, node.dataset.to);
+  });
+
+  function render() {
+    const role = store.activeRole();
+    if (role.id !== lastRoleId) {
+      lastRoleId = role.id;
+      status.textContent = '';
+    }
+    if (open && (open.roleId !== role.id || !find(role, open.fromId) || !find(role, open.toId))) closeEditor();
+    const none = role.characters.length === 0;
+    empty.hidden = !none;
+    scroller.hidden = none;
+    renderGrid();
+    updateHint();
+  }
+
+  store.subscribe(render);
+  render();
+}

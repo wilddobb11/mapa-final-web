@@ -4,6 +4,14 @@ export const MAX_VALUE = 10;
 
 const DEFAULT_COLORS = ['#e76f51', '#f4a261', '#e9c46a', '#2a9d8f', '#4a90d9', '#9b72cf', '#d66ba0', '#6a994e'];
 
+export function normalizeColor(color) {
+  if (typeof color !== 'string') return null;
+  const m = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.exec(color);
+  if (!m) return null;
+  const hex = m[1].toLowerCase();
+  return hex.length === 3 ? `#${[...hex].map((c) => c + c).join('')}` : `#${hex}`;
+}
+
 export class RoleError extends Error {
   constructor(message) {
     super(message);
@@ -38,7 +46,7 @@ export function addCharacter(role, { name, color, properties = [] }) {
   const character = {
     id: crypto.randomUUID(),
     name: validName(role, name),
-    color: color ?? DEFAULT_COLORS[role.characters.length % DEFAULT_COLORS.length],
+    color: normalizeColor(color) ?? DEFAULT_COLORS[role.characters.length % DEFAULT_COLORS.length],
     visible: true,
     properties,
   };
@@ -51,6 +59,11 @@ export function updateCharacter(role, id, patch) {
   const changes = { ...patch };
   if ('name' in changes) changes.name = validName(role, changes.name, id);
   delete changes.id;
+  if ('color' in changes) {
+    const color = normalizeColor(changes.color);
+    if (color) changes.color = color;
+    else delete changes.color;
+  }
   Object.assign(character, changes);
 }
 

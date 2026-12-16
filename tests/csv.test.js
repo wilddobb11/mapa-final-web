@@ -52,7 +52,7 @@ describe('importCharactersFromCsv', () => {
     const [ana, beto, carla] = role.characters;
     expect(ana.color).toBe('#aabbcc');
     expect(ana.properties).toEqual([{ key: 'edad', value: '30' }]);
-    expect(beto.color).toBe('#abc');
+    expect(beto.color).toBe('#aabbcc');
     expect(beto.properties).toEqual([{ key: 'ciudad', value: 'Lima' }]);
     expect(carla.color).toMatch(/^#[0-9a-fA-F]{6}$/);
     expect(carla.properties).toEqual([

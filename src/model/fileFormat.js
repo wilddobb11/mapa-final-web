@@ -1,8 +1,7 @@
-import { MAX_CHARACTERS, MIN_VALUE, MAX_VALUE, RoleError, createRole, addCharacter, setRelation } from './role.js';
+import { MAX_CHARACTERS, MIN_VALUE, MAX_VALUE, RoleError, createRole, addCharacter, setRelation, normalizeColor } from './role.js';
 
 const FORMAT = 'matriz-relaciones';
 const VERSION = 1;
-const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 
 export class FileFormatError extends Error {
   constructor(message) {
@@ -71,7 +70,7 @@ export function parseRole(data) {
       if (p.visible !== undefined && typeof p.visible !== 'boolean') {
         throw new FileFormatError(`El campo "visible" de "${p.nombre}" debe ser verdadero o falso.`);
       }
-      const color = typeof p.color === 'string' && HEX_COLOR.test(p.color) ? p.color : undefined;
+      const color = normalizeColor(p.color) ?? undefined;
       const character = addCharacter(role, { name: p.nombre, color, properties: parseProperties(p.propiedades, p.nombre) });
       character.visible = p.visible ?? true;
     });
