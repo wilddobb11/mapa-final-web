@@ -27,8 +27,8 @@ Update this table when a phase is approved by the user.
 | Phase | Name | Status |
 | --- | --- | --- |
 | 0 | Scaffold | ✔ approved by the user |
-| 1 | Data model and JSON files | ◐ in progress |
-| 2 | CSV import | ☐ pending |
+| 1 | Data model and JSON files | ✔ approved by the user |
+| 2 | CSV import | ◐ in progress |
 | 3 | Map layout | ☐ pending |
 | 4 | Roles, characters and matrix UI | ☐ pending |
 | 5 | Map | ☐ pending |
