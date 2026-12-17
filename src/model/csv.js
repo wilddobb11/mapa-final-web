@@ -107,3 +107,24 @@ export function importCharactersFromCsv(role, text) {
   for (const entry of planned) addCharacter(role, entry);
   return { added: planned.length, skipped };
 }
+
+const MAX_LISTED = 20; // longer lists do not fit in an alert
+
+// Excel on Spanish Windows often writes Windows-1252 instead of UTF-8.
+export function decodeCsv(bytes) {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes);
+  }
+}
+
+export function formatImportSummary({ added, skipped }) {
+  const lines = [`Personajes añadidos: ${added}.`];
+  if (skipped.length > 0) {
+    lines.push(`Filas omitidas: ${skipped.length}.`);
+    for (const { name, reason } of skipped.slice(0, MAX_LISTED)) lines.push(`- ${name || '(sin nombre)'}: ${reason}`);
+    if (skipped.length > MAX_LISTED) lines.push(`… y ${skipped.length - MAX_LISTED} más.`);
+  }
+  return lines.join('\n');
+}

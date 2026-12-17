@@ -114,3 +114,10 @@ export function computeLayout(nodes, links, { seed = 1, iterations = 600, k = 13
   });
   return out;
 }
+
+// Gives a role that has no positions at all (a file saved without them) its map layout.
+export function layoutIfUnplaced(role) {
+  if (Object.keys(role.positions).length > 0) return;
+  const { nodes, links } = buildLinks(role);
+  role.positions = computeLayout(nodes, links);
+}

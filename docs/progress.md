@@ -2,7 +2,7 @@
 
 What has been built, phase by phase, and how. Read this first to know the current state of the project. Plan: `docs/superpowers/plans/2026-12-15-friends-implementation.md`.
 
-**Current state:** Phases 0-5 approved and committed. Next: Phase 6 (files and autosave).
+**Current state:** Phases 0-6 approved and committed. Next: Phase 7 (example, tutorial, README).
 
 ## Entry template
 
@@ -94,3 +94,15 @@ Append one entry per phase, newest at the bottom. Keep it factual and short.
 **Criteria covered (verified by the user):** 5, 6, 7, 8 (map), 11, 12.
 **Manual tests by the user (passed):** the Phase 5 gate list, plus a temporary role with 100 characters and random relations (removed afterwards). The 300-character limit was only checked by subagents in a headless browser.
 **Pending / notes (Minor, deferred):** at the 300-character fit the nodes are about 1 px dots (zoom in to read); very large maps export below 2x (capped at 8000 px per side and about 40 MP); `mapa.png.` still doubles the extension; `fitView` in a container no larger than twice the margin drops to the minimum scale; a device pixel ratio change and real touch input are unverified.
+
+## Phase 6: Files and autosave — 2026-12-16 — approved by user: yes
+
+**Built:**
+- `src/model/storage.js` + `tests/storage.test.js`: autosave of all roles to `localStorage`.
+- `src/ui/topbar.js`: Guardar (downloads `<name>.json`), Cargar (adds a new role), Importar CSV, "Sin guardar en archivo" indicator; `beforeunload` warning while any role has unsaved changes.
+
+**How:** the autosave stores each role in the file format (so it is validated on load) plus which roles are unsaved. Stored data that cannot be read is copied to a second key before it is overwritten. A tab whose view of the autosave is stale (another tab wrote it) does not overwrite it and says so. CSV files are decoded as UTF-8 with a Windows-1252 fallback (Excel in Spanish). `posiciones` now holds `null` for characters without a position (before, one missing position dropped them all). A file without positions gets a generated map with no undo step.
+**Checks:** `npm test` -> 157 tests passed; `npm run build` OK. Task review approved, one fix round (unsaved indicator required by the design doc; unsaved state kept across reloads; second tab overwriting the autosave; undo step after loading). Subagents checked in headless Chrome and Edge: save/load round trip, bad and foreign JSON, Windows-1252 CSV, autosave restore, beforeunload, two tabs, blocked and full storage. The user then checked it by hand (see below).
+**Criteria covered (verified by the user):** 9, 10.
+**Manual tests by the user (passed):** the Phase 6 gate list (Guardar, Cargar, wrong file, CSV import, reload, close warning).
+**Pending / notes (Minor, deferred):** a cancelled download still counts as saved (not detectable from the page); switching role in a second tab makes the first one stale; after the stale-tab alert nothing on screen shows that autosave is off; large files without positions freeze briefly on load (no "Generando…"); autosave serializes all roles on every change (about 90 ms per 300-character role); browsers only show the close warning after the page has been used.

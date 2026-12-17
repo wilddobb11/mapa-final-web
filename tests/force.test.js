@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createRole, addCharacter, setRelation } from '../src/model/role.js';
-import { buildLinks, computeLayout } from '../src/layout/force.js';
+import { buildLinks, computeLayout, layoutIfUnplaced } from '../src/layout/force.js';
 
 function roleWith(...names) {
   const role = createRole('Test');
@@ -146,4 +146,26 @@ describe('computeLayout', () => {
     expect(elapsed).toBeLessThan(10000);
     expect(Object.values(pos).every((p) => p.every(Number.isFinite))).toBe(true);
   }, 30000);
+});
+
+describe('layoutIfUnplaced', () => {
+  function role() {
+    const r = createRole('r');
+    addCharacter(r, { name: 'Ana' });
+    addCharacter(r, { name: 'Beto' }).visible = false;
+    return r;
+  }
+
+  it('places the visible characters of a role without positions', () => {
+    const r = role();
+    layoutIfUnplaced(r);
+    expect(Object.keys(r.positions)).toEqual([r.characters[0].id]);
+  });
+
+  it('leaves existing positions alone', () => {
+    const r = role();
+    r.positions[r.characters[1].id] = [7, 8];
+    layoutIfUnplaced(r);
+    expect(r.positions).toEqual({ [r.characters[1].id]: [7, 8] });
+  });
 });

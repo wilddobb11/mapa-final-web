@@ -1,3 +1,8 @@
+import { serializeRole, parseRoleFile, FileFormatError } from '../model/fileFormat.js';
+import { importCharactersFromCsv, decodeCsv, formatImportSummary, CsvError } from '../model/csv.js';
+import { layoutIfUnplaced } from '../layout/force.js';
+import { sanitizeFileName, downloadBlob } from './exportPng.js';
+
 function button(label, onClick) {
   const b = document.createElement('button');
   b.type = 'button';
@@ -10,12 +15,62 @@ function isTextField(target) {
   return target instanceof HTMLElement && target.matches('input, textarea, select, [contenteditable="true"]');
 }
 
+// Hidden file input; calls onFile with the chosen file.
+function filePicker(accept, onFile) {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = accept;
+  input.hidden = true;
+  input.addEventListener('change', async () => {
+    const file = input.files[0];
+    input.value = ''; // so the same file can be chosen again
+    if (!file) return;
+    try {
+      await onFile(file);
+    } catch (error) {
+      const known = error instanceof FileFormatError || error instanceof CsvError;
+      window.alert(known ? error.message : 'No se ha podido leer el archivo.');
+      if (!known) console.error(error);
+    }
+  });
+  return input;
+}
+
 export function mountTopbar(el, store, { onExport }) {
+  function save() {
+    const role = store.activeRole();
+    const name = window.prompt('Nombre del archivo:', role.name);
+    if (name === null) return;
+    const blob = new Blob([JSON.stringify(serializeRole(role))], { type: 'application/json' });
+    downloadBlob(blob, `${sanitizeFileName(name, 'json')}.json`);
+    store.markSaved(role.id);
+  }
+
+  const loadInput = filePicker('.json,application/json', async (file) => {
+    const role = parseRoleFile(await file.text());
+    // Placed before it enters the store: no undo step, not an unsaved change.
+    layoutIfUnplaced(role);
+    store.addLoadedRole(role);
+  });
+
+  const csvInput = filePicker('.csv,text/csv', async (file) => {
+    const text = decodeCsv(await file.arrayBuffer());
+    // Tried on a copy first: an import that adds nothing leaves no undo step.
+    const result = importCharactersFromCsv(structuredClone(store.activeRole()), text);
+    if (result.added > 0) store.commit((role) => importCharactersFromCsv(role, text));
+    window.alert(formatImportSummary(result));
+  });
+
   const select = document.createElement('select');
   select.setAttribute('aria-label', 'Lista activa');
   select.addEventListener('change', () => store.setActive(select.value));
 
   const undoButton = button('Deshacer', () => store.undo());
+
+  const unsaved = document.createElement('span');
+  unsaved.className = 'unsaved';
+  unsaved.textContent = 'Sin guardar en archivo';
+  unsaved.setAttribute('role', 'status');
 
   el.replaceChildren(
     select,
@@ -36,7 +91,13 @@ export function mountTopbar(el, store, { onExport }) {
       if (window.confirm(`¿Borrar la lista "${role.name}" y todos sus personajes?`)) store.deleteRole(role.id);
     }),
     undoButton,
+    button('Guardar', save),
+    button('Cargar', () => loadInput.click()),
+    button('Importar CSV', () => csvInput.click()),
     button('Exportar PNG', onExport),
+    unsaved,
+    loadInput,
+    csvInput,
   );
 
   function render() {
@@ -51,6 +112,7 @@ export function mountTopbar(el, store, { onExport }) {
     );
     select.value = activeId;
     undoButton.disabled = !store.canUndo();
+    unsaved.hidden = !store.isDirty(activeId);
   }
 
   document.addEventListener('keydown', (e) => {

@@ -14,7 +14,7 @@ export function serializeRole(role) {
   const ids = role.characters.map((c) => c.id);
   const relation = (a, b) => role.relations[`${a}|${b}`] ?? { v: 0, t: '' };
   const cell = (pick) => ids.map((a) => ids.map((b) => (a === b ? pick({ v: 0, t: '' }) : pick(relation(a, b)))));
-  const allPositioned = ids.every((id) => role.positions[id]);
+  const positions = ids.map((id) => (role.positions[id] ? [...role.positions[id]] : null));
   return {
     formato: FORMAT,
     version: VERSION,
@@ -27,7 +27,7 @@ export function serializeRole(role) {
     })),
     matriz: cell((r) => r.v),
     tipos: cell((r) => r.t),
-    posiciones: allPositioned ? ids.map((id) => [...role.positions[id]]) : [],
+    posiciones: positions.some(Boolean) ? positions : [],
   };
 }
 
@@ -97,6 +97,7 @@ export function parseRole(data) {
         throw new FileFormatError('"posiciones" debe tener una entrada por personaje.');
       }
       pos.forEach((xy, i) => {
+        if (xy === null) return; // hidden or new character, not placed on the map
         if (!Array.isArray(xy) || xy.length !== 2 || !xy.every(Number.isFinite)) {
           throw new FileFormatError(`La posición ${i + 1} debe ser un par de números.`);
         }
@@ -108,4 +109,15 @@ export function parseRole(data) {
     throw error;
   }
   return role;
+}
+
+// Parses the text of a saved file.
+export function parseRoleFile(text) {
+  let data;
+  try {
+    data = JSON.parse(text.replace(/^\uFEFF/, ''));
+  } catch {
+    throw new FileFormatError('El archivo no es un JSON válido.');
+  }
+  return parseRole(data);
 }

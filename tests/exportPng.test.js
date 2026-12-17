@@ -23,3 +23,12 @@ describe('sanitizeFileName', () => {
     expect(sanitizeFileName('a.png b')).toBe('a.png b');
   });
 });
+
+describe('sanitizeFileName with another extension', () => {
+  it('removes a trailing extension so it is not doubled, and keeps others', () => {
+    expect(sanitizeFileName('mi rol.json', 'json')).toBe('mi rol');
+    expect(sanitizeFileName('mi rol.JSON.json ', 'json')).toBe('mi rol');
+    expect(sanitizeFileName('a.png', 'json')).toBe('a.png');
+    expect(sanitizeFileName('a/b', 'json')).toBe('ab');
+  });
+});

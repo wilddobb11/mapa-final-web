@@ -1,10 +1,20 @@
-export function sanitizeFileName(name) {
+export function sanitizeFileName(name, extension = 'png') {
   const clean = name
     .replace(/[\\/:*?"<>|]/g, '')
     .trim()
-    .replace(/(\.png\s*)+$/i, '')
+    .replace(new RegExp(`(\\.${extension}\\s*)+$`, 'i'), '')
     .trim();
   return clean || 'mapa';
+}
+
+export function downloadBlob(blob, fileName) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  // Revoked later: some browsers read the URL after click() returns.
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
 // Asks for a file name and downloads the canvas as a PNG. `canvas` is null when no map is drawn;
@@ -21,12 +31,6 @@ export function exportPng(canvas, suggestedName) {
       window.alert('No se ha podido crear la imagen PNG.');
       return;
     }
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${sanitizeFileName(name)}.png`;
-    link.click();
-    // Revoked later: some browsers read the URL after click() returns.
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    downloadBlob(blob, `${sanitizeFileName(name)}.png`);
   }, 'image/png');
 }

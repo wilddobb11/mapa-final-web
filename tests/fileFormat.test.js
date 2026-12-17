@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { FileFormatError, serializeRole, parseRole } from '../src/model/fileFormat.js';
+import { FileFormatError, serializeRole, parseRole, parseRoleFile } from '../src/model/fileFormat.js';
 import { createRole, addCharacter, updateCharacter, setRelation, getRelation } from '../src/model/role.js';
 
 const SPEC_EXAMPLE = {
@@ -175,5 +175,44 @@ describe('parseRole', () => {
 
   it('gives Spanish messages', () => {
     expect(() => parseRole(null)).toThrow(/archivo/i);
+  });
+});
+
+describe('partial positions', () => {
+  function partial() {
+    const role = sampleRole();
+    delete role.positions[role.characters[2].id];
+    return role;
+  }
+
+  it('writes null for characters without a position', () => {
+    expect(serializeRole(partial()).posiciones).toEqual([[1, 2], [3, 4], null]);
+  });
+
+  it('writes an empty array when no character has a position', () => {
+    const role = sampleRole();
+    role.positions = {};
+    expect(serializeRole(role).posiciones).toEqual([]);
+  });
+
+  it('accepts null entries and round-trips', () => {
+    const data = serializeRole(partial());
+    const role = parseRole(data);
+    expect(Object.keys(role.positions)).toHaveLength(2);
+    expect(serializeRole(role)).toEqual(data);
+  });
+});
+
+describe('parseRoleFile', () => {
+  it('parses text, with or without a BOM', () => {
+    const text = JSON.stringify(SPEC_EXAMPLE);
+    expect(parseRoleFile(text).name).toBe('Ejemplo');
+    expect(parseRoleFile(`﻿${text}`).name).toBe('Ejemplo');
+  });
+
+  it('rejects non-JSON and foreign JSON with a Spanish FileFormatError', () => {
+    expect(() => parseRoleFile('hola {')).toThrow(FileFormatError);
+    expect(() => parseRoleFile('hola {')).toThrow(/JSON/);
+    expect(() => parseRoleFile('{"a":1}')).toThrow(FileFormatError);
   });
 });

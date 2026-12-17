@@ -20,6 +20,8 @@ export function createStore(initial) {
   }
   let history = createHistory();
   const listeners = new Set();
+  // Ids of roles with changes not saved to a file.
+  const dirty = new Set(initial?.dirtyIds?.filter((id) => roles.some((r) => r.id === id)));
 
   const notify = () => listeners.forEach((listener) => listener());
   const activeRole = () => roles.find((r) => r.id === activeId);
@@ -27,27 +29,35 @@ export function createStore(initial) {
     history = createHistory();
   };
 
+  const addAsActive = (role) => {
+    roles.push(role);
+    activeId = role.id;
+    resetHistory();
+    notify();
+    return role;
+  };
+
   return {
     getState: () => ({ roles, activeId }),
     activeRole,
-    addRole(name) {
-      const role = createRole(name);
-      roles.push(role);
-      activeId = role.id;
-      resetHistory();
-      notify();
-      return role;
+    addRole: (name) => addAsActive(createRole(name)),
+    addLoadedRole: addAsActive,
+    isDirty: (id) => (id === undefined ? dirty.size > 0 : dirty.has(id)),
+    markSaved: (id) => {
+      if (dirty.delete(id)) notify();
     },
     renameRole(id, name) {
       const role = roles.find((r) => r.id === id);
       if (!role) return;
       role.name = name;
+      dirty.add(id);
       notify();
     },
     deleteRole(id) {
       const index = roles.findIndex((r) => r.id === id);
       if (index === -1) return;
       roles.splice(index, 1);
+      dirty.delete(id);
       if (roles.length === 0) roles.push(createRole(DEFAULT_ROLE_NAME));
       if (id === activeId || !roles.some((r) => r.id === activeId)) {
         activeId = roles[Math.min(index, roles.length - 1)].id;
@@ -71,12 +81,14 @@ export function createStore(initial) {
         throw error;
       }
       history.record(snapshot);
+      dirty.add(activeId);
       notify();
     },
     undo() {
       const snapshot = history.undo();
       if (!snapshot) return false;
       replaceContents(activeRole(), snapshot);
+      dirty.add(activeId);
       notify();
       return true;
     },

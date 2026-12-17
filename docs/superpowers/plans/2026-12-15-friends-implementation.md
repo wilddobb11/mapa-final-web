@@ -32,7 +32,7 @@ Update this table when a phase is approved by the user.
 | 3 | Map layout | ✔ approved by the user |
 | 4 | Roles, characters and matrix UI | ✔ |
 | 5 | Map | ✔ |
-| 6 | Files and autosave | ☐ pending |
+| 6 | Files and autosave | ✔ |
 | 7 | Tutorial, example and delivery | ☐ pending |
 
 Status values: ☐ pending, ◐ in progress, ✔ approved by the user.
@@ -333,12 +333,12 @@ How checks work: each phase ends with a **Phase gate** checklist. Automated line
 - [ ] **Step 2:** Run → FAIL. **Step 3:** Implement and wire the buttons. **Step 4:** Run → PASS.
 
 **Phase gate**
-- [ ] `npm test` green.
-- [ ] Manual, criterion 9: Guardar downloads a `.json` that opens as the spec format (names, matrix, types).
-- [ ] Manual, criterion 10: reloading the page and pressing Cargar with that file restores characters, matrix, types, visibility and node positions.
-- [ ] Manual: loading a random non-JSON file or a JSON of another shape shows a Spanish error and changes nothing.
-- [ ] Manual: Importar CSV with an Excel semicolon file adds characters and reports skipped ones.
-- [ ] Manual: closing the tab after edits and reopening restores the roles from autosave; closing with unsaved edits shows the browser warning.
+- [x] `npm test` green.
+- [x] Manual, criterion 9: Guardar downloads a `.json` that opens as the spec format (names, matrix, types).
+- [x] Manual, criterion 10: reloading the page and pressing Cargar with that file restores characters, matrix, types, visibility and node positions.
+- [x] Manual: loading a random non-JSON file or a JSON of another shape shows a Spanish error and changes nothing.
+- [x] Manual: Importar CSV with an Excel semicolon file adds characters and reports skipped ones.
+- [x] Manual: closing the tab after edits and reopening restores the roles from autosave; closing with unsaved edits shows the browser warning.
 
 ---
 

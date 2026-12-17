@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { MAX_CHARACTERS, createRole, addCharacter } from '../src/model/role.js';
-import { CsvError, parseCsv, importCharactersFromCsv } from '../src/model/csv.js';
+import { CsvError, parseCsv, importCharactersFromCsv, decodeCsv, formatImportSummary } from '../src/model/csv.js';
 
 describe('parseCsv', () => {
   it('parses a semicolon file with BOM and accented names', () => {
@@ -134,5 +134,37 @@ describe('importCharactersFromCsv', () => {
       { key: 'edad', value: '28' },
       { key: 'ocupación', value: 'Profesora de "arte"' },
     ]);
+  });
+});
+
+describe('decodeCsv', () => {
+  it('decodes UTF-8 and drops the BOM', () => {
+    expect(decodeCsv(new TextEncoder().encode('﻿nombre\nÁngel'))).toBe('nombre\nÁngel');
+  });
+
+  it('falls back to Windows-1252', () => {
+    // "José;Núñez €" as written by Excel on Spanish Windows.
+    const bytes = new Uint8Array([0x4a, 0x6f, 0x73, 0xe9, 0x3b, 0x4e, 0xfa, 0xf1, 0x65, 0x7a, 0x20, 0x80]);
+    expect(decodeCsv(bytes)).toBe('José;Núñez €');
+  });
+});
+
+describe('formatImportSummary', () => {
+  it('reports how many were added', () => {
+    expect(formatImportSummary({ added: 3, skipped: [] })).toBe('Personajes añadidos: 3.');
+  });
+
+  it('lists skipped rows with their reason', () => {
+    const skipped = [{ name: 'Ana', reason: 'Ya existe en el rol.' }, { name: '', reason: 'Nombre vacío.' }];
+    expect(formatImportSummary({ added: 0, skipped })).toBe(
+      'Personajes añadidos: 0.\nFilas omitidas: 2.\n- Ana: Ya existe en el rol.\n- (sin nombre): Nombre vacío.',
+    );
+  });
+
+  it('cuts a long list', () => {
+    const skipped = Array.from({ length: 25 }, (_, i) => ({ name: `P${i}`, reason: 'x' }));
+    const lines = formatImportSummary({ added: 0, skipped }).split('\n');
+    expect(lines).toHaveLength(23);
+    expect(lines.at(-1)).toBe('… y 5 más.');
   });
 });

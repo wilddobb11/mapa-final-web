@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createStore } from '../src/model/store.js';
-import { addCharacter } from '../src/model/role.js';
+import { addCharacter, createRole } from '../src/model/role.js';
 
 describe('createStore', () => {
   it('starts with one empty role "Rol 1" active', () => {
@@ -141,6 +141,105 @@ describe('createStore', () => {
     store.commit(() => {});
     off();
     store.commit(() => {});
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('unsaved state per role', () => {
+  const add = (store, name) => store.commit((r) => addCharacter(r, { name }));
+
+  it('new and restored roles start clean', () => {
+    const store = createStore();
+    expect(store.isDirty()).toBe(false);
+    store.addRole('B');
+    expect(store.isDirty()).toBe(false);
+    expect(createStore(store.getState()).isDirty()).toBe(false);
+  });
+
+  it('commit marks only the active role, before notifying', () => {
+    const store = createStore();
+    const first = store.activeRole();
+    const second = store.addRole('B');
+    const seen = [];
+    store.subscribe(() => seen.push(store.isDirty()));
+    add(store, 'Ana');
+    expect(seen).toEqual([true]);
+    expect(store.isDirty(second.id)).toBe(true);
+    expect(store.isDirty(first.id)).toBe(false);
+  });
+
+  it('saving one role does not hide the unsaved edits of another', () => {
+    const store = createStore();
+    const first = store.activeRole();
+    add(store, 'Ana');
+    const second = store.addRole('B');
+    add(store, 'Beto');
+    store.markSaved(second.id);
+    expect(store.isDirty()).toBe(true);
+    store.markSaved(first.id);
+    expect(store.isDirty()).toBe(false);
+  });
+
+  it('undo and rename mark the role again', () => {
+    const store = createStore();
+    const id = store.activeRole().id;
+    add(store, 'Ana');
+    store.markSaved(id);
+    store.undo();
+    expect(store.isDirty(id)).toBe(true);
+    store.markSaved(id);
+    store.renameRole(id, 'Otro');
+    expect(store.isDirty(id)).toBe(true);
+  });
+
+  it('a failed commit or an empty undo marks nothing', () => {
+    const store = createStore();
+    expect(() => store.commit(() => {
+      throw new Error('boom');
+    })).toThrow();
+    store.undo();
+    expect(store.isDirty()).toBe(false);
+  });
+
+  it('deleted roles are forgotten', () => {
+    const store = createStore();
+    add(store, 'Ana');
+    store.deleteRole(store.activeRole().id);
+    expect(store.isDirty()).toBe(false);
+  });
+
+  it('addLoadedRole adds the role as active, clean, with no undo history', () => {
+    const store = createStore();
+    add(store, 'Ana');
+    const role = createRole('Rol 1');
+    const listener = vi.fn();
+    store.subscribe(listener);
+    store.addLoadedRole(role);
+    expect(store.activeRole()).toBe(role);
+    expect(store.getState().roles).toHaveLength(2);
+    expect(store.canUndo()).toBe(false);
+    expect(store.isDirty(role.id)).toBe(false);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('unsaved state across reloads', () => {
+  it('restores the unsaved roles, ignoring unknown ids', () => {
+    const roles = [createRole('A'), createRole('B')];
+    const store = createStore({ roles, activeId: roles[0].id, dirtyIds: [roles[1].id, 'nope'] });
+    expect(store.isDirty(roles[0].id)).toBe(false);
+    expect(store.isDirty(roles[1].id)).toBe(true);
+    store.markSaved(roles[1].id);
+    expect(store.isDirty()).toBe(false);
+  });
+
+  it('markSaved notifies only when something changes', () => {
+    const store = createStore();
+    store.commit(() => {});
+    const listener = vi.fn();
+    store.subscribe(listener);
+    store.markSaved(store.activeRole().id);
+    store.markSaved(store.activeRole().id);
     expect(listener).toHaveBeenCalledTimes(1);
   });
 });
