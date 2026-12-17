@@ -4,6 +4,17 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Mapa de relaciones</title>
+    <script>
+      // Sets the theme before the first paint (same rule as src/ui/theme.js, which owns it afterwards).
+      (function () {
+        var choice;
+        try {
+          choice = localStorage.getItem('friends:theme');
+        } catch (error) {}
+        var dark = choice === 'dark' || (choice !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      })();
+    </script>
   </head>
   <body>
     <header id="topbar-wrap">

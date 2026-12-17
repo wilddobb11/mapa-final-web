@@ -8,6 +8,7 @@ import { mountMap } from './ui/map.js';
 import { exportPng } from './ui/exportPng.js';
 import { createExampleRole } from './ui/example.js';
 import { startTutorial, tutorialSeen } from './ui/tutorial.js';
+import { createThemeButton } from './ui/theme.js';
 
 const saved = loadAll();
 // Stored data that cannot be loaded is copied aside before autosave may overwrite it.
@@ -18,6 +19,7 @@ const store = createStore(example ? { roles: [example], activeId: example.id } :
 mountTopbar(document.getElementById('topbar'), store, {
   onExport: () => exportPng(map.exportCanvas(), store.activeRole().name),
   unsaved: document.getElementById('unsaved'),
+  themeButton: createThemeButton(() => map.redraw()), // only called after the map is mounted
 });
 mountCharacters(document.getElementById('characters'), store);
 mountMatrix(document.getElementById('matrix'), store);

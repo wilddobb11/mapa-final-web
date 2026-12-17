@@ -1,6 +1,7 @@
 import { buildLinks, computeLayout } from '../layout/force.js';
 import { zoomAt, panBy, fitView } from '../map/viewport.js';
 import { getRelation } from '../model/role.js';
+import { MAP_PALETTE } from './theme.js';
 
 const NAME_MIN_SCALE = 0.5; // names are hidden below this zoom, except for the selected node
 const FIT_MAX_SCALE = 1.5; // keeps a map with very few nodes from being blown up
@@ -55,7 +56,7 @@ function buildModel(role) {
 }
 
 // Strokes edges grouped by value, so thousands of them stay cheap to draw.
-function strokeEdges(ctx, edges, view) {
+function strokeEdges(ctx, edges, view, colors) {
   const groups = new Map();
   for (const e of edges) {
     let path = groups.get(e.w);
@@ -65,7 +66,7 @@ function strokeEdges(ctx, edges, view) {
   }
   const dash = Math.max(view.scale, 0.6);
   for (const [w, path] of groups) {
-    ctx.strokeStyle = w > 0 ? '#2563eb' : w < 0 ? '#dc2626' : '#999';
+    ctx.strokeStyle = w > 0 ? colors.positive : w < 0 ? colors.negative : colors.neutral;
     // Neutral lines follow the zoom too, so they never get thicker than weak weighted ones.
     ctx.lineWidth = w === 0 ? Math.min(1, Math.max(0.6, view.scale)) : Math.max(0.6, (1 + Math.abs(w) * 0.6) * view.scale);
     ctx.setLineDash(w < 0 ? [8 * dash, 6 * dash] : []);
@@ -78,7 +79,7 @@ function describe({ v, t }) {
   return t ? `${v} ${t}` : `${v}`;
 }
 
-function drawEdgeLabel(ctx, edge, selected, view) {
+function drawEdgeLabel(ctx, edge, selected, view, colors) {
   const fromSelected = edge.a === selected;
   const out = fromSelected ? edge.ab : edge.ba;
   const back = fromSelected ? edge.ba : edge.ab;
@@ -87,17 +88,17 @@ function drawEdgeLabel(ctx, edge, selected, view) {
   const y = ((edge.a.y + edge.b.y) / 2) * view.scale + view.y;
   const width = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 10;
   const height = lines.length * 15 + 4;
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+  ctx.fillStyle = colors.labelBg;
   ctx.fillRect(x - width / 2, y - height / 2, width, height);
-  ctx.strokeStyle = '#ccc';
+  ctx.strokeStyle = colors.labelBorder;
   ctx.lineWidth = 1;
   ctx.strokeRect(x - width / 2, y - height / 2, width, height);
-  ctx.fillStyle = '#222';
+  ctx.fillStyle = colors.text;
   lines.forEach((line, i) => ctx.fillText(line, x, y - height / 2 + 10 + i * 15));
 }
 
 // Draws the model in CSS pixels; the caller sets the resolution transform and clears.
-function drawMap(ctx, model, view, { selectedId = null, allNames = false, nameSize = NAME_SIZE } = {}) {
+function drawMap(ctx, model, view, { selectedId = null, allNames = false, nameSize = NAME_SIZE, colors = MAP_PALETTE.light } = {}) {
   const selected = model.byId.get(selectedId);
   let near = null;
   let own = [];
@@ -110,9 +111,9 @@ function drawMap(ctx, model, view, { selectedId = null, allNames = false, nameSi
   }
 
   ctx.globalAlpha = selected ? DIM_ALPHA : 1;
-  strokeEdges(ctx, others, view);
+  strokeEdges(ctx, others, view, colors);
   ctx.globalAlpha = 1;
-  strokeEdges(ctx, own, view);
+  strokeEdges(ctx, own, view, colors);
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -128,15 +129,15 @@ function drawMap(ctx, model, view, { selectedId = null, allNames = false, nameSi
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fillStyle = n.color;
     ctx.fill();
-    ctx.strokeStyle = n === selected ? '#111' : 'rgba(0, 0, 0, 0.35)';
+    ctx.strokeStyle = n === selected ? colors.selected : colors.outline;
     ctx.lineWidth = n === selected ? 3 : 1;
     ctx.stroke();
     if (showNames || n === selected) {
       ctx.lineWidth = 3 * nameScale;
       ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#fff';
+      ctx.strokeStyle = colors.halo;
       ctx.strokeText(n.name, x, y + r + 11 * nameScale);
-      ctx.fillStyle = '#222';
+      ctx.fillStyle = colors.text;
       ctx.fillText(n.name, x, y + r + 11 * nameScale);
     }
   }
@@ -144,7 +145,7 @@ function drawMap(ctx, model, view, { selectedId = null, allNames = false, nameSi
 
   if (!selected) return;
   ctx.font = LABEL_FONT;
-  for (const e of own) drawEdgeLabel(ctx, e, selected, view);
+  for (const e of own) drawEdgeLabel(ctx, e, selected, view, colors);
 }
 
 export function mountMap(el, store) {
@@ -213,7 +214,7 @@ export function mountMap(el, store) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, width, height);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawMap(ctx, model, view, { selectedId });
+    drawMap(ctx, model, view, { selectedId, colors: MAP_PALETTE[document.documentElement.dataset.theme] });
   }
 
   function scheduleDraw() {
@@ -440,5 +441,5 @@ export function mountMap(el, store) {
   updateHint();
   scheduleDraw();
 
-  return { generate, exportCanvas };
+  return { generate, exportCanvas, redraw: scheduleDraw };
 }

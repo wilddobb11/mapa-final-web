@@ -18,4 +18,5 @@ Open `dist/index.html` directly in a browser (double click). The first run shows
 - "Guardar" downloads the active role as `.json`; "Cargar" adds it back as a new role.
 - "Importar CSV" adds characters to the active role. Column `nombre` is required, `color` (hex) is optional, other columns become properties.
 - "Exportar PNG" saves the map as an image.
+- "Modo oscuro" / "Modo claro" switches the theme; until you press it, the system setting is followed.
 - Work is autosaved in the browser, but the `.json` file is the safe copy.

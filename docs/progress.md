@@ -2,7 +2,7 @@
 
 What has been built, phase by phase, and how. Read this first to know the current state of the project. Plan: `docs/superpowers/plans/2026-12-15-friends-implementation.md`.
 
-**Current state:** Phases 0-7 approved and committed: the plan is complete. Next: bug sweep and dark mode, requested by the user after delivery.
+**Current state:** Phases 0-7 approved and committed. Bug sweep and dark mode (requested after delivery) committed, awaiting the user's manual check.
 
 ## Entry template
 
@@ -119,9 +119,15 @@ Append one entry per phase, newest at the bottom. Keep it factual and short.
 **Checks:** `npm test` -> 163 tests passed; `npm run build` OK. Subagents checked in headless Chrome. The user then checked the Phase 7 list by hand and approved.
 **Pending / notes (Minor, deferred):** with a dense 300-character role, 60 undo snapshots can take about 1 GB of memory and each edit about 0.2 s; several 300-character roles can fill the `localStorage` quota (the .json file is the safe copy); blocked storage gives an empty "Rol 1" instead of the example; "Reorganizar" may hide names in short windows.
 
-## Post-delivery: bug sweep — 2026-12-16 — approved by user: no
+## Post-delivery: bug sweep — 2026-12-16 — approved by user: pending
 
 **Built:** fixes in `src/model/csv.js`, `fileFormat.js`, `src/ui/{characters,matrix,map,topbar,exportPng,tutorial}.js`, `src/main.js`, `src/styles.css`, `index.html`; 7 new tests.
 **How:** fixed: keyboard access to the character editor and matrix cells, Ctrl+Z on checkboxes, layout jump on the first edit, touch taps moving nodes, CSV quotes swallowing rows, Windows-1252 JSON, blank list name, `mapa.png.`, matrix editor below the fold, IME Enter, long names, blocked storage without the example.
 **Checks:** `npm test` -> 170 passed; `npm run build` OK; headless Chrome and Edge (mouse, keyboard, touch, file inputs).
 **Pending / notes:** no pinch zoom; map nodes not reachable by keyboard; no on-screen sign that a stale tab stopped autosaving; dense 300-character roles stay slow (0.3-0.45 s per edit, about 470 MB of undo); physical touch, real IME and second monitor untested. Full table in `.superpowers/sdd/2026-12-15-friends-implementation/sweep-report.md`.
+
+## Post-delivery: dark mode — 2026-12-16 — approved by user: pending
+
+**Built:** `src/ui/theme.js` + `tests/theme.test.js`; color variables in `src/styles.css`; pre-paint script in `index.html`; "Modo oscuro" / "Modo claro" button.
+**How:** follows the system until the button is pressed; the choice is kept in `localStorage`. PNG export always uses the light palette. To reach 4.5:1, matrix value shades and some light grays changed slightly, and light node outlines are a bit darker.
+**Checks:** `npm test` -> 185 passed; `npm run build` OK; headless Chrome and Edge with emulated `prefers-color-scheme`.

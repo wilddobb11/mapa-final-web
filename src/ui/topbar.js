@@ -41,7 +41,7 @@ function filePicker(accept, onFile) {
   return input;
 }
 
-export function mountTopbar(el, store, { onExport, unsaved }) {
+export function mountTopbar(el, store, { onExport, unsaved, themeButton }) {
   function save() {
     const role = store.activeRole();
     const name = window.prompt('Nombre del archivo:', role.name);
@@ -96,6 +96,7 @@ export function mountTopbar(el, store, { onExport, unsaved }) {
     button('Cargar', () => loadInput.click()),
     button('Importar CSV', () => csvInput.click()),
     button('Exportar PNG', onExport),
+    themeButton,
     loadInput,
     csvInput,
   );

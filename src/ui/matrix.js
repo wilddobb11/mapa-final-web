@@ -25,6 +25,15 @@ function describe(relation) {
   return relation.t ? `${relation.v} (${relation.t})` : `${relation.v}`;
 }
 
+// How a non-zero value is colored: share of the positive or negative color in the cell background
+// (percent), and whether it is strong enough to need the light text. The gap before 6 keeps the
+// text readable in both themes.
+export function valueShade(value) {
+  const size = Math.abs(value);
+  const strong = size >= 6;
+  return { mix: strong ? 82 + 3 * (size - 6) : 10 + 9 * size, strong };
+}
+
 export function mountMatrix(el, store) {
   let open = null; // { roleId, fromId, toId } while the editor is shown
   let lastRoleId = store.getState().activeId;
@@ -74,9 +83,10 @@ export function mountMatrix(el, store) {
     if (rel.v === 0) {
       node.append(make('span', { className: 'none', textContent: '–' }));
     } else {
-      const alpha = 0.15 + 0.75 * (Math.abs(rel.v) / MAX_VALUE);
-      node.style.background = rel.v > 0 ? `rgba(37, 99, 235, ${alpha})` : `rgba(220, 38, 38, ${alpha})`;
-      if (Math.abs(rel.v) >= 6) node.style.color = '#fff';
+      const { mix, strong } = valueShade(rel.v);
+      node.classList.add('value', rel.v > 0 ? 'positive' : 'negative');
+      if (strong) node.classList.add('strong');
+      node.style.setProperty('--mix', `${mix}%`);
       node.textContent = String(rel.v);
     }
     return node;
