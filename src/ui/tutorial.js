@@ -41,7 +41,7 @@ const STEPS = [
     body: () => [
       p('Cada lista tiene sus propios personajes y relaciones. Pulsa «Nueva», en la barra superior, y escribe su nombre.'),
       p('Con el selector cambias de lista; «Renombrar» y «Borrar» actúan sobre la que está activa.'),
-      p('«Deshacer» revierte los últimos cambios de la lista activa, pero no cambia su nombre ni deshace crear o borrar listas. Ctrl+Z hace lo mismo si no estás en un campo, casilla o selector.'),
+      p('«Deshacer» revierte los últimos cambios de la lista activa, pero no cambia su nombre ni deshace crear o borrar listas. Ctrl+Z hace lo mismo si no estás escribiendo en un campo.'),
     ],
   },
   {

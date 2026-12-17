@@ -61,7 +61,7 @@ export function parseRole(data) {
   checkSquare(data.matriz, n, 'matriz');
   checkSquare(data.tipos, n, 'tipos');
 
-  const role = createRole(data.nombre);
+  const role = createRole(data.nombre.trim() ? data.nombre : 'Sin nombre');
   try {
     data.personajes.forEach((p, i) => {
       if (!isObject(p) || typeof p.nombre !== 'string') {

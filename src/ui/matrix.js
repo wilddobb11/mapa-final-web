@@ -65,9 +65,12 @@ export function mountMatrix(el, store) {
     const rel = getRelation(role, from.id, to.id);
     node.dataset.from = from.id;
     node.dataset.to = to.id;
+    node.tabIndex = 0;
+    node.setAttribute('role', 'button');
     const hidden = !from.visible || !to.visible;
     if (hidden) node.classList.add('dim');
     node.title = `${from.name} → ${to.name}: ${rel.v === 0 && !rel.t ? 'sin relación' : describe(rel)}${hidden ? ' (oculto en el mapa)' : ''}`;
+    node.setAttribute('aria-label', node.title);
     if (rel.v === 0) {
       node.append(make('span', { className: 'none', textContent: '–' }));
     } else {
@@ -79,7 +82,11 @@ export function mountMatrix(el, store) {
     return node;
   }
 
+  const cellAt = (fromId, toId) => cellLayer.querySelector(`[data-from="${fromId}"][data-to="${toId}"]`);
+
   function renderGrid() {
+    // Cells are recreated below; a focused one must stay focused.
+    const focused = cellLayer.contains(document.activeElement) ? document.activeElement.dataset : null;
     const role = store.activeRole();
     const chars = role.characters;
     const n = chars.length;
@@ -106,6 +113,7 @@ export function mountMatrix(el, store) {
     }
     rowLayer.replaceChildren(...rowHeaders);
     cellLayer.replaceChildren(...cells);
+    if (focused) cellAt(focused.from, focused.to)?.focus({ preventScroll: true });
   }
 
   let frame = 0;
@@ -123,10 +131,13 @@ export function mountMatrix(el, store) {
   let hint = null;
   let syncEditor = null; // brings the open editor up to date with the model
   function closeEditor() {
+    const was = open;
+    const hadFocus = editor.contains(document.activeElement);
     open = null;
     hint = null;
     syncEditor = null;
     editor.replaceChildren();
+    if (was && hadFocus) cellAt(was.fromId, was.toId)?.focus({ preventScroll: true });
   }
 
   function updateHint() {
@@ -200,7 +211,14 @@ export function mountMatrix(el, store) {
     updateHint();
     status.textContent = '';
     value.focus();
+    editor.scrollIntoView({ block: 'nearest' }); // its buttons can be below the fold
   }
+
+  cellLayer.addEventListener('keydown', (e) => {
+    if ((e.key !== 'Enter' && e.key !== ' ') || !e.target.dataset.from) return;
+    e.preventDefault();
+    openEditor(e.target.dataset.from, e.target.dataset.to);
+  });
 
   cellLayer.addEventListener('click', (e) => {
     const node = e.target.closest('.matrix-cell');

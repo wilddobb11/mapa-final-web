@@ -55,7 +55,7 @@ export function mountCharacters(el, store) {
   }
   addButton.addEventListener('click', addNew);
   nameInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') addNew();
+    if (e.key === 'Enter' && !e.isComposing) addNew(); // Enter also ends IME composition
   });
 
   // Rows are reused while the list of ids is unchanged, so focus and in-flight clicks survive edits.
@@ -65,7 +65,8 @@ export function mountCharacters(el, store) {
     check.addEventListener('click', (e) => e.stopPropagation());
     check.addEventListener('change', () => run((r) => updateCharacter(r, c.id, { visible: check.checked })));
     const swatch = make('span', { className: 'swatch' });
-    const nameSpan = make('span', { className: 'name' });
+    // A button, so the editor can be opened with the keyboard; its click bubbles to the row.
+    const nameSpan = make('button', { type: 'button', className: 'name' });
     const row = make('li', {}, check, swatch, nameSpan);
     row.addEventListener('click', () => {
       selectedId = c.id;
@@ -139,7 +140,7 @@ export function mountCharacters(el, store) {
       return;
     }
     editorKey = key;
-    const name = make('input', { type: 'text', value: character.name });
+    const name = make('input', { type: 'text', value: character.name, maxLength: 100 });
     name.setAttribute('aria-label', 'Nombre');
     name.addEventListener('change', () => run((r) => updateCharacter(r, character.id, { name: name.value })));
     const color = make('input', { type: 'color', value: normalizeColor(character.color) ?? '#888888' });

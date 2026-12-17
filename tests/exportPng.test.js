@@ -19,6 +19,12 @@ describe('sanitizeFileName', () => {
     expect(sanitizeFileName('foto.png.png')).toBe('foto');
     expect(sanitizeFileName('foto.png?')).toBe('foto');
   });
+  it('drops trailing dots so the extension is not doubled', () => {
+    expect(sanitizeFileName('mapa.png.')).toBe('mapa');
+    expect(sanitizeFileName('mapa.')).toBe('mapa');
+    expect(sanitizeFileName('foto.png. .')).toBe('foto');
+    expect(sanitizeFileName('..')).toBe('mapa');
+  });
   it('keeps ".png" that is not at the end', () => {
     expect(sanitizeFileName('a.png b')).toBe('a.png b');
   });

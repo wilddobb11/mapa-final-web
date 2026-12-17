@@ -39,6 +39,20 @@ describe('parseCsv', () => {
       ['1,5', '2', '3'],
     ]);
   });
+
+  it('keeps a quote inside an unquoted field as text', () => {
+    expect(parseCsv('a;b\nAna;12" de alto\nBeto;x')).toEqual([
+      ['a', 'b'],
+      ['Ana', '12" de alto'],
+      ['Beto', 'x'],
+    ]);
+  });
+
+  it('rejects a quoted field that is never closed instead of swallowing the rows', () => {
+    const role = createRole('r');
+    expect(() => importCharactersFromCsv(role, 'nombre;edad\n"Ana;30\nBeto;40')).toThrow(CsvError);
+    expect(role.characters).toHaveLength(0);
+  });
 });
 
 describe('importCharactersFromCsv', () => {

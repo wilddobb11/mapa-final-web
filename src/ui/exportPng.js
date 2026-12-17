@@ -1,8 +1,9 @@
 export function sanitizeFileName(name, extension = 'png') {
   const clean = name
     .replace(/[\\/:*?"<>|]/g, '')
-    .trim()
-    .replace(new RegExp(`(\\.${extension}\\s*)+$`, 'i'), '')
+    .replace(/[.\s]+$/, '') // "mapa.png." must not become "mapa.png..png"
+    .replace(new RegExp(`(\\.${extension}[.\\s]*)+$`, 'i'), '')
+    .replace(/[.\s]+$/, '')
     .trim();
   return clean || 'mapa';
 }

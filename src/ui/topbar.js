@@ -12,8 +12,12 @@ function button(label, onClick) {
   return b;
 }
 
+// Fields with their own text undo; checkboxes, buttons, selects and color inputs have none.
 function isTextField(target) {
-  return target instanceof HTMLElement && target.matches('input, textarea, select, [contenteditable="true"]');
+  return (
+    target instanceof HTMLElement &&
+    target.matches('input:not([type="checkbox"], [type="color"], [type="file"]), textarea, [contenteditable="true"]')
+  );
 }
 
 // Hidden file input; calls onFile with the chosen file.
@@ -37,7 +41,7 @@ function filePicker(accept, onFile) {
   return input;
 }
 
-export function mountTopbar(el, store, { onExport }) {
+export function mountTopbar(el, store, { onExport, unsaved }) {
   function save() {
     const role = store.activeRole();
     const name = window.prompt('Nombre del archivo:', role.name);
@@ -48,7 +52,7 @@ export function mountTopbar(el, store, { onExport }) {
   }
 
   const loadInput = filePicker('.json,application/json', async (file) => {
-    const role = parseRoleFile(await file.text());
+    const role = parseRoleFile(decodeCsv(await file.arrayBuffer()));
     // Placed before it enters the store: no undo step, not an unsaved change.
     layoutIfUnplaced(role);
     store.addLoadedRole(role);
@@ -67,11 +71,6 @@ export function mountTopbar(el, store, { onExport }) {
   select.addEventListener('change', () => store.setActive(select.value));
 
   const undoButton = button('Deshacer', () => store.undo());
-
-  const unsaved = document.createElement('span');
-  unsaved.className = 'unsaved';
-  unsaved.textContent = 'Sin guardar en archivo';
-  unsaved.setAttribute('role', 'status');
 
   el.replaceChildren(
     select,
@@ -97,7 +96,6 @@ export function mountTopbar(el, store, { onExport }) {
     button('Cargar', () => loadInput.click()),
     button('Importar CSV', () => csvInput.click()),
     button('Exportar PNG', onExport),
-    unsaved,
     loadInput,
     csvInput,
   );
@@ -114,7 +112,8 @@ export function mountTopbar(el, store, { onExport }) {
     );
     select.value = activeId;
     undoButton.disabled = !store.canUndo();
-    unsaved.hidden = !store.isDirty(activeId);
+    // Invisible rather than removed, so the layout (and the map under the pointer) never jumps.
+    unsaved.style.visibility = store.isDirty(activeId) ? 'visible' : 'hidden';
   }
 
   document.addEventListener('keydown', (e) => {

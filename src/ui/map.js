@@ -6,6 +6,7 @@ const NAME_MIN_SCALE = 0.5; // names are hidden below this zoom, except for the 
 const FIT_MAX_SCALE = 1.5; // keeps a map with very few nodes from being blown up
 const FIT_MARGIN = 70;
 const CLICK_SLOP = 4; // pixels a press may move and still count as a click
+const TOUCH_SLOP = 10; // fingers wobble more than a mouse
 const MIN_HIT_RADIUS = 10;
 const DIM_ALPHA = 0.12;
 const EXPORT_MARGIN = 40;
@@ -13,6 +14,7 @@ const EXPORT_MAX_SIDE = 8000;
 const EXPORT_MAX_AREA = 40e6; // pixels
 const EXPORT_MIN_NAME_PIXELS = 14; // name size in the exported image
 const NAME_SIZE = 13;
+const MAX_LABEL = 100; // longer names (from files) would ruin the export bounds
 const nameFont = (size) => `${size}px system-ui, sans-serif`;
 const LABEL_FONT = '12px system-ui, sans-serif';
 
@@ -29,7 +31,8 @@ function buildModel(role) {
     .filter((c) => Object.hasOwn(role.positions, c.id))
     .map((c) => {
       const [x, y] = role.positions[c.id];
-      return { id: c.id, name: c.name, color: c.color, x, y, degree: 0, r: 0 };
+      const name = c.name.length > MAX_LABEL ? `${c.name.slice(0, MAX_LABEL - 1)}…` : c.name;
+      return { id: c.id, name, color: c.color, x, y, degree: 0, r: 0 };
     });
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const edges = [];
@@ -278,7 +281,8 @@ export function mountMap(el, store) {
     if (press || e.button !== 0) return;
     const point = localPoint(e);
     const node = nodeAt(point);
-    press = { pointerId: e.pointerId, node, start: point, last: point, moved: false, view, origin: node && [node.x, node.y] };
+    const slop = e.pointerType === 'touch' ? TOUCH_SLOP : CLICK_SLOP;
+    press = { pointerId: e.pointerId, slop, node, start: point, last: point, moved: false, view, origin: node && [node.x, node.y] };
     canvas.setPointerCapture(e.pointerId);
   });
 
@@ -290,7 +294,7 @@ export function mountMap(el, store) {
     }
     if (e.pointerId !== press.pointerId) return;
     if (!press.moved) {
-      if (Math.hypot(point[0] - press.start[0], point[1] - press.start[1]) < CLICK_SLOP) return;
+      if (Math.hypot(point[0] - press.start[0], point[1] - press.start[1]) < press.slop) return;
       press.moved = true;
       canvas.style.cursor = 'grabbing';
     }

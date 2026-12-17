@@ -49,7 +49,7 @@ export function parseCsv(text) {
           i++;
         } else inQuotes = false;
       } else field += ch;
-    } else if (ch === '"') inQuotes = true;
+    } else if (ch === '"' && field.trim() === '') inQuotes = true; // elsewhere a quote is plain text
     else if (ch === sep) endField();
     else if (ch === '\n') endRow();
     else if (ch === '\r') {
@@ -57,6 +57,8 @@ export function parseCsv(text) {
       endRow();
     } else field += ch;
   }
+  // Otherwise every following row would end up inside one cell.
+  if (inQuotes) throw new CsvError('El archivo CSV tiene unas comillas sin cerrar.');
   if (field !== '' || row.length > 0) endRow();
   return rows;
 }
@@ -110,7 +112,7 @@ export function importCharactersFromCsv(role, text) {
 
 const MAX_LISTED = 20; // longer lists do not fit in an alert
 
-// Excel on Spanish Windows often writes Windows-1252 instead of UTF-8.
+// Excel and Notepad on Spanish Windows often write Windows-1252 instead of UTF-8.
 export function decodeCsv(bytes) {
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes);

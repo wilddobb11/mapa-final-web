@@ -216,3 +216,9 @@ describe('parseRoleFile', () => {
     expect(() => parseRoleFile('{"a":1}')).toThrow(FileFormatError);
   });
 });
+
+describe('parseRole list name', () => {
+  it('gives a blank list name a visible one', () => {
+    expect(parseRole({ ...clone(SPEC_EXAMPLE), nombre: '  ' }).name).toBe('Sin nombre');
+  });
+});

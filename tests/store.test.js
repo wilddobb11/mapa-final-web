@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createStore } from '../src/model/store.js';
-import { addCharacter, createRole } from '../src/model/role.js';
+import { addCharacter, createRole, setRelation } from '../src/model/role.js';
 
 describe('createStore', () => {
   it('starts with one empty role "Rol 1" active', () => {
@@ -251,5 +251,43 @@ describe('unsaved state across reloads', () => {
     store.markSaved(store.activeRole().id);
     store.markSaved(store.activeRole().id);
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('store undo limits and listeners', () => {
+  it('keeps only the last 60 steps', () => {
+    const store = createStore();
+    for (let i = 0; i < 61; i++) store.commit((r) => addCharacter(r, { name: `P${i}` }));
+    let steps = 0;
+    while (store.undo()) steps++;
+    expect(steps).toBe(60);
+    expect(store.activeRole().characters).toHaveLength(1);
+  });
+
+  it('undoes relations and positions', () => {
+    const store = createStore();
+    let a;
+    let b;
+    store.commit((r) => {
+      a = addCharacter(r, { name: 'A' }).id;
+      b = addCharacter(r, { name: 'B' }).id;
+    });
+    store.commit((r) => {
+      setRelation(r, a, b, { value: 5, type: 'x' });
+      r.positions[a] = [1, 2];
+    });
+    store.undo();
+    expect(store.activeRole().relations).toEqual({});
+    expect(store.activeRole().positions).toEqual({});
+  });
+
+  it('tolerates a listener that unsubscribes while being notified', () => {
+    const store = createStore();
+    let other = 0;
+    const off = store.subscribe(() => off());
+    store.subscribe(() => other++);
+    store.addRole('x');
+    store.addRole('y');
+    expect(other).toBe(2);
   });
 });

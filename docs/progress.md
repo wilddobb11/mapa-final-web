@@ -118,3 +118,10 @@ Append one entry per phase, newest at the bottom. Keep it factual and short.
 **Final review:** whole-project review found no Critical or Important issues. Fixed afterwards: undo keeps the list name; "Reorganizar" no longer changes the seed of other lists; an open matrix cell editor refreshes after undo or rename instead of rewriting old values.
 **Checks:** `npm test` -> 163 tests passed; `npm run build` OK. Subagents checked in headless Chrome. The user then checked the Phase 7 list by hand and approved.
 **Pending / notes (Minor, deferred):** with a dense 300-character role, 60 undo snapshots can take about 1 GB of memory and each edit about 0.2 s; several 300-character roles can fill the `localStorage` quota (the .json file is the safe copy); blocked storage gives an empty "Rol 1" instead of the example; "Reorganizar" may hide names in short windows.
+
+## Post-delivery: bug sweep — 2026-12-16 — approved by user: no
+
+**Built:** fixes in `src/model/csv.js`, `fileFormat.js`, `src/ui/{characters,matrix,map,topbar,exportPng,tutorial}.js`, `src/main.js`, `src/styles.css`, `index.html`; 7 new tests.
+**How:** fixed: keyboard access to the character editor and matrix cells, Ctrl+Z on checkboxes, layout jump on the first edit, touch taps moving nodes, CSV quotes swallowing rows, Windows-1252 JSON, blank list name, `mapa.png.`, matrix editor below the fold, IME Enter, long names, blocked storage without the example.
+**Checks:** `npm test` -> 170 passed; `npm run build` OK; headless Chrome and Edge (mouse, keyboard, touch, file inputs).
+**Pending / notes:** no pinch zoom; map nodes not reachable by keyboard; no on-screen sign that a stale tab stopped autosaving; dense 300-character roles stay slow (0.3-0.45 s per edit, about 470 MB of undo); physical touch, real IME and second monitor untested. Full table in `.superpowers/sdd/2026-12-15-friends-implementation/sweep-report.md`.

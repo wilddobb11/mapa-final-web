@@ -12,11 +12,12 @@ import { startTutorial, tutorialSeen } from './ui/tutorial.js';
 const saved = loadAll();
 // Stored data that cannot be loaded is copied aside before autosave may overwrite it.
 const backup = saved ? 'none' : backupUnreadable();
-// First run (nothing stored at all): start with the example role.
-const example = !saved && backup === 'none' ? createExampleRole() : null;
+// First run (nothing stored at all) or blocked storage: start with the example role.
+const example = !saved && backup !== 'kept' ? createExampleRole() : null;
 const store = createStore(example ? { roles: [example], activeId: example.id } : saved);
 mountTopbar(document.getElementById('topbar'), store, {
   onExport: () => exportPng(map.exportCanvas(), store.activeRole().name),
+  unsaved: document.getElementById('unsaved'),
 });
 mountCharacters(document.getElementById('characters'), store);
 mountMatrix(document.getElementById('matrix'), store);
