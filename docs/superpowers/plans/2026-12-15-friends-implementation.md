@@ -98,6 +98,7 @@ src/ui/characters.js  character list, editor, visibility checkboxes
 src/ui/matrix.js      virtualized matrix + cell editor
 src/ui/map.js         canvas drawing, selection, drag, pan/zoom
 src/ui/exportPng.js   PNG export
+src/ui/theme.js       light / dark theme (added after delivery)
 src/ui/tutorial.js    7-step tutorial
 src/ui/example.js     example role with 8 invented characters
 tests/*.test.js       one per logic module
@@ -313,7 +314,7 @@ How checks work: each phase ends with a **Phase gate** checklist. Automated line
 - [x] Manual, criteria 5 and 7: load the example from Phase 7 or enter a few characters; after Generar mapa, strongly related characters are visibly grouped and a negative pair is apart.
 - [x] Manual, criterion 6: clicking a node highlights it and shows value and type on its edges.
 - [x] Manual, criterion 8: hide a character, press Generar mapa, it disappears; the matrix still lists it.
-- [x] Manual, criterion 12: wheel zooms around the cursor; dragging pans; +, −, Ajustar work; 300 characters generate with the indicator and no frozen window.
+- [x] Manual, criterion 12: wheel zooms around the cursor; dragging pans; +, −, Ajustar work; 300 characters generate with the indicator and no frozen window. (The user tested 100 characters; 300 was checked by subagents in a headless browser.)
 - [x] Manual, criterion 11: Exportar PNG asks for a name and downloads a readable white-background image; a name like `a:b?` is accepted and sanitized.
 - [x] Manual: roles with 0 or 1 visible character generate without errors.
 
@@ -367,6 +368,12 @@ How checks work: each phase ends with a **Phase gate** checklist. Automated line
 - [x] Manual: `dist/index.html` opened by double click in a fresh browser profile shows the tutorial and the example role, and all 12 criteria pass.
 - [x] Manual: every Review Focus item behaves as described.
 - [x] README is short and accurate. No unrequested features were added.
+
+---
+
+## After delivery
+
+A bug sweep and dark mode, both requested by the user. See `docs/progress.md`.
 
 ---
 

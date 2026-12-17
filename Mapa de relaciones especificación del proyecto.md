@@ -155,12 +155,12 @@ Contenido del tutorial, en orden: qué es una matriz de adyacencia (con el ejemp
 
 ## Preguntas abiertas
 
-- [ ] ¿Tecnología? Opciones: HTML + JavaScript sin librerías (como el prototipo), o React/Vite con d3-force. Para algo "básico", lo primero basta.
-- [ ] ¿PWA instalable y sin conexión, o basta con abrirla en el navegador?
-- [ ] ¿Rango de valores permitido (por ejemplo, de −10 a 10) o cualquier número?
-- [ ] ¿Los tipos de relación deben tener color propio en el mapa?
-- [ ] ¿Hace falta importar o exportar la matriz como CSV además de JSON?
-- [ ] ¿Cuántos personajes como máximo? Eso decide si basta el algoritmo O(n²).
+- [x] ¿Tecnología? Opciones: HTML + JavaScript sin librerías (como el prototipo), o React/Vite con d3-force. Para algo "básico", lo primero basta. **Respuesta:** JavaScript sin librerías, compilado con Vite a un solo `index.html`.
+- [x] ¿PWA instalable y sin conexión, o basta con abrirla en el navegador? **Respuesta:** por ahora basta con abrirla en el navegador, en PC. El teléfono y la PWA quedan para después.
+- [x] ¿Rango de valores permitido (por ejemplo, de −10 a 10) o cualquier número? **Respuesta:** enteros de −10 a 10.
+- [x] ¿Los tipos de relación deben tener color propio en el mapa? **Respuesta:** no; son texto libre.
+- [x] ¿Hace falta importar o exportar la matriz como CSV además de JSON? **Respuesta:** la matriz no; sí se importa la lista de personajes desde CSV.
+- [x] ¿Cuántos personajes como máximo? Eso decide si basta el algoritmo O(n²). **Respuesta:** 300 por lista; basta el algoritmo O(n²).
 
 ## Prompt inicial para Claude Code
 

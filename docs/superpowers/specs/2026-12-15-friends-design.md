@@ -98,6 +98,10 @@ Folder structure, module boundaries, matrix virtualization technique, exact tuto
 
 Decided by the user: all text shown in the app (UI, tutorial, messages) is in Spanish. Code, identifiers, comments, commit messages and docs stay in English.
 
+## Added after delivery
+
+- **Dark mode**, requested by the user on 2026-12-16: follows the system setting until the top-bar button is pressed, then the choice is remembered. PNG export always uses the light palette.
+
 ## Status
 
 Approved by the user on 2026-12-15, including the "my call" decisions.
