@@ -1,3 +1,6 @@
 node_modules
 dist
 .superpowers
+release
+desktop/bin
+desktop/obj

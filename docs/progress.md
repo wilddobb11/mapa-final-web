@@ -2,7 +2,7 @@
 
 What has been built, phase by phase, and how. Read this first to know the current state of the project. Plan: `docs/superpowers/plans/2026-12-15-friends-implementation.md`.
 
-**Current state:** Phases 0-7 approved and committed. Dark mode and the bug sweep (requested after delivery) approved and committed. Not started: the phone layout required by the source spec.
+**Current state:** Phases 0-7, bug sweep and dark mode approved and committed. Phase 8 (Windows exe) approved and committed. The app is expected to be expanded in further phases. Not started: phone layout.
 
 ## Entry template
 
@@ -132,3 +132,10 @@ Append one entry per phase, newest at the bottom. Keep it factual and short.
 **Built:** `src/ui/theme.js` + `tests/theme.test.js`; color variables in `src/styles.css`; pre-paint script in `index.html`; "Modo oscuro" / "Modo claro" button.
 **How:** follows the system until the button is pressed; the choice is kept in `localStorage`. PNG export always uses the light palette. To reach 4.5:1, matrix value shades and some light grays changed slightly, and light node outlines are a bit darker.
 **Checks:** `npm test` -> 185 passed; `npm run build` OK; headless Chrome and Edge with emulated `prefers-color-scheme`. The user then confirmed by hand that dark mode works.
+
+## Phase 8: Windows executable — 2026-12-16 — approved by user: yes
+
+**Built:** `desktop/` (C# WinForms + WebView2 host), script `npm run build:exe` -> `release/Mapa de relaciones.exe` (about 47 MB, self-contained, git-ignored).
+**How:** the exe embeds `dist/index.html` and serves it from a fixed origin, so autosave does not depend on where the exe is; data in `%LOCALAPPDATA%\friends`, separate from the browser version. One instance at a time; closing with unsaved changes asks first. The web app is unchanged.
+**Checks:** `npm test` -> 185 passed; subagents drove the real exe (persistence, close warning, dialogs, CSV import, load, downloads, second instance, crashes). Review approved, one fix round. The user then checked it by hand and approved.
+**Pending / notes:** unsigned (SmartScreen may warn on another PC); app icon `desktop/app.ico` (added at the user's request); the file dialog follows Windows language; closing while a page dialog is open asks "not responding" after 5 s; a matrix value not confirmed with "Guardar" is discarded on close.

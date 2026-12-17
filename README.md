@@ -11,6 +11,8 @@ npm run build   # builds dist/index.html
 
 Open `dist/index.html` directly in a browser (double click). The first run shows a tutorial and an example role.
 
+Windows executable: `npm run build:exe` (needs the .NET 10 SDK) builds `release/Mapa de relaciones.exe`; double click it (needs the WebView2 runtime, included in Windows 11).
+
 ## Use
 
 - Each role (list) has its own characters. Set relations in the matrix, from -10 (rejection) to 10.

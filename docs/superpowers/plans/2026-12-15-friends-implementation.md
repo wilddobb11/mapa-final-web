@@ -34,6 +34,7 @@ Update this table when a phase is approved by the user.
 | 5 | Map | ✔ |
 | 6 | Files and autosave | ✔ |
 | 7 | Tutorial, example and delivery | ✔ |
+| 8 | Windows executable | ✔ |
 
 Status values: ☐ pending, ◐ in progress, ✔ approved by the user.
 
@@ -377,6 +378,27 @@ A bug sweep and dark mode, both requested by the user. See `docs/progress.md`.
 
 ---
 
+## Phase 8: Windows executable
+
+**Goal:** a ready-to-use `.exe` for this PC (requested by the user on 2026-12-16). The app is expected to grow; each expansion gets its own phase.
+
+**Approach:** a small C# WinForms host with WebView2 (both already installed: .NET 10 SDK, WebView2 runtime) that embeds `dist/index.html` and publishes one self-contained file. Rejected: Electron (no `window.prompt`, which the app uses), Tauri (needs the Rust and MSVC toolchains).
+
+### Task 14: WebView2 host and `npm run build:exe`
+
+**Files:** Create `desktop/`; Modify `package.json`, `.gitignore`, `README.md`.
+
+- [x] Window titled "Mapa de relaciones"; page served from the embedded file under a fixed origin, so autosave survives moving the exe; data in `%LOCALAPPDATA%\friends`.
+- [x] One instance at a time. Closing with unsaved changes asks for confirmation (Spanish).
+- [x] Dialogs, file loading, JSON/PNG download and dark mode work as in the browser.
+- [x] `npm run build:exe` produces `release/Mapa de relaciones.exe`.
+
+**Phase gate**
+- [x] `npm test` green; `npm run build:exe` succeeds.
+- [x] Manual: double click opens the app with no terminal window; closing and reopening keeps the lists; Guardar, Cargar, Importar CSV and Exportar PNG work.
+
+---
+
 ## Later (not in this plan)
 
-Phone layout (tabs, pinch zoom, 44 px controls), PWA, `.exe` packaging. Each needs its own short plan when wanted.
+Phone layout (tabs, pinch zoom, 44 px controls), PWA. Each needs its own short plan when wanted.
