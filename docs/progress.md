@@ -2,7 +2,7 @@
 
 What has been built, phase by phase, and how. Read this first to know the current state of the project. Plan: `docs/superpowers/plans/2026-12-15-friends-implementation.md`.
 
-**Current state:** Phase 0 approved and committed. Phases 0-4 approved and committed. Next: Phase 5 (map).
+**Current state:** Phases 0-5 approved and committed. Next: Phase 6 (files and autosave).
 
 ## Entry template
 
@@ -79,3 +79,18 @@ Append one entry per phase, newest at the bottom. Keep it factual and short.
 **Manual tests performed by the user (all passed, 2026-12-16):** criteria 1-4 (roles, characters, add/edit/delete, colors); criterion 8 matrix part (hidden characters shown grey/hatched in the matrix; the map part is verified in Phase 5); plain-text rendering of `<b>x</b>`; undo (button and Ctrl+Z); many characters scrolling in the matrix; fixed-height layout with the character list scrolling inside its own panel, editor pinned below, map area fixed, with 40 characters.
 **Final checks at close:** `npm test` 8 files / 101 tests passed; `npm run build` OK after removing the temporary seed.
 **Pending / notes (Minor, deferred):** the matrix editor can sit off-screen on small screens; Guardar closes the editor (unspecified); h1 is outside `#topbar`; Ctrl+Z is skipped also in checkbox/color inputs; `e.key.toLowerCase()` without optional chaining; role rename is not undoable but undo snapshots include `role.name`; text typed is lost after a failed commit; Enter during IME composition; `forceSync` reset not in a `finally`; store test gaps (undo of relations/positions at store level, 61 commits, unsubscribe during notify).
+
+## Phase 5: Map — 2026-12-16 — approved by user: yes
+
+**Built:**
+- `src/map/viewport.js`: `zoomAt`, `panBy`, `fitView` (scale 0.02..8), with tests.
+- `src/ui/map.js`: canvas map with Generar mapa, Reorganizar, +, −, Ajustar; wheel zoom, pan, node drag, selection with edge labels.
+- `src/ui/exportPng.js` + `tests/exportPng.test.js`: `sanitizeFileName`, `exportPng`; "Exportar PNG" button in the top bar.
+
+**How:** the map draws the characters that have a saved position. "Generar mapa" lays out the visible ones and removes the positions of the others (one undo step), so hiding, showing or adding a character changes the map only at the next generate; deletion is immediate. One line per pair: width from the average of both directions, red dashed if negative, thin gray if the average is 0. Dragging a node saves its position (one undo step).
+**Public interfaces:** `mountMap(el, store)` -> `{ generate(reseed?), exportCanvas() }`, `sanitizeFileName(name)`, `exportPng(canvas, suggestedName)`, `mountTopbar(el, store, { onExport })` (replaces the Phase 4 signature).
+**Plan deviation:** minimum scale lowered from 0.1 to 0.02: 300 characters spread about 15,000 units and did not fit.
+**Checks:** `npm test` -> 9 files, 115 tests passed; `npm run build` OK. Task reviews (subagent) approved (Task 9 after one fix round: a click or drag was lost right after editing a text field). Subagents drove the built page in headless Chrome with real mouse events (generate, select, drag, zoom, pan, buttons, hide + generate, undo, 0/1/300 characters, PNG export with the name `a:b?` -> `ab.png`, cancel, empty map). The user then checked it by hand (see below).
+**Criteria covered (verified by the user):** 5, 6, 7, 8 (map), 11, 12.
+**Manual tests by the user (passed):** the Phase 5 gate list, plus a temporary role with 100 characters and random relations (removed afterwards). The 300-character limit was only checked by subagents in a headless browser.
+**Pending / notes (Minor, deferred):** at the 300-character fit the nodes are about 1 px dots (zoom in to read); very large maps export below 2x (capped at 8000 px per side and about 40 MP); `mapa.png.` still doubles the extension; `fitView` in a container no larger than twice the margin drops to the minimum scale; a device pixel ratio change and real touch input are unverified.

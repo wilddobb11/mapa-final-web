@@ -31,7 +31,7 @@ Update this table when a phase is approved by the user.
 | 2 | CSV import | ✔ approved by the user |
 | 3 | Map layout | ✔ approved by the user |
 | 4 | Roles, characters and matrix UI | ✔ |
-| 5 | Map | ☐ pending |
+| 5 | Map | ✔ |
 | 6 | Files and autosave | ☐ pending |
 | 7 | Tutorial, example and delivery | ☐ pending |
 
@@ -285,7 +285,7 @@ How checks work: each phase ends with a **Phase gate** checklist. Automated line
 
 **Files:** Modify `src/map/viewport.js`; Test `tests/viewport.test.js`.
 
-**Interfaces:** Produces `zoomAt(view, cursor: [x, y], factor): view`, `panBy(view, dx, dy): view`, `fitView(positions, size: [w, h], margin = 60): view` where `view = { x, y, scale }`, `scale` clamped to 0.1..8.
+**Interfaces:** Produces `zoomAt(view, cursor: [x, y], factor): view`, `panBy(view, dx, dy): view`, `fitView(positions, size: [w, h], margin = 60): view` where `view = { x, y, scale }`, `scale` clamped to 0.02..8 (lowered from 0.1 so that 300 characters fit).
 
 - [ ] **Step 1: Write failing tests.** `zoomAt` keeps the world point under the cursor fixed; scale is clamped; `fitView` of empty positions returns scale 1 (no `NaN`) and of one node centers it; of several nodes fits them all inside the size.
 - [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
@@ -309,13 +309,13 @@ How checks work: each phase ends with a **Phase gate** checklist. Automated line
 - [ ] **Step 1:** Write failing test. **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
 
 **Phase gate**
-- [ ] `npm test` green (viewport, exportPng).
-- [ ] Manual, criteria 5 and 7: load the example from Phase 7 or enter a few characters; after Generar mapa, strongly related characters are visibly grouped and a negative pair is apart.
-- [ ] Manual, criterion 6: clicking a node highlights it and shows value and type on its edges.
-- [ ] Manual, criterion 8: hide a character, press Generar mapa, it disappears; the matrix still lists it.
-- [ ] Manual, criterion 12: wheel zooms around the cursor; dragging pans; +, −, Ajustar work; 300 characters generate with the indicator and no frozen window.
-- [ ] Manual, criterion 11: Exportar PNG asks for a name and downloads a readable white-background image; a name like `a:b?` is accepted and sanitized.
-- [ ] Manual: roles with 0 or 1 visible character generate without errors.
+- [x] `npm test` green (viewport, exportPng).
+- [x] Manual, criteria 5 and 7: load the example from Phase 7 or enter a few characters; after Generar mapa, strongly related characters are visibly grouped and a negative pair is apart.
+- [x] Manual, criterion 6: clicking a node highlights it and shows value and type on its edges.
+- [x] Manual, criterion 8: hide a character, press Generar mapa, it disappears; the matrix still lists it.
+- [x] Manual, criterion 12: wheel zooms around the cursor; dragging pans; +, −, Ajustar work; 300 characters generate with the indicator and no frozen window.
+- [x] Manual, criterion 11: Exportar PNG asks for a name and downloads a readable white-background image; a name like `a:b?` is accepted and sanitized.
+- [x] Manual: roles with 0 or 1 visible character generate without errors.
 
 ---
 

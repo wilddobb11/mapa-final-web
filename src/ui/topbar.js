@@ -10,7 +10,7 @@ function isTextField(target) {
   return target instanceof HTMLElement && target.matches('input, textarea, select, [contenteditable="true"]');
 }
 
-export function mountTopbar(el, store) {
+export function mountTopbar(el, store, { onExport }) {
   const select = document.createElement('select');
   select.setAttribute('aria-label', 'Lista activa');
   select.addEventListener('change', () => store.setActive(select.value));
@@ -36,6 +36,7 @@ export function mountTopbar(el, store) {
       if (window.confirm(`¿Borrar la lista "${role.name}" y todos sus personajes?`)) store.deleteRole(role.id);
     }),
     undoButton,
+    button('Exportar PNG', onExport),
   );
 
   function render() {

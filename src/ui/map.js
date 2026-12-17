@@ -1,0 +1,439 @@
+import { buildLinks, computeLayout } from '../layout/force.js';
+import { zoomAt, panBy, fitView } from '../map/viewport.js';
+import { getRelation } from '../model/role.js';
+
+const NAME_MIN_SCALE = 0.5; // names are hidden below this zoom, except for the selected node
+const FIT_MAX_SCALE = 1.5; // keeps a map with very few nodes from being blown up
+const FIT_MARGIN = 70;
+const CLICK_SLOP = 4; // pixels a press may move and still count as a click
+const MIN_HIT_RADIUS = 10;
+const DIM_ALPHA = 0.12;
+const EXPORT_MARGIN = 40;
+const EXPORT_MAX_SIDE = 8000;
+const EXPORT_MAX_AREA = 40e6; // pixels
+const EXPORT_MIN_NAME_PIXELS = 14; // name size in the exported image
+const NAME_SIZE = 13;
+const nameFont = (size) => `${size}px system-ui, sans-serif`;
+const LABEL_FONT = '12px system-ui, sans-serif';
+
+function make(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  Object.assign(node, props);
+  node.append(...children);
+  return node;
+}
+
+// Drawn graph: the characters that have a position, and one edge per related pair.
+function buildModel(role) {
+  const nodes = role.characters
+    .filter((c) => Object.hasOwn(role.positions, c.id))
+    .map((c) => {
+      const [x, y] = role.positions[c.id];
+      return { id: c.id, name: c.name, color: c.color, x, y, degree: 0, r: 0 };
+    });
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const edges = [];
+  const seen = new Set();
+  for (const key of Object.keys(role.relations)) {
+    const [from, to] = key.split('|');
+    const a = byId.get(from);
+    const b = byId.get(to);
+    if (!a || !b || a === b || seen.has(`${to}|${from}`)) continue;
+    seen.add(key);
+    const ab = getRelation(role, from, to);
+    const ba = getRelation(role, to, from);
+    if (ab.v === 0 && ba.v === 0) continue;
+    edges.push({ a, b, ab, ba, w: (ab.v + ba.v) / 2 });
+    a.degree++;
+    b.degree++;
+  }
+  for (const n of nodes) n.r = 16 + 3 * Math.sqrt(n.degree);
+  return { nodes, byId, edges };
+}
+
+// Strokes edges grouped by value, so thousands of them stay cheap to draw.
+function strokeEdges(ctx, edges, view) {
+  const groups = new Map();
+  for (const e of edges) {
+    let path = groups.get(e.w);
+    if (!path) groups.set(e.w, (path = new Path2D()));
+    path.moveTo(e.a.x * view.scale + view.x, e.a.y * view.scale + view.y);
+    path.lineTo(e.b.x * view.scale + view.x, e.b.y * view.scale + view.y);
+  }
+  const dash = Math.max(view.scale, 0.6);
+  for (const [w, path] of groups) {
+    ctx.strokeStyle = w > 0 ? '#2563eb' : w < 0 ? '#dc2626' : '#999';
+    // Neutral lines follow the zoom too, so they never get thicker than weak weighted ones.
+    ctx.lineWidth = w === 0 ? Math.min(1, Math.max(0.6, view.scale)) : Math.max(0.6, (1 + Math.abs(w) * 0.6) * view.scale);
+    ctx.setLineDash(w < 0 ? [8 * dash, 6 * dash] : []);
+    ctx.stroke(path);
+  }
+  ctx.setLineDash([]);
+}
+
+function describe({ v, t }) {
+  return t ? `${v} ${t}` : `${v}`;
+}
+
+function drawEdgeLabel(ctx, edge, selected, view) {
+  const fromSelected = edge.a === selected;
+  const out = fromSelected ? edge.ab : edge.ba;
+  const back = fromSelected ? edge.ba : edge.ab;
+  const lines = out.v === back.v && out.t === back.t ? [describe(out)] : [`→ ${describe(out)}`, `← ${describe(back)}`];
+  const x = ((edge.a.x + edge.b.x) / 2) * view.scale + view.x;
+  const y = ((edge.a.y + edge.b.y) / 2) * view.scale + view.y;
+  const width = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 10;
+  const height = lines.length * 15 + 4;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+  ctx.fillRect(x - width / 2, y - height / 2, width, height);
+  ctx.strokeStyle = '#ccc';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x - width / 2, y - height / 2, width, height);
+  ctx.fillStyle = '#222';
+  lines.forEach((line, i) => ctx.fillText(line, x, y - height / 2 + 10 + i * 15));
+}
+
+// Draws the model in CSS pixels; the caller sets the resolution transform and clears.
+function drawMap(ctx, model, view, { selectedId = null, allNames = false, nameSize = NAME_SIZE } = {}) {
+  const selected = model.byId.get(selectedId);
+  let near = null;
+  let own = [];
+  let others = model.edges;
+  if (selected) {
+    near = new Set([selected]);
+    own = model.edges.filter((e) => e.a === selected || e.b === selected);
+    others = model.edges.filter((e) => e.a !== selected && e.b !== selected);
+    for (const e of own) near.add(e.a).add(e.b);
+  }
+
+  ctx.globalAlpha = selected ? DIM_ALPHA : 1;
+  strokeEdges(ctx, others, view);
+  ctx.globalAlpha = 1;
+  strokeEdges(ctx, own, view);
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = nameFont(nameSize);
+  const nameScale = nameSize / NAME_SIZE;
+  const showNames = allNames || view.scale >= NAME_MIN_SCALE;
+  for (const n of model.nodes) {
+    ctx.globalAlpha = near && !near.has(n) ? DIM_ALPHA : 1;
+    const x = n.x * view.scale + view.x;
+    const y = n.y * view.scale + view.y;
+    const r = n.r * view.scale;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = n.color;
+    ctx.fill();
+    ctx.strokeStyle = n === selected ? '#111' : 'rgba(0, 0, 0, 0.35)';
+    ctx.lineWidth = n === selected ? 3 : 1;
+    ctx.stroke();
+    if (showNames || n === selected) {
+      ctx.lineWidth = 3 * nameScale;
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#fff';
+      ctx.strokeText(n.name, x, y + r + 11 * nameScale);
+      ctx.fillStyle = '#222';
+      ctx.fillText(n.name, x, y + r + 11 * nameScale);
+    }
+  }
+  ctx.globalAlpha = 1;
+
+  if (!selected) return;
+  ctx.font = LABEL_FONT;
+  for (const e of own) drawEdgeLabel(ctx, e, selected, view);
+}
+
+export function mountMap(el, store) {
+  let lastRoleId = store.getState().activeId;
+  let model = buildModel(store.activeRole());
+  let view = { x: 0, y: 0, scale: 1 };
+  let needsFit = true; // applied on the next draw that has a size
+  let selectedId = null;
+  let press = null; // the pointer interaction in progress
+  let generating = false;
+  let seed = 1;
+  let frame = 0;
+
+  const button = (label, onClick, title) => {
+    const b = make('button', { type: 'button', textContent: label });
+    if (title) {
+      b.title = title;
+      b.setAttribute('aria-label', title);
+    }
+    b.addEventListener('click', onClick);
+    return b;
+  };
+  const generateButton = button('Generar mapa', () => generate());
+  const reseedButton = button('Reorganizar', () => generate(true));
+  const toolbar = make(
+    'div',
+    { className: 'map-toolbar' },
+    generateButton,
+    reseedButton,
+    button('+', () => zoomBy(1.25), 'Acercar'),
+    button('−', () => zoomBy(0.8), 'Alejar'),
+    button('Ajustar', () => {
+      needsFit = true;
+      scheduleDraw();
+    }),
+  );
+  const canvas = make('canvas', { className: 'map-canvas' });
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', 'Mapa de relaciones');
+  const hint = make('p', { className: 'map-message' });
+  const busy = make('p', { className: 'map-message busy', textContent: 'Generando…', hidden: true });
+  busy.setAttribute('role', 'status');
+  const stage = make('div', { className: 'map-stage' }, canvas, hint, busy);
+  el.replaceChildren(toolbar, stage);
+
+  function fit() {
+    const size = [stage.clientWidth, stage.clientHeight];
+    if (!size[0] || !size[1]) return;
+    needsFit = false;
+    const positions = Object.fromEntries(model.nodes.map((n) => [n.id, [n.x, n.y]]));
+    view = fitView(positions, size, FIT_MARGIN);
+    if (view.scale > FIT_MAX_SCALE) view = zoomAt(view, [size[0] / 2, size[1] / 2], FIT_MAX_SCALE / view.scale);
+  }
+
+  function draw() {
+    frame = 0;
+    if (needsFit) fit();
+    const dpr = window.devicePixelRatio || 1;
+    const width = Math.round(stage.clientWidth * dpr);
+    const height = Math.round(stage.clientHeight * dpr);
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawMap(ctx, model, view, { selectedId });
+  }
+
+  function scheduleDraw() {
+    if (!frame) frame = requestAnimationFrame(draw);
+  }
+
+  function updateHint() {
+    hint.hidden = generating || model.nodes.length > 0;
+    hint.textContent = store.activeRole().characters.some((c) => c.visible)
+      ? 'Pulsa «Generar mapa» para ver el mapa.'
+      : 'Añade o muestra personajes para ver el mapa.';
+  }
+
+  function setGenerating(on) {
+    generating = on;
+    busy.hidden = !on;
+    generateButton.disabled = on;
+    reseedButton.disabled = on;
+    updateHint();
+  }
+
+  async function generate(reseed = false) {
+    if (generating) return;
+    if (reseed) seed++;
+    const roleId = store.getState().activeId;
+    setGenerating(true);
+    try {
+      // Let "Generando…" paint before the synchronous layout blocks the page.
+      await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+      if (store.getState().activeId !== roleId) return;
+      const role = store.activeRole();
+      const { nodes, links } = buildLinks(role);
+      const positions = computeLayout(nodes, links, { seed });
+      // No undo step when an empty map stays empty.
+      if (nodes.length === 0 && Object.keys(role.positions).length === 0) return;
+      needsFit = true;
+      store.commit((r) => {
+        r.positions = positions;
+      });
+    } finally {
+      setGenerating(false);
+    }
+  }
+
+  function zoomBy(factor) {
+    view = zoomAt(view, [stage.clientWidth / 2, stage.clientHeight / 2], factor);
+    scheduleDraw();
+  }
+
+  const localPoint = (e) => {
+    const box = canvas.getBoundingClientRect();
+    return [e.clientX - box.left, e.clientY - box.top];
+  };
+
+  function nodeAt([px, py]) {
+    for (let i = model.nodes.length - 1; i >= 0; i--) {
+      const n = model.nodes[i];
+      const distance = Math.hypot(n.x * view.scale + view.x - px, n.y * view.scale + view.y - py);
+      if (distance <= Math.max(MIN_HIT_RADIUS, n.r * view.scale)) return n;
+    }
+    return null;
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (press || e.button !== 0) return;
+    const point = localPoint(e);
+    const node = nodeAt(point);
+    press = { pointerId: e.pointerId, node, start: point, last: point, moved: false, view, origin: node && [node.x, node.y] };
+    canvas.setPointerCapture(e.pointerId);
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    const point = localPoint(e);
+    if (!press) {
+      canvas.style.cursor = nodeAt(point) ? 'pointer' : 'grab';
+      return;
+    }
+    if (e.pointerId !== press.pointerId) return;
+    if (!press.moved) {
+      if (Math.hypot(point[0] - press.start[0], point[1] - press.start[1]) < CLICK_SLOP) return;
+      press.moved = true;
+      canvas.style.cursor = 'grabbing';
+    }
+    const dx = point[0] - press.last[0];
+    const dy = point[1] - press.last[1];
+    press.last = point;
+    if (press.node) {
+      press.node.x += dx / view.scale;
+      press.node.y += dy / view.scale;
+    } else {
+      view = panBy(view, dx, dy);
+    }
+    scheduleDraw();
+  });
+
+  canvas.addEventListener('pointerup', (e) => {
+    if (!press || e.pointerId !== press.pointerId) return;
+    const { node, moved } = press;
+    press = null;
+    canvas.style.cursor = 'grab';
+    if (!moved) {
+      selectedId = node?.id ?? null;
+      scheduleDraw();
+    } else if (node) {
+      store.commit((r) => {
+        r.positions[node.id] = [node.x, node.y];
+      });
+    }
+  });
+
+  // pointercancel, or the capture lost without a pointerup: revert.
+  function cancelPress(e) {
+    if (!press || e.pointerId !== press.pointerId) return;
+    if (press.node) [press.node.x, press.node.y] = press.origin;
+    else view = press.view;
+    press = null;
+    canvas.style.cursor = 'grab';
+    scheduleDraw();
+  }
+  canvas.addEventListener('pointercancel', cancelPress);
+  canvas.addEventListener('lostpointercapture', cancelPress);
+
+  canvas.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      const delta = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
+      view = zoomAt(view, localPoint(e), Math.exp(-delta * 0.0015));
+      scheduleDraw();
+    },
+    { passive: false },
+  );
+
+  // Area covered by nodes and names drawn at `nameSize`, in world units, margin included.
+  function exportBounds(ctx, nameSize) {
+    ctx.font = nameFont(nameSize);
+    const nameScale = nameSize / NAME_SIZE;
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const n of model.nodes) {
+      const half = Math.max(n.r, ctx.measureText(n.name).width / 2 + 2 * nameScale);
+      minX = Math.min(minX, n.x - half);
+      maxX = Math.max(maxX, n.x + half);
+      minY = Math.min(minY, n.y - n.r);
+      maxY = Math.max(maxY, n.y + n.r + 20 * nameScale);
+    }
+    minX -= EXPORT_MARGIN;
+    minY -= EXPORT_MARGIN;
+    return { minX, minY, width: maxX - minX + EXPORT_MARGIN, height: maxY - minY + EXPORT_MARGIN };
+  }
+
+  function exportCanvas() {
+    if (model.nodes.length === 0) return null;
+    const out = document.createElement('canvas');
+    let ctx = out.getContext('2d');
+    // Large maps are scaled down, so their names grow to stay readable. Bigger names widen
+    // the bounds and lower the ratio a little, hence the few passes.
+    let nameSize = NAME_SIZE;
+    let bounds;
+    let ratio;
+    for (let pass = 0; pass < 5; pass++) {
+      bounds = exportBounds(ctx, nameSize);
+      const { width, height } = bounds;
+      ratio = Math.min(2, EXPORT_MAX_SIDE / Math.max(width, height), Math.sqrt(EXPORT_MAX_AREA / (width * height)));
+      const needed = EXPORT_MIN_NAME_PIXELS / ratio;
+      if (needed <= nameSize + 0.1) break;
+      nameSize = needed;
+    }
+    out.width = Math.floor(bounds.width * ratio);
+    out.height = Math.floor(bounds.height * ratio);
+    ctx = out.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    drawMap(ctx, model, { x: -bounds.minX, y: -bounds.minY, scale: 1 }, { allNames: true, nameSize });
+    return out;
+  }
+
+  // Moves a node press onto the rebuilt model; drops it if the node was deleted or repositioned.
+  function rebindPress() {
+    const node = model.byId.get(press.node.id);
+    if (!node || node.x !== press.origin[0] || node.y !== press.origin[1]) {
+      press = null;
+      return;
+    }
+    node.x = press.node.x;
+    node.y = press.node.y;
+    press.node = node;
+  }
+
+  store.subscribe(() => {
+    const role = store.activeRole();
+    const roleChanged = role.id !== lastRoleId;
+    if (roleChanged) {
+      lastRoleId = role.id;
+      selectedId = null;
+      needsFit = true;
+    }
+    model = buildModel(role);
+    // A change can land mid-press (a text field commits on blur when the map is pressed).
+    if (roleChanged) press = null;
+    else if (press?.node) rebindPress();
+    if (selectedId && !model.byId.has(selectedId)) selectedId = null;
+    updateHint();
+    scheduleDraw();
+  });
+
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(scheduleDraw).observe(stage);
+  // The canvas size in CSS pixels can stay the same when only devicePixelRatio changes (another monitor).
+  (function watchPixelRatio() {
+    window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener(
+      'change',
+      () => {
+        scheduleDraw();
+        watchPixelRatio();
+      },
+      { once: true },
+    );
+  })();
+  updateHint();
+  scheduleDraw();
+
+  return { generate, exportCanvas };
+}

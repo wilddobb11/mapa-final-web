@@ -7,3 +7,40 @@ export function visibleRange(scroll, viewport, cell, total, overscan = 3) {
   const start = Math.min(end, Math.max(0, first));
   return [start, end];
 }
+
+// Map view transform: screen = world * scale + (view.x, view.y), in CSS pixels from the map's top-left.
+const clampScale = (scale) => Math.min(8, Math.max(0.02, scale));
+
+// Scales by factor keeping the world point under the screen point `cursor` fixed.
+export function zoomAt(view, [cx, cy], factor) {
+  const scale = clampScale(view.scale * factor);
+  const k = scale / view.scale;
+  return { x: cx - (cx - view.x) * k, y: cy - (cy - view.y) * k, scale };
+}
+
+export function panBy(view, dx, dy) {
+  return { x: view.x + dx, y: view.y + dy, scale: view.scale };
+}
+
+// View that centers all positions (id -> [x, y]) with `margin` screen pixels around them.
+export function fitView(positions, [width, height], margin = 60) {
+  const points = Object.values(positions);
+  if (points.length === 0) return { x: width / 2, y: height / 2, scale: 1 };
+  let [minX, minY] = points[0];
+  let [maxX, maxY] = points[0];
+  for (const [x, y] of points) {
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x);
+    maxY = Math.max(maxY, y);
+  }
+  // An axis with no extent does not constrain the scale.
+  const axisScale = (size, extent) => (extent > 0 ? Math.max(0, size - 2 * margin) / extent : Infinity);
+  const fit = Math.min(axisScale(width, maxX - minX), axisScale(height, maxY - minY));
+  const scale = clampScale(fit === Infinity ? 1 : fit);
+  return {
+    x: width / 2 - ((minX + maxX) / 2) * scale,
+    y: height / 2 - ((minY + maxY) / 2) * scale,
+    scale,
+  };
+}
