@@ -2,9 +2,19 @@
 
 ## Project requirements
 
-Local relationship-map app ("friends"): per-role adjacency matrix of characters shown as a force-directed node map. PC first (single `index.html`, opens by double click), phone later. Vite + plain JavaScript, zero runtime dependencies. UI text in Spanish; code and docs in English.
+Local relationship-map app ("friends"): per-role adjacency matrix of characters shown as a force-directed node map. PC first (single `index.html`, opens by double click, also packaged as a Windows `.exe`), phone later. Vite + plain JavaScript, zero runtime dependencies in the web app. UI text in Spanish; code and docs in English.
 
 Read in this order: `docs/progress.md` (current state), then `docs/superpowers/plans/2026-12-15-friends-implementation.md` (plan and execution protocol), `docs/superpowers/specs/2026-12-15-friends-design.md` (decisions), and `Mapa de relaciones especificación del proyecto.md` (source spec).
+
+## Handover
+
+The first plan (phases 0-8) is complete. Further expansion starts as new work: agree it with the user, then give it its own design and plan under `docs/superpowers/`.
+
+- Commands: `npm test`, `npm run build` (browser version), `npm run build:exe` (needs .NET 10 SDK, output in `release/`).
+- Backup: private GitHub repository `wilddobb11/friends`, branch `master`. Push only when the user asks.
+- Commit after the user approves the work. Reply to the user in Spanish.
+- The user's real lists are not in the repository: they live in the app (`%LOCALAPPDATA%\friends` for the exe, browser storage for `index.html`). Never delete that data; tests must not touch it without restoring it.
+- `.superpowers/` holds local, git-ignored task reports from the first plan.
 
 ## Working rules
 

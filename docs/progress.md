@@ -2,7 +2,7 @@
 
 What has been built, phase by phase, and how. Read this first to know the current state of the project. Plan: `docs/superpowers/plans/2026-12-15-friends-implementation.md`.
 
-**Current state:** Phases 0-7, bug sweep and dark mode approved and committed. Phase 8 (Windows exe) approved and committed. The app is expected to be expanded in further phases. Not started: phone layout.
+**Current state:** Phases 0-7, bug sweep and dark mode approved and committed. Phase 8 (Windows exe) approved and committed. The first plan is complete and pushed to GitHub. The user will plan the expansion in a new chat (see "Handover" in `CLAUDE.md`). Not started: phone layout.
 
 ## Entry template
 

@@ -14,14 +14,14 @@ Single user, fully local, no server, no accounts.
 - Several independent **roles** (one per game or campaign). Each role has its own characters, matrix and map. Characters are never shared between roles; copying a character from one role to another is the only reuse.
 - **CSV import** of a character list into the open role.
 - Works on PC first. Phone support comes after the PC version works, but nothing built now may block it.
-- Delivered as a single `index.html` that opens by double click (option B). Packaging as `.exe` is out of scope for now.
+- Delivered as a single `index.html` that opens by double click (option B). Packaging as `.exe` was out of scope at first; added after delivery (see below).
 
 ## Non-goals and anti-goals
 
 - No distinction between the player's characters and other characters: all nodes are equal and differ only by color.
 - No relation-type colors on the map (types are free text).
 - No server, accounts, sync or cloud.
-- No `.exe` packaging, no PWA yet.
+- No PWA yet (the `.exe` was added after delivery).
 - No extra features beyond the spec and this document. Anything else is asked first.
 - Anti-goal: losing user data silently (see Saving).
 
@@ -101,6 +101,8 @@ Decided by the user: all text shown in the app (UI, tutorial, messages) is in Sp
 ## Added after delivery
 
 - **Dark mode**, requested by the user on 2026-12-16: follows the system setting until the top-bar button is pressed, then the choice is remembered. PNG export always uses the light palette.
+
+- **Windows executable**, requested on 2026-12-16: a C# WinForms + WebView2 host in `desktop/` that embeds the built page. The web app keeps zero runtime dependencies; only the host uses the WebView2 package. Its data is separate from the browser version.
 
 ## Status
 
