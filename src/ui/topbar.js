@@ -2,6 +2,7 @@ import { serializeRole, parseRoleFile, FileFormatError } from '../model/fileForm
 import { importCharactersFromCsv, decodeCsv, formatImportSummary, CsvError } from '../model/csv.js';
 import { layoutIfUnplaced } from '../layout/force.js';
 import { sanitizeFileName, downloadBlob } from './exportPng.js';
+import { startTutorial } from './tutorial.js';
 
 function button(label, onClick) {
   const b = document.createElement('button');
@@ -90,6 +91,7 @@ export function mountTopbar(el, store, { onExport }) {
       const role = store.activeRole();
       if (window.confirm(`¿Borrar la lista "${role.name}" y todos sus personajes?`)) store.deleteRole(role.id);
     }),
+    button('Tutorial', startTutorial),
     undoButton,
     button('Guardar', save),
     button('Cargar', () => loadInput.click()),
@@ -117,7 +119,8 @@ export function mountTopbar(el, store, { onExport }) {
 
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
-      if (isTextField(e.target)) return;
+      // A modal dialog (the tutorial) is open: the app behind it must not change.
+      if (isTextField(e.target) || document.querySelector('dialog[open]')) return;
       e.preventDefault();
       store.undo();
     }

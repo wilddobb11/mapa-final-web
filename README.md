@@ -1,6 +1,6 @@
 # friends
 
-Local relationship map: per-role characters and relations shown as a node map. Single `index.html`, no server needed.
+Local relationship map: per-role characters and relations shown as a node map. Single `index.html`, no server needed. The interface is in Spanish.
 
 ```
 npm install
@@ -9,4 +9,13 @@ npm test        # run tests
 npm run build   # builds dist/index.html
 ```
 
-Open `dist/index.html` directly in a browser (double click).
+Open `dist/index.html` directly in a browser (double click). The first run shows a tutorial and an example role.
+
+## Use
+
+- Each role (list) has its own characters. Set relations in the matrix, from -10 (rejection) to 10.
+- "Generar mapa" draws the map; press it again after adding, hiding or showing characters.
+- "Guardar" downloads the active role as `.json`; "Cargar" adds it back as a new role.
+- "Importar CSV" adds characters to the active role. Column `nombre` is required, `color` (hex) is optional, other columns become properties.
+- "Exportar PNG" saves the map as an image.
+- Work is autosaved in the browser, but the `.json` file is the safe copy.

@@ -87,7 +87,9 @@ export function createStore(initial) {
     undo() {
       const snapshot = history.undo();
       if (!snapshot) return false;
-      replaceContents(activeRole(), snapshot);
+      const role = activeRole();
+      // Renaming is not undoable, so the snapshot must not bring back an old name.
+      replaceContents(role, { ...snapshot, name: role.name });
       dirty.add(activeId);
       notify();
       return true;

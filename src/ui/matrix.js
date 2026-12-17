@@ -121,9 +121,11 @@ export function mountMatrix(el, store) {
 
   // Editor: built once per opened pair, so typing is never interrupted by store notifications.
   let hint = null;
+  let syncEditor = null; // brings the open editor up to date with the model
   function closeEditor() {
     open = null;
     hint = null;
+    syncEditor = null;
     editor.replaceChildren();
   }
 
@@ -152,6 +154,19 @@ export function mountMatrix(el, store) {
     const mutual = make('input', { type: 'checkbox', checked: true });
     const mutualLabel = make('label', { className: 'check-row' }, mutual, ' Igual en ambos sentidos');
     hint = make('p', { className: 'hint' });
+    const title = make('h2');
+    // Only what changed in the model is rewritten, so unsaved typing survives other edits.
+    let shown = rel;
+    syncEditor = () => {
+      const now = store.activeRole();
+      const text = `${find(now, fromId).name} → ${find(now, toId).name}`;
+      if (title.textContent !== text) title.textContent = text;
+      const next = getRelation(now, fromId, toId);
+      if (next.v === shown.v && next.t === shown.t) return;
+      shown = next;
+      value.value = String(next.v);
+      type.value = next.t;
+    };
 
     const save = (val, typ) => {
       if (!open) return;
@@ -175,12 +190,13 @@ export function mountMatrix(el, store) {
       closeEditor();
     });
     editor.replaceChildren(
-      make('h2', { textContent: `${from.name} → ${to.name}` }),
+      title,
       hint,
       make('div', { className: 'edit-row' }, value, type),
       mutualLabel,
       make('div', { className: 'edit-row' }, saveButton, removeButton, cancelButton),
     );
+    syncEditor();
     updateHint();
     status.textContent = '';
     value.focus();
@@ -203,6 +219,7 @@ export function mountMatrix(el, store) {
     empty.hidden = !none;
     scroller.hidden = none;
     renderGrid();
+    syncEditor?.();
     updateHint();
   }
 

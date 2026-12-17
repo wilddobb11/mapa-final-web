@@ -1,0 +1,148 @@
+// Seven-step tutorial in a modal dialog. Button and tab names must match the rest of the UI.
+const SEEN_KEY = 'friends:tutorial-seen';
+
+function make(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  Object.assign(node, props);
+  node.append(...children);
+  return node;
+}
+
+const p = (text) => make('p', { textContent: text });
+
+function exampleTable() {
+  const rows = [
+    ['', 'Ana', 'Beto', 'Caro'],
+    ['Ana', '—', '1', '0'],
+    ['Beto', '1', '—', '1'],
+    ['Caro', '0', '1', '—'],
+  ];
+  return make(
+    'table',
+    {},
+    ...rows.map((row, i) =>
+      make('tr', {}, ...row.map((text, j) => make(i === 0 || j === 0 ? 'th' : 'td', { textContent: text }))),
+    ),
+  );
+}
+
+const STEPS = [
+  {
+    title: 'Qué es una matriz de adyacencia',
+    body: () => [
+      p('Es una tabla que dice quién está conectado con quién: los mismos nombres van arriba y a la izquierda. La casilla de una fila y una columna guarda la relación de la fila hacia la columna; 0 significa que no hay relación.'),
+      p('Ejemplo: Ana es amiga de Beto, Beto es amigo de Caro, y Ana y Caro no se conocen.'),
+      exampleTable(),
+      p('La diagonal queda bloqueada: nadie se relaciona consigo mismo.'),
+    ],
+  },
+  {
+    title: 'Crear una lista',
+    body: () => [
+      p('Cada lista tiene sus propios personajes y relaciones. Pulsa «Nueva», en la barra superior, y escribe su nombre.'),
+      p('Con el selector cambias de lista; «Renombrar» y «Borrar» actúan sobre la que está activa.'),
+      p('«Deshacer» revierte los últimos cambios de la lista activa, pero no cambia su nombre ni deshace crear o borrar listas. Ctrl+Z hace lo mismo si no estás en un campo, casilla o selector.'),
+    ],
+  },
+  {
+    title: 'Añadir personajes',
+    body: () => [
+      p('En la pestaña «Personajes», escribe un nombre y pulsa «Añadir personaje» (o Intro).'),
+      p('Pulsa un personaje de la lista para cambiar su nombre y su color, usar «Añadir propiedad» o «Borrar personaje». La casilla junto al nombre decide si sale en el mapa.'),
+      p('«Importar CSV» añade varios a la vez desde un archivo con una columna «nombre».'),
+    ],
+  },
+  {
+    title: 'Llenar la matriz',
+    body: () => [
+      p('En la pestaña «Matriz», pulsa una casilla: es la relación del personaje de la fila hacia el de la columna.'),
+      p('Pon un valor de -10 a 10 (negativo es rechazo) y un tipo de relación, como «amigos» o «rivales», y pulsa el «Guardar» de ese editor. «Quitar relación» la deja vacía.'),
+      p('«Igual en ambos sentidos» viene marcado; desmárcalo para una relación de un solo sentido.'),
+    ],
+  },
+  {
+    title: 'Generar el mapa',
+    body: () => [
+      p('Pulsa «Generar mapa». Los personajes con más relación quedan cerca y los que se rechazan, lejos.'),
+      p('Las líneas azules son relaciones positivas y las rojas discontinuas, negativas; cuanto más gruesa, más fuerte.'),
+      p('Si añades, muestras u ocultas personajes, o quieres recolocarlos según los nuevos valores, vuelve a pulsar «Generar mapa». «Reorganizar» prueba otra disposición.'),
+    ],
+  },
+  {
+    title: 'Explorar el mapa',
+    body: () => [
+      p('Usa la rueda del ratón o los botones «+» y «−» para el zoom, y «Ajustar» para verlo entero.'),
+      p('Arrastra el fondo para moverte y arrastra un personaje para recolocarlo.'),
+      p('Pulsa un personaje para resaltar sus conexiones, con su valor y tipo. Pulsa el fondo para quitar el resaltado.'),
+    ],
+  },
+  {
+    title: 'Guardar, cargar y exportar',
+    body: () => [
+      p('El navegador autoguarda tu trabajo, pero la copia segura es el archivo: «Guardar» descarga la lista activa en un .json.'),
+      p('«Cargar» abre un .json y lo añade como una lista nueva. «Exportar PNG» crea una imagen del mapa.'),
+      p('El aviso «Sin guardar en archivo» indica que la lista tiene cambios que no están en ningún .json.'),
+    ],
+  },
+];
+
+export function tutorialSeen() {
+  try {
+    return localStorage.getItem(SEEN_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function markSeen() {
+  try {
+    localStorage.setItem(SEEN_KEY, '1');
+  } catch {
+    // Blocked storage: the tutorial will open again next time.
+  }
+}
+
+export function startTutorial() {
+  if (document.querySelector('dialog.tutorial[open]')) return;
+  let step = 0;
+
+  const counter = make('p', { className: 'counter' });
+  const title = make('h2', { id: 'tutorial-title' });
+  const content = make('div', { className: 'tutorial-content' });
+  content.setAttribute('aria-live', 'polite');
+  const previous = make('button', { type: 'button', textContent: 'Anterior' });
+  const next = make('button', { type: 'button', autofocus: true });
+  const close = make('button', { type: 'button', textContent: 'Cerrar' });
+  const actions = make('div', { className: 'tutorial-actions' }, close, previous, next);
+  const dialog = make('dialog', { className: 'tutorial' }, counter, title, content, actions);
+  dialog.setAttribute('aria-labelledby', title.id);
+
+  function render() {
+    counter.textContent = `Paso ${step + 1} de ${STEPS.length}`;
+    title.textContent = STEPS[step].title;
+    content.replaceChildren(...STEPS[step].body());
+    previous.disabled = step === 0;
+    next.textContent = step === STEPS.length - 1 ? 'Terminar' : 'Siguiente';
+  }
+
+  previous.addEventListener('click', () => {
+    step--;
+    render();
+    if (previous.disabled) next.focus(); // a disabled button cannot keep the focus
+  });
+  next.addEventListener('click', () => {
+    if (step === STEPS.length - 1) {
+      dialog.close();
+      return;
+    }
+    step++;
+    render();
+  });
+  close.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => dialog.remove()); // also after Esc
+
+  render();
+  document.body.append(dialog);
+  dialog.showModal();
+  markSeen();
+}

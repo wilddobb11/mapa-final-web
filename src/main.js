@@ -6,11 +6,15 @@ import { mountCharacters } from './ui/characters.js';
 import { mountMatrix } from './ui/matrix.js';
 import { mountMap } from './ui/map.js';
 import { exportPng } from './ui/exportPng.js';
+import { createExampleRole } from './ui/example.js';
+import { startTutorial, tutorialSeen } from './ui/tutorial.js';
 
 const saved = loadAll();
 // Stored data that cannot be loaded is copied aside before autosave may overwrite it.
 const backup = saved ? 'none' : backupUnreadable();
-const store = createStore(saved);
+// First run (nothing stored at all): start with the example role.
+const example = !saved && backup === 'none' ? createExampleRole() : null;
+const store = createStore(example ? { roles: [example], activeId: example.id } : saved);
 mountTopbar(document.getElementById('topbar'), store, {
   onExport: () => exportPng(map.exportCanvas(), store.activeRole().name),
 });
@@ -59,6 +63,8 @@ if (backup !== 'failed') {
     warn(messages[result]);
   });
 }
+
+if (!tutorialSeen()) startTutorial();
 
 window.addEventListener('beforeunload', (e) => {
   if (!store.isDirty()) return;

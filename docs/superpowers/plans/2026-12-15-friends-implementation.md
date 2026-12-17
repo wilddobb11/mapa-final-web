@@ -33,7 +33,7 @@ Update this table when a phase is approved by the user.
 | 4 | Roles, characters and matrix UI | ✔ |
 | 5 | Map | ✔ |
 | 6 | Files and autosave | ✔ |
-| 7 | Tutorial, example and delivery | ☐ pending |
+| 7 | Tutorial, example and delivery | ✔ |
 
 Status values: ☐ pending, ◐ in progress, ✔ approved by the user.
 
@@ -363,10 +363,10 @@ How checks work: each phase ends with a **Phase gate** checklist. Automated line
 - [ ] **Step 3:** Tick the "Cumplido" column in the spec's table for each criterion verified in the gates.
 
 **Phase gate (final)**
-- [ ] `npm test` all green; `npm run build` succeeds.
-- [ ] Manual: `dist/index.html` opened by double click in a fresh browser profile shows the tutorial and the example role, and all 12 criteria pass.
-- [ ] Manual: every Review Focus item behaves as described.
-- [ ] README is short and accurate. No unrequested features were added.
+- [x] `npm test` all green; `npm run build` succeeds.
+- [x] Manual: `dist/index.html` opened by double click in a fresh browser profile shows the tutorial and the example role, and all 12 criteria pass.
+- [x] Manual: every Review Focus item behaves as described.
+- [x] README is short and accurate. No unrequested features were added.
 
 ---
 

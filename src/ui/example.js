@@ -1,0 +1,54 @@
+import { createRole, addCharacter, setRelation } from '../model/role.js';
+import { layoutIfUnplaced } from '../layout/force.js';
+
+// name, color, class, race, trait. Lira, Brom, Sela and Tavi are one party, the other four the rival one.
+// The order decides where each one starts in the layout: this one spreads the map wide, not tall.
+const CHARACTERS = [
+  ['Lira', '#e6261f', 'Barda', 'Elfa', 'Canta para pagar la posada'],
+  ['Sela', '#f2c200', 'Clériga', 'Humana', 'Cura primero y pregunta después'],
+  ['Morwen', '#6a3fb5', 'Nigromante', 'Humana', 'Busca un grimorio perdido'],
+  ['Vex', '#0a5cff', 'Mercenario', 'Tiflin', 'Solo cree en el oro'],
+  ['Grum', '#8b5a2b', 'Bárbaro', 'Orco', 'Odia las puertas cerradas'],
+  ['Nyx', '#d63a8a', 'Espía', 'Elfa oscura', 'Tiene tres nombres falsos'],
+  ['Tavi', '#2e9e44', 'Pícaro', 'Mediano', 'Colecciona llaves ajenas'],
+  ['Brom', '#f28c28', 'Guerrero', 'Enano', 'Nunca olvida una deuda'],
+];
+
+// from, to, value, type, mutual
+const RELATIONS = [
+  ['Lira', 'Brom', 8, 'amigos', true],
+  ['Lira', 'Sela', 7, 'amigas', true],
+  ['Brom', 'Sela', 6, 'aliados', true],
+  ['Brom', 'Tavi', 5, 'compañeros', true],
+  ['Sela', 'Tavi', 4, 'protege', false],
+  ['Tavi', 'Lira', 7, 'admira', false],
+  ['Morwen', 'Vex', 7, 'socios', true],
+  ['Morwen', 'Grum', 6, 'compinches', true],
+  ['Vex', 'Grum', 5, 'compañeros', true],
+  ['Vex', 'Nyx', 6, 'aliados', true],
+  ['Nyx', 'Morwen', 8, 'sirve', false],
+  ['Lira', 'Morwen', -3, 'enemigas', true],
+  ['Brom', 'Grum', -3, 'rivales', true],
+  ['Tavi', 'Vex', 4, 'negocios', true],
+  ['Sela', 'Nyx', 6, 'quiere redimirla', false],
+  ['Nyx', 'Tavi', 3, 'enamorada', false],
+];
+
+// The role shown on the first run, with its map already laid out.
+export function createExampleRole() {
+  const role = createRole('Ejemplo');
+  const ids = new Map();
+  for (const [name, color, job, race, trait] of CHARACTERS) {
+    const properties = [
+      { key: 'Clase', value: job },
+      { key: 'Raza', value: race },
+      { key: 'Rasgo', value: trait },
+    ];
+    ids.set(name, addCharacter(role, { name, color, properties }).id);
+  }
+  for (const [from, to, value, type, mutual] of RELATIONS) {
+    setRelation(role, ids.get(from), ids.get(to), { value, type }, mutual);
+  }
+  layoutIfUnplaced(role);
+  return role;
+}

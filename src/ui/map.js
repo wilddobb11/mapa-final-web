@@ -410,6 +410,7 @@ export function mountMap(el, store) {
       lastRoleId = role.id;
       selectedId = null;
       needsFit = true;
+      seed = 1; // "Reorganizar" in one role must not change how another is generated
     }
     model = buildModel(role);
     // A change can land mid-press (a text field commits on blur when the map is pressed).

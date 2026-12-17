@@ -1,0 +1,60 @@
+import { describe, it, expect } from 'vitest';
+import { createExampleRole } from '../src/ui/example.js';
+import { serializeRole, parseRole } from '../src/model/fileFormat.js';
+import { buildLinks, computeLayout } from '../src/layout/force.js';
+import { getRelation } from '../src/model/role.js';
+import { fitView } from '../src/map/viewport.js';
+
+const GROUPS = [
+  ['Lira', 'Brom', 'Sela', 'Tavi'],
+  ['Morwen', 'Vex', 'Grum', 'Nyx'],
+];
+
+describe('createExampleRole', () => {
+  const role = createExampleRole();
+
+  it('is the role «Ejemplo» with 8 visible characters, distinct colors and properties', () => {
+    expect(role.name).toBe('Ejemplo');
+    expect(role.characters.map((c) => c.name)).toEqual(['Lira', 'Sela', 'Morwen', 'Vex', 'Grum', 'Nyx', 'Tavi', 'Brom']);
+    expect(new Set(role.characters.map((c) => c.color)).size).toBe(8);
+    expect(role.characters.every((c) => c.visible && c.properties.length >= 2)).toBe(true);
+  });
+
+  it('round-trips through the file format', () => {
+    const file = serializeRole(role);
+    expect(serializeRole(parseRole(JSON.parse(JSON.stringify(file))))).toEqual(file);
+  });
+
+  it('has negative and one-way relations, with a type on every one', () => {
+    expect(buildLinks(role).links.some((l) => l.w < 0)).toBe(true);
+    const relations = Object.entries(role.relations);
+    expect(relations.every(([, r]) => r.v !== 0 && r.t !== '')).toBe(true);
+    const oneWay = relations.filter(([key]) => {
+      const [a, b] = key.split('|');
+      return getRelation(role, b, a).v === 0;
+    });
+    expect(oneWay.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('comes with its map laid out as two separate clusters', () => {
+    const points = role.characters.map((c) => ({ group: GROUPS[0].includes(c.name) ? 0 : 1, at: role.positions[c.id] }));
+    expect(points.every((p) => p.at)).toBe(true);
+    const within = [];
+    const between = [];
+    points.forEach((p, i) => {
+      for (const q of points.slice(i + 1)) {
+        (p.group === q.group ? within : between).push(Math.hypot(p.at[0] - q.at[0], p.at[1] - q.at[1]));
+      }
+    });
+    const mean = (list) => list.reduce((sum, d) => sum + d, 0) / list.length;
+    expect(mean(within)).toBeLessThan(mean(between) * 0.6);
+  });
+
+  // Names are only drawn from zoom 0.5 up. 860x400 is the map area of a short laptop window.
+  it('shows the names in a short map area, on first run and after «Generar mapa»', () => {
+    const { nodes, links } = buildLinks(role);
+    for (const positions of [role.positions, computeLayout(nodes, links)]) {
+      expect(fitView(positions, [860, 400], 70).scale).toBeGreaterThanOrEqual(0.5);
+    }
+  });
+});

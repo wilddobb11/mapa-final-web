@@ -90,3 +90,12 @@ input[type="checkbox"] { width: 22px; height: 22px; }
 .hint { margin: 0 0 0.5rem; color: #666; }
 .empty { margin: 0.5rem 0; padding: 1rem; color: #666; background: #fafafa; border: 1px dashed #ccc; border-radius: 6px; }
 .empty[hidden], .matrix-scroll[hidden] { display: none; }
+
+.tutorial { width: min(560px, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 1rem 1.5rem; border: 1px solid #bbb; border-radius: 10px; color: #222; line-height: 1.4; }
+.tutorial::backdrop { background: rgba(0, 0, 0, 0.4); }
+.tutorial h2 { margin-top: 0; }
+.tutorial table { margin: 0 auto; border-collapse: collapse; }
+.tutorial th, .tutorial td { min-width: 3.5rem; padding: 0.3rem 0.5rem; border: 1px solid #ccc; text-align: center; }
+.tutorial th { background: #f4f4f4; }
+.tutorial-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
+.tutorial-actions button:first-child { margin-right: auto; }

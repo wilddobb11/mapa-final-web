@@ -102,6 +102,16 @@ describe('createStore', () => {
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
+  it('undo keeps the current role name', () => {
+    const store = createStore();
+    const role = store.activeRole();
+    store.commit((r) => addCharacter(r, { name: 'Ana' }));
+    store.renameRole(role.id, 'Nuevo');
+    expect(store.undo()).toBe(true);
+    expect(role.name).toBe('Nuevo');
+    expect(role.characters).toHaveLength(0);
+  });
+
   it('deleteRole of the active role activates another', () => {
     const store = createStore();
     const first = store.activeRole();

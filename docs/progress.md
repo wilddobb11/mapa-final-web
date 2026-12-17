@@ -2,7 +2,7 @@
 
 What has been built, phase by phase, and how. Read this first to know the current state of the project. Plan: `docs/superpowers/plans/2026-12-15-friends-implementation.md`.
 
-**Current state:** Phases 0-6 approved and committed. Next: Phase 7 (example, tutorial, README).
+**Current state:** Phases 0-7 approved and committed: the plan is complete. Next: bug sweep and dark mode, requested by the user after delivery.
 
 ## Entry template
 
@@ -106,3 +106,15 @@ Append one entry per phase, newest at the bottom. Keep it factual and short.
 **Criteria covered (verified by the user):** 9, 10.
 **Manual tests by the user (passed):** the Phase 6 gate list (Guardar, Cargar, wrong file, CSV import, reload, close warning).
 **Pending / notes (Minor, deferred):** a cancelled download still counts as saved (not detectable from the page); switching role in a second tab makes the first one stale; after the stale-tab alert nothing on screen shows that autosave is off; large files without positions freeze briefly on load (no "Generando…"); autosave serializes all roles on every change (about 90 ms per 300-character role); browsers only show the close warning after the page has been used.
+
+## Phase 7: Tutorial, example and delivery — 2026-12-16 — approved by user: yes
+
+**Built:**
+- `src/ui/example.js` + `tests/example.test.js`: the "Ejemplo" role (8 invented characters, two clusters, negative and one-way relations), with its map laid out.
+- `src/ui/tutorial.js`: 7-step tutorial dialog; "Tutorial" button in the top bar.
+- README updated; the 12 "Cumplido" boxes ticked in the source spec.
+
+**How:** the example is created only when the autosave has nothing stored, and is not marked unsaved. The tutorial opens once (flag in `localStorage`), so people who already have data also see it once. The character order of the example sets a wide layout so names show in small windows.
+**Final review:** whole-project review found no Critical or Important issues. Fixed afterwards: undo keeps the list name; "Reorganizar" no longer changes the seed of other lists; an open matrix cell editor refreshes after undo or rename instead of rewriting old values.
+**Checks:** `npm test` -> 163 tests passed; `npm run build` OK. Subagents checked in headless Chrome. The user then checked the Phase 7 list by hand and approved.
+**Pending / notes (Minor, deferred):** with a dense 300-character role, 60 undo snapshots can take about 1 GB of memory and each edit about 0.2 s; several 300-character roles can fill the `localStorage` quota (the .json file is the safe copy); blocked storage gives an empty "Rol 1" instead of the example; "Reorganizar" may hide names in short windows.

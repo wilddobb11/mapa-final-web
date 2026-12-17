@@ -34,18 +34,18 @@ Estos son los 12 criterios originales del encargo, en formato “Dado que… cua
 
 | # | Área | Criterio | Cumplido |
 | --- | --- | --- | --- |
-| 1 | Listas | Dado que uno quiera empezar a crear una lista de relaciones, cuando uno cree una lista, entonces debe aparecer una lista de personajes que aparecerán en la matriz de adyacencia. | ☐ |
-| 2 | Personajes | Dado que uno añada un personaje, cuando uno lo presione en la lista, entonces debe poder asignársele un nombre, un color y propiedades. | ☐ |
-| 3 | Matriz | Dado que uno quiera agregar un personaje, cuando agregue uno a la lista, entonces aparezca a ambos lados de la matriz (eje X e Y). | ☐ |
-| 4 | Matriz | Dado que exista ya una matriz con personajes, cuando uno presione la casilla que relacione dos personajes, entonces uno pueda agregar un valor para el mapa de nodos y un tipo de relación. | ☐ |
-| 5 | Mapa | Dado que uno quiera visualizar las relaciones, cuando se genere un mapa, entonces el programa cree un mapa de nodos con cercanías basadas en el peso asignado a los nodos. | ☐ |
-| 6 | Mapa | Dado que uno quiera visualizar más detalles de los nodos que representan a cada personaje, al presionar un nodo de personaje, entonces se resalta este nodo y todas sus conexiones con sus valores y tipo de relaciones. | ☐ |
-| 7 | Mapa | Dado que haya una matriz de adyacencia con varios valores, cuando se genere el mapa, entonces debe mostrarse visualmente la dispersión en la agrupación de los nodos: más agrupados donde existen mayores relaciones mutuas y más alejados los que tienen menos relaciones entre sí. | ☐ |
-| 8 | Filtro | Dado que uno quiera volver a generar un mapa que muestre menos valores, al ir a la lista de personajes, debe existir una casilla para seleccionar o deseleccionar los personajes que serán visibles. | ☐ |
-| 9 | Archivos | Dado que uno quiera guardar esta información, al apretar un botón de guardar, entonces debe crearse un archivo que tenga la información de los personajes y la matriz de adyacencia con sus valores. | ☐ |
-| 10 | Archivos | Dado que uno quiera cargar la información de otra sesión, al apretar un botón de cargar, entonces debe poder seleccionarse un archivo que configure de nuevo la lista de personajes, la matriz de adyacencia y todos sus datos. | ☐ |
-| 11 | Exportar | Dado que uno quiera exportar el mapa de nodos, cuando se apriete un botón de exportar, entonces debe crearse una imagen PNG con selección de nombre. | ☐ |
-| 12 | Navegación | Dado que uno quiera hacer zoom in o zoom out, cuando uno utilice el mouse, uno debe poder navegar a través del mapa de nodos. | ☐ |
+| 1 | Listas | Dado que uno quiera empezar a crear una lista de relaciones, cuando uno cree una lista, entonces debe aparecer una lista de personajes que aparecerán en la matriz de adyacencia. | ☑ |
+| 2 | Personajes | Dado que uno añada un personaje, cuando uno lo presione en la lista, entonces debe poder asignársele un nombre, un color y propiedades. | ☑ |
+| 3 | Matriz | Dado que uno quiera agregar un personaje, cuando agregue uno a la lista, entonces aparezca a ambos lados de la matriz (eje X e Y). | ☑ |
+| 4 | Matriz | Dado que exista ya una matriz con personajes, cuando uno presione la casilla que relacione dos personajes, entonces uno pueda agregar un valor para el mapa de nodos y un tipo de relación. | ☑ |
+| 5 | Mapa | Dado que uno quiera visualizar las relaciones, cuando se genere un mapa, entonces el programa cree un mapa de nodos con cercanías basadas en el peso asignado a los nodos. | ☑ |
+| 6 | Mapa | Dado que uno quiera visualizar más detalles de los nodos que representan a cada personaje, al presionar un nodo de personaje, entonces se resalta este nodo y todas sus conexiones con sus valores y tipo de relaciones. | ☑ |
+| 7 | Mapa | Dado que haya una matriz de adyacencia con varios valores, cuando se genere el mapa, entonces debe mostrarse visualmente la dispersión en la agrupación de los nodos: más agrupados donde existen mayores relaciones mutuas y más alejados los que tienen menos relaciones entre sí. | ☑ |
+| 8 | Filtro | Dado que uno quiera volver a generar un mapa que muestre menos valores, al ir a la lista de personajes, debe existir una casilla para seleccionar o deseleccionar los personajes que serán visibles. | ☑ |
+| 9 | Archivos | Dado que uno quiera guardar esta información, al apretar un botón de guardar, entonces debe crearse un archivo que tenga la información de los personajes y la matriz de adyacencia con sus valores. | ☑ |
+| 10 | Archivos | Dado que uno quiera cargar la información de otra sesión, al apretar un botón de cargar, entonces debe poder seleccionarse un archivo que configure de nuevo la lista de personajes, la matriz de adyacencia y todos sus datos. | ☑ |
+| 11 | Exportar | Dado que uno quiera exportar el mapa de nodos, cuando se apriete un botón de exportar, entonces debe crearse una imagen PNG con selección de nombre. | ☑ |
+| 12 | Navegación | Dado que uno quiera hacer zoom in o zoom out, cuando uno utilice el mouse, uno debe poder navegar a través del mapa de nodos. | ☑ |
 
 Nota: el criterio 10 original decía “botón de guardar”; aquí se interpreta como un botón de **cargar**.
 
