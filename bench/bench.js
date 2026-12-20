@@ -6,7 +6,7 @@ import { createStore } from '../src/model/store.js';
 import { setRelation } from '../src/model/role.js';
 import { buildLinks, computeLayout } from '../src/layout/force.js';
 import { serializeRole } from '../src/model/fileFormat.js';
-import { createDenseRole, createSparseRole } from './generate.js';
+import { createDenseRole, createSparseRole, mulberry32 } from './generate.js';
 
 const PROFILES = [
   { name: 'dense 200', make: () => createDenseRole(200) },
@@ -44,6 +44,52 @@ function timed(fn) {
   return { result, time: performance.now() - start };
 }
 
+// Plans `count` edits { a, b, value } that always change the stored value (0 clears the relation).
+function planEdits(role, count, seed = 7) {
+  const rand = mulberry32(seed);
+  const ids = role.characters.map((c) => c.id);
+  const keys = Object.keys(role.relations);
+  const planned = new Map(); // key -> value after the edits planned so far
+  const current = (key) => planned.get(key) ?? role.relations[key]?.v ?? 0;
+  const edits = [];
+  const add = (key, value) => {
+    const [a, b] = key.split('|');
+    planned.set(key, value);
+    edits.push({ a, b, value });
+  };
+  const randomValue = () => 1 + Math.floor(rand() * 10);
+  const existingKey = () => {
+    for (let tries = 0; tries < 1000; tries++) {
+      const key = keys[Math.floor(rand() * keys.length)];
+      if (current(key) !== 0) return key;
+    }
+    throw new Error('No relation left to edit.');
+  };
+  const newKey = () => {
+    for (let tries = 0; tries < 1000; tries++) {
+      const i = Math.floor(rand() * ids.length);
+      const j = Math.floor(rand() * ids.length);
+      const key = `${ids[i]}|${ids[j]}`;
+      if (i !== j && current(key) === 0) return key;
+    }
+    return null; // fully dense role: nothing to create
+  };
+  for (let i = 0; i < count; i++) {
+    const kind = i % 3;
+    const created = kind === 0 ? newKey() : null;
+    if (created) {
+      add(created, randomValue());
+    } else if (kind === 1) {
+      add(existingKey(), 0);
+    } else {
+      const key = existingKey();
+      const v = current(key);
+      add(key, v > 0 ? (v % 10) + 1 : -v); // never equal to v
+    }
+  }
+  return edits;
+}
+
 function runProfile(profile) {
   let role;
   measure('generate', () => {
@@ -53,20 +99,43 @@ function runProfile(profile) {
   });
   if (!role) return;
 
-  measure('undo (avg of 20)', () => {
-    const store = createStore({ roles: [role], activeId: role.id });
-    const [a, b] = role.characters;
-    const edit = (value) => store.commit((r) => setRelation(r, a.id, b.id, { value, type: '' }));
-    const before = heap();
+  // Edits are planned from the seeded PRNG across the whole role: a third create a key, a third
+  // clear one, a third change a stored value. Each one really changes the stored value.
+  let store;
+  let edits;
+  let heapBefore;
+  let setupError;
+  let done = 0;
+  try {
+    edits = planEdits(role, COMMITS);
+    store = createStore({ roles: [role], activeId: role.id });
+    heapBefore = heap();
+  } catch (error) {
+    setupError = error;
+  }
+  const runEdit = ({ a, b, value }) => store.commit((r) => setRelation(r, a, b, { value, type: '' }));
+  const needStore = () => {
+    if (setupError) throw setupError;
+  };
+
+  measure('commit (avg of 20)', () => {
+    needStore();
     let total = 0;
-    for (let i = 0; i < SAMPLE; i++) total += timed(() => edit((i % 10) + 1)).time;
-    emit('commit (avg of 20)', ms(total / SAMPLE));
-    for (let i = SAMPLE; i < COMMITS; i++) edit((i % 10) + 1);
-    emit(`heap delta after ${COMMITS} commits`, mb(heap() - before));
-    total = 0;
+    for (; done < SAMPLE; done++) total += timed(() => runEdit(edits[done])).time;
+    return ms(total / SAMPLE);
+  });
+  measure(`heap delta after ${COMMITS} commits`, () => {
+    needStore();
+    for (; done < COMMITS; done++) runEdit(edits[done]);
+    return mb(heap() - heapBefore);
+  });
+  measure('undo (avg of 20)', () => {
+    needStore();
+    let total = 0;
     for (let i = 0; i < SAMPLE; i++) total += timed(() => store.undo()).time;
     return ms(total / SAMPLE);
   });
+  store = undefined;
 
   let graph;
   measure('buildLinks', () => {
