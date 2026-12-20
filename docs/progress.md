@@ -195,15 +195,15 @@ Undo itself costs about 0 ms (it swaps in a stored copy); its cost is the memory
 
 | Profile | edit one matrix cell | Deshacer | hide + show one character (after) | heap after edits (after) |
 | --- | --- | --- | --- | --- |
-| dense 200 | 99 -> 59 ms | 385 -> 60 ms | hide 61 ms, show 144 ms | 14.3 MB |
-| dense 500 | 745 -> 439 ms | 440 -> 3830 ms (WORSE) | hide 452 ms, show 3827 ms | 54.7 MB |
+| dense 200 | 99 -> 52 ms | 385 -> 51 ms (JS; 368 ms to the painted frame) | hide 50 ms, show 45 ms (JS) | 14.3 MB |
+| dense 500 | 745 -> 415 ms | 440 -> 419 ms (JS) | hide 417 ms, show 419 ms (JS) | 54.7 MB |
 | dense 1000 | 4.0 s -> 2.2 s | 25.5 s -> 25.7 s (same) | hide 4.4 s, show 25.7 s | 313.4 MB |
 | sparse 1000 x 20 | 711 -> 718 ms (same) | 1.1 s -> 1.1 s (same) | hide 910 ms, show 1123 ms | 80.0 MB |
 
 Phase 1 did not record "hide + show" or the browser heap after edits, so those two columns have no "before". The Node `commit`, heap and `undo` rows come from the journal change, as intended.
 
-**Rows that did NOT change, and why:** Node `generate`, `buildLinks`, `computeLayout`, `serializeRole` and the browser Cargar, Generar mapa, pan, zoom and reload-and-restore rows are the same as the baseline within noise. Map generation, load, map drawing and autosave belong to later phases. In the browser, Deshacer (and the "show" half of hide + show) still ends with a full map regeneration, so it keeps the cost of Generar mapa at large sizes. dense 1000 still fails pan (timeout), zoom (page not idle) and autosave (5 MB quota, alert shown), as in the baseline. The `BENCH_STEP_TIMEOUT_MS=60000` setting did not stop the pan step at one minute: it reported "timeout after 10 minutes".
+**Rows that did NOT change, and why:** Node `generate`, `buildLinks`, `computeLayout`, `serializeRole` and the browser Cargar, Generar mapa, pan, zoom and reload-and-restore rows are the same as the baseline within noise. Map generation, load, map drawing and autosave belong to later phases. At dense 1000 every browser edit, Deshacer and show still costs 2-25 s because each edit redraws the map's 477,000 links (map drawing is Phase 5) and re-serializes everything for autosave (Phase 4). dense 1000 still fails pan (about 25 s per frame), zoom and autosave (5 MB quota, alert shown), as in the baseline.
 
-**Unexpected:** browser Deshacer at dense 500 went from 440 ms to 3830 ms. The Phase 1 notes say these small-profile timings are noisy (63 vs 385 ms for the same step), but 3.8 s matches the Generar mapa time (3.8 s) at that size, so the likely cause is undo now triggering a map regeneration; this needs a look before approval.
+**Measurement correction (diagnosis, 2026-12-20):** the first Phase 2 measurement showed browser Deshacer at dense 500 going from 440 ms to 3830 ms. It was not a regression: Deshacer does not regenerate the map. The harness waited for a late painted frame that sometimes arrives about 3.8 s after the click, in the old and the new build alike (3 runs each; the page's own JS took about 450 ms). The harness now waits for the page to be idle first, reports the JS time and the time to the painted frame separately, and takes the median of 3 for actions under 1 second. The table above uses those corrected numbers (JS time, median of 3). Notes: `.superpowers/sdd/.../phase2-deshacer-diagnosis.md` (local).
 **Criteria covered:** none new (memory and commit cost of undo).
 **Pending / notes (Minor, deferred):** position arrays are kept by reference in journal entries (always assign fresh arrays); no store-level test undoes a mixed sequence of removal + `setPositions` + update; the CSV is parsed twice in the topbar.
