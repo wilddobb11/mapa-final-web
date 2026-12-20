@@ -139,3 +139,36 @@ Append one entry per phase, newest at the bottom. Keep it factual and short.
 **How:** the exe embeds `dist/index.html` and serves it from a fixed origin, so autosave does not depend on where the exe is; data in `%LOCALAPPDATA%\friends`, separate from the browser version. One instance at a time; closing with unsaved changes asks first. The web app is unchanged.
 **Checks:** `npm test` -> 185 passed; subagents drove the real exe (persistence, close warning, dialogs, CSV import, load, downloads, second instance, crashes). Review approved, one fix round. The user then checked it by hand and approved.
 **Pending / notes:** unsigned (SmartScreen may warn on another PC); app icon `desktop/app.ico` (added at the user's request); the file dialog follows Windows language; closing while a page dialog is open asks "not responding" after 5 s; a matrix value not confirmed with "Guardar" is discarded on close.
+
+## Optimization, Phase 1: Remove the cap, generators, benchmark baseline — 2026-12-20 — approved by user: pending
+
+**Built:** `src/model/role.js`, `csv.js`, `fileFormat.js`, `src/ui/characters.js` (the 300 cap and its messages removed; counter reads "n personajes"); `bench/generate.js` (`createDenseRole`, `createSparseRole`), `bench/bench.js` (`npm run bench`, Node-level, one child process per profile), `bench/browser/run.js` (`npm run bench:browser`, real built page in headless Chrome with `puppeteer-core`, temporary profile), tests for the generators.
+**How:** generators write `role.characters` and `role.relations` directly (`setRelation` searches the character list on every call and would take hours at 1000 characters). Profiles: dense 200/500/1000 (every pair has a value) and sparse 1000/2500/5000 with 20 relations per character. The browser harness drives the real UI (file input, matrix editor, map mouse events) and measures the longest main-thread block with a frame-gap probe.
+**Checks:** `npm test` -> 13 files, 189 tests passed; `npm run build` OK, `dist/index.html` has no external script or stylesheet. Task reviews (subagent) approved after one fix round each (commit measurement edits spread across the role with create/clear/change mix; pan and zoom split, idle wait, 3-minute step wait).
+
+**Baseline before the optimization (Node, `npm run bench`):**
+
+| Profile | commit (avg 20) | heap after 60 commits | buildLinks | computeLayout (600 it) | serializeRole | v1 JSON |
+| --- | --- | --- | --- | --- | --- | --- |
+| dense 200 | 40 ms | 220 MB | 14 ms | 0.5 s | 16 ms | 0.2 MB |
+| dense 500 | 353 ms | 1.5 GB | 90 ms | 3.3 s | 147 ms | 1.3 MB |
+| dense 1000 | 1.7 s | 6.1 GB | 0.5 s | 14.2 s | 0.6 s | 5.2 MB |
+| sparse 1000 x 20 | 22 ms | 122 MB | 0.6 s | 3.0 s | 0.5 s | 4.8 MB |
+| sparse 2500 x 20 | 57 ms | 373 MB | 4.6 s | 17.0 s | 4.0 s | 30 MB |
+| sparse 5000 x 20 | 129 ms | 747 MB | 20.8 s | 66.4 s | 34.5 s | 120 MB |
+
+Undo itself costs about 0 ms (it swaps in a stored copy); its cost is the memory and the clone made on every commit.
+
+**Baseline before the optimization (real page in Chrome, `npm run bench:browser`):**
+
+| Profile | Cargar | Generar mapa (longest block) | edit cell | Deshacer | pan frame | reload and restore |
+| --- | --- | --- | --- | --- | --- | --- |
+| dense 200 | 1.1 s | 0.6 s (0.6 s) | 99 ms | 385 ms | 4 ms | 0.6 s |
+| dense 500 | 8.6 s | 4.1 s (4.1 s) | 745 ms | 440 ms | 15 ms | 7.5 s |
+| dense 1000 | 48 s | 24.5 s (24.5 s) | 4.0 s | 25.5 s | FAILED: about 25 s per frame, 10 min not enough for 30 | FAILED: autosave stored nothing (quota), alert shown |
+| sparse 1000 x 20 | 10.5 s | 4.3 s (4.2 s) | 711 ms | 1.1 s | 3 ms | 6.7 s |
+| sparse 2500 x 20 | 120 s | 26.1 s (26.1 s) | 7.3 s | 7.3 s | 7 ms | FAILED: autosave stored nothing (quota), alert shown |
+| sparse 5000 x 20 | FAILED: not loaded after 10 minutes | not reached | | | | |
+
+**Findings (the baseline confirms the spec):** dense 1000 and sparse 2500 cannot autosave (the 5 MB `localStorage` quota); every edit at 1000+ dense blocks the window for seconds; Generar mapa blocks the window for 24 s with no sign of life; a 5000-character role does not even load in 10 minutes (buildLinks and the v1 file are the first bottlenecks). Matrix scrolling stays fast at every size (virtualized).
+**Pending / notes (Minor, deferred):** the bench's small-profile timings are noisy (e.g. 63 vs 385 ms for the same Deshacer); the browser harness does not cancel a timed-out action (it can contaminate the next one); `--target exe` is not implemented in the browser harness. Full minor list in the local ledger (`.superpowers/`).
