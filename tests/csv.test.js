@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { MAX_CHARACTERS, createRole, addCharacter } from '../src/model/role.js';
+import { createRole, addCharacter } from '../src/model/role.js';
 import { CsvError, parseCsv, importCharactersFromCsv, decodeCsv, formatImportSummary } from '../src/model/csv.js';
 
 describe('parseCsv', () => {
@@ -119,12 +119,13 @@ describe('importCharactersFromCsv', () => {
     expect(() => importCharactersFromCsv(role, '﻿\n\n')).toThrow(/vacío/);
   });
 
-  it('throws CsvError on overflow (299 + 2) and adds nothing', () => {
+  it('imports a file that brings the role past 300 characters', () => {
     const role = createRole('r');
-    for (let i = 0; i < MAX_CHARACTERS - 1; i++) addCharacter(role, { name: `P${i}` });
-    expect(() => importCharactersFromCsv(role, 'nombre\nNuevo1\nNuevo2')).toThrow(CsvError);
-    expect(role.characters).toHaveLength(MAX_CHARACTERS - 1);
-    expect(importCharactersFromCsv(role, 'nombre\nNuevo1').added).toBe(1);
+    for (let i = 0; i < 299; i++) addCharacter(role, { name: `P${i}` });
+    const rows = Array.from({ length: 301 }, (_, i) => `Nuevo${i}`).join('\n');
+    const result = importCharactersFromCsv(role, `nombre\n${rows}`);
+    expect(result.added).toBe(301);
+    expect(role.characters).toHaveLength(600);
   });
 
   it('stores HTML names verbatim', () => {

@@ -1,4 +1,3 @@
-export const MAX_CHARACTERS = 300;
 export const MIN_VALUE = -10;
 export const MAX_VALUE = 10;
 
@@ -40,9 +39,6 @@ function validName(role, name, ignoreId) {
 }
 
 export function addCharacter(role, { name, color, properties = [] }) {
-  if (role.characters.length >= MAX_CHARACTERS) {
-    throw new RoleError(`No se permiten más de ${MAX_CHARACTERS} personajes.`);
-  }
   const character = {
     id: crypto.randomUUID(),
     name: validName(role, name),

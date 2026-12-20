@@ -160,17 +160,11 @@ describe('parseRole', () => {
   bad('non-numeric posiciones', (d) => (d.posiciones[0] = ['a', 1]));
   bad('duplicate character names', (d) => (d.personajes[1].nombre = 'ana'));
 
-  it('rejects more than 300 characters', () => {
-    const n = 301;
-    const data = {
-      formato: 'matriz-relaciones',
-      version: 1,
-      nombre: 'Grande',
-      personajes: Array.from({ length: n }, (_, i) => ({ nombre: `P${i}`, color: '#000000', visible: true, propiedades: [] })),
-      matriz: Array.from({ length: n }, () => Array(n).fill(0)),
-      tipos: Array.from({ length: n }, () => Array(n).fill('')),
-    };
-    expect(() => parseRole(data)).toThrow(FileFormatError);
+  it('loads a file with 301 characters', () => {
+    const role = createRole('Grande');
+    for (let i = 0; i < 301; i++) addCharacter(role, { name: `P${i}` });
+    const loaded = parseRole(serializeRole(role));
+    expect(loaded.characters).toHaveLength(301);
   });
 
   it('gives Spanish messages', () => {

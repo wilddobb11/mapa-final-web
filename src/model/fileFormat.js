@@ -1,4 +1,4 @@
-import { MAX_CHARACTERS, MIN_VALUE, MAX_VALUE, RoleError, createRole, addCharacter, setRelation, normalizeColor } from './role.js';
+import { MIN_VALUE, MAX_VALUE, RoleError, createRole, addCharacter, setRelation, normalizeColor } from './role.js';
 
 const FORMAT = 'matriz-relaciones';
 const VERSION = 1;
@@ -57,7 +57,6 @@ export function parseRole(data) {
   if (typeof data.nombre !== 'string') throw new FileFormatError('El archivo no tiene nombre.');
   if (!Array.isArray(data.personajes)) throw new FileFormatError('El archivo no tiene lista de personajes.');
   const n = data.personajes.length;
-  if (n > MAX_CHARACTERS) throw new FileFormatError(`No se permiten más de ${MAX_CHARACTERS} personajes.`);
   checkSquare(data.matriz, n, 'matriz');
   checkSquare(data.tipos, n, 'tipos');
 

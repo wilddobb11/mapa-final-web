@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import {
-  MAX_CHARACTERS,
   RoleError,
   createRole,
   addCharacter,
@@ -53,10 +52,10 @@ describe('addCharacter', () => {
     expect(() => addCharacter(role, { name: ' ANA ' })).toThrow(RoleError);
   });
 
-  it('rejects the 301st character', () => {
+  it('adds more than 300 characters', () => {
     const role = createRole('r');
-    for (let i = 0; i < MAX_CHARACTERS; i++) addCharacter(role, { name: `c${i}` });
-    expect(() => addCharacter(role, { name: 'extra' })).toThrow(RoleError);
+    for (let i = 0; i < 301; i++) addCharacter(role, { name: `c${i}` });
+    expect(role.characters.length).toBe(301);
   });
 });
 

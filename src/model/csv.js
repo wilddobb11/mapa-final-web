@@ -1,4 +1,4 @@
-import { MAX_CHARACTERS, addCharacter, normalizeColor } from './role.js';
+import { addCharacter, normalizeColor } from './role.js';
 
 export class CsvError extends Error {
   constructor(message) {
@@ -101,11 +101,6 @@ export function importCharactersFromCsv(role, text) {
     planned.push({ name, color: normalizeColor(rawColor) ?? undefined, properties });
   }
 
-  if (role.characters.length + planned.length > MAX_CHARACTERS) {
-    throw new CsvError(
-      `La importación superaría el máximo de ${MAX_CHARACTERS} personajes. No se añadió ninguno.`,
-    );
-  }
   for (const entry of planned) addCharacter(role, entry);
   return { added: planned.length, skipped };
 }

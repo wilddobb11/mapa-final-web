@@ -1,4 +1,4 @@
-import { RoleError, MAX_CHARACTERS, addCharacter, updateCharacter, removeCharacter, normalizeColor } from '../model/role.js';
+import { RoleError, addCharacter, updateCharacter, removeCharacter, normalizeColor } from '../model/role.js';
 
 function make(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -177,7 +177,8 @@ export function mountCharacters(el, store) {
       setMessage('');
     }
     if (selectedId && !role.characters.some((c) => c.id === selectedId)) selectedId = null;
-    counter.textContent = `${role.characters.length} / ${MAX_CHARACTERS}`;
+    const n = role.characters.length;
+    counter.textContent = n === 1 ? '1 personaje' : `${n} personajes`;
     status.textContent = message;
     renderList(role);
     renderEditor(selected());
