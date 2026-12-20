@@ -1,0 +1,124 @@
+// Usage: npm run bench            (all profiles, one child process each)
+//        npm run bench -- --only "dense 1000"   (one profile, in this process)
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { createStore } from '../src/model/store.js';
+import { setRelation } from '../src/model/role.js';
+import { buildLinks, computeLayout } from '../src/layout/force.js';
+import { serializeRole } from '../src/model/fileFormat.js';
+import { createDenseRole, createSparseRole } from './generate.js';
+
+const PROFILES = [
+  { name: 'dense 200', make: () => createDenseRole(200) },
+  { name: 'dense 500', make: () => createDenseRole(500) },
+  { name: 'dense 1000', make: () => createDenseRole(1000) },
+  { name: 'sparse 1000 x 20', make: () => createSparseRole(1000, 20) },
+  { name: 'sparse 2500 x 20', make: () => createSparseRole(2500, 20) },
+  { name: 'sparse 5000 x 20', make: () => createSparseRole(5000, 20) },
+];
+const COMMITS = 60;
+const SAMPLE = 20;
+const LAYOUT_ITERATIONS = 600;
+const MARK = '@@';
+
+const ms = (v) => `${v.toFixed(1)} ms`;
+const mb = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+const heap = () => {
+  global.gc?.();
+  return process.memoryUsage().heapUsed;
+};
+const emit = (measurement, value) => console.log(`${MARK}${measurement}\t${value}`);
+
+// Runs fn, prints its result, and prints FAILED instead of stopping when it throws.
+function measure(label, fn) {
+  try {
+    emit(label, fn());
+  } catch (error) {
+    emit(label, `FAILED: ${error.message}`);
+  }
+}
+
+function timed(fn) {
+  const start = performance.now();
+  const result = fn();
+  return { result, time: performance.now() - start };
+}
+
+function runProfile(profile) {
+  let role;
+  measure('generate', () => {
+    const { result, time } = timed(profile.make);
+    role = result;
+    return ms(time);
+  });
+  if (!role) return;
+
+  measure('undo (avg of 20)', () => {
+    const store = createStore({ roles: [role], activeId: role.id });
+    const [a, b] = role.characters;
+    const edit = (value) => store.commit((r) => setRelation(r, a.id, b.id, { value, type: '' }));
+    const before = heap();
+    let total = 0;
+    for (let i = 0; i < SAMPLE; i++) total += timed(() => edit((i % 10) + 1)).time;
+    emit('commit (avg of 20)', ms(total / SAMPLE));
+    for (let i = SAMPLE; i < COMMITS; i++) edit((i % 10) + 1);
+    emit(`heap delta after ${COMMITS} commits`, mb(heap() - before));
+    total = 0;
+    for (let i = 0; i < SAMPLE; i++) total += timed(() => store.undo()).time;
+    return ms(total / SAMPLE);
+  });
+
+  let graph;
+  measure('buildLinks', () => {
+    const { result, time } = timed(() => buildLinks(role));
+    graph = result;
+    return `${ms(time)} (${result.links.length} links)`;
+  });
+  if (graph) {
+    measure(`computeLayout (${LAYOUT_ITERATIONS} it)`, () =>
+      ms(timed(() => computeLayout(graph.nodes, graph.links, { iterations: LAYOUT_ITERATIONS })).time),
+    );
+  }
+  measure('serializeRole + JSON.stringify', () => {
+    const { result, time } = timed(() => serializeRole(role));
+    const text = JSON.stringify(result);
+    return `${ms(time)}, ${mb(text.length)} JSON`;
+  });
+}
+
+// Parent: spawn this script once per profile so a crash in one does not hide the others.
+function runAll() {
+  const rows = [];
+  for (const profile of PROFILES) {
+    console.error(`running ${profile.name}...`);
+    const child = spawnSync(
+      process.execPath,
+      ['--expose-gc', '--max-old-space-size=8192', fileURLToPath(import.meta.url), '--only', profile.name],
+      { encoding: 'utf8', maxBuffer: 1 << 26, timeout: 20 * 60 * 1000 },
+    );
+    const seen = [];
+    for (const line of (child.stdout ?? '').split('\n')) {
+      if (!line.startsWith(MARK)) continue;
+      const [measurement, value] = line.slice(MARK.length).split('\t');
+      seen.push([measurement, value]);
+    }
+    for (const [measurement, value] of seen) rows.push([profile.name, measurement, value]);
+    if (child.status !== 0) {
+      const reason = child.error?.message ?? (child.stderr ?? '').trim().split('\n').find((l) => /error|memory/i.test(l)) ?? `exit ${child.status ?? child.signal}`;
+      rows.push([profile.name, 'process', `FAILED: ${reason.slice(0, 120)} (after ${seen.length} measurements)`]);
+    }
+  }
+  const width = (i) => Math.max(...rows.map((r) => r[i].length));
+  const [w0, w1] = [width(0), width(1)];
+  console.log(`${'profile'.padEnd(w0)}  ${'measurement'.padEnd(w1)}  result`);
+  for (const [p, m, v] of rows) console.log(`${p.padEnd(w0)}  ${m.padEnd(w1)}  ${v}`);
+}
+
+const only = process.argv.indexOf('--only');
+if (only === -1) {
+  runAll();
+} else {
+  const profile = PROFILES.find((p) => p.name === process.argv[only + 1]);
+  if (!profile) throw new Error(`Unknown profile: ${process.argv[only + 1]}`);
+  runProfile(profile);
+}
