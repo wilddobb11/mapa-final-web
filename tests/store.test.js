@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createStore } from '../src/model/store.js';
-import { addCharacter, createRole, setRelation } from '../src/model/role.js';
+import { addCharacter, createRole, setRelation, setPosition, setPositions } from '../src/model/role.js';
 
 describe('createStore', () => {
   it('starts with one empty role "Rol 1" active', () => {
@@ -254,6 +254,76 @@ describe('unsaved state across reloads', () => {
   });
 });
 
+describe('store journal', () => {
+  it('commit and undo do not clone the role for relation and position edits', () => {
+    const store = createStore();
+    let a;
+    let b;
+    store.commit((r) => {
+      a = addCharacter(r, { name: 'A' }).id;
+      b = addCharacter(r, { name: 'B' }).id;
+    });
+    const spy = vi.spyOn(globalThis, 'structuredClone');
+    try {
+      store.commit((r) => {
+        setRelation(r, a, b, { value: 3, type: 'x' }, true);
+        setPosition(r, a, [1, 2]);
+        setPositions(r, { [a]: [3, 4] });
+      });
+      store.undo();
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+    expect(store.activeRole().relations).toEqual({});
+    expect(store.activeRole().positions).toEqual({});
+  });
+
+  it('rolls back partial edits with the journal and keeps the role identity', () => {
+    const store = createStore();
+    let a;
+    let b;
+    store.commit((r) => {
+      a = addCharacter(r, { name: 'A' }).id;
+      b = addCharacter(r, { name: 'B' }).id;
+    });
+    const role = store.activeRole();
+    expect(() =>
+      store.commit((r) => {
+        setRelation(r, a, b, { value: 4, type: '' });
+        setPosition(r, a, [9, 9]);
+        addCharacter(r, { name: 'C' });
+        throw new Error('boom');
+      }),
+    ).toThrow('boom');
+    expect(store.activeRole()).toBe(role);
+    expect(role.relations).toEqual({});
+    expect(role.positions).toEqual({});
+    expect(role.characters.map((c) => c.name)).toEqual(['A', 'B']);
+  });
+
+  it('undo does not touch the role name', () => {
+    const store = createStore();
+    const role = store.activeRole();
+    store.commit((r) => addCharacter(r, { name: 'Ana' }));
+    store.commit((r) => addCharacter(r, { name: 'Beto' }));
+    store.renameRole(role.id, 'Nuevo');
+    store.undo();
+    expect(role.name).toBe('Nuevo');
+    expect(role.characters.map((c) => c.name)).toEqual(['Ana']);
+  });
+
+  it('an empty commit still records a step, marks dirty and notifies', () => {
+    const store = createStore();
+    const listener = vi.fn();
+    store.subscribe(listener);
+    store.commit(() => {});
+    expect(store.canUndo()).toBe(true);
+    expect(store.isDirty()).toBe(true);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('store undo limits and listeners', () => {
   it('keeps only the last 60 steps', () => {
     const store = createStore();
@@ -274,7 +344,7 @@ describe('store undo limits and listeners', () => {
     });
     store.commit((r) => {
       setRelation(r, a, b, { value: 5, type: 'x' });
-      r.positions[a] = [1, 2];
+      setPosition(r, a, [1, 2]);
     });
     store.undo();
     expect(store.activeRole().relations).toEqual({});

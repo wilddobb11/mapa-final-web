@@ -63,7 +63,7 @@ export function parseCsv(text) {
   return rows;
 }
 
-export function importCharactersFromCsv(role, text) {
+function planImport(role, text) {
   const rows = parseCsv(text);
   if (rows.length === 0) throw new CsvError('El archivo CSV está vacío.');
 
@@ -101,7 +101,18 @@ export function importCharactersFromCsv(role, text) {
     planned.push({ name, color: normalizeColor(rawColor) ?? undefined, properties });
   }
 
+  return { planned, skipped };
+}
+
+export function importCharactersFromCsv(role, text) {
+  const { planned, skipped } = planImport(role, text);
   for (const entry of planned) addCharacter(role, entry);
+  return { added: planned.length, skipped };
+}
+
+// The summary importCharactersFromCsv would return, without changing the role.
+export function previewCsvImport(role, text) {
+  const { planned, skipped } = planImport(role, text);
   return { added: planned.length, skipped };
 }
 

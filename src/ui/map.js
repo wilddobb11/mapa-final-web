@@ -1,6 +1,6 @@
 import { buildLinks, computeLayout } from '../layout/force.js';
 import { zoomAt, panBy, fitView } from '../map/viewport.js';
-import { getRelation } from '../model/role.js';
+import { getRelation, setPosition, setPositions } from '../model/role.js';
 import { MAP_PALETTE } from './theme.js';
 
 const NAME_MIN_SCALE = 0.5; // names are hidden below this zoom, except for the selected node
@@ -251,9 +251,7 @@ export function mountMap(el, store) {
       // No undo step when an empty map stays empty.
       if (nodes.length === 0 && Object.keys(role.positions).length === 0) return;
       needsFit = true;
-      store.commit((r) => {
-        r.positions = positions;
-      });
+      store.commit((r) => setPositions(r, positions));
     } finally {
       setGenerating(false);
     }
@@ -320,9 +318,7 @@ export function mountMap(el, store) {
       selectedId = node?.id ?? null;
       scheduleDraw();
     } else if (node) {
-      store.commit((r) => {
-        r.positions[node.id] = [node.x, node.y];
-      });
+      store.commit((r) => setPosition(r, node.id, [node.x, node.y]));
     }
   });
 

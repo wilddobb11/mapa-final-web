@@ -1,5 +1,5 @@
 import { serializeRole, parseRoleFile, FileFormatError } from '../model/fileFormat.js';
-import { importCharactersFromCsv, decodeCsv, formatImportSummary, CsvError } from '../model/csv.js';
+import { importCharactersFromCsv, previewCsvImport, decodeCsv, formatImportSummary, CsvError } from '../model/csv.js';
 import { layoutIfUnplaced } from '../layout/force.js';
 import { sanitizeFileName, downloadBlob } from './exportPng.js';
 import { startTutorial } from './tutorial.js';
@@ -60,8 +60,8 @@ export function mountTopbar(el, store, { onExport, unsaved, themeButton }) {
 
   const csvInput = filePicker('.csv,text/csv', async (file) => {
     const text = decodeCsv(await file.arrayBuffer());
-    // Tried on a copy first: an import that adds nothing leaves no undo step.
-    const result = importCharactersFromCsv(structuredClone(store.activeRole()), text);
+    // Previewed first: an import that adds nothing leaves no undo step.
+    const result = previewCsvImport(store.activeRole(), text);
     if (result.added > 0) store.commit((role) => importCharactersFromCsv(role, text));
     window.alert(formatImportSummary(result));
   });

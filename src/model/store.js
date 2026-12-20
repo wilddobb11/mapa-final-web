@@ -1,12 +1,8 @@
 import { createRole } from './role.js';
 import { createHistory } from './history.js';
+import { createJournal, recordInto, revert } from './journal.js';
 
 const DEFAULT_ROLE_NAME = 'Rol 1';
-
-function replaceContents(target, source) {
-  for (const key of Object.keys(target)) delete target[key];
-  Object.assign(target, source);
-}
 
 export function createStore(initial) {
   let roles;
@@ -73,23 +69,21 @@ export function createStore(initial) {
     },
     commit(fn) {
       const role = activeRole();
-      const snapshot = structuredClone(role);
+      const journal = createJournal();
       try {
-        fn(role);
+        recordInto(journal, () => fn(role));
       } catch (error) {
-        replaceContents(role, snapshot);
+        revert(role, journal.entries);
         throw error;
       }
-      history.record(snapshot);
+      history.record(journal.entries);
       dirty.add(activeId);
       notify();
     },
     undo() {
-      const snapshot = history.undo();
-      if (!snapshot) return false;
-      const role = activeRole();
-      // Renaming is not undoable, so the snapshot must not bring back an old name.
-      replaceContents(role, { ...snapshot, name: role.name });
+      const entries = history.undo();
+      if (!entries) return false;
+      revert(activeRole(), entries);
       dirty.add(activeId);
       notify();
       return true;

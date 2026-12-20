@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createRole, addCharacter } from '../src/model/role.js';
-import { CsvError, parseCsv, importCharactersFromCsv, decodeCsv, formatImportSummary } from '../src/model/csv.js';
+import { CsvError, parseCsv, importCharactersFromCsv, previewCsvImport, decodeCsv, formatImportSummary } from '../src/model/csv.js';
 
 describe('parseCsv', () => {
   it('parses a semicolon file with BOM and accented names', () => {
@@ -149,6 +149,24 @@ describe('importCharactersFromCsv', () => {
       { key: 'edad', value: '28' },
       { key: 'ocupación', value: 'Profesora de "arte"' },
     ]);
+  });
+});
+
+describe('previewCsvImport', () => {
+  it('returns the summary of importCharactersFromCsv and leaves the role untouched', () => {
+    const role = createRole('R');
+    addCharacter(role, { name: 'Ana' });
+    const before = structuredClone(role);
+    const text = 'nombre,edad\nana,1\nBeto,2\nbeto,3\n  ,4\nCarla,5';
+    const expected = importCharactersFromCsv(structuredClone(role), text);
+    expect(previewCsvImport(role, text)).toEqual(expected);
+    expect(role).toEqual(before);
+  });
+
+  it('throws the same errors as the import', () => {
+    const role = createRole('R');
+    expect(() => previewCsvImport(role, '')).toThrow(CsvError);
+    expect(() => previewCsvImport(role, 'x,y\n1,2')).toThrow(CsvError);
   });
 });
 
