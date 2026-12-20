@@ -1,3 +1,5 @@
+import { note } from './journal.js';
+
 export const MIN_VALUE = -10;
 export const MAX_VALUE = 10;
 
@@ -46,6 +48,7 @@ export function addCharacter(role, { name, color, properties = [] }) {
     visible: true,
     properties,
   };
+  note({ k: 'add', id: character.id });
   role.characters.push(character);
   return character;
 }
@@ -60,21 +63,39 @@ export function updateCharacter(role, id, patch) {
     if (color) changes.color = color;
     else delete changes.color;
   }
+  const prev = {};
+  for (const field of Object.keys(changes)) prev[field] = structuredClone(character[field]);
+  note({ k: 'update', id, prev });
   Object.assign(character, changes);
 }
 
 export function removeCharacter(role, id) {
   findCharacter(role, id);
-  role.characters = role.characters.filter((c) => c.id !== id);
+  const index = role.characters.findIndex((c) => c.id === id);
+  const relations = [];
   for (const key of Object.keys(role.relations)) {
     const [a, b] = key.split('|');
-    if (a === id || b === id) delete role.relations[key];
+    if (a === id || b === id) relations.push([key, role.relations[key]]);
   }
+  note({ k: 'remove', index, character: role.characters[index], relations, position: role.positions[id] });
+  role.characters = role.characters.filter((c) => c.id !== id);
+  for (const [key] of relations) delete role.relations[key];
   delete role.positions[id];
+}
+
+export function setPositions(role, positions) {
+  note({ k: 'positions', prev: role.positions });
+  role.positions = positions;
+}
+
+export function setPosition(role, id, xy) {
+  note({ k: 'pos', id, prev: role.positions[id] });
+  role.positions[id] = xy;
 }
 
 function writeRelation(role, fromId, toId, v, t) {
   const key = `${fromId}|${toId}`;
+  note({ k: 'rel', key, prev: role.relations[key] });
   if (v === 0 && t === '') delete role.relations[key];
   else role.relations[key] = { v, t };
 }
