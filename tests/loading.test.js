@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { createOverlayTimer, describeFailure, isLoadingActive, createLoading } from '../src/ui/loading.js';
+import { createOverlayTimer, describeFailure, isLoadingActive, createLoading, withLoading, normalizeFraction } from '../src/ui/loading.js';
 
 describe('createOverlayTimer', () => {
   beforeEach(() => vi.useFakeTimers());
@@ -67,5 +67,29 @@ describe('createLoading', () => {
     task.finish();
     expect(() => loading.start().finish()).not.toThrow();
     vi.useRealTimers();
+  });
+});
+
+describe('normalizeFraction', () => {
+  it('keeps fractions in [0, 1] and treats everything else as indeterminate', () => {
+    expect(normalizeFraction(0)).toBe(0);
+    expect(normalizeFraction(0.5)).toBe(0.5);
+    expect(normalizeFraction(1)).toBe(1);
+    for (const bad of [NaN, Infinity, -Infinity, -0.1, 1.5, null, undefined]) expect(normalizeFraction(bad)).toBeNull();
+  });
+});
+
+describe('withLoading', () => {
+  it('returns the callback value and finishes the task', async () => {
+    const loading = createLoading();
+    await expect(withLoading(loading, {}, async () => 42)).resolves.toBe(42);
+    expect(() => loading.start().finish()).not.toThrow(); // no task left active
+  });
+
+  it('finishes the task and rethrows on failure', async () => {
+    const loading = createLoading();
+    const boom = new Error('boom');
+    await expect(withLoading(loading, {}, async () => { throw boom; })).rejects.toBe(boom);
+    expect(() => loading.start().finish()).not.toThrow();
   });
 });

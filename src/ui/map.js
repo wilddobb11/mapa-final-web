@@ -1,7 +1,8 @@
-import { buildLinks, computeLayout } from '../layout/force.js';
+import { buildLinks, computeLayoutAsync } from '../layout/force.js';
 import { zoomAt, panBy, fitView } from '../map/viewport.js';
 import { getRelation, setPosition, setPositions } from '../model/role.js';
 import { MAP_PALETTE } from './theme.js';
+import { withLoading, describeFailure, isMemoryFailure } from './loading.js';
 
 const NAME_MIN_SCALE = 0.5; // names are hidden below this zoom, except for the selected node
 const FIT_MAX_SCALE = 1.5; // keeps a map with very few nodes from being blown up
@@ -148,7 +149,7 @@ function drawMap(ctx, model, view, { selectedId = null, allNames = false, nameSi
   for (const e of own) drawEdgeLabel(ctx, e, selected, view, colors);
 }
 
-export function mountMap(el, store) {
+export function mountMap(el, store, { loading }) {
   let lastRoleId = store.getState().activeId;
   let model = buildModel(store.activeRole());
   let view = { x: 0, y: 0, scale: 1 };
@@ -186,9 +187,7 @@ export function mountMap(el, store) {
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', 'Mapa de relaciones');
   const hint = make('p', { className: 'map-message' });
-  const busy = make('p', { className: 'map-message busy', textContent: 'Generando…', hidden: true });
-  busy.setAttribute('role', 'status');
-  const stage = make('div', { className: 'map-stage' }, canvas, hint, busy);
+  const stage = make('div', { className: 'map-stage' }, canvas, hint);
   el.replaceChildren(toolbar, stage);
 
   function fit() {
@@ -230,7 +229,6 @@ export function mountMap(el, store) {
 
   function setGenerating(on) {
     generating = on;
-    busy.hidden = !on;
     generateButton.disabled = on;
     reseedButton.disabled = on;
     updateHint();
@@ -242,16 +240,26 @@ export function mountMap(el, store) {
     const roleId = store.getState().activeId;
     setGenerating(true);
     try {
-      // Let "Generando…" paint before the synchronous layout blocks the page.
-      await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
-      if (store.getState().activeId !== roleId) return;
-      const role = store.activeRole();
-      const { nodes, links } = buildLinks(role);
-      const positions = computeLayout(nodes, links, { seed });
-      // No undo step when an empty map stays empty.
-      if (nodes.length === 0 && Object.keys(role.positions).length === 0) return;
-      needsFit = true;
-      store.commit((r) => setPositions(r, positions));
+      await withLoading(loading, { message: 'Generando mapa…', cancellable: true }, async (task) => {
+        const role = store.activeRole();
+        const { nodes, links } = buildLinks(role);
+        const positions = await computeLayoutAsync(
+          nodes,
+          links,
+          { seed },
+          { onProgress: (fraction) => task.progress(fraction), signal: task.signal },
+        );
+        // Nothing is committed if the role changed meanwhile, and no undo step when an empty map stays empty.
+        if (store.getState().activeId !== roleId) return;
+        if (nodes.length === 0 && Object.keys(role.positions).length === 0) return;
+        needsFit = true;
+        store.commit((r) => setPositions(r, positions));
+      });
+    } catch (error) {
+      if (error?.name === 'AbortError') return; // Cancelar: everything stays as it was
+      console.error(error);
+      // Memory failures were already reported by withLoading.
+      if (!isMemoryFailure(error)) window.alert(describeFailure(error));
     } finally {
       setGenerating(false);
     }

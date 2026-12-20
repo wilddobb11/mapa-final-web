@@ -1,9 +1,9 @@
 import { serializeRole, parseRoleFile, FileFormatError } from '../model/fileFormat.js';
 import { importCharactersFromCsv, previewCsvImport, decodeCsv, formatImportSummary, CsvError } from '../model/csv.js';
-import { layoutIfUnplaced } from '../layout/force.js';
+import { layoutIfUnplacedAsync } from '../layout/force.js';
 import { sanitizeFileName, downloadBlob } from './exportPng.js';
 import { startTutorial } from './tutorial.js';
-import { isLoadingActive } from './loading.js';
+import { isLoadingActive, withLoading } from './loading.js';
 
 function button(label, onClick) {
   const b = document.createElement('button');
@@ -42,28 +42,40 @@ function filePicker(accept, onFile) {
   return input;
 }
 
-export function mountTopbar(el, store, { onExport, unsaved, themeButton }) {
-  function save() {
+export function mountTopbar(el, store, { onExport, unsaved, themeButton, loading }) {
+  async function save() {
     const role = store.activeRole();
     const name = window.prompt('Nombre del archivo:', role.name);
     if (name === null) return;
-    const blob = new Blob([JSON.stringify(serializeRole(role))], { type: 'application/json' });
-    downloadBlob(blob, `${sanitizeFileName(name, 'json')}.json`);
-    store.markSaved(role.id);
+    try {
+      await withLoading(loading, { message: 'Guardando archivo…' }, async () => {
+        const blob = new Blob([JSON.stringify(serializeRole(role))], { type: 'application/json' });
+        downloadBlob(blob, `${sanitizeFileName(name, 'json')}.json`);
+        store.markSaved(role.id);
+      });
+    } catch (error) {
+      console.error(error);
+      window.alert('No se ha podido guardar el archivo.');
+    }
   }
 
-  const loadInput = filePicker('.json,application/json', async (file) => {
-    const role = parseRoleFile(decodeCsv(await file.arrayBuffer()));
-    // Placed before it enters the store: no undo step, not an unsaved change.
-    layoutIfUnplaced(role);
-    store.addLoadedRole(role);
-  });
+  const loadInput = filePicker('.json,application/json', (file) =>
+    withLoading(loading, { message: 'Cargando archivo…' }, async (task) => {
+      const role = parseRoleFile(decodeCsv(await file.arrayBuffer()));
+      // Placed before it enters the store: no undo step, not an unsaved change.
+      await layoutIfUnplacedAsync(role, { signal: task.signal });
+      store.addLoadedRole(role);
+    }),
+  );
 
   const csvInput = filePicker('.csv,text/csv', async (file) => {
-    const text = decodeCsv(await file.arrayBuffer());
-    // Previewed first: an import that adds nothing leaves no undo step.
-    const result = previewCsvImport(store.activeRole(), text);
-    if (result.added > 0) store.commit((role) => importCharactersFromCsv(role, text));
+    const result = await withLoading(loading, { message: 'Importando CSV…' }, async () => {
+      const text = decodeCsv(await file.arrayBuffer());
+      // Previewed first: an import that adds nothing leaves no undo step.
+      const preview = previewCsvImport(store.activeRole(), text);
+      if (preview.added > 0) store.commit((role) => importCharactersFromCsv(role, text));
+      return preview;
+    });
     window.alert(formatImportSummary(result));
   });
 

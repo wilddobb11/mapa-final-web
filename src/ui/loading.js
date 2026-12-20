@@ -5,7 +5,7 @@ const MEMORY_MESSAGE =
   'Se ha agotado la memoria. No se ha cambiado nada; usa «Guardar» para conservar tu trabajo.';
 const GENERIC_MESSAGE = 'No se ha podido completar la operación.';
 
-function isMemoryFailure(error) {
+export function isMemoryFailure(error) {
   return (
     error instanceof RangeError ||
     error?.name === 'QuotaExceededError' ||
@@ -39,6 +39,11 @@ export function createOverlayTimer(delayMs, { show, hide }, timers = globalThis)
       if (shown) hide();
     },
   };
+}
+
+// Anything that is not a fraction in [0, 1] shows as indeterminate instead of "NaN %".
+export function normalizeFraction(fraction) {
+  return Number.isFinite(fraction) && fraction >= 0 && fraction <= 1 ? fraction : null;
 }
 
 // Builds the overlay and keeps it in sync with the latest message and fraction.
@@ -130,7 +135,7 @@ export function createLoading() {
         signal: controller.signal,
         progress(fraction, nextMessage) {
           if (finished) return;
-          current = { message: nextMessage ?? current.message, fraction };
+          current = { message: nextMessage ?? current.message, fraction: normalizeFraction(fraction) };
           view.update(current.message, current.fraction);
         },
         finish() {
