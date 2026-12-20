@@ -57,18 +57,36 @@ async function measure(profile, action, fn) {
 
 // ---- Page helpers (everything below runs in Node and talks to the page) ----
 
-// Resolves with the milliseconds the page needed to run `fn` and paint the result.
+// Runs `fn` in the page. Returns { js, paint }: js = time until the (click) handler returned,
+// paint = time until the next painted frame, which can arrive late after heavy canvas work.
 const timedInPage = (page, fn, ...args) =>
   page.evaluate(
     async (src, args) => {
       const start = performance.now();
       new Function(`return (${src})`)()(...args);
+      const js = performance.now() - start;
       await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
-      return performance.now() - start;
+      return { js, paint: performance.now() - start };
     },
     fn.toString(),
     args,
   );
+
+const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+// Runs `once` (which returns { js, paint }) after an idle wait; a first run under 1 s of JS is repeated
+// to 3 runs and the medians are reported, slower actions run once.
+async function repeated(page, once, runs = 3) {
+  const results = [];
+  for (let i = 0; i < runs; i++) {
+    await waitIdle(page);
+    results.push(await once());
+    if (results[0].js >= 1000) break;
+  }
+  return results;
+}
+const describeRuns = (results) =>
+  `js ${ms(median(results.map((r) => r.js)))}, painted ${ms(median(results.map((r) => r.paint)))}` +
+  (results.length > 1 ? ` (median of ${results.length})` : '');
 
 // Installed before every page script: probes for the longest main-thread block and for the time
 // each input event needs until its frame is painted.
@@ -108,6 +126,27 @@ async function waitSteps(page, type, count) {
     progress = `${type} step ${count} of ${STEPS} done at ${new Date().toISOString().slice(11, 19)}`;
   } catch (error) {
     throw new Error(`${type} step ${count} of ${STEPS} not painted after ${ms(performance.now() - start)} (cap ${STEP_TIMEOUT} ms): ${error.name}`);
+  }
+}
+// Bounds one step (an input event plus its painted frame) by the step timeout. The input call itself
+// blocks while the page is busy, so the bound is a race in Node, not a wait inside the page.
+async function bounded(type, index, step) {
+  const start = performance.now();
+  let timer;
+  const pending = Promise.resolve().then(step);
+  pending.catch(() => {}); // a step abandoned after its timeout must not become an unhandled rejection
+  try {
+    await Promise.race([
+      pending,
+      new Promise((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`${type} step ${index} of ${STEPS} not finished after ${ms(performance.now() - start)} (cap ${STEP_TIMEOUT} ms)`)),
+          STEP_TIMEOUT,
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
   }
 }
 // Waits until two consecutive animation frames arrive within 100 ms, so queued work is not billed to the next action.
@@ -179,7 +218,9 @@ async function generateMap(page) {
   return `${ms(total)} total, longest block ${ms(gap)}`;
 }
 
-async function editCell(page) {
+// Opens the first matrix cell in the real editor and types a new value; returns a function that
+// presses the editor's save button (timed by the caller).
+async function prepareEdit(page) {
   await clickTab(page, 'tab-matrix');
   await page.waitForSelector('.matrix-cell[data-from]', { visible: true, timeout: 60000 });
   // The grid redraws itself while it settles, which can detach a cell between lookup and click.
@@ -200,16 +241,36 @@ async function editCell(page) {
   await page.keyboard.press('KeyA');
   await page.keyboard.up('Control');
   await page.keyboard.type(current === '9' ? '8' : '9');
-  const time = await timedInPage(page, () =>
-    [...document.querySelectorAll('.matrix-editor button')].find((b) => b.textContent === 'Guardar').click(),
-  );
+}
+
+const saveEdit = (page) =>
+  timedInPage(page, () => [...document.querySelectorAll('.matrix-editor button')].find((b) => b.textContent === 'Guardar').click());
+
+async function checkEditorClosed(page) {
   if (await page.$('.matrix-editor input[type=number]')) throw new Error(`editor did not close: ${await page.$eval('#matrix .status', (el) => el.textContent)}`);
-  return ms(time);
+}
+
+async function editCell(page) {
+  const results = await repeated(page, async () => {
+    await prepareEdit(page);
+    await waitIdle(page);
+    const result = await saveEdit(page);
+    await checkEditorClosed(page);
+    return result;
+  });
+  return describeRuns(results);
 }
 
 async function undo(page) {
-  const time = await timedInPage(page, () => [...document.querySelectorAll('#topbar button')].find((b) => b.textContent === 'Deshacer').click());
-  return ms(time);
+  const results = await repeated(page, async () => {
+    // Something to undo each time: an untimed edit through the real editor first.
+    await prepareEdit(page);
+    await saveEdit(page);
+    await checkEditorClosed(page);
+    await waitIdle(page);
+    return timedInPage(page, () => [...document.querySelectorAll('#topbar button')].find((b) => b.textContent === 'Deshacer').click());
+  });
+  return describeRuns(results);
 }
 
 async function mapCenter(page) {
@@ -226,11 +287,14 @@ async function pan(page) {
   await page.mouse.down();
   try {
     for (let i = 1; i <= STEPS; i++) {
-      await page.mouse.move(cx + i * 6, cy + i * 3);
-      await waitSteps(page, 'pointermove', i);
+      await bounded('pointermove', i, async () => {
+        await page.mouse.move(cx + i * 6, cy + i * 3);
+        await waitSteps(page, 'pointermove', i);
+      });
     }
   } finally {
-    await page.mouse.up().catch(() => {});
+    // The page may still be busy: do not let the release hold the failure back.
+    await Promise.race([page.mouse.up().catch(() => {}), new Promise((r) => setTimeout(r, 5000))]);
   }
   return averageSteps(page, 'pointermove', STEPS);
 }
@@ -242,8 +306,10 @@ async function zoom(page) {
   await waitIdle(page);
   await startSteps(page);
   for (let i = 1; i <= STEPS; i++) {
-    await page.mouse.wheel({ deltaY: i % 2 ? -120 : 120 });
-    await waitSteps(page, 'wheel', i);
+    await bounded('wheel', i, async () => {
+      await page.mouse.wheel({ deltaY: i % 2 ? -120 : 120 });
+      await waitSteps(page, 'wheel', i);
+    });
   }
   return averageSteps(page, 'wheel', STEPS);
 }
@@ -255,17 +321,27 @@ async function scrollMatrix(page) {
   await startSteps(page);
   for (let i = 1; i <= STEPS; i++) {
     const sign = i <= STEPS / 2 ? 1 : -1; // down then back up, so the end of the matrix is never reached
-    await page.mouse.wheel({ deltaY: 300 * sign, deltaX: i % 3 === 0 ? 100 * sign : 0 });
-    await waitSteps(page, 'scroll', i);
+    await bounded('scroll', i, async () => {
+      await page.mouse.wheel({ deltaY: 300 * sign, deltaX: i % 3 === 0 ? 100 * sign : 0 });
+      await waitSteps(page, 'scroll', i);
+    });
   }
   return averageSteps(page, 'scroll', STEPS);
 }
 
 async function hideShow(page) {
   await clickTab(page, 'tab-characters');
-  const hide = await timedInPage(page, () => document.querySelector('#characters .character-list input[type=checkbox]').click());
-  const show = await timedInPage(page, () => document.querySelector('#characters .character-list input[type=checkbox]').click());
-  return `hide ${ms(hide)}, show ${ms(show)}`;
+  const toggle = () => timedInPage(page, () => document.querySelector('#characters .character-list input[type=checkbox]').click());
+  const hide = [];
+  const show = [];
+  for (let i = 0; i < 3; i++) {
+    await waitIdle(page);
+    hide.push(await toggle());
+    await waitIdle(page);
+    show.push(await toggle());
+    if (hide[0].js >= 1000 || show[0].js >= 1000) break;
+  }
+  return `hide ${describeRuns(hide)}; show ${describeRuns(show)}`;
 }
 
 async function reloadAndRestore(page, count) {
