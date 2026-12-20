@@ -1,0 +1,328 @@
+# No Character Cap and Stability for Large Roles Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Remove the 300-character cap and make large roles safe: the app never crashes, never freezes the window for more than about 1 s without a loading screen, and never loses data.
+
+**Architecture:** Same split as today (pure logic in `src/model` and `src/layout`, thin DOM layer in `src/ui`). Undo stores per-edit entries recorded by the model primitives instead of role copies. Map generation runs in time slices behind a loading screen, with Barnes–Hut above 300 nodes. Autosave moves to IndexedDB with a debounce, migrating the old `localStorage` data without deleting it.
+
+**Tech Stack:** Vite, Vitest (dev only), vanilla JavaScript, Canvas 2D, IndexedDB. New dev dependency: `fake-indexeddb` (tests only). No runtime dependencies.
+
+**Spec:** `docs/superpowers/specs/2026-12-17-optimization-design.md` (approved 2026-12-20). Also read `docs/progress.md` and `docs/superpowers/specs/2026-12-15-friends-design.md`.
+
+## Phase status
+
+Update this table when a phase is approved by the user. Status values: ☐ pending, ◐ in progress, ✔ approved by the user.
+
+| Phase | Name | Status |
+| --- | --- | --- |
+| 1 | Remove the cap, generators, benchmark baseline | ☐ |
+| 2 | Undo by entries | ☐ |
+| 3 | Loading screen, sliced map generation, Barnes–Hut | ☐ |
+| 4 | Autosave in IndexedDB | ☐ |
+| 5 | Measure and fix the rest | ☐ |
+| 6 | Final check | ☐ |
+
+## Execution protocol
+
+Same cycle as the first plan (`docs/superpowers/plans/2026-12-15-friends-implementation.md`), with no exceptions:
+
+1. Mark the phase ◐. Run its tasks in order (implement, then review, then the next task).
+2. Run the automated lines of the **Phase gate** and tick them only with real output in hand.
+3. Append an entry to `docs/progress.md` using the template at the top of that file, with the before and after numbers.
+4. **Stop.** Report to the user in Spanish: what was built, which gate lines passed, which manual lines the user must check. Do not start the next phase.
+5. After the user approves, mark the phase ✔ and commit (the approval of the gate is the approval to commit). Tasks do not commit on their own.
+
+If a task conflicts with the spec or this plan, stop and raise it before going on.
+
+## Global Constraints
+
+- Zero runtime dependencies; dev dependencies only, latest stable versions.
+- The built output is one `dist/index.html` that works from `file://` and in the `.exe` (no external script or stylesheet references).
+- No cap on the number of characters. Matrix values stay integers −10..10; file format `matriz-relaciones` version 1 is unchanged.
+- Force layout constants unchanged: k = 130, 600 iterations with cooling, repulsion k²/d, attraction w·d²/k·1.2, negative-weight extra repulsion |w|·k²/d·2.5, gravity 0.08·position, fixed seed. Maps of up to 300 characters must come out exactly as today.
+- Undo keeps 60 steps; renaming a role is not undoable; history is cleared when the active role changes.
+- Never lose user data: the `localStorage` copy is never deleted; a migration is verified by reading back before it is trusted; tests and benchmarks use generated roles only.
+- All user-visible text in Spanish; code, identifiers, comments, commit messages and docs in English.
+- No features beyond the spec (the loading screen is the only addition). Keep the README simple.
+- PC first (≥ 900 px); pointer events only.
+
+## Review Focus
+
+Inputs and failures the spec implies but does not spell out. Each has its pinning test in the owning task.
+
+1. Undoing the removal of a character that had relations and a map position restores all of it (Task 3).
+2. Cancelling map generation midway leaves positions and undo history untouched (Task 7).
+3. Another tab saved newer data: this tab must not overwrite it (Task 10).
+4. Closing the page right after an edit still writes the pending change (Task 11).
+5. Stored data that cannot be read is copied aside and never overwritten, and a failed migration keeps the `localStorage` copy usable (Tasks 10 and 11).
+
+---
+
+# Phase 1: Remove the cap, generators, benchmark baseline
+
+**Goal:** Roles of any size can be created, and there is a repeatable way to generate the two test profiles and measure them.
+
+### Task 1: Remove the cap
+
+**Files:**
+- Modify: `src/model/role.js` (delete `MAX_CHARACTERS` and the check in `addCharacter`), `src/model/csv.js` (the size check near line 104), `src/model/fileFormat.js` (check near line 60), `src/ui/characters.js` (counter near line 180)
+- Test: `tests/role.test.js`, `tests/csv.test.js`, `tests/fileFormat.test.js`
+
+**Interfaces:**
+- Produces: `MAX_CHARACTERS` no longer exists; nothing may import it.
+
+- [ ] **Step 1: Write the failing tests.** In `tests/role.test.js`: replace the cap test (line ~58) with `it('adds more than 300 characters')` adding 301 names and asserting `role.characters.length === 301`. In `tests/csv.test.js`: replace the `MAX_CHARACTERS - 1` test with `it('imports a file that brings the role past 300 characters')` asserting `added === 301` and no error. In `tests/fileFormat.test.js`: replace any "more than 300" rejection test with `it('loads a file with 301 characters')` (build with `serializeRole` of a 301-character role, then `parseRole`; characters equal 301).
+- [ ] **Step 2: Run** `npm test` — expect those three FAIL.
+- [ ] **Step 3: Implement.** Remove the constant, the three checks and their messages; remove the imports. In `characters.js` the counter text is `1 personaje` when there is one character, otherwise `${n} personajes`.
+- [ ] **Step 4: Run** `npm test` and `npm run build` — expect all PASS and `grep -r "MAX_CHARACTERS" src tests` finds nothing.
+
+### Task 2: Test-role generators and `npm run bench`
+
+**Files:**
+- Create: `bench/generate.js`, `bench/bench.js`, `tests/generate.test.js`
+- Modify: `package.json` (script `"bench": "node bench/bench.js"`)
+
+**Interfaces:**
+- Produces: `createDenseRole(n: number): Role` (every ordered pair has a non-zero value from a seeded PRNG, some negative; about n·(n−1) relations); `createSparseRole(n: number, perCharacter: number, seed = 1): Role` (about `perCharacter` outgoing relations per character, to random other characters). Both return normal roles (`createRole`, ids and names `P0…`), with `positions` empty.
+
+- [ ] **Step 1: Write the failing test** `tests/generate.test.js`: `createDenseRole(20)` has 20 characters and exactly 380 relations; `createSparseRole(200, 5)` has 200 characters and between 800 and 1000 relations (duplicates may reduce it); both are deterministic (same call twice gives the same relation keys); no relation key has equal ends.
+- [ ] **Step 2: Run** `npx vitest run tests/generate.test.js` — expect FAIL (module missing).
+- [ ] **Step 3: Implement the generators.** Write `role.relations` and `role.characters` directly instead of calling `setRelation` (it searches the character list on every call and would take hours at 1000 characters).
+- [ ] **Step 4: Run** the test — expect PASS.
+- [ ] **Step 5: Implement `bench/bench.js`.** For each profile (dense 1000, sparse 5000 × 20) print, one line each: generation time; `commit` of one `setRelation` (average of 20) and `undo`; heap used after 60 commits (`process.memoryUsage().heapUsed` delta, run with `--expose-gc` and `global.gc()` before reading when available); `buildLinks`; `computeLayout`; `serializeRole`; `JSON.stringify` size of that result. Each measurement runs in a `try/catch` and prints `FAILED: <message>` instead of stopping. Later phases add lines.
+- [ ] **Step 6: Run the baseline** `npm run bench` and keep its output (a crash or `FAILED` here is the finding, not a problem). If Node runs out of memory, rerun that profile alone with `node --max-old-space-size=8192`.
+
+### Phase 1 gate
+
+Automated: `npm test` passes; `npm run build` OK; `npm run bench` produced numbers (or `FAILED` lines) for both profiles. Log the baseline table in `docs/progress.md`.
+Manual (user): add the 301st character in the app; the counter reads "301 personajes"; import a CSV that crosses 300.
+
+---
+
+# Phase 2: Undo by entries
+
+**Goal:** Undo memory depends on the size of each edit, never on the size of the role.
+
+### Task 3: Journal and recording primitives
+
+**Files:**
+- Create: `src/model/journal.js`, `tests/journal.test.js`
+- Modify: `src/model/role.js`
+
+**Interfaces:**
+- Produces in `journal.js`: `createJournal(): { entries: Entry[] }`; `recordInto(journal, fn): void` (runs `fn` with the journal active, restores the previous active journal even if `fn` throws); `note(entry): void` (no-op when no journal is active); `revert(role, entries): void` (applies the inverse of each entry, newest first, in place).
+- Entry shapes: `{k:'rel', key, prev: {v,t} | undefined}`; `{k:'add', id}`; `{k:'remove', index, character, relations: [key, {v,t}][], position: [x,y] | undefined}`; `{k:'update', id, prev: object}` (a `structuredClone` of the old values of the patched fields only); `{k:'pos', id, prev: [x,y] | undefined}`; `{k:'positions', prev: Record<id,[x,y]>}` (the old object itself).
+- Produces in `role.js`: `setPositions(role, positions): void` (replaces `role.positions`, notes `positions`); `setPosition(role, id, xy): void` (notes `pos`). `writeRelation`, `addCharacter`, `updateCharacter`, `removeCharacter` now call `note` before changing anything.
+
+- [ ] **Step 1: Write the failing tests** in `tests/journal.test.js`, each running a role through `recordInto` then `revert` and comparing with a `structuredClone` taken before:
+  - `reverts a relation set, changed and cleared` (three cases, including a mutual `setRelation` which notes two entries).
+  - `reverts an added character`, `reverts a character update (name, color, visible, properties)`.
+  - **Review Focus 1:** `reverts the removal of a character with relations in both directions and a map position` — the character returns at the same index with every relation and its position.
+  - `reverts setPositions and setPosition in a mixed sequence` (setPosition, then setPositions, then setPosition; the final state equals the start).
+  - `note outside a journal does nothing` and `recordInto restores the previous journal when fn throws`.
+  - `randomised: 200 seeded random operations, each its own journal; reverting them newest first reproduces every earlier snapshot` (operations: add, update, remove, setRelation mutual or not, setPosition, setPositions).
+  - `an entry's size does not depend on the role`: one `setRelation` in a role with 2000 characters and 20000 relations produces exactly one entry.
+- [ ] **Step 2: Run** `npx vitest run tests/journal.test.js` — expect FAIL.
+- [ ] **Step 3: Implement** `journal.js` and the changes in `role.js`. `removeCharacter` finds the character's index and collects its relations while it already scans `role.relations`.
+- [ ] **Step 4: Run** `npm test` — expect all PASS (existing role tests unchanged).
+
+### Task 4: Store uses the journal; call sites; CSV preview
+
+**Files:**
+- Modify: `src/model/store.js`, `src/ui/map.js` (the two `commit` sites at lines ~254 and ~323), `src/ui/topbar.js` (CSV import), `src/model/csv.js`
+- Test: `tests/store.test.js`, `tests/csv.test.js`
+
+**Interfaces:**
+- Consumes: `createJournal`, `recordInto`, `revert`, `setPositions`, `setPosition` (Task 3).
+- Produces: `previewCsvImport(role, text): { added: number, skipped: {name, reason}[] }` in `csv.js` — the same summary `importCharactersFromCsv` would return, without changing the role. `createStore` keeps its public API; `commit`, `undo` behave as today.
+
+- [ ] **Step 1: Write the failing tests.** In `tests/store.test.js`: `commit no longer clones the role` (spy on `globalThis.structuredClone`; expect it is not called during `commit` or `undo`); `commit rolls back with the journal when fn throws after partial edits` (the existing rollback test must still pass and the role keeps identity); `undo does not touch the role name` (rename, then undo an earlier edit: name stays). In `tests/csv.test.js`: `previewCsvImport returns the summary of importCharactersFromCsv and leaves the role untouched` (compare against a real import on a clone; also with duplicates and blank names).
+- [ ] **Step 2: Run** the two files — expect the new tests FAIL.
+- [ ] **Step 3: Implement.** `commit(fn)`: new journal, `recordInto(journal, () => fn(role))`; on a throw `revert(role, journal.entries)` and rethrow; otherwise `history.record(journal.entries)` (always, even if empty, as today). `undo()`: `revert(role, entries)`; remove `replaceContents` and the name workaround. In `map.js` use `setPositions(r, positions)` and `setPosition(r, node.id, [node.x, node.y])`. In `topbar.js` replace the `structuredClone(store.activeRole())` trial with `previewCsvImport` and only commit when `added > 0`.
+- [ ] **Step 4: Grep every `store.commit(` callback** in `src/ui/*.js` (`characters.js`, `matrix.js`, `map.js`, `topbar.js`) and confirm each only mutates the role through the model primitives (`addCharacter`, `updateCharacter`, `removeCharacter`, `setRelation`, `setPositions`, `setPosition`, `importCharactersFromCsv`). Route any direct write through a primitive (add one to `role.js` with a journal entry and a test if needed) and list what you found in the progress entry.
+- [ ] **Step 5: Run** `npm test` and `npm run build` — expect PASS.
+- [ ] **Step 6: Extend `bench/bench.js`** with "heap after 60 commits" using the new store and `undo` timing; rerun `npm run bench` and compare with the baseline.
+
+### Phase 2 gate
+
+Automated: `npm test`, `npm run build`, `npm run bench` (undo heap for 60 steps no longer grows with the role; record the numbers).
+Manual (user): undo and Ctrl+Z after editing a cell, moving a node, adding, hiding and deleting a character (with relations), generating the map, and importing a CSV; each step returns exactly to the previous state.
+
+---
+
+# Phase 3: Loading screen, sliced map generation, Barnes–Hut
+
+**Goal:** Generating the map on a large role shows progress, can be cancelled, and never freezes the window; maps up to 300 characters stay identical.
+
+### Task 5: Loading screen
+
+**Files:**
+- Create: `src/ui/loading.js`, `tests/loading.test.js`
+- Modify: `src/styles.css` (overlay, colors from the existing theme variables), `src/main.js` (create it and pass it on)
+
+**Interfaces:**
+- Produces: `createOverlayTimer(delayMs, { show, hide }, timers = globalThis): { cancel(): void }` — calls `show` after `delayMs` unless `cancel()` came first; `cancel()` calls `hide` only if `show` ran. `createLoading(): { start(options?: { message?: string, cancellable?: boolean, delay?: number }): Task }` with default `delay` 300; `Task = { progress(fraction: number | null, message?: string): void, signal: AbortSignal, finish(): void }`; starting while another task is active throws `Error('Loading already active')`. `withLoading(loading, options, work: (task: Task) => Promise<T>): Promise<T>` — starts, yields one macrotask (so the page can paint), runs `work`, always finishes, and on a memory failure shows `describeFailure(error)` in an alert and rethrows. `describeFailure(error): string` — for `RangeError`, `QuotaExceededError` or a message containing `memory` returns `Se ha agotado la memoria. No se ha cambiado nada; usa «Guardar» para conservar tu trabajo.`, otherwise `No se ha podido completar la operación.`.
+- Overlay DOM: one element `role="status"` `aria-live="polite"` appended to `document.body`, with the message, a `<progress>` (indeterminate when the fraction is `null`; shows "mensaje 40 %" otherwise), and a `Cancelar` button only when `cancellable` (calls the task's `AbortController`). While visible, every other child of `document.body` is set `inert` (so clicks and Ctrl+Z cannot reach the app) and restored on hide.
+
+- [ ] **Step 1: Write the failing tests** with `vi.useFakeTimers()`: `shows nothing before the delay` (finish at 299 ms: `show` never called, `hide` never called); `shows after the delay and hides on cancel` (`show` at 300 ms, `hide` once on `cancel`); `cancel twice is harmless`; `describeFailure` maps `RangeError`, an error named `QuotaExceededError`, and a plain error to the three strings above.
+- [ ] **Step 2: Run** `npx vitest run tests/loading.test.js` — expect FAIL.
+- [ ] **Step 3: Implement** the pure parts first, then the DOM part (not unit-tested; checked in the gate). Wire `createLoading()` in `main.js` and pass it to `mountTopbar` and `mountMap` as the option `loading`.
+- [ ] **Step 4: Run** `npx vitest run tests/loading.test.js` — expect PASS; `npm run build` OK.
+
+### Task 6: `buildLinks` by relations
+
+**Files:**
+- Modify: `src/layout/force.js`
+- Test: `tests/force.test.js`
+
+**Interfaces:**
+- `buildLinks(role): { nodes, links }` — same signature and the same output as today, including link order (sorted by the visible-character index of `a`, then of `b`), computed in one pass over `role.relations` instead of every pair.
+
+- [ ] **Step 1: Capture golden numbers before changing `force.js`.** Print, with the current code, `computeLayout` for two fixtures: (a) 40 nodes in a ring plus 10 chords, seed 1; (b) exactly 300 nodes, the same pattern, seed 7. Paste into the test file, rounded to 6 decimals, the first 5 nodes' coordinates and the sum of all x and all y of each fixture.
+- [ ] **Step 2: Write the tests.** `golden: layouts up to 300 nodes are unchanged` (the pasted numbers; must pass before and after every change in this phase); `buildLinks equals the old all-pairs implementation` — keep the old implementation inside the test file as `referenceBuildLinks` and compare on 30 seeded random roles (mixed one-way, mutual, negative, cancelling pairs, hidden characters).
+- [ ] **Step 3: Run** — the golden test passes, the equality test passes trivially against itself; then implement: build a `Map` from visible id to index, walk `Object.keys(role.relations)`, split each key once, add `v` to a numeric pair key (`low * visibleCount + high`) when both ends are visible; links are the sorted pair keys with sum ≠ 0, `w = sum / 2`, normalized by the maximum |w| as today.
+- [ ] **Step 4: Run** `npm test` — expect PASS.
+
+### Task 7: Sliced layout
+
+**Files:**
+- Modify: `src/layout/force.js`
+- Test: `tests/force.test.js`
+
+**Interfaces:**
+- Produces: `createLayout(nodes, links, options): { step(maxMs: number): boolean, progress(): number, result(): Record<id,[x,y]> }` — `step` runs whole iterations until `maxMs` of wall time has passed and returns `true` when all iterations are done; `progress()` is 0..1. `computeLayout(nodes, links, options)` keeps its signature and result (it runs `createLayout` to completion). `computeLayoutAsync(nodes, links, options, { onProgress, signal, sliceMs = 12 } = {}): Promise<Record<id,[x,y]>>` — loops `step(sliceMs)`, calls `onProgress(fraction)` after each slice, yields with `setTimeout(0)`, and rejects with `DOMException('Aborted', 'AbortError')` as soon as `signal` is aborted. `layoutIfUnplacedAsync(role, { signal, onProgress } = {}): Promise<void>` — as `layoutIfUnplaced`, assigning `role.positions` directly (no undo step), using `computeLayoutAsync`.
+
+- [ ] **Step 1: Write the failing tests.** `computeLayoutAsync gives the same positions as computeLayout` (fixture (a) and a 400-node fixture, same seed); `reports increasing progress ending at 1`; **Review Focus 2:** `abort rejects with AbortError and leaves the input untouched` (abort after the first `onProgress`; the role used to build `nodes`/`links` is unchanged; no positions returned); `layoutIfUnplacedAsync does nothing when positions exist`.
+- [ ] **Step 2: Run** — expect FAIL.
+- [ ] **Step 3: Refactor** the iteration loop into `createLayout` without changing the arithmetic; the golden test from Task 6 must keep passing.
+- [ ] **Step 4: Run** `npm test` — expect PASS.
+
+### Task 8: Barnes–Hut above 300 nodes
+
+**Files:**
+- Modify: `src/layout/force.js`
+- Test: `tests/force.test.js`
+
+**Interfaces:**
+- `computeLayout` / `createLayout` options gain `exactBelow = 300` and `theta = 0.8`. With `n <= exactBelow` the repulsion code is today's all-pairs loop, untouched. With `n > exactBelow` the repulsion comes from a quadtree rebuilt each iteration (center of mass and node count per cell; a cell is used as one body when `size / distance < theta`); attraction, negative-weight repulsion, gravity, cooling and the seed are unchanged.
+
+- [ ] **Step 1: Write the failing tests.** `two cliques of 200 joined by one weak link: mean distance inside a clique is under half the mean distance between cliques` (the same test passes with `exactBelow: Infinity` as the reference); `350 nodes without links give finite coordinates`; `coincident initial positions stay finite above 300 nodes` (350 nodes, `iterations: 5`, with a hook-free approach: build nodes and links so several share a position by passing a tiny `k`, or call the exported tree builder directly if you export one for testing); `5000 nodes with 20 links each finish`: no time assertion, only that the result has 5000 finite pairs (use `iterations: 20` to keep the test short); the golden test still passes.
+- [ ] **Step 2: Run** — expect the new tests FAIL.
+- [ ] **Step 3: Implement** the quadtree with typed arrays (no per-node objects); cap the depth (about 40) and treat coincident points deterministically as the exact loop does.
+- [ ] **Step 4: Run** `npm test` — expect PASS. Extend `bench/bench.js` with `computeLayout` at the dense 1000 profile (the attraction loop still visits about 500,000 links per iteration; a slow result is expected and accepted) and at sparse 5000; record both.
+
+### Task 9: Use the loading screen in the app
+
+**Files:**
+- Modify: `src/ui/map.js`, `src/ui/topbar.js`, `src/ui/characters.js` only if it shows the old "Generando…" text, `src/styles.css` (remove the old `busy` indicator rules)
+- Test: manual (gate)
+
+**Interfaces:**
+- Consumes: `withLoading`, `computeLayoutAsync`, `layoutIfUnplacedAsync` (Tasks 5, 7).
+- `generate(reseed)` flow: `withLoading(loading, { message: 'Generando mapa…', cancellable: true }, async (task) => { buildLinks; positions = await computeLayoutAsync(nodes, links, { seed }, { onProgress: (f) => task.progress(f), signal: task.signal }); store.commit(r => setPositions(r, positions)) })`. An `AbortError` is swallowed: no commit, `needsFit` unchanged, no message. If the active role changed while it ran, nothing is committed.
+- File load (`topbar.js`): wrap read, `parseRoleFile` and `layoutIfUnplacedAsync` in `withLoading` with `'Cargando archivo…'` (not cancellable, indeterminate). Save: `'Guardando archivo…'`. CSV import: `'Importando CSV…'`.
+
+- [ ] **Step 1: Implement** the three flows above; remove the old `busy` element and its CSS; keep the hint text logic.
+- [ ] **Step 2: Run** `npm test`, `npm run build` — expect PASS.
+- [ ] **Step 3: Drive the built page** in headless Chrome with a generated 1000-character dense role loaded through the real file input, and a sparse 5000 one: generation shows the overlay with a moving percentage, Cancelar leaves the map and Deshacer exactly as before, finishing places the nodes, Ctrl+Z during the overlay does nothing, a small role never flashes the overlay.
+
+### Phase 3 gate
+
+Automated: `npm test`, `npm run build`, `npm run bench`.
+Manual (user): generate the map of the example role (no overlay flash, same map as before); load a large generated role and watch the progress, cancel once, let it finish once; the window never shows "no responde" in the browser or the `.exe` (`npm run build:exe`).
+
+---
+
+# Phase 4: Autosave in IndexedDB
+
+**Goal:** Autosave scales with the edit, survives large roles, and the old data migrates safely.
+
+### Task 10: IndexedDB storage module
+
+**Files:**
+- Create: `src/model/storage.js` (new content), `src/model/legacyStorage.js` (the current `storage.js`, moved with `git mv`, keeping `loadAll` renamed `readLegacy` and `backupUnreadable` renamed `backupLegacyUnreadable`; `saveAll` is deleted), `tests/storage.test.js` (new), `tests/legacyStorage.test.js` (the old tests, trimmed to the read functions)
+- Modify: `package.json` (`npm install -D fake-indexeddb`)
+
+**Interfaces:**
+- Produces: `openStorage({ name = 'friends' } = {}): Promise<Storage | null>` — `null` when IndexedDB is missing or fails to open. `Storage` has:
+  - `load(): Promise<{status:'empty'} | {status:'unreadable'} | {status:'ok', roles: Role[], activeId: string, dirtyIds: string[]}>`
+  - `save({ roles, activeId, dirtyIds, changedIds }): Promise<'saved' | 'conflict' | 'failed'>` — one readwrite transaction over the stores `roles` (key `id`, value `{ id, name, characters, relations, positions }`, the in-memory form, not v1) and `meta` (key `'state'`, value `{ order: id[], active, dirty: id[], revision: number }`); writes only the roles in `changedIds`, deletes stored roles that are no longer in `roles`, and compares `meta.revision` with the one this tab last read or wrote, returning `'conflict'` without writing when they differ; on success increments the revision and remembers it.
+  - `backupUnreadable(): Promise<'kept' | 'failed'>` — copies the raw stored records into a `backup` store under a new key (`Date.now()`), never overwriting an earlier backup.
+  - `close(): void`.
+- `isStoredRole(x): boolean` (exported, used by `load`): `id` and `name` strings, `characters` an array of objects with string `id`, `name`, `color`, boolean `visible`, array `properties`; `relations` and `positions` plain objects. Any record failing it makes `load` return `unreadable`.
+
+- [ ] **Step 1: Write the failing tests** (`import 'fake-indexeddb/auto'`, a fresh database name per test): `load on a new database is empty`; `save then load round-trips roles, active role and dirty ids exactly (generated 50-character role with relations and positions)`; `save writes only changedIds` (spy on the transaction's `put` count via a wrapper, or read back a role modified in memory but not listed: the stored copy is the old one); `a removed role is deleted from the store`; **Review Focus 3:** `a second connection that saved first makes this save return 'conflict' and leaves the stored data as the other tab wrote it`; **Review Focus 5:** `a stored role with a broken shape makes load return unreadable, and backupUnreadable keeps a copy that a later save does not overwrite`; `openStorage returns null when indexedDB is undefined` (temporarily delete `globalThis.indexedDB`).
+- [ ] **Step 2: Run** `npx vitest run tests/storage.test.js` — expect FAIL.
+- [ ] **Step 3: Implement.** Wrap `IDBRequest`/`IDBTransaction` in small promise helpers; every failure (quota, blocked, aborted) becomes `'failed'`, never an unhandled rejection.
+- [ ] **Step 4: Run** `npm test` — expect PASS (the old tests now live in `legacyStorage.test.js`).
+
+### Task 11: Debounced autosave, migration, asynchronous startup
+
+**Files:**
+- Create: `src/model/autosave.js`, `tests/autosave.test.js`, `src/model/migrate.js`, `tests/migrate.test.js`
+- Modify: `src/model/store.js` (revision counters), `src/main.js`, `tests/store.test.js`
+
+**Interfaces:**
+- Produces in `store.js`: `store.revisionOf(id: string): number` — starts at 0 for a role, increases on every commit, undo, rename and when the role is added.
+- Produces in `autosave.js`: `createAutosave(store, storage, { delay = 500, onProblem, timers = globalThis }): { flush(): Promise<void>, stop(): void }` — subscribes to the store, waits `delay` ms after the last change, then calls `storage.save` with `changedIds` = roles whose `revisionOf` differs from what was last written (all roles on the first save); `flush()` writes now, cancelling the timer; `onProblem('failed' | 'conflict')` is called once per kind; after `'conflict'` it stops writing; a save already running is waited for before the next starts.
+- Produces in `migrate.js`: `migrateLegacy(storage, legacy): Promise<'migrated' | 'failed'>` — saves every legacy role with `changedIds` = all, then calls `storage.load()` and checks that each role's `serializeRole` JSON equals the legacy one; never touches `localStorage`.
+- `main.js` startup, in this order: `openStorage()`; if it returned a storage, `load()`; if `empty`, `readLegacy()` and, when it returns data, `migrateLegacy` (when it returns `null` but the old key exists, `backupLegacyUnreadable()` copies it aside as today before anything is written); if `unreadable`, `backupUnreadable()` (a `'failed'` result turns autosave off, as today); if there is no stored data at all and nothing was backed up, create the example role as today. The whole startup runs under `withLoading(..., 'Cargando tus listas…')`. When `openStorage()` returns `null`, legacy data (if any) is still loaded read-only, autosave is off, and the existing "El autoguardado no está disponible…" message is shown once. Messages for `failed` and `conflict` stay as they are in `main.js` today. Register `pagehide` and `visibilitychange` (when hidden) calling `autosave.flush()` without awaiting.
+
+- [ ] **Step 1: Write the failing tests** with `vi.useFakeTimers()` and `fake-indexeddb`: `many commits inside the delay produce one save`; `only roles whose revision changed are written`; **Review Focus 4:** `flush writes a pending change immediately and the timer does not write it a second time`; `a conflict is reported once and later changes are not written`; `a failed save is reported once`; in `tests/store.test.js`: `revisionOf increases on commit, undo and rename and starts at 0`; in `tests/migrate.test.js`: `migrates a legacy payload and reads back equal roles`; **Review Focus 5:** `when the read-back differs (simulated by a storage whose load drops a role) it returns 'failed'` and the legacy data in `localStorage` is still there (fake `localStorage` object injected or `vi.stubGlobal`).
+- [ ] **Step 2: Run** — expect FAIL.
+- [ ] **Step 3: Implement** the three pieces and rewrite the startup and the autosave block in `main.js`.
+- [ ] **Step 4: Run** `npm test`, `npm run build` — expect PASS.
+- [ ] **Step 5: Drive the built page in headless Chrome and Edge:** first run (example role), edit, reload (restored), two tabs (conflict message), a profile that has only the old `localStorage` payload (seed it by hand in the page before loading the new build) migrates and still shows all roles, blocked IndexedDB (override `indexedDB` before the app loads) shows the message and keeps the data in memory.
+
+### Task 12: Size check and the `.exe`
+
+**Files:**
+- Modify: `bench/bench.js` only if useful; otherwise a throwaway page under the scratchpad
+
+- [ ] **Step 1: In a headless browser** (not Node) generate the dense 1000 and sparse 5000 roles with the same generators, call `storage.save` with all roles changed, and record the time the main thread is blocked (a `requestAnimationFrame` gap probe) and the stored size (`navigator.storage.estimate()`).
+- [ ] **Step 2: If the main thread is blocked more than 1 s, stop and report to the user** with the numbers and these options: a compact stored form (ids once, relations as typed arrays) or splitting a role into records. Do not implement either without asking. If it is under 1 s, record that and go on.
+- [ ] **Step 3: Check the `.exe`.** `npm run build:exe`, run `release/Mapa de relaciones.exe`, add a character, close, reopen: the data is back and `%LOCALAPPDATA%\friends` contains the IndexedDB files. Close any copy of the exe you started when you finish.
+
+### Phase 4 gate
+
+Automated: `npm test`, `npm run build`. Manual (user): reload keeps everything; open the app with the data you had before this change (browser version and `.exe`): all your lists are there; make an edit and close the tab right away, reopen: the edit is there; two tabs show the stale-tab message.
+
+---
+
+# Phase 5: Measure and fix the rest
+
+**Goal:** Find what still freezes or crashes at the test range and fix only that.
+
+### Task 13: Measurements
+
+- [ ] **Step 1: Measure, in headless Chrome driving the built page with the two generated roles,** and write one table in `docs/progress.md` (action, dense 1000, sparse 5000, verdict "ok" or "fix"): scrolling the matrix and opening the cell editor; panning and zooming the map (frame time); opening the character list; `removeCharacter` of a character with many relations; `buildLinks` (it runs before the overlay can paint, so a block over 1 s is a "fix"); `Guardar` and `Cargar` of the `.json` v1 (time, file size, any failure); hide and show a character; CSV import of 1000 rows. Verdict is "fix" when a single action blocks the window for more than 1 s or fails.
+- [ ] **Step 2: Save-file limit.** If `Guardar` or `Cargar` of the v1 file fails or exceeds 5 s at 5000 characters, do not change the format: report it to the user as the known limit that version 2 (maps-and-timeline project) solves.
+
+### Task 14: Fix what the table marks "fix"
+
+Only the rows marked "fix" are done; each fix follows the same pattern: a failing test or a reproducible measurement first, then the smallest change, then the measurement again, recorded in the table. Pre-decided fixes:
+
+- **Character list** (`src/ui/characters.js`): render only the visible rows using `visibleRange` from `src/map/viewport.js` (fixed row height); keyboard navigation and the selected row must keep working.
+- **Map drawing** (`src/ui/map.js`): while panning or zooming draw the links once into an offscreen canvas and reuse it, redrawing at full quality when the view stops moving.
+- **`buildLinks` over 1 s**: make it a slice-friendly generator consumed by `withLoading` between slices.
+- **`removeCharacter`**: keep a per-role index only if the scan itself is over 1 s; otherwise leave it.
+- **Memory failures**: make sure each heavy operation in `topbar.js` and `map.js` already goes through `withLoading` (so `describeFailure` applies); add the missing ones.
+
+### Phase 5 gate
+
+Automated: `npm test`, `npm run build`, the measurement table complete with "ok" on every row. Manual (user): scroll and edit in a large generated role; nothing freezes.
+
+---
+
+# Phase 6: Final check
+
+### Task 15: Final verification and docs
+
+- [ ] **Step 1: Walk the spec's six success criteria** with both profiles in Chrome, Edge and the `.exe`, ticking each with output in hand; record in `docs/progress.md`.
+- [ ] **Step 2: Docs.** Update `README.md` and `src/ui/tutorial.js` only if they mention the 300 limit; add one line to `docs/superpowers/specs/2026-12-15-friends-design.md` under "Added after delivery" saying the cap was removed (link to the optimization design); update `CLAUDE.md` Handover with `npm run bench`; set the phase table above to ✔.
+- [ ] **Step 3: Final whole-branch review** by a fresh reviewer against the spec, with focus on the undo, migration and flush paths; fix what it finds.
+
+### Phase 6 gate
+
+Automated: `npm test`, `npm run build`, `npm run build:exe`, `npm run bench`. Manual (user): open your real lists in the browser version and in the `.exe`, edit, close, reopen.
