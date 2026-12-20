@@ -1,0 +1,330 @@
+// Usage: npm run bench:browser [-- --profile "dense 200"] [-- --target dist]
+// Drives the built page (dist/index.html, opened from file://) in the installed Chrome and times
+// what a user does. Add new actions to ACTIONS (see runProfile).
+import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import puppeteer from 'puppeteer-core';
+import { serializeRole } from '../../src/model/fileFormat.js';
+import { createDenseRole, createSparseRole } from '../generate.js';
+
+const ROOT = resolve(fileURLToPath(import.meta.url), '../../..');
+const DIST = join(ROOT, 'dist', 'index.html');
+const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const ACTION_TIMEOUT = 10 * 60 * 1000;
+const STEPS = 30;
+
+const PROFILES = [
+  { name: 'dense 200', make: () => createDenseRole(200) },
+  { name: 'dense 500', make: () => createDenseRole(500) },
+  { name: 'dense 1000', make: () => createDenseRole(1000) },
+  { name: 'sparse 1000 x 20', make: () => createSparseRole(1000, 20) },
+  { name: 'sparse 2500 x 20', make: () => createSparseRole(2500, 20) },
+  { name: 'sparse 5000 x 20', make: () => createSparseRole(5000, 20) },
+];
+
+const rows = [];
+function record(profile, action, result) {
+  rows.push([profile, action, result]);
+  console.log(`${profile}\t${action}\t${result}`);
+}
+const ms = (v) => `${v.toFixed(1)} ms`;
+const mb = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+
+// Runs fn with a timeout; records its result, or FAILED: <message> and returns undefined.
+async function measure(profile, action, fn) {
+  let timer;
+  try {
+    const result = await Promise.race([
+      fn(),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('timeout after 10 minutes')), ACTION_TIMEOUT);
+      }),
+    ]);
+    record(profile, action, result);
+    return result;
+  } catch (error) {
+    record(profile, action, `FAILED: ${String(error.message).split('\n')[0].slice(0, 160)}`);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// ---- Page helpers (everything below runs in Node and talks to the page) ----
+
+// Resolves with the milliseconds the page needed to run `fn` and paint the result.
+const timedInPage = (page, fn, ...args) =>
+  page.evaluate(
+    async (src, args) => {
+      const start = performance.now();
+      new Function(`return (${src})`)()(...args);
+      await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+      return performance.now() - start;
+    },
+    fn.toString(),
+    args,
+  );
+
+// Installed before every page script: probes for the longest main-thread block and for the time
+// each input event needs until its frame is painted.
+function installProbes() {
+  window.__gap = { max: 0, last: 0, on: false };
+  const tick = (now) => {
+    if (window.__gap.on && window.__gap.last) window.__gap.max = Math.max(window.__gap.max, now - window.__gap.last);
+    window.__gap.last = now;
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  window.__steps = [];
+  for (const type of ['pointermove', 'wheel', 'scroll']) {
+    window.addEventListener(
+      type,
+      () => {
+        const start = performance.now();
+        requestAnimationFrame(() => setTimeout(() => window.__steps.push({ type, time: performance.now() - start }), 0));
+      },
+      { capture: true, passive: true },
+    );
+  }
+  window.addEventListener('unhandledrejection', (e) => console.log(`@@unhandledrejection ${e.reason}`));
+  try {
+    if (localStorage.getItem('friends:tutorial-seen') === null) localStorage.setItem('friends:tutorial-seen', '1');
+  } catch {}
+}
+
+const startSteps = (page) => page.evaluate(() => (window.__steps = []));
+// Waits until `count` painted frames of the given event type exist.
+const waitSteps = (page, type, count) =>
+  page.waitForFunction((t, n) => window.__steps.filter((s) => s.type === t).length >= n, { timeout: 30000 }, type, count);
+async function averageSteps(page, type, count) {
+  await waitSteps(page, type, count);
+  const steps = await page.evaluate((t) => window.__steps.filter((s) => s.type === t).map((s) => s.time), type);
+  return `${ms(steps.reduce((a, b) => a + b, 0) / steps.length)} avg of ${steps.length}, max ${ms(Math.max(...steps))}`;
+}
+
+const heapMb = async (page) => mb(await page.evaluate(() => performance.memory.usedJSHeapSize));
+const clickTab = (page, id) => page.evaluate((id) => document.getElementById(id).click(), id);
+
+async function waitForCount(page, count) {
+  await page.waitForFunction(
+    (text) => document.querySelector('#characters .counter')?.textContent === text,
+    { timeout: ACTION_TIMEOUT, polling: 100 },
+    `${count} personajes`,
+  );
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))));
+}
+
+// ---- Actions ----
+
+async function loadFile(page, file, count) {
+  const input = await page.$('input[type=file][accept^=".json"]');
+  const start = performance.now();
+  await input.uploadFile(file);
+  await waitForCount(page, count);
+  return ms(performance.now() - start);
+}
+
+async function generateMap(page) {
+  await page.evaluate(() => Object.assign(window.__gap, { max: 0, last: 0, on: true }));
+  const start = performance.now();
+  const button = await page.evaluateHandle(() => [...document.querySelectorAll('.map-toolbar button')].find((b) => b.textContent === 'Generar mapa'));
+  await button.click();
+  await page.waitForFunction(
+    () => {
+      const b = [...document.querySelectorAll('.map-toolbar button')].find((x) => x.textContent === 'Generar mapa');
+      return !b.disabled;
+    },
+    { timeout: ACTION_TIMEOUT, polling: 100 },
+  );
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))));
+  const total = performance.now() - start;
+  const gap = await page.evaluate(() => {
+    window.__gap.on = false;
+    return window.__gap.max;
+  });
+  return `${ms(total)} total, longest block ${ms(gap)}`;
+}
+
+async function editCell(page) {
+  await clickTab(page, 'tab-matrix');
+  await page.waitForSelector('.matrix-cell[data-from]', { visible: true, timeout: 60000 });
+  // The grid redraws itself while it settles, which can detach a cell between lookup and click.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await page.click('.matrix-cell[data-from]');
+      break;
+    } catch (error) {
+      if (attempt === 5) throw error;
+      await new Promise((r) => setTimeout(r, 200));
+    }
+  }
+  const field = '.matrix-editor input[type=number]';
+  await page.waitForSelector(field, { timeout: 60000 });
+  const current = await page.$eval(field, (el) => el.value);
+  await page.focus(field);
+  await page.keyboard.down('Control');
+  await page.keyboard.press('KeyA');
+  await page.keyboard.up('Control');
+  await page.keyboard.type(current === '9' ? '8' : '9');
+  const time = await timedInPage(page, () =>
+    [...document.querySelectorAll('.matrix-editor button')].find((b) => b.textContent === 'Guardar').click(),
+  );
+  if (await page.$('.matrix-editor input[type=number]')) throw new Error(`editor did not close: ${await page.$eval('#matrix .status', (el) => el.textContent)}`);
+  return ms(time);
+}
+
+async function undo(page) {
+  const time = await timedInPage(page, () => [...document.querySelectorAll('#topbar button')].find((b) => b.textContent === 'Deshacer').click());
+  return ms(time);
+}
+
+async function panAndZoom(page) {
+  const box = await (await page.$('canvas.map-canvas')).boundingBox();
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  await page.mouse.move(cx, cy);
+  await startSteps(page);
+  await page.mouse.down();
+  for (let i = 1; i <= STEPS; i++) {
+    await page.mouse.move(cx + i * 6, cy + i * 3);
+    await waitSteps(page, 'pointermove', i);
+  }
+  const pan = await averageSteps(page, 'pointermove', STEPS);
+  await page.mouse.up();
+  await startSteps(page);
+  for (let i = 1; i <= STEPS; i++) {
+    await page.mouse.wheel({ deltaY: i % 2 ? -120 : 120 });
+    await waitSteps(page, 'wheel', i);
+  }
+  return `pan ${pan}; zoom ${await averageSteps(page, 'wheel', STEPS)}`;
+}
+
+async function scrollMatrix(page) {
+  await clickTab(page, 'tab-matrix');
+  const box = await (await page.waitForSelector('.matrix-scroll', { timeout: 60000 })).boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await startSteps(page);
+  for (let i = 1; i <= STEPS; i++) {
+    const sign = i <= STEPS / 2 ? 1 : -1; // down then back up, so the end of the matrix is never reached
+    await page.mouse.wheel({ deltaY: 300 * sign, deltaX: i % 3 === 0 ? 100 * sign : 0 });
+    await waitSteps(page, 'scroll', i);
+  }
+  return averageSteps(page, 'scroll', STEPS);
+}
+
+async function hideShow(page) {
+  await clickTab(page, 'tab-characters');
+  const hide = await timedInPage(page, () => document.querySelector('#characters .character-list input[type=checkbox]').click());
+  const show = await timedInPage(page, () => document.querySelector('#characters .character-list input[type=checkbox]').click());
+  return `hide ${ms(hide)}, show ${ms(show)}`;
+}
+
+async function reloadAndRestore(page, count) {
+  const stored = await page.evaluate(() => localStorage.getItem('friends:roles')?.length ?? 0);
+  if (!stored) throw new Error('autosave stored nothing (localStorage empty or quota exceeded), nothing to restore');
+  const start = performance.now();
+  await page.reload({ waitUntil: 'load', timeout: ACTION_TIMEOUT });
+  await waitForCount(page, count);
+  return `${ms(performance.now() - start)} (autosave ${mb(stored * 2)} in storage)`;
+}
+
+// ---- Run ----
+
+async function killTree(pid) {
+  spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' });
+}
+
+async function runProfile(profile) {
+  const tag = profile.name;
+  const dir = await mkdtemp(join(tmpdir(), 'friends-bench-'));
+  const file = join(dir, 'role.json');
+  let browser;
+  let pid;
+  const problems = [];
+  try {
+    const role = profile.make();
+    const count = role.characters.length;
+    try {
+      await writeFile(file, JSON.stringify(serializeRole(role)));
+    } catch (error) {
+      record(tag, 'write temp file', `FAILED: ${error.message}`);
+      return;
+    }
+    browser = await puppeteer.launch({
+      executablePath: CHROME,
+      headless: true,
+      userDataDir: join(dir, 'profile'),
+      protocolTimeout: ACTION_TIMEOUT + 60000,
+      args: ['--enable-precise-memory-info', '--disable-smooth-scrolling', '--window-size=1400,900', '--no-first-run'],
+      defaultViewport: { width: 1400, height: 900 },
+    });
+    pid = browser.process()?.pid;
+    browser.on('disconnected', () => problems.push('browser disconnected'));
+    const page = await browser.newPage();
+    page.on('error', (e) => problems.push(`page crash: ${e.message}`));
+    page.on('pageerror', (e) => problems.push(`pageerror: ${String(e.message).slice(0, 100)}`));
+    page.on('console', (m) => m.text().startsWith('@@') && problems.push(m.text().slice(2, 110)));
+    page.on('dialog', async (d) => {
+      problems.push(`dialog(${d.type()}): ${d.message().slice(0, 90)}`);
+      await d.accept().catch(() => {});
+    });
+    await page.evaluateOnNewDocument(installProbes);
+    await page.goto(pathToFileURL(DIST).href, { waitUntil: 'load' });
+
+    const loaded = await measure(tag, 'load file (Cargar)', () => loadFile(page, file, count));
+    await rm(file, { force: true });
+    if (!loaded) return;
+    await measure(tag, 'heap after load', () => heapMb(page));
+    await measure(tag, 'Generar mapa', () => generateMap(page));
+    await measure(tag, 'edit one matrix cell', () => editCell(page));
+    await measure(tag, 'Deshacer', () => undo(page));
+    await measure(tag, 'pan + zoom map (frame time)', () => panAndZoom(page));
+    await measure(tag, 'scroll matrix (frame time)', () => scrollMatrix(page));
+    await measure(tag, 'hide + show one character', () => hideShow(page));
+    await measure(tag, 'heap after edits', () => heapMb(page));
+    await measure(tag, 'reload and restore', () => reloadAndRestore(page, count));
+  } catch (error) {
+    record(tag, 'run', `FAILED: ${String(error.message).split('\n')[0].slice(0, 160)}`);
+  } finally {
+    record(tag, 'errors / dialogs / crashes', problems.length ? [...new Set(problems)].slice(0, 6).join(' | ') : 'none');
+    await browser?.close().catch(() => {});
+    if (pid) await killTree(pid);
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 }).catch(() => {});
+  }
+}
+
+function printTable() {
+  const width = (i) => Math.max(...rows.map((r) => r[i].length), 7);
+  const [w0, w1] = [width(0), width(1)];
+  console.log(`\n${'profile'.padEnd(w0)}  ${'action'.padEnd(w1)}  result`);
+  for (const [p, a, r] of rows) console.log(`${p.padEnd(w0)}  ${a.padEnd(w1)}  ${r}`);
+}
+
+async function main() {
+  const arg = (name) => {
+    const i = process.argv.indexOf(name);
+    return i === -1 ? undefined : process.argv[i + 1];
+  };
+  if ((arg('--target') ?? 'dist') !== 'dist') {
+    console.error('Only --target dist is implemented; the exe target is not implemented yet.');
+    process.exit(1);
+  }
+  if (!existsSync(CHROME)) throw new Error(`Chrome not found at ${CHROME}`);
+  if (!existsSync(DIST)) {
+    const build = spawnSync('npm', ['run', 'build'], { cwd: ROOT, stdio: 'inherit', shell: true });
+    if (build.status !== 0) throw new Error('npm run build failed');
+  }
+  const only = arg('--profile');
+  const chosen = only ? PROFILES.filter((p) => p.name === only) : PROFILES;
+  if (!chosen.length) throw new Error(`Unknown profile: ${only}. Use one of: ${PROFILES.map((p) => p.name).join(', ')}`);
+  for (const profile of chosen) await runProfile(profile);
+  printTable();
+}
+
+main().catch((error) => {
+  console.error(error.message);
+  process.exit(1);
+});

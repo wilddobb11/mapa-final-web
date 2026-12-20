@@ -8,9 +8,11 @@
     "build": "vite build",
     "build:exe": "vite build && dotnet publish desktop -c Release -o release",
     "test": "vitest run",
-    "bench": "node bench/bench.js"
+    "bench": "node bench/bench.js",
+    "bench:browser": "node bench/browser/run.js"
   },
   "devDependencies": {
+    "puppeteer-core": "^26.3.0",
     "vite": "^8.4.4",
     "vite-plugin-singlefile": "^2.3.4",
     "vitest": "^5.1.2"
