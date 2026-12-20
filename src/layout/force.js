@@ -62,10 +62,206 @@ function applyRepulsion(n, x, y, fx, fy, k2) {
   }
 }
 
+const MAX_DEPTH = 40;
+
+function newTree(cells) {
+  return {
+    cells,
+    count: 0,
+    cx: new Float64Array(cells), // cell centre
+    cy: new Float64Array(cells),
+    half: new Float64Array(cells), // half of the cell side
+    mass: new Float64Array(cells), // bodies inside
+    mx: new Float64Array(cells), // sum of x, then centre of mass x after build
+    my: new Float64Array(cells),
+    body: new Int32Array(cells), // leaf: index of its first body; internal or empty: -1
+    body2: new Int32Array(cells), // leaf holding coincident bodies: index of its second body
+    child: new Int32Array(cells * 4).fill(-1),
+  };
+}
+
+function growTree(t) {
+  const cells = t.cells * 2;
+  const grow = (a, Type) => {
+    const b = new Type(a.length * 2);
+    b.set(a);
+    return b;
+  };
+  for (const key of ['cx', 'cy', 'half', 'mass', 'mx', 'my']) t[key] = grow(t[key], Float64Array);
+  for (const key of ['body', 'body2', 'child']) t[key] = grow(t[key], Int32Array);
+  t.cells = cells;
+}
+
+function addCell(t, cx, cy, half) {
+  if (t.count === t.cells) growTree(t);
+  const c = t.count++;
+  t.cx[c] = cx;
+  t.cy[c] = cy;
+  t.half[c] = half;
+  t.mass[c] = 0;
+  t.mx[c] = 0;
+  t.my[c] = 0;
+  t.body[c] = -1;
+  t.body2[c] = -1;
+  t.child.fill(-1, c * 4, c * 4 + 4);
+  return c;
+}
+
+// Barnes-Hut quadtree over the first n points, in typed arrays. Pass a previous tree to reuse its buffers.
+// A leaf holds one body, or several coincident ones (closer than 1e-3, or at the depth cap).
+export function buildQuadtree(x, y, n, tree = newTree(Math.max(16, 4 * n))) {
+  const t = tree;
+  t.count = 0;
+  if (n === 0) return t;
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (let i = 0; i < n; i++) {
+    if (x[i] < minX) minX = x[i];
+    if (x[i] > maxX) maxX = x[i];
+    if (y[i] < minY) minY = y[i];
+    if (y[i] > maxY) maxY = y[i];
+  }
+  const half = Math.max(maxX - minX, maxY - minY) / 2 * 1.000001 + 1e-9;
+  addCell(t, (minX + maxX) / 2, (minY + maxY) / 2, half);
+  for (let b = 0; b < n; b++) {
+    const bx = x[b];
+    const by = y[b];
+    let c = 0;
+    for (let depth = 0; ; depth++) {
+      if (t.mass[c] === 0) {
+        t.body[c] = b;
+        t.mass[c] = 1;
+        t.mx[c] = bx;
+        t.my[c] = by;
+        break;
+      }
+      if (t.body[c] >= 0) {
+        const r = t.body[c];
+        const dx = bx - x[r];
+        const dy = by - y[r];
+        if (depth >= MAX_DEPTH || dx * dx + dy * dy < 1e-6) {
+          if (t.mass[c] === 1) t.body2[c] = b;
+          t.mass[c]++;
+          t.mx[c] += bx;
+          t.my[c] += by;
+          break;
+        }
+        // Split: push the resident body one level down, then carry on with b.
+        const q = (x[r] >= t.cx[c] ? 1 : 0) + (y[r] >= t.cy[c] ? 2 : 0);
+        const h = t.half[c] / 2;
+        const cc = addCell(t, t.cx[c] + (q & 1 ? h : -h), t.cy[c] + (q & 2 ? h : -h), h);
+        t.body[cc] = r;
+        t.body2[cc] = t.body2[c];
+        t.mass[cc] = t.mass[c]; // a leaf of coincident bodies moves down whole
+        t.mx[cc] = t.mx[c];
+        t.my[cc] = t.my[c];
+        t.child[c * 4 + q] = cc;
+        t.body[c] = -1;
+        t.body2[c] = -1;
+      }
+      t.mass[c]++;
+      t.mx[c] += bx;
+      t.my[c] += by;
+      const q = (bx >= t.cx[c] ? 1 : 0) + (by >= t.cy[c] ? 2 : 0);
+      let next = t.child[c * 4 + q];
+      if (next < 0) {
+        const h = t.half[c] / 2;
+        next = addCell(t, t.cx[c] + (q & 1 ? h : -h), t.cy[c] + (q & 2 ? h : -h), h);
+        t.child[c * 4 + q] = next;
+      }
+      c = next;
+    }
+  }
+  for (let c = 0; c < t.count; c++) {
+    t.mx[c] /= t.mass[c];
+    t.my[c] /= t.mass[c];
+  }
+  return t;
+}
+
+const stack = new Int32Array(512);
+
+// Repulsion on body i from every other body, written to out[0], out[1]. A cell far enough away
+// (side / distance < theta, and not containing i) acts as one body at its centre of mass.
+export function quadtreeForce(t, x, y, i, k2, theta, out) {
+  let fx = 0;
+  let fy = 0;
+  const xi = x[i];
+  const yi = y[i];
+  let top = 0;
+  stack[top++] = 0;
+  while (top > 0) {
+    const c = stack[--top];
+    const r = t.body[c];
+    if (r >= 0) {
+      // Leaf: one body, or several coincident ones.
+      let m = t.mass[c];
+      let other = r;
+      if (r === i) {
+        m--;
+        other = t.body2[c];
+      } else {
+        const ex = xi - x[r];
+        const ey = yi - y[r];
+        if (ex * ex + ey * ey < 1e-6) {
+          m--; // i is one of the coincident bodies
+        }
+      }
+      if (m <= 0) continue;
+      let dx = xi - t.mx[c];
+      let dy = yi - t.my[c];
+      let d2 = dx * dx + dy * dy;
+      if (d2 < 1e-6) {
+        // Coincident: same deterministic direction as the exact loop, antisymmetric in (i, other).
+        const lo = i < other ? i : other;
+        const hi = i < other ? other : i;
+        const a = (lo * 31 + hi * 17) * 0.618;
+        const sign = i < other ? 1 : -1;
+        dx = sign * Math.cos(a);
+        dy = sign * Math.sin(a);
+        d2 = 1;
+      }
+      const d = Math.sqrt(d2);
+      const f = (m * k2) / d / d;
+      fx += dx * f;
+      fy += dy * f;
+      continue;
+    }
+    const dx = xi - t.mx[c];
+    const dy = yi - t.my[c];
+    const d2 = dx * dx + dy * dy;
+    const size = 2 * t.half[c];
+    const inside = Math.abs(xi - t.cx[c]) <= t.half[c] && Math.abs(yi - t.cy[c]) <= t.half[c];
+    if (!inside && size * size < theta * theta * d2) {
+      const d = Math.sqrt(d2);
+      const f = (t.mass[c] * k2) / d / d;
+      fx += dx * f;
+      fy += dy * f;
+    } else {
+      for (let q = 0; q < 4; q++) {
+        const ch = t.child[c * 4 + q];
+        if (ch >= 0) stack[top++] = ch;
+      }
+    }
+  }
+  out[0] = fx;
+  out[1] = fy;
+}
+
+const forceOut = new Float64Array(2);
+
+function applyBarnesHut(n, x, y, fx, fy, k2, theta, tree) {
+  buildQuadtree(x, y, n, tree);
+  for (let i = 0; i < n; i++) {
+    quadtreeForce(tree, x, y, i, k2, theta, forceOut);
+    fx[i] += forceOut[0];
+    fy[i] += forceOut[1];
+  }
+}
+
 // A resumable layout: step(maxMs) runs whole iterations until maxMs of wall time has passed (at least
 // one per call) and returns true once all are done. result() may be called at any time: before the
 // end it returns the current, unfinished positions.
-export function createLayout(nodes, links, { seed = 1, iterations = 600, k = 130 } = {}) {
+export function createLayout(nodes, links, { seed = 1, iterations = 600, k = 130, exactBelow = 300, theta = 0.8 } = {}) {
   const n = nodes.length;
   const index = new Map(nodes.map((node, i) => [node.id, i]));
   const rand = mulberry32(seed);
@@ -88,6 +284,7 @@ export function createLayout(nodes, links, { seed = 1, iterations = 600, k = 130
   const k2 = k * k;
   const fx = new Float64Array(n);
   const fy = new Float64Array(n);
+  const tree = n > exactBelow ? newTree(Math.max(16, 4 * n)) : null;
   let it = 0;
   const total = n === 0 ? 0 : iterations;
 
@@ -95,7 +292,8 @@ export function createLayout(nodes, links, { seed = 1, iterations = 600, k = 130
     const maxStep = 1.5 * k * (1 - it / iterations) + 0.001;
     fx.fill(0);
     fy.fill(0);
-    applyRepulsion(n, x, y, fx, fy, k2);
+    if (n <= exactBelow) applyRepulsion(n, x, y, fx, fy, k2);
+    else applyBarnesHut(n, x, y, fx, fy, k2, theta, tree);
     for (const [i, j, w] of edges) {
       let dx = x[i] - x[j];
       let dy = y[i] - y[j];

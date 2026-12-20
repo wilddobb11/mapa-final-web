@@ -5,6 +5,8 @@ import {
   computeLayout,
   computeLayoutAsync,
   createLayout,
+  buildQuadtree,
+  quadtreeForce,
   layoutIfUnplaced,
   layoutIfUnplacedAsync,
 } from '../src/layout/force.js';
@@ -397,5 +399,138 @@ describe('layoutIfUnplacedAsync', () => {
     layoutIfUnplaced(a);
     await layoutIfUnplacedAsync(b);
     expect(b.positions).toStrictEqual(a.positions);
+  });
+});
+
+describe('Barnes-Hut above 300 nodes', () => {
+  function cliques(size) {
+    const nodes = ids(2 * size).map((id) => ({ id }));
+    const links = [];
+    for (let c = 0; c < 2; c++) {
+      for (let i = 0; i < size; i++) {
+        // Each member links to 12 others in its clique.
+        for (let step = 1; step <= 12; step++) {
+          links.push({ a: `n${c * size + i}`, b: `n${c * size + ((i + step * 13) % size)}`, w: 1 });
+        }
+      }
+    }
+    links.push({ a: 'n0', b: `n${size}`, w: 0.1 });
+    return { nodes, links };
+  }
+
+  for (const [label, extra] of [['default', {}], ['exact reference', { exactBelow: Infinity }]]) {
+    it(`two cliques of 200 joined by one weak link stay apart (${label})`, () => {
+      const { nodes, links } = cliques(200);
+      const pos = computeLayout(nodes, links, { iterations: 150, ...extra });
+      const inside = [];
+      const between = [];
+      for (let i = 0; i < 400; i += 7) {
+        for (let j = i + 1; j < 400; j += 5) {
+          const d = dist(pos, `n${i}`, `n${j}`);
+          (i < 200 === j < 200 ? inside : between).push(d);
+        }
+      }
+      expect(mean(inside)).toBeLessThan(mean(between) / 2);
+    }, 60000);
+  }
+
+  it('350 nodes without links give finite coordinates', () => {
+    const nodes = ids(350).map((id) => ({ id }));
+    const pos = computeLayout(nodes, [], { iterations: 50 });
+    expect(Object.values(pos).every((p) => p.every(Number.isFinite))).toBe(true);
+  });
+
+  it('5000 nodes with 20 links each finish with finite coordinates', () => {
+    const rand = mulberry(5);
+    const n = 5000;
+    const nodes = ids(n).map((id) => ({ id }));
+    const links = [];
+    for (let i = 0; i < n; i++) {
+      for (let k = 0; k < 10; k++) {
+        const j = Math.floor(rand() * n);
+        if (j !== i) links.push({ a: `n${i}`, b: `n${j}`, w: rand() * 2 - 0.5 });
+      }
+    }
+    const pos = computeLayout(nodes, links, { iterations: 20 });
+    const values = Object.values(pos);
+    expect(values).toHaveLength(n);
+    expect(values.every((p) => p.every(Number.isFinite))).toBe(true);
+  }, 60000);
+
+  it('coincident points: finite forces, no self-push, deterministic separation', () => {
+    const x = new Float64Array(10);
+    const y = new Float64Array(10);
+    // Bodies 0, 1, 2 share one position; 3 sits 1e-4 from it; the rest are spread out.
+    for (let i = 0; i < 3; i++) { x[i] = 100; y[i] = 50; }
+    x[3] = 100.0001; y[3] = 50;
+    for (let i = 4; i < 10; i++) { x[i] = i * 90; y[i] = -i * 40; }
+    const tree = buildQuadtree(x, y, 10);
+    const out = new Float64Array(2);
+    const forces = [];
+    for (let i = 0; i < 10; i++) {
+      quadtreeForce(tree, x, y, i, 130 * 130, 0.8, out);
+      expect(Number.isFinite(out[0]) && Number.isFinite(out[1])).toBe(true);
+      forces.push([out[0], out[1]]);
+    }
+    // Deterministic: a second build and query gives the same numbers.
+    const again = buildQuadtree(x, y, 10);
+    for (let i = 0; i < 10; i++) {
+      quadtreeForce(again, x, y, i, 130 * 130, 0.8, out);
+      expect([out[0], out[1]]).toEqual(forces[i]);
+    }
+    // Pair 0/1 repel each other exactly as the exact loop does: opposite directions.
+    // Take the part of the coincident pair only: with equal pushes from the rest, differences isolate it.
+    const a = (0 * 31 + 1 * 17) * 0.618;
+    const dxy = [forces[0][0] - forces[1][0], forces[0][1] - forces[1][1]];
+    expect(Math.hypot(...dxy)).toBeGreaterThan(0);
+    expect(dxy[0] * Math.cos(a) + dxy[1] * Math.sin(a)).toBeGreaterThan(0);
+    // A lone body never pushes itself.
+    const one = buildQuadtree(new Float64Array([5]), new Float64Array([5]), 1);
+    quadtreeForce(one, new Float64Array([5]), new Float64Array([5]), 0, 16900, 0.8, out);
+    expect([out[0], out[1]]).toEqual([0, 0]);
+  });
+
+  function exactForces(x, y, n, k2) {
+    const fx = new Float64Array(n);
+    const fy = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        const dx = x[i] - x[j];
+        const dy = y[i] - y[j];
+        const d2 = dx * dx + dy * dy;
+        const f = k2 / d2;
+        fx[i] += dx * f; fy[i] += dy * f; fx[j] -= dx * f; fy[j] -= dy * f;
+      }
+    }
+    return [fx, fy];
+  }
+
+  it('matches the exact force: within 10% for 95% of nodes at theta 0.8, equal at theta 0', () => {
+    const rand = mulberry(11);
+    const n = 400;
+    const x = new Float64Array(n);
+    const y = new Float64Array(n);
+    for (let i = 0; i < n; i++) { x[i] = rand() * 3000; y[i] = rand() * 2000; }
+    const k2 = 130 * 130;
+    const [ex, ey] = exactForces(x, y, n, k2);
+    const tree = buildQuadtree(x, y, n);
+    const out = new Float64Array(2);
+    let good = 0;
+    for (let i = 0; i < n; i++) {
+      quadtreeForce(tree, x, y, i, k2, 0.8, out);
+      const err = Math.hypot(out[0] - ex[i], out[1] - ey[i]) / Math.hypot(ex[i], ey[i]);
+      if (err < 0.1) good++;
+      quadtreeForce(tree, x, y, i, k2, 0, out);
+      expect(out[0]).toBeCloseTo(ex[i], 9);
+      expect(out[1]).toBeCloseTo(ey[i], 9);
+    }
+    expect(good / n).toBeGreaterThanOrEqual(0.95);
+  });
+
+  it('computeLayoutAsync equals computeLayout with theta and exactBelow options', async () => {
+    const { nodes, links } = ringFixture(400);
+    const options = { seed: 2, iterations: 10, theta: 0.5, exactBelow: 350 };
+    const sync = computeLayout(nodes, links, options);
+    expect(await computeLayoutAsync(nodes, links, options, { sliceMs: 1 })).toStrictEqual(sync);
   });
 });
