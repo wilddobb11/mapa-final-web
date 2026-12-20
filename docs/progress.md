@@ -173,7 +173,7 @@ Undo itself costs about 0 ms (it swaps in a stored copy); its cost is the memory
 **Findings (the baseline confirms the spec):** dense 1000 and sparse 2500 cannot autosave (the 5 MB `localStorage` quota); every edit at 1000+ dense blocks the window for seconds; Generar mapa blocks the window for 24 s with no sign of life; a 5000-character role does not even load in 10 minutes (buildLinks and the v1 file are the first bottlenecks). Matrix scrolling stays fast at every size (virtualized).
 **Pending / notes (Minor, deferred):** the bench's small-profile timings are noisy (e.g. 63 vs 385 ms for the same Deshacer); the browser harness does not cancel a timed-out action (it can contaminate the next one); `--target exe` is not implemented in the browser harness. Full minor list in the local ledger (`.superpowers/`).
 
-## Optimization, Phase 2: Undo by entries — 2026-12-20 — approved by user: pending
+## Optimization, Phase 2: Undo by entries — 2026-12-20 — approved by user: yes
 
 **Built:** `src/model/journal.js` (`createJournal`, `recordInto`, `note`, `revert`); `src/model/role.js` (the primitives record journal entries; new `setPositions` and `setPosition`); `src/model/store.js` (`commit`/`undo` use the journal, no `structuredClone`); `src/model/csv.js` (`previewCsvImport`); `src/ui/map.js` and `src/ui/topbar.js` (call sites).
 **How:** an edit no longer clones the whole role. Each primitive records small entries (what it changed and the old value) and undo reverts them in reverse order. Map generation, autosave and the file format are unchanged.

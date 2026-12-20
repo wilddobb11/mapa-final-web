@@ -17,7 +17,7 @@ Update this table when a phase is approved by the user. Status values: ☐ pendi
 | Phase | Name | Status |
 | --- | --- | --- |
 | 1 | Remove the cap, generators, benchmark baseline | ✔ approved by the user |
-| 2 | Undo by entries | ☐ |
+| 2 | Undo by entries | ✔ approved by the user |
 | 3 | Loading screen, sliced map generation, Barnes–Hut | ☐ |
 | 4 | Autosave in IndexedDB | ☐ |
 | 5 | Measure and fix the rest | ☐ |
