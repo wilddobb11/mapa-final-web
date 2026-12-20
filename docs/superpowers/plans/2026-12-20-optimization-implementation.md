@@ -93,6 +93,20 @@ Inputs and failures the spec implies but does not spell out. Each has its pinnin
 - [ ] **Step 5: Implement `bench/bench.js`.** For each profile (dense 1000, sparse 5000 × 20) print, one line each: generation time; `commit` of one `setRelation` (average of 20) and `undo`; heap used after 60 commits (`process.memoryUsage().heapUsed` delta, run with `--expose-gc` and `global.gc()` before reading when available); `buildLinks`; `computeLayout`; `serializeRole`; `JSON.stringify` size of that result. Each measurement runs in a `try/catch` and prints `FAILED: <message>` instead of stopping. Later phases add lines.
 - [ ] **Step 6: Run the baseline** `npm run bench` and keep its output (a crash or `FAILED` here is the finding, not a problem). If Node runs out of memory, rerun that profile alone with `node --max-old-space-size=8192`.
 
+### Task 2b: Browser timing harness (added 2026-12-20 at the user's request)
+
+**Files:**
+- Create: `bench/browser/run.js`, `bench/browser/README.md` (3-5 lines)
+- Modify: `package.json` (script `"bench:browser": "node bench/browser/run.js"`, dev dependency `puppeteer-core`, latest stable)
+
+**Interfaces:**
+- Produces: `npm run bench:browser [-- --profile <name>] [-- --target dist|exe]` prints one table (profile, action, ms or `FAILED: <message>`) for the built page `dist/index.html` opened from `file://` in the installed Chrome (`C:/Program Files/Google/Chrome/Application/chrome.exe`, no browser download), headless, with a fresh temporary user-data directory deleted afterwards (the user's real browser data is never touched). The profiles are the generator profiles of Task 2, saved as v1 `.json` files in a temporary directory.
+- Actions measured per profile, each with a 10-minute timeout and its own try/catch: load the `.json` through the real file input (`Cargar`); `Generar mapa` (time to finish, and the longest main-thread block measured by a `requestAnimationFrame` gap probe injected into the page); edit one matrix cell through the real editor; `Deshacer`; pan and zoom the map (average frame time over 30 frames); scroll the matrix; reload the page and time until the role is back (autosave restore); hide and show one character. Also records the page's JS heap (`performance.memory`) after load and after the edits.
+- Must run against the current build (`npm run build` first; the script builds if `dist/index.html` is missing). Later phases rerun it for before/after numbers and extend it (loading screen, cancel, migration).
+
+- [ ] **Step 1:** Implement the harness driving the real UI with real mouse and keyboard events. Run it once on dense 200 and sparse 1000 to prove it works; then the full set once and keep the table.
+- [ ] **Step 2:** `npm test` and `npm run build` still pass; `bench/browser` is not part of `npm test` or the built page.
+
 ### Phase 1 gate
 
 Automated: `npm test` passes; `npm run build` OK; `npm run bench` produced numbers (or `FAILED` lines) for both profiles. Log the baseline table in `docs/progress.md`.
