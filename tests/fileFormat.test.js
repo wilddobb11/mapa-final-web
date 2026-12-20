@@ -1,6 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { FileFormatError, serializeRole, parseRole, parseRoleFile } from '../src/model/fileFormat.js';
-import { createRole, addCharacter, updateCharacter, setRelation, getRelation } from '../src/model/role.js';
+import { MIN_VALUE, MAX_VALUE, RoleError, createRole, addCharacter, updateCharacter, setRelation, getRelation, normalizeColor } from '../src/model/role.js';
+import { mulberry32, createDenseRole } from '../bench/generate.js';
 
 const SPEC_EXAMPLE = {
   formato: 'matriz-relaciones',
@@ -214,5 +215,197 @@ describe('parseRoleFile', () => {
 describe('parseRole list name', () => {
   it('gives a blank list name a visible one', () => {
     expect(parseRole({ ...clone(SPEC_EXAMPLE), nombre: '  ' }).name).toBe('Sin nombre');
+  });
+});
+
+// Verbatim copy of parseRole before the fast path: every pair goes through setRelation.
+const isObjectRef = (x) => typeof x === 'object' && x !== null && !Array.isArray(x);
+
+function referenceParseProperties(raw, who) {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw)) throw new FileFormatError(`Las propiedades de "${who}" no son una lista.`);
+  return raw.map((p) => {
+    if (!isObjectRef(p) || typeof p.clave !== 'string' || typeof p.valor !== 'string') {
+      throw new FileFormatError(`Una propiedad de "${who}" no tiene clave y valor de texto.`);
+    }
+    return { key: p.clave, value: p.valor };
+  });
+}
+
+function referenceCheckSquare(matrix, n, label) {
+  if (!Array.isArray(matrix) || matrix.length !== n || matrix.some((row) => !Array.isArray(row) || row.length !== n)) {
+    throw new FileFormatError(`"${label}" debe ser una matriz de ${n}×${n}.`);
+  }
+}
+
+function referenceParseRole(data) {
+  if (!isObjectRef(data)) throw new FileFormatError('El archivo no tiene el formato esperado.');
+  if (data.formato !== 'matriz-relaciones') throw new FileFormatError('El archivo no es un mapa de relaciones válido.');
+  if (data.version !== 1) throw new FileFormatError(`Versión de archivo no soportada: ${data.version}.`);
+  if (typeof data.nombre !== 'string') throw new FileFormatError('El archivo no tiene nombre.');
+  if (!Array.isArray(data.personajes)) throw new FileFormatError('El archivo no tiene lista de personajes.');
+  const n = data.personajes.length;
+  referenceCheckSquare(data.matriz, n, 'matriz');
+  referenceCheckSquare(data.tipos, n, 'tipos');
+
+  const role = createRole(data.nombre.trim() ? data.nombre : 'Sin nombre');
+  try {
+    data.personajes.forEach((p, i) => {
+      if (!isObjectRef(p) || typeof p.nombre !== 'string') {
+        throw new FileFormatError(`El personaje ${i + 1} no tiene nombre.`);
+      }
+      if (p.visible !== undefined && typeof p.visible !== 'boolean') {
+        throw new FileFormatError(`El campo "visible" de "${p.nombre}" debe ser verdadero o falso.`);
+      }
+      const color = normalizeColor(p.color) ?? undefined;
+      const character = addCharacter(role, { name: p.nombre, color, properties: referenceParseProperties(p.propiedades, p.nombre) });
+      character.visible = p.visible ?? true;
+    });
+
+    const ids = role.characters.map((c) => c.id);
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        if (i === j) continue;
+        const value = data.matriz[i][j];
+        const type = data.tipos[i][j];
+        if (!Number.isInteger(value) || value < MIN_VALUE || value > MAX_VALUE) {
+          throw new FileFormatError(`El valor de la fila ${i + 1}, columna ${j + 1} debe ser un entero entre ${MIN_VALUE} y ${MAX_VALUE}.`);
+        }
+        if (typeof type !== 'string') {
+          throw new FileFormatError(`El tipo de la fila ${i + 1}, columna ${j + 1} debe ser texto.`);
+        }
+        setRelation(role, ids[i], ids[j], { value, type });
+      }
+    }
+
+    const pos = data.posiciones;
+    if (pos !== undefined && !(Array.isArray(pos) && pos.length === 0)) {
+      if (!Array.isArray(pos) || pos.length !== n) {
+        throw new FileFormatError('"posiciones" debe tener una entrada por personaje.');
+      }
+      pos.forEach((xy, i) => {
+        if (xy === null) return;
+        if (!Array.isArray(xy) || xy.length !== 2 || !xy.every(Number.isFinite)) {
+          throw new FileFormatError(`La posición ${i + 1} debe ser un par de números.`);
+        }
+        role.positions[ids[i]] = [xy[0], xy[1]];
+      });
+    }
+  } catch (error) {
+    if (error instanceof RoleError) throw new FileFormatError(error.message);
+    throw error;
+  }
+  return role;
+}
+
+// Both parsers draw ids from the same deterministic sequence, so roles can be compared whole.
+function withFixedIds(fn) {
+  let counter = 0;
+  const spy = vi.spyOn(crypto, 'randomUUID').mockImplementation(() => `id-${counter++}`);
+  try {
+    return fn();
+  } finally {
+    spy.mockRestore();
+  }
+}
+
+function outcome(parse, data) {
+  return withFixedIds(() => {
+    try {
+      return { role: parse(clone(data)) };
+    } catch (error) {
+      return { error: { name: error.name, message: error.message } };
+    }
+  });
+}
+
+function randomFileData(rand, { corrupt }) {
+  const n = Math.floor(rand() * 12);
+  const pick = (list) => list[Math.floor(rand() * list.length)];
+  const personajes = Array.from({ length: n }, (_, i) => ({
+    nombre: corrupt && rand() < 0.05 ? 'P0' : `P${i}`,
+    color: pick(['#e6261f', '#abc', 'bad', undefined]),
+    visible: pick([true, false, undefined]),
+    propiedades: pick([[], [{ clave: 'a', valor: 'b' }], undefined]),
+  }));
+  const matriz = Array.from({ length: n }, () =>
+    Array.from({ length: n }, () => {
+      const r = rand();
+      if (r < 0.4) return 0;
+      if (r < 0.7) return 1 + Math.floor(rand() * 10);
+      return -(1 + Math.floor(rand() * 10));
+    }),
+  );
+  const tipos = Array.from({ length: n }, () => Array.from({ length: n }, () => pick(['', '', 'amigos', 'rivales'])));
+  const data = { formato: 'matriz-relaciones', version: 1, nombre: pick(['Rol', '  ']), personajes, matriz, tipos };
+  if (rand() < 0.5) data.posiciones = personajes.map(() => pick([null, [1, 2], [-3.5, 4]]));
+  if (corrupt && n > 1) {
+    const i = Math.floor(rand() * n);
+    const j = Math.floor(rand() * n);
+    const bad = pick([11, -11, 1.5, '3', null, NaN]);
+    if (rand() < 0.5) matriz[i][j] = bad;
+    else tipos[i][j] = pick([5, null, undefined]);
+    if (rand() < 0.2) data.posiciones = [[1, 2]];
+  }
+  return data;
+}
+
+describe('parseRole against the per-pair reference', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('produces strictly equal roles for valid random files', () => {
+    const rand = mulberry32(7);
+    for (let k = 0; k < 300; k++) {
+      const data = randomFileData(rand, { corrupt: false });
+      const expected = outcome(referenceParseRole, data);
+      expect(outcome(parseRole, data)).toStrictEqual(expected);
+    }
+  });
+
+  it('throws the same errors for invalid random files', () => {
+    const rand = mulberry32(11);
+    for (let k = 0; k < 600; k++) {
+      const data = randomFileData(rand, { corrupt: true });
+      const expected = outcome(referenceParseRole, data);
+      expect(outcome(parseRole, data)).toStrictEqual(expected);
+    }
+  });
+
+  it('matches the reference on the spec example and on all-zero and fully negative matrices', () => {
+    const zero = clone(SPEC_EXAMPLE);
+    zero.matriz = zero.matriz.map((r) => r.map(() => 0));
+    zero.tipos = zero.tipos.map((r) => r.map(() => ''));
+    const negative = clone(SPEC_EXAMPLE);
+    negative.matriz = negative.matriz.map((r, i) => r.map((_, j) => (i === j ? 0 : MIN_VALUE)));
+    const typedZero = clone(SPEC_EXAMPLE);
+    typedZero.matriz = typedZero.matriz.map((r) => r.map(() => 0));
+    for (const data of [SPEC_EXAMPLE, zero, negative, typedZero]) {
+      expect(outcome(parseRole, data)).toStrictEqual(outcome(referenceParseRole, data));
+    }
+  });
+
+  it('ignores the diagonal even when it holds invalid values', () => {
+    const data = clone(SPEC_EXAMPLE);
+    data.matriz[1][1] = 99;
+    data.tipos[2][2] = 5;
+    expect(outcome(parseRole, data)).toStrictEqual(outcome(referenceParseRole, data));
+    expect(outcome(parseRole, data).role).toBeDefined();
+  });
+
+  it('does no per-pair character lookup', () => {
+    const data = serializeRole(createDenseRole(60));
+    const find = vi.spyOn(Array.prototype, 'find');
+    parseRole(data);
+    expect(find.mock.calls.length).toBeLessThan(60);
+  });
+
+  it('parses a dense 400-character file in well under the cubic time', () => {
+    const text = JSON.stringify(serializeRole(createDenseRole(400)));
+    const start = performance.now();
+    const role = parseRoleFile(text);
+    const elapsed = performance.now() - start;
+    expect(role.characters).toHaveLength(400);
+    expect(Object.keys(role.relations)).toHaveLength(400 * 399);
+    expect(elapsed).toBeLessThan(1500);
   });
 });

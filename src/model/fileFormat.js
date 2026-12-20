@@ -1,4 +1,4 @@
-import { MIN_VALUE, MAX_VALUE, RoleError, createRole, addCharacter, setRelation, normalizeColor } from './role.js';
+import { MIN_VALUE, MAX_VALUE, RoleError, createRole, addCharacter, normalizeColor } from './role.js';
 
 const FORMAT = 'matriz-relaciones';
 const VERSION = 1;
@@ -75,18 +75,22 @@ export function parseRole(data) {
     });
 
     const ids = role.characters.map((c) => c.id);
+    // Same checks as setRelation, without its per-pair character lookups (ids are unique, never equal on i !== j).
+    // A 0 with no type is not stored, exactly as writeRelation leaves it out.
     for (let i = 0; i < n; i++) {
+      const values = data.matriz[i];
+      const types = data.tipos[i];
       for (let j = 0; j < n; j++) {
         if (i === j) continue;
-        const value = data.matriz[i][j];
-        const type = data.tipos[i][j];
+        const value = values[j];
+        const type = types[j];
         if (!Number.isInteger(value) || value < MIN_VALUE || value > MAX_VALUE) {
           throw new FileFormatError(`El valor de la fila ${i + 1}, columna ${j + 1} debe ser un entero entre ${MIN_VALUE} y ${MAX_VALUE}.`);
         }
         if (typeof type !== 'string') {
           throw new FileFormatError(`El tipo de la fila ${i + 1}, columna ${j + 1} debe ser texto.`);
         }
-        setRelation(role, ids[i], ids[j], { value, type });
+        if (value !== 0 || type !== '') role.relations[`${ids[i]}|${ids[j]}`] = { v: value, t: type };
       }
     }
 

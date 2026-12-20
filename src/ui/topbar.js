@@ -5,6 +5,9 @@ import { sanitizeFileName, downloadBlob } from './exportPng.js';
 import { startTutorial } from './tutorial.js';
 import { isLoadingActive, withLoading } from './loading.js';
 
+// Files above this size show the loading overlay at once, so it can paint before the parse blocks the page; smaller ones keep the default delay and never flash it.
+const IMMEDIATE_OVERLAY_BYTES = 1024 * 1024;
+
 function button(label, onClick) {
   const b = document.createElement('button');
   b.type = 'button';
@@ -60,7 +63,7 @@ export function mountTopbar(el, store, { onExport, unsaved, themeButton, loading
   }
 
   const loadInput = filePicker('.json,application/json', (file) =>
-    withLoading(loading, { message: 'Cargando archivo…' }, async (task) => {
+    withLoading(loading, { message: 'Cargando archivo…', ...(file.size > IMMEDIATE_OVERLAY_BYTES && { delay: 0 }) }, async (task) => {
       const role = parseRoleFile(decodeCsv(await file.arrayBuffer()));
       // Placed before it enters the store: no undo step, not an unsaved change.
       await layoutIfUnplacedAsync(role, { signal: task.signal });
