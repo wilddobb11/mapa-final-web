@@ -172,3 +172,38 @@ Undo itself costs about 0 ms (it swaps in a stored copy); its cost is the memory
 
 **Findings (the baseline confirms the spec):** dense 1000 and sparse 2500 cannot autosave (the 5 MB `localStorage` quota); every edit at 1000+ dense blocks the window for seconds; Generar mapa blocks the window for 24 s with no sign of life; a 5000-character role does not even load in 10 minutes (buildLinks and the v1 file are the first bottlenecks). Matrix scrolling stays fast at every size (virtualized).
 **Pending / notes (Minor, deferred):** the bench's small-profile timings are noisy (e.g. 63 vs 385 ms for the same Deshacer); the browser harness does not cancel a timed-out action (it can contaminate the next one); `--target exe` is not implemented in the browser harness. Full minor list in the local ledger (`.superpowers/`).
+
+## Optimization, Phase 2: Undo by entries — 2026-12-20 — approved by user: pending
+
+**Built:** `src/model/journal.js` (`createJournal`, `recordInto`, `note`, `revert`); `src/model/role.js` (the primitives record journal entries; new `setPositions` and `setPosition`); `src/model/store.js` (`commit`/`undo` use the journal, no `structuredClone`); `src/model/csv.js` (`previewCsvImport`); `src/ui/map.js` and `src/ui/topbar.js` (call sites).
+**How:** an edit no longer clones the whole role. Each primitive records small entries (what it changed and the old value) and undo reverts them in reverse order. Map generation, autosave and the file format are unchanged.
+**Public interfaces:** `journal.js`: `createJournal()`, `recordInto(journal, entry)`, `note(...)`, `revert(role, entries)`; `role.js`: `setPositions(role, positions)`, `setPosition(role, id, pos)`; `csv.js`: `previewCsvImport`.
+**Checks:** `npm test` -> 14 files, 204 tests passed. `npm run build` OK, `dist/index.html` 51.54 kB (gzip 18.97 kB), 0 matches for `<script src=` / `<link rel="stylesheet"`. `npm run bench` (Node, one profile at a time) and `npm run bench:browser` (dense 200, 500, 1000 and sparse 1000 x 20; sparse 2500 and 5000 skipped, their load takes minutes and this phase does not change it).
+
+**Node, before (Phase 1) -> after:**
+
+| Profile | commit (avg of 20) | heap delta after 60 commits | undo |
+| --- | --- | --- | --- |
+| dense 200 | 40 ms -> 0.0 ms | 220 MB -> -0.0 MB | ~0 -> 0.0 ms |
+| dense 500 | 353 ms -> 0.1 ms | 1.5 GB -> -0.1 MB | ~0 -> 0.0 ms |
+| dense 1000 | 1.7 s -> 0.1 ms | 6.1 GB -> -0.3 MB | ~0 -> 0.0 ms |
+| sparse 1000 x 20 | 22 ms -> 0.0 ms | 122 MB -> -0.3 MB | ~0 -> 0.0 ms |
+| sparse 2500 x 20 | 57 ms -> 0.1 ms | 373 MB -> -0.9 MB | ~0 -> 0.0 ms |
+| sparse 5000 x 20 | 129 ms -> 0.2 ms | 747 MB -> -1.8 MB | ~0 -> 0.0 ms |
+
+**Browser, before (Phase 1) -> after:**
+
+| Profile | edit one matrix cell | Deshacer | hide + show one character (after) | heap after edits (after) |
+| --- | --- | --- | --- | --- |
+| dense 200 | 99 -> 59 ms | 385 -> 60 ms | hide 61 ms, show 144 ms | 14.3 MB |
+| dense 500 | 745 -> 439 ms | 440 -> 3830 ms (WORSE) | hide 452 ms, show 3827 ms | 54.7 MB |
+| dense 1000 | 4.0 s -> 2.2 s | 25.5 s -> 25.7 s (same) | hide 4.4 s, show 25.7 s | 313.4 MB |
+| sparse 1000 x 20 | 711 -> 718 ms (same) | 1.1 s -> 1.1 s (same) | hide 910 ms, show 1123 ms | 80.0 MB |
+
+Phase 1 did not record "hide + show" or the browser heap after edits, so those two columns have no "before". The Node `commit`, heap and `undo` rows come from the journal change, as intended.
+
+**Rows that did NOT change, and why:** Node `generate`, `buildLinks`, `computeLayout`, `serializeRole` and the browser Cargar, Generar mapa, pan, zoom and reload-and-restore rows are the same as the baseline within noise. Map generation, load, map drawing and autosave belong to later phases. In the browser, Deshacer (and the "show" half of hide + show) still ends with a full map regeneration, so it keeps the cost of Generar mapa at large sizes. dense 1000 still fails pan (timeout), zoom (page not idle) and autosave (5 MB quota, alert shown), as in the baseline. The `BENCH_STEP_TIMEOUT_MS=60000` setting did not stop the pan step at one minute: it reported "timeout after 10 minutes".
+
+**Unexpected:** browser Deshacer at dense 500 went from 440 ms to 3830 ms. The Phase 1 notes say these small-profile timings are noisy (63 vs 385 ms for the same step), but 3.8 s matches the Generar mapa time (3.8 s) at that size, so the likely cause is undo now triggering a map regeneration; this needs a look before approval.
+**Criteria covered:** none new (memory and commit cost of undo).
+**Pending / notes (Minor, deferred):** position arrays are kept by reference in journal entries (always assign fresh arrays); no store-level test undoes a mixed sequence of removal + `setPositions` + update; the CSV is parsed twice in the topbar.
