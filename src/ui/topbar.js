@@ -3,6 +3,7 @@ import { importCharactersFromCsv, previewCsvImport, decodeCsv, formatImportSumma
 import { layoutIfUnplaced } from '../layout/force.js';
 import { sanitizeFileName, downloadBlob } from './exportPng.js';
 import { startTutorial } from './tutorial.js';
+import { isLoadingActive } from './loading.js';
 
 function button(label, onClick) {
   const b = document.createElement('button');
@@ -120,7 +121,8 @@ export function mountTopbar(el, store, { onExport, unsaved, themeButton }) {
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
       // A modal dialog (the tutorial) is open: the app behind it must not change.
-      if (isTextField(e.target) || document.querySelector('dialog[open]')) return;
+      // The loading screen is up: the shortcut would change data under a running operation.
+      if (isTextField(e.target) || document.querySelector('dialog[open]') || isLoadingActive()) return;
       e.preventDefault();
       store.undo();
     }

@@ -9,21 +9,24 @@ import { exportPng } from './ui/exportPng.js';
 import { createExampleRole } from './ui/example.js';
 import { startTutorial, tutorialSeen } from './ui/tutorial.js';
 import { createThemeButton } from './ui/theme.js';
+import { createLoading } from './ui/loading.js';
 
 const saved = loadAll();
 // Stored data that cannot be loaded is copied aside before autosave may overwrite it.
 const backup = saved ? 'none' : backupUnreadable();
 // First run (nothing stored at all) or blocked storage: start with the example role.
 const example = !saved && backup !== 'kept' ? createExampleRole() : null;
+const loading = createLoading();
 const store = createStore(example ? { roles: [example], activeId: example.id } : saved);
 mountTopbar(document.getElementById('topbar'), store, {
   onExport: () => exportPng(map.exportCanvas(), store.activeRole().name),
   unsaved: document.getElementById('unsaved'),
   themeButton: createThemeButton(() => map.redraw()), // only called after the map is mounted
+  loading,
 });
 mountCharacters(document.getElementById('characters'), store);
 mountMatrix(document.getElementById('matrix'), store);
-const map = mountMap(document.getElementById('map'), store);
+const map = mountMap(document.getElementById('map'), store, { loading });
 
 // Panel tabs: show one container at a time.
 const tabs = [
