@@ -1,115 +1,158 @@
-# Friends: optimization for large roles — design
+# Friends: no character cap and stability for large roles — design
 
-Date: 2026-12-17. Builds on `docs/superpowers/specs/2026-12-15-friends-design.md` and changes its "Maximum 300 characters per role" constraint. The implementation plan is not written yet: write it under `docs/superpowers/plans/` and agree it with the user before any code.
-
-## Intent
-
-A friend of the user suggested removing the 300-character cap so the app handles 500 or 1000 characters. Today a dense 300-character role is already slow (0.3–0.45 s per edit, about 470 MB of undo; see `docs/progress.md`). The goal is to make large roles fast by changing how the code works, not by changing language.
+Date: 2026-12-20 (first draft 2026-12-17). Builds on `docs/superpowers/specs/2026-12-15-friends-design.md` and removes its "Maximum 300 characters per role" constraint. The implementation plan is not written yet: write it under `docs/superpowers/plans/` and agree it with the user before any code.
 
 This project comes first. The maps-and-timeline project (`2026-12-17-maps-timeline-design.md`) builds on it.
 
+## Intent
+
+A friend of the user suggested removing the 300-character cap. The user's wish (2026-12-20): **remove the cap so a role can be of any size.** They do not mind that generating the map takes longer, as long as the wait is not excessive and the app never crashes or freezes. Speed is not the goal; **never crashing, never freezing and never losing data** is.
+
+Today a large role can bring the app down in three ways: undo keeps 60 full copies of the role (memory), "Generar mapa" blocks the window for seconds (the browser or the `.exe` then shows "not responding"), and autosave rewrites every role on every change into `localStorage` (about 5 MB quota). The work is to remove those risks by changing how the code works, not by changing language.
+
 ## Goals
 
-- A dense role with 1000 characters works smoothly in the browser version and in the `.exe`.
-- Remove the 300 cap, or raise it (see Open questions).
-- Keep everything that works today: file format v1, autosave, undo, the 12 criteria, the tests.
+- No cap on characters. The counter shows "n personajes".
+- Within the tested range (below) the app does not crash, the window never freezes for more than about 1 s without a loading screen, and no data is lost.
+- A **loading screen** for any operation that can take noticeable time.
+- Keep everything that works today: file format v1, undo, autosave, the 12 criteria, the existing tests.
 
-## Non-goals
+## Non-goals and anti-goals
 
-- No rewrite in C, Rust or WebAssembly. The bottlenecks are in how the code works (full copies, full rewrites, all-pairs loops), and they behave the same in any language. Discussed with the user on 2026-12-17. Revisit only if a measured hot spot remains after this work.
-- No new features. Behavior visible to the user stays the same, except for speed and the cap.
-- No change to the file format here. The maps-and-timeline project introduces version 2; changing the format once is simpler than twice. Change it here only if a measurement shows v1 save or load breaks the budget.
+- No rewrite in C, Rust or WebAssembly. The bottlenecks are in how the code works, and they behave the same in any language (discussed with the user, 2026-12-17).
+- No speed targets or strict benchmark budgets. Slower is accepted; freezing and crashing are not.
+- No new features beyond the loading screen. Visible behavior stays the same, except the cap and long waits now show progress.
+- No change to the file format here (version 2 belongs to the maps-and-timeline project).
+- Anti-goal: silently losing data, or leaving the window frozen with no sign of life.
+- "No limit" is literal only up to the computer's memory. If memory runs out, the app must show a message and keep the data, not close.
 
 ## Constraints
 
-- `CLAUDE.md` rules: zero runtime dependencies, single `index.html` that works from `file://`, latest stable dev tools, no overengineering.
-- Never lose the user's real lists (browser storage and `%LOCALAPPDATA%\friends`). Any storage migration keeps the old copy until the new one is confirmed written and readable.
-- Tests use generated roles only and never touch real user data.
+- `CLAUDE.md` rules: zero runtime dependencies, single `index.html` that works from `file://` and in the `.exe`, latest stable dev tools, no overengineering, Spanish UI, English code and docs.
+- Never lose the user's real lists (browser storage and `%LOCALAPPDATA%\friends`). Any storage migration keeps the old copy until the new one is written and read back.
+- Tests and benchmarks use generated roles only and never touch real data.
 
-## Measured problems and changes
+## Test range
 
-Measure each point first with a generated dense role (300, 500, 1000 characters; every pair has a value) and record the numbers before and after in `docs/progress.md`.
+Two generated profiles, used to measure and to check:
 
-### 1. Undo history (`src/model/store.js`, `src/model/history.js`)
+- **Dense:** 1000 characters, every pair has a value (about 1 million relations). Worst case.
+- **Sparse large:** 5000 characters, about 20 relations each. A very large role.
 
-Today: every `commit` stores `structuredClone(role)`, up to 60 copies. At 1000 characters that is several GB.
+The user's real use is not known to be this large; the range exists to prove there is no crash well beyond it.
 
-Change: store what each edit changed and how to reverse it (for example cell, old value, new value; character added or removed with its relations). Undo applies the reverse. Memory then depends on the size of each edit, not on the size of the role. Keep 60 steps and the current rules (renaming is not undoable).
+## Approaches considered
 
-Design it so the maps-and-timeline project can record its edits (scene changes) the same way.
+- **A. Remove the cap and harden only what can break** (chosen by the user, 2026-12-20): change undo, map generation and autosave; measure the rest and fix only what fails.
+- **B. The original full proposal** with strict speed budgets and a strict benchmark. More work than needed for the goal.
+- **C. Only remove the number 300.** Fastest, but a 1000-character role would exhaust memory through undo and the app would close.
 
-### 2. Autosave (`src/model/storage.js`, `src/main.js`)
+## Changes
 
-Today: on every change, all roles are serialized to dense v1 JSON (two n×n arrays per role) and written to `localStorage`. At 1000 characters that is about 2 million cells per role on every edit, and a few large roles pass the `localStorage` quota (about 5 MB).
+### 1. Remove the cap (`role.js`, `csv.js`, `fileFormat.js`, `characters.js`, tests)
 
-Change:
+Delete `MAX_CHARACTERS` and its messages; CSV import and file loading no longer refuse by size; the counter reads "n personajes". Update the tests that used the constant. Do this first, since the generators for the test range need it.
 
-- Move autosave to IndexedDB (built into the browser and WebView2, no dependency). It has a much larger quota and stores objects directly.
-- Write only the roles that changed, with the in-memory sparse form (`relations` keyed `from|to`), not dense v1.
-- Write after a short pause (debounce), not on every keystroke, and never block the UI.
-- Keep detection of writes from another tab (today `lastSeen`; in IndexedDB a revision number per save).
-- Migration: on first start, read the existing `localStorage` data, write it to IndexedDB, read it back to check it, and only then use IndexedDB. Keep the `localStorage` copy; do not delete it.
-- Keep the current behavior when storage is blocked or unreadable (backup copy, warning, `.json` as the safe copy).
-- Check the `.exe`: WebView2 must keep IndexedDB in `%LOCALAPPDATA%\friends` like it keeps `localStorage` now.
+### 2. Undo stores the edit, not the role (`store.js`, `history.js`, `role.js`, `map.js`)
 
-### 3. Map layout (`src/layout/force.js`)
+Today `commit(fn)` clones the whole role before every edit, and `fn` is an arbitrary function, so the store cannot know what it changed. Data changes in only three ways: relations, the character list, and positions. The change:
 
-Today: repulsion compares every pair in each of 600 iterations. At 1000 nodes that is about 300 million pair operations, several seconds.
+- The model primitives record what they change and how to reverse it in an undo entry: `writeRelation` (key, previous value or absence), add / remove / update character (a removal keeps the character, its index, its relations and its position), and position writes (previous value).
+- `commit(fn)` collects the entries produced while `fn` runs and stores them as one undo step. If `fn` throws, it applies the entries in reverse (this replaces today's snapshot rollback).
+- Writes made directly by the UI (`r.positions = positions` and `r.positions[id] = ...` in `ui/map.js`) go through new primitives (`setPositions`, `setPosition`), so everything is recorded.
+- Keep 60 steps and today's rules: renaming a role is not undoable; history is cleared when the active role changes.
+- Memory then depends on the size of each edit, not of the role. The maps-and-timeline project records its edits the same way.
 
-Change: compute repulsion with a Barnes–Hut quadtree (about n·log n per iteration). Attraction and the negative-weight extra repulsion stay per link. Keep k = 130, 600 iterations, cooling, gravity and the seed.
+What each edit stores (examples):
 
-The result is close to the exact one but not identical, which differs from the source spec's force algorithm. Positions already saved do not change; only a new "Generar mapa" or "Reorganizar" gives slightly different results. See Open questions.
+- Cell Ana→Beto from 3 to 7: "cell Ana→Beto, was 3". A few bytes, whatever the size of the role. A mutual edit stores both cells.
+- Moving a node: "node X, previous position (x, y)".
+- Adding a character: its id only; undo removes it.
+- CSV import: the ids of the added characters only.
+- Deleting a character: the character, its relations and its position, so it can be restored. Proportional to that character, not to the role.
+- Generating or reorganizing the map: the previous positions of all nodes. Proportional to the number of characters, not to the number of relations (5000 characters: about 5000 coordinate pairs).
 
-If generation still takes more than about 2 s at 1000 nodes, move it to a Web Worker built inline into the single HTML file, and check that it works from `file://` and in the `.exe`.
+### 3. Map generation that never freezes the window (`force.js`, `map.js`, `ui/loading.js`)
 
-`buildLinks` reads every pair with string keys; read `role.relations` directly instead.
+- The layout runs in **slices**: a few iterations at a time (about 12 ms of work per turn), then yields to the browser so the window stays alive. No Web Worker: a worker built into a single `index.html` is riskier from `file://` and in the `.exe`. Use a worker only if slices prove not enough.
+- The pure synchronous `computeLayout` stays, as the reference and for the tests; the sliced version must give the same result for the same input (a test checks it).
+- Shows the loading screen with progress ("Generando mapa… 40 %") and a **Cancelar** button. Cancelling leaves the previous positions untouched and creates no undo step.
+- **Barnes–Hut** quadtree for the repulsion **only above 300 nodes**, so maps of up to 300 characters come out exactly as today. The result above 300 is close to, not identical to, the exact one (a difference from the source spec's algorithm, accepted by this decision). Attraction and the negative-weight repulsion stay per link; k = 130, 600 iterations, cooling, gravity and seed are unchanged.
+- `buildLinks` iterates `role.relations` once (cost proportional to the number of relations) instead of visiting every pair with string keys (cost n²).
+- A dense 1000-character role still has about 500,000 links and may take many seconds to lay out. That is accepted, because the window stays alive and shows progress.
 
-### 4. Matrix (`src/ui/matrix.js`)
+### 4. Autosave in IndexedDB (`storage.js`, `main.js`)
 
-Already virtualized: only visible cells are drawn. Measure scrolling and opening the cell editor at 1000 characters. Fix only what the measurement shows.
+- Move autosave from `localStorage` to IndexedDB (built into the browser and WebView2, no dependency; much larger quota).
+- Store each role as one record in its in-memory form (`relations` keyed `from|to`, not dense v1), plus one record with the active role, the unsaved ids and a revision number. Write only the roles that changed.
+- Write after a short pause (about 500 ms) and also when the page is hidden or closing (`visibilitychange`, `pagehide`). IndexedDB cannot be awaited in `beforeunload`, so a few milliseconds of risk remain; the `.json` file stays the safe copy.
+- Another tab writing is detected by the revision number (replaces `lastSeen`); the current messages stay.
+- Startup becomes asynchronous: read IndexedDB before deciding between the example role and the stored data (today `main.js` decides synchronously). The loading screen covers the read.
+- **Migration:** on first start with no IndexedDB data, read the `localStorage` data, write it to IndexedDB, read it back and check it, then use IndexedDB. The `localStorage` copy is kept, never deleted.
+- Keep today's behavior when storage is blocked, unreadable or full: backup copy where possible, a warning, and `.json` as the safe copy.
+- Check that the `.exe` keeps IndexedDB in `%LOCALAPPDATA%\friends` like it keeps `localStorage` now.
+- A role is written whole. If a 5000-character write is too slow or too large when measured, write it in pieces (for example one record per character row) or shorten the relation keys; decide from the measurement, not before.
 
-### 5. Map drawing (`src/ui/map.js`)
+### 5. Loading screen (`src/ui/loading.js`)
 
-Canvas 2D. A dense 1000-character role can have about 500,000 links, drawn on every frame while panning or zooming. Measure; if a frame takes more than about 30 ms, draw links once to an offscreen canvas and reuse it while the view moves, redrawing at full quality when it stops. Fix only what the measurement shows.
+One small component used by every long operation:
 
-### 6. The cap (`src/model/role.js`, `csv.js`, `fileFormat.js`, `src/ui/characters.js`)
+- Appears only if the operation lasts more than about 300 ms, so short operations do not flash it.
+- Covers the app and blocks input while visible; text in Spanish with `role="status"` so screen readers announce it; follows light and dark mode.
+- A progress bar when the progress is known (map generation, file loading, CSV import), otherwise an indeterminate one.
+- A **Cancelar** button only where cancelling is safe (map generation).
+- Used for: reading autosave at startup and the migration, generating the map, loading a `.json`, saving a `.json`, importing a CSV.
 
-`MAX_CHARACTERS` is used by add, CSV import, file loading, the counter "n / 300" and the tests. Change it as decided (see Open questions) in all of them.
+### 6. Measure the rest, fix only what fails
 
-## Performance budget (dense role, 1000 characters, typical PC)
+Measure at the test range and fix only what freezes or crashes; do not optimize what is merely slow:
 
-| Action | Target |
-| --- | --- |
-| Edit a matrix cell (incl. autosave scheduling) | < 50 ms |
-| Undo | < 50 ms |
-| Undo memory, 60 steps | < 50 MB |
-| "Generar mapa" | < 2 s, with the existing "generating…" indicator |
-| Pan / zoom the map | ≥ 30 frames per second |
-| Scroll the matrix | no visible stutter |
-| Load / save a `.json` file | < 2 s |
+- Matrix scrolling and the cell editor (already virtualized).
+- Map drawing with many links (if a frame is too slow, draw the links once to an offscreen canvas and reuse it while the view moves).
+- The character list with 5000 rows (rendered whole today; virtualize only if it freezes).
+- `removeCharacter` (scans all relations).
+- Saving and loading `.json` v1 at the test range. v1 stores two n×n arrays, so a 5000-character file is very large (tens of millions of cells). If this breaks, report it to the user and do not change the format here: the sparse format of version 2 belongs to the maps-and-timeline project.
+- Out-of-memory: wrap the heavy operations so a failure becomes a Spanish message and the data stays.
 
-Add a benchmark script (not part of `npm test`, for example `npm run bench`) that generates the roles and prints these numbers.
+## Success criteria
+
+For both test profiles, in the browser version and in the `.exe`:
+
+1. Add, edit and delete characters, edit cells, undo, hide and show, import a CSV: no crash and no freeze longer than about 1 s without the loading screen.
+2. "Generar mapa" shows the loading screen with progress, can be cancelled without side effects, and finishes.
+3. 60 undo steps do not make memory grow with the size of the role (measured and recorded).
+4. Autosave and reload restore the role exactly; data from `localStorage` migrates without loss.
+5. Maps of up to 300 characters are identical to today's.
+6. All existing tests pass; new tests cover the undo entries, sliced layout equal to the synchronous one, Barnes–Hut quality, the storage migration and the loading screen's timing rule.
+
+## Suggested phases
+
+Follow the existing execution protocol (stop after each phase for the user's review, write the entry in `docs/progress.md` first). Record before and after numbers in `docs/progress.md`.
+
+1. Remove the cap; generators for the two test profiles; `npm run bench` (not part of `npm test`); baseline numbers.
+2. Undo by entries.
+3. Loading screen; map generation in slices, Cancelar, Barnes–Hut above 300, `buildLinks` by relations.
+4. Autosave in IndexedDB, asynchronous startup, migration, `.exe` check.
+5. Measure and fix the rest (section 6).
+6. Final check on both profiles, README and tutorial text if they mention 300.
 
 ## Decisions
 
-From the user (2026-12-17):
+From the user (2026-12-17 and 2026-12-20): keep JavaScript and fix how the code works; this project before maps-and-timeline; remove the cap entirely; slower map generation is acceptable; approach A; a loading screen where needed.
 
-- Keep JavaScript; fix how the code works.
-- Optimization first, then the maps-and-timeline project.
+**my call** (the user approved the design as a whole; these are details to check while reading):
 
-**my call** (to confirm with the user):
+- Undo entries recorded by the model primitives.
+- Slices instead of a Web Worker; Barnes–Hut only above 300 nodes.
+- IndexedDB with a debounce of about 500 ms and a flush when the page is hidden; keep the `localStorage` copy.
+- Loading screen threshold of about 300 ms and the list of operations that use it.
+- Test profiles (1000 dense, 5000 sparse) and the criterion "no freeze longer than about 1 s".
+- File format unchanged here, even if v1 files get very large at 5000 characters.
 
-- Change history to "store the edit, not the role".
-- IndexedDB for autosave, keeping the `localStorage` copy.
-- Barnes–Hut for repulsion; Web Worker only if still needed.
-- File format unchanged here.
-- Phase order: 1 benchmark and budget, 2 undo, 3 autosave, 4 layout, 5 matrix and map drawing (only if measured), 6 cap and final check.
+## Left to the builder
 
-## Open questions
-
-1. Remove the cap entirely, or raise it to a fixed number (for example 1000, the size that is tested)? A fixed cap keeps the app inside the tested range.
-2. Barnes–Hut always, or only above 300 nodes so small maps keep exactly today's layout?
+Exact shape of the undo entries and of the IndexedDB records; the slice size and Barnes–Hut accuracy parameter; the look of the loading screen; benchmark script structure; whether a given measurement needs a fix.
 
 ## Status
 
-Draft from the conversation of 2026-12-17. Waiting for the user's answers to the open questions and approval.
+Written 2026-12-20 from the conversation. Waiting for the user's approval before the plan.
