@@ -4,7 +4,7 @@
 
 **Goal:** Remove the 300-character cap and make large roles safe: the app never crashes, never freezes the window for more than about 1 s without a loading screen, and never loses data.
 
-**Architecture:** Same split as today (pure logic in `src/model` and `src/layout`, thin DOM layer in `src/ui`). Undo stores per-edit entries recorded by the model primitives instead of role copies. Map generation runs in time slices behind a loading screen, with Barnes–Hut above 300 nodes. Autosave moves to IndexedDB with a debounce, migrating the old `localStorage` data without deleting it.
+**Architecture:** Same split as today (pure logic in `src/model` and `src/layout`, thin DOM layer in `src/ui`). Undo stores per-edit entries recorded by the model primitives instead of role copies. Map generation runs in time slices behind a loading screen, with Barnes–Hut above 300 nodes. Autosave moves to IndexedDB and runs on a timer (every X minutes, 1 minute by default and minimum, adjustable up to 60 minutes in an Opciones dialog, only when something changed), migrating the old `localStorage` data without deleting it.
 
 **Tech Stack:** Vite, Vitest (dev only), vanilla JavaScript, Canvas 2D, IndexedDB. New dev dependency: `fake-indexeddb` (tests only). No runtime dependencies.
 
@@ -54,7 +54,7 @@ Inputs and failures the spec implies but does not spell out. Each has its pinnin
 1. Undoing the removal of a character that had relations and a map position restores all of it (Task 3).
 2. Cancelling map generation midway leaves positions and undo history untouched (Task 7).
 3. Another tab saved newer data: this tab must not overwrite it (Task 10).
-4. Closing the page right after an edit still writes the pending change (Task 11).
+4. With the autosave disabled, or between two ticks, nothing is written; turning it back on writes the accumulated changes at the next tick (Tasks 11 and 11b).
 5. Stored data that cannot be read is copied aside and never overwritten, and a failed migration keeps the `localStorage` copy usable (Tasks 10 and 11).
 
 ---
@@ -271,7 +271,7 @@ Manual (user): generate the map of the example role (no overlay flash, same map 
 - [ ] **Step 3: Implement.** Wrap `IDBRequest`/`IDBTransaction` in small promise helpers; every failure (quota, blocked, aborted) becomes `'failed'`, never an unhandled rejection.
 - [ ] **Step 4: Run** `npm test` — expect PASS (the old tests now live in `legacyStorage.test.js`).
 
-### Task 11: Debounced autosave, migration, asynchronous startup
+### Task 11: Timed autosave, migration, asynchronous startup
 
 **Files:**
 - Create: `src/model/autosave.js`, `tests/autosave.test.js`, `src/model/migrate.js`, `tests/migrate.test.js`
@@ -279,15 +279,30 @@ Manual (user): generate the map of the example role (no overlay flash, same map 
 
 **Interfaces:**
 - Produces in `store.js`: `store.revisionOf(id: string): number` — starts at 0 for a role, increases on every commit, undo, rename and when the role is added.
-- Produces in `autosave.js`: `createAutosave(store, storage, { delay = 500, onProblem, timers = globalThis }): { flush(): Promise<void>, stop(): void }` — subscribes to the store, waits `delay` ms after the last change, then calls `storage.save` with `changedIds` = roles whose `revisionOf` differs from what was last written (all roles on the first save); `flush()` writes now, cancelling the timer; `onProblem('failed' | 'conflict')` is called once per kind; after `'conflict'` it stops writing; a save already running is waited for before the next starts.
+- Produces in `autosave.js`: `createAutosave(store, storage, { getIntervalMs, onProblem, timers = globalThis }): { reschedule(): void, stop(): void }` — **timed, not per change** (decision of the user, 2026-12-20). A tick fires every `getIntervalMs()` milliseconds (read again before scheduling each next tick); at a tick it calls `storage.save` with `changedIds` = roles whose `revisionOf` differs from what was last written (all roles on the first save) **only if at least one role changed**, otherwise it writes nothing. The store notifications do not trigger writes. `getIntervalMs()` returning 0 means the autosave is disabled: no tick is scheduled and nothing is written (revisions keep counting, so turning it on later writes everything that changed since the last write); there is **no write when the page closes or is hidden** (decision of the user); `reschedule()` restarts the countdown with the current interval (called when the user changes the setting); `onProblem('failed' | 'conflict')` is called once per kind; after `'conflict'` it stops writing; a save already running is waited for before the next starts.
 - Produces in `migrate.js`: `migrateLegacy(storage, legacy): Promise<'migrated' | 'failed'>` — saves every legacy role with `changedIds` = all, then calls `storage.load()` and checks that each role's `serializeRole` JSON equals the legacy one; never touches `localStorage`.
-- `main.js` startup, in this order: `openStorage()`; if it returned a storage, `load()`; if `empty`, `readLegacy()` and, when it returns data, `migrateLegacy` (when it returns `null` but the old key exists, `backupLegacyUnreadable()` copies it aside as today before anything is written); if `unreadable`, `backupUnreadable()` (a `'failed'` result turns autosave off, as today); if there is no stored data at all and nothing was backed up, create the example role as today. The whole startup runs under `withLoading(..., 'Cargando tus listas…')`. When `openStorage()` returns `null`, legacy data (if any) is still loaded read-only, autosave is off, and the existing "El autoguardado no está disponible…" message is shown once. Messages for `failed` and `conflict` stay as they are in `main.js` today. Register `pagehide` and `visibilitychange` (when hidden) calling `autosave.flush()` without awaiting.
+- `main.js` startup, in this order: `openStorage()`; if it returned a storage, `load()`; if `empty`, `readLegacy()` and, when it returns data, `migrateLegacy` (when it returns `null` but the old key exists, `backupLegacyUnreadable()` copies it aside as today before anything is written); if `unreadable`, `backupUnreadable()` (a `'failed'` result turns autosave off, as today); if there is no stored data at all and nothing was backed up, create the example role as today. The whole startup runs under `withLoading(..., 'Cargando tus listas…')`. When `openStorage()` returns `null`, legacy data (if any) is still loaded read-only, autosave is off, and the existing "El autoguardado no está disponible…" message is shown once. Messages for `failed` and `conflict` stay as they are in `main.js` today. The one-time migration writes to IndexedDB even when the autosave is disabled. No `pagehide` or `visibilitychange` handler is registered.
 
-- [ ] **Step 1: Write the failing tests** with `vi.useFakeTimers()` and `fake-indexeddb`: `many commits inside the delay produce one save`; `only roles whose revision changed are written`; **Review Focus 4:** `flush writes a pending change immediately and the timer does not write it a second time`; `a conflict is reported once and later changes are not written`; `a failed save is reported once`; in `tests/store.test.js`: `revisionOf increases on commit, undo and rename and starts at 0`; in `tests/migrate.test.js`: `migrates a legacy payload and reads back equal roles`; **Review Focus 5:** `when the read-back differs (simulated by a storage whose load drops a role) it returns 'failed'` and the legacy data in `localStorage` is still there (fake `localStorage` object injected or `vi.stubGlobal`).
+- [ ] **Step 1: Write the failing tests** with `vi.useFakeTimers()` and `fake-indexeddb`: `a tick with no changes writes nothing`; `several commits inside one interval produce one save, at the tick`; `only roles whose revision changed are written`; `the interval is read again after each tick`; `reschedule restarts the countdown with the new interval`; **Review Focus 4:** `with getIntervalMs returning 0 nothing is written however many changes happen, and after reschedule() with a real interval the accumulated changes are written at the next tick`; `a conflict is reported once and later changes are not written`; `a failed save is reported once`; in `tests/store.test.js`: `revisionOf increases on commit, undo and rename and starts at 0`; in `tests/migrate.test.js`: `migrates a legacy payload and reads back equal roles`; **Review Focus 5:** `when the read-back differs (simulated by a storage whose load drops a role) it returns 'failed'` and the legacy data in `localStorage` is still there (fake `localStorage` object injected or `vi.stubGlobal`).
 - [ ] **Step 2: Run** — expect FAIL.
 - [ ] **Step 3: Implement** the three pieces and rewrite the startup and the autosave block in `main.js`.
 - [ ] **Step 4: Run** `npm test`, `npm run build` — expect PASS.
-- [ ] **Step 5: Drive the built page in headless Chrome and Edge:** first run (example role), edit, reload (restored), two tabs (conflict message), a profile that has only the old `localStorage` payload (seed it by hand in the page before loading the new build) migrates and still shows all roles, blocked IndexedDB (override `indexedDB` before the app loads) shows the message and keeps the data in memory.
+- [ ] **Step 5: Drive the built page in headless Chrome and Edge:** first run (example role), edit, wait for the tick (1 minute by default), reload (restored), two tabs (conflict message), a profile that has only the old `localStorage` payload (seed it by hand in the page before loading the new build) migrates and still shows all roles, blocked IndexedDB (override `indexedDB` before the app loads) shows the message and keeps the data in memory.
+
+### Task 11b: Autosave interval setting and the Opciones dialog (added 2026-12-20 at the user's request)
+
+**Files:**
+- Create: `src/model/settings.js`, `tests/settings.test.js`, `src/ui/options.js`
+- Modify: `src/ui/topbar.js` (an `Opciones` button before the theme button), `src/main.js` (create the autosave with `getIntervalMs: () => getAutosaveMinutes() * 60000` and call `autosave.reschedule()` when the setting changes), `src/styles.css`
+
+**Interfaces:**
+- Produces in `settings.js`: `AUTOSAVE_CHOICES = [0, 1, 2, 5, 10, 15, 30, 60]` (minutes; `0` means disabled), `DEFAULT_AUTOSAVE_MINUTES = 1`; `getAutosaveMinutes(storage = globalThis.localStorage): number` — reads key `friends:settings` (JSON `{ autosaveMinutes }`); anything missing, unparsable, not in `AUTOSAVE_CHOICES` or unreadable (blocked storage) gives 1; `setAutosaveMinutes(minutes: number, storage = globalThis.localStorage): boolean` — false (nothing written) when `minutes` is not in `AUTOSAVE_CHOICES` or the write fails, true otherwise; it keeps other keys of the stored settings object.
+- Produces in `options.js`: `mountOptions(button: HTMLButtonElement, { onAutosaveChange(minutes: number): void }): void` — clicking `button` opens a `<dialog>` (same styling and keyboard behavior as the tutorial dialog: Escape closes, focus returns to the button) titled `Opciones` with a labeled `<select>` `Autoguardar cada` whose options read `Desactivado`, `1 minuto`, `2 minutos`, `5 minutos`, `10 minutos`, `15 minutos`, `30 minutos`, `1 hora`, preselected with the stored value, the note `Solo se guarda si hay cambios y no se guarda al cerrar la página. Usa «Guardar» para tener un archivo.`, and a `Cerrar` button. Choosing a value calls `setAutosaveMinutes` and, when it returns true, `onAutosaveChange(minutes)`; when it returns false the select goes back to the stored value.
+
+- [ ] **Step 1: Write the failing tests** in `tests/settings.test.js` with a small in-memory fake storage: `defaults to 1 minute when nothing is stored`; `returns a stored valid choice, including 0 (disabled)`; `falls back to 1 for 3, 61, -1, a string, null or broken JSON`; `setAutosaveMinutes rejects values outside the list and writes nothing`; `setAutosaveMinutes keeps other settings keys`; `returns 1 and false when storage throws`.
+- [ ] **Step 2: Run** `npx vitest run tests/settings.test.js` — expect FAIL.
+- [ ] **Step 3: Implement** `settings.js`, then `options.js`, the topbar button (Spanish label `Opciones`) and the wiring in `main.js`. The dialog works in light and dark mode (existing CSS variables).
+- [ ] **Step 4: Run** `npm test`, `npm run build` — expect PASS. Drive the built page in headless Chrome: open Opciones, change to 5 minutes, reload, the select shows 5 minutes; with the default 1 minute and a fake clock (or `BENCH`-style page script that advances timers) confirm an edit is written at the tick and not before; with no edit nothing is written.
 
 ### Task 12: Size check and the `.exe`
 
@@ -300,7 +315,7 @@ Manual (user): generate the map of the example role (no overlay flash, same map 
 
 ### Phase 4 gate
 
-Automated: `npm test`, `npm run build`. Manual (user): reload keeps everything; open the app with the data you had before this change (browser version and `.exe`): all your lists are there; make an edit and close the tab right away, reopen: the edit is there; two tabs show the stale-tab message.
+Automated: `npm test`, `npm run build`. Manual (user): reload keeps everything; open the app with the data you had before this change (browser version and `.exe`): all your lists are there; make an edit, wait more than a minute, reload: the edit is there; make an edit and close the tab right away: the browser warns about unsaved changes, and the edit is NOT in the autosave (by design); open Opciones, choose another interval or Desactivado, reload: the choice is kept; with Desactivado, edit, wait several minutes, reload: the edit is gone; two tabs show the stale-tab message.
 
 ---
 
@@ -335,7 +350,7 @@ Automated: `npm test`, `npm run build`, the measurement table complete with "ok"
 
 - [ ] **Step 1: Walk the spec's six success criteria** with both profiles in Chrome, Edge and the `.exe`, ticking each with output in hand; record in `docs/progress.md`.
 - [ ] **Step 2: Docs.** Update `README.md` and `src/ui/tutorial.js` only if they mention the 300 limit; add one line to `docs/superpowers/specs/2026-12-15-friends-design.md` under "Added after delivery" saying the cap was removed (link to the optimization design); update `CLAUDE.md` Handover with `npm run bench`; set the phase table above to ✔.
-- [ ] **Step 3: Final whole-branch review** by a fresh reviewer against the spec, with focus on the undo, migration and flush paths; fix what it finds.
+- [ ] **Step 3: Final whole-branch review** by a fresh reviewer against the spec, with focus on the undo, migration and timed autosave paths; fix what it finds.
 
 ### Phase 6 gate
 

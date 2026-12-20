@@ -21,7 +21,7 @@ Today a large role can bring the app down in three ways: undo keeps 60 full copi
 
 - No rewrite in C, Rust or WebAssembly. The bottlenecks are in how the code works, and they behave the same in any language (discussed with the user, 2026-12-17).
 - No speed targets or strict benchmark budgets. Slower is accepted; freezing and crashing are not.
-- No new features beyond the loading screen. Visible behavior stays the same, except the cap and long waits now show progress.
+- No new features beyond the loading screen and the Opciones dialog for the autosave interval. Visible behavior stays the same, except the cap, long waits that now show progress, and autosave happening on a timer instead of after every change.
 - No change to the file format here (version 2 belongs to the maps-and-timeline project).
 - Anti-goal: silently losing data, or leaving the window frozen with no sign of life.
 - "No limit" is literal only up to the computer's memory. If memory runs out, the app must show a message and keep the data, not close.
@@ -85,7 +85,8 @@ What each edit stores (examples):
 
 - Move autosave from `localStorage` to IndexedDB (built into the browser and WebView2, no dependency; much larger quota).
 - Store each role as one record in its in-memory form (`relations` keyed `from|to`, not dense v1), plus one record with the active role, the unsaved ids and a revision number. Write only the roles that changed.
-- Write after a short pause (about 500 ms) and also when the page is hidden or closing (`visibilitychange`, `pagehide`). IndexedDB cannot be awaited in `beforeunload`, so a few milliseconds of risk remain; the `.json` file stays the safe copy.
+- **Autosave runs on a timer, not on every change** (decision of the user, 2026-12-20: saving the user's own data is mostly the user's job through "Guardar"). Every `interval` minutes the app checks whether any role changed since the last write and, only if one did, writes the changed roles; with no changes nothing is written. The interval is 1 minute by default and never less than 1 minute. A new **Opciones** dialog (button in the top bar) lets the user raise it up to 60 minutes with a list of fixed choices: 1, 2, 5, 10, 15, 30 and 60 minutes, plus **Desactivado**, which turns the autosave off completely: nothing is written until the user turns it back on, and the changes made meanwhile are written at the first tick after it is turned on. The one-time migration of old data at startup still runs. The choice is kept in `localStorage` (key `friends:settings`, like the theme) and applies from the next tick.
+- **Nothing is written when the page closes or is hidden** (decision of the user, 2026-12-20): the existing warning when closing with changes not saved to a file is enough, and it is up to the user whether the timed autosave plus remembering to use "Guardar" is sufficient. Changes made since the last tick are lost if the page closes or crashes before the next tick; the `.json` file is the safe copy.
 - Another tab writing is detected by the revision number (replaces `lastSeen`); the current messages stay.
 - Startup becomes asynchronous: read IndexedDB before deciding between the example role and the stored data (today `main.js` decides synchronously). The loading screen covers the read.
 - **Migration:** on first start with no IndexedDB data, read the `localStorage` data, write it to IndexedDB, read it back and check it, then use IndexedDB. The `localStorage` copy is kept, never deleted.
@@ -121,7 +122,7 @@ For both test profiles, in the browser version and in the `.exe`:
 1. Add, edit and delete characters, edit cells, undo, hide and show, import a CSV: no crash and no freeze longer than about 1 s without the loading screen.
 2. "Generar mapa" shows the loading screen with progress, can be cancelled without side effects, and finishes.
 3. 60 undo steps do not make memory grow with the size of the role (measured and recorded).
-4. Autosave and reload restore the role exactly; data from `localStorage` migrates without loss.
+4. After an autosave tick and a reload, the role is restored exactly; with no changes, or with the autosave disabled, nothing is written; data from `localStorage` migrates without loss.
 5. Maps of up to 300 characters are identical to today's.
 6. All existing tests pass; new tests cover the undo entries, sliced layout equal to the synchronous one, Barnes–Hut quality, the storage migration and the loading screen's timing rule.
 
@@ -138,13 +139,13 @@ Follow the existing execution protocol (stop after each phase for the user's rev
 
 ## Decisions
 
-From the user (2026-12-17 and 2026-12-20): keep JavaScript and fix how the code works; this project before maps-and-timeline; remove the cap entirely; slower map generation is acceptable; approach A; a loading screen where needed.
+From the user (2026-12-17 and 2026-12-20): keep JavaScript and fix how the code works; this project before maps-and-timeline; remove the cap entirely; slower map generation is acceptable; approach A; a loading screen where needed; autosave by time instead of on every change (every X minutes, 1 minute minimum, adjustable in options up to 60 minutes, only when there are changes to save); no write when the page closes (the unsaved-changes warning is enough); an option to disable the autosave.
 
 **my call** (the user approved the design as a whole; these are details to check while reading):
 
 - Undo entries recorded by the model primitives.
 - Slices instead of a Web Worker; Barnes–Hut only above 300 nodes.
-- IndexedDB with a debounce of about 500 ms and a flush when the page is hidden; keep the `localStorage` copy.
+- IndexedDB with the timed autosave described above; the choice list (Desactivado, 1, 2, 5, 10, 15, 30, 60 minutes), the `friends:settings` key and the Opciones dialog; keep the `localStorage` copy.
 - Loading screen threshold of about 300 ms and the list of operations that use it.
 - Test profiles (1000 dense, 5000 sparse) and the criterion "no freeze longer than about 1 s".
 - File format unchanged here, even if v1 files get very large at 5000 characters.
