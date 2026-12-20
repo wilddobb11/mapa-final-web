@@ -140,7 +140,7 @@ Append one entry per phase, newest at the bottom. Keep it factual and short.
 **Checks:** `npm test` -> 185 passed; subagents drove the real exe (persistence, close warning, dialogs, CSV import, load, downloads, second instance, crashes). Review approved, one fix round. The user then checked it by hand and approved.
 **Pending / notes:** unsigned (SmartScreen may warn on another PC); app icon `desktop/app.ico` (added at the user's request); the file dialog follows Windows language; closing while a page dialog is open asks "not responding" after 5 s; a matrix value not confirmed with "Guardar" is discarded on close.
 
-## Optimization, Phase 1: Remove the cap, generators, benchmark baseline — 2026-12-20 — approved by user: pending
+## Optimization, Phase 1: Remove the cap, generators, benchmark baseline — 2026-12-20 — approved by user: yes
 
 **Built:** `src/model/role.js`, `csv.js`, `fileFormat.js`, `src/ui/characters.js` (the 300 cap and its messages removed; counter reads "n personajes"); `bench/generate.js` (`createDenseRole`, `createSparseRole`), `bench/bench.js` (`npm run bench`, Node-level, one child process per profile), `bench/browser/run.js` (`npm run bench:browser`, real built page in headless Chrome with `puppeteer-core`, temporary profile), tests for the generators.
 **How:** generators write `role.characters` and `role.relations` directly (`setRelation` searches the character list on every call and would take hours at 1000 characters). Profiles: dense 200/500/1000 (every pair has a value) and sparse 1000/2500/5000 with 20 relations per character. The browser harness drives the real UI (file input, matrix editor, map mouse events) and measures the longest main-thread block with a frame-gap probe.
