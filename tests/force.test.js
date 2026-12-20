@@ -1,6 +1,13 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { createRole, addCharacter, setRelation, getRelation } from '../src/model/role.js';
-import { buildLinks, computeLayout, layoutIfUnplaced } from '../src/layout/force.js';
+import {
+  buildLinks,
+  computeLayout,
+  computeLayoutAsync,
+  createLayout,
+  layoutIfUnplaced,
+  layoutIfUnplacedAsync,
+} from '../src/layout/force.js';
 
 function roleWith(...names) {
   const role = createRole('Test');
@@ -277,5 +284,118 @@ describe('buildLinks equals the old all-pairs implementation', () => {
     expect(buildLinks(role).links).toEqual([]);
     chars.forEach((c) => { c.visible = false; });
     expect(buildLinks(role)).toStrictEqual(referenceBuildLinks(role));
+  });
+});
+
+describe('createLayout', () => {
+  it('step() always runs at least one iteration and finishes with progress 1', () => {
+    const { nodes, links } = ringFixture(20);
+    const layout = createLayout(nodes, links, { iterations: 10 });
+    expect(layout.progress()).toBe(0);
+    let calls = 0;
+    let done = false;
+    while (!done) {
+      done = layout.step(0);
+      calls++;
+    }
+    expect(calls).toBe(10);
+    expect(layout.progress()).toBe(1);
+    expect(layout.step(0)).toBe(true);
+  });
+
+  it('result() before completion returns the current positions without finishing', () => {
+    const { nodes, links } = ringFixture(20);
+    const layout = createLayout(nodes, links, { iterations: 10 });
+    layout.step(0);
+    const partial = layout.result();
+    expect(Object.keys(partial)).toHaveLength(20);
+    expect(layout.progress()).toBeLessThan(1);
+  });
+
+  it('handles zero nodes', () => {
+    const layout = createLayout([], [], {});
+    expect(layout.step(5)).toBe(true);
+    expect(layout.progress()).toBe(1);
+    expect(layout.result()).toEqual({});
+  });
+
+  it('matches the golden numbers through computeLayout', () => {
+    const { nodes, links } = ringFixture(40);
+    const pos = computeLayout(nodes, links, { seed: 1 });
+    expect(Math.round(pos.n0[0] * 1e6) / 1e6).toBe(-661.370053);
+  });
+});
+
+describe('computeLayoutAsync', () => {
+  it('gives the same positions as computeLayout (40 and 400 nodes)', async () => {
+    for (const [n, iterations] of [[40, 600], [400, 30]]) {
+      const { nodes, links } = ringFixture(n);
+      const sync = computeLayout(nodes, links, { seed: 3, iterations });
+      const async_ = await computeLayoutAsync(nodes, links, { seed: 3, iterations }, { sliceMs: 1 });
+      expect(async_).toStrictEqual(sync);
+    }
+  });
+
+  it('reports increasing progress ending at 1, never NaN', async () => {
+    const { nodes, links } = ringFixture(60);
+    const seen = [];
+    await computeLayoutAsync(nodes, links, { iterations: 30 }, { sliceMs: 0, onProgress: (f) => seen.push(f) });
+    expect(seen.length).toBeGreaterThan(1);
+    expect(seen.every((f) => Number.isFinite(f))).toBe(true);
+    for (let i = 1; i < seen.length; i++) expect(seen[i]).toBeGreaterThan(seen[i - 1]);
+    expect(seen.at(-1)).toBe(1);
+  });
+
+  it('abort rejects with AbortError and leaves the input untouched', async () => {
+    const r = createRole('r');
+    for (let i = 0; i < 60; i++) addCharacter(r, { name: `P${i}` });
+    const { nodes, links } = buildLinks(r);
+    const snapshot = JSON.stringify({ r, nodes, links });
+    const controller = new AbortController();
+    const promise = computeLayoutAsync(nodes, links, { iterations: 200 }, {
+      sliceMs: 0,
+      signal: controller.signal,
+      onProgress: () => controller.abort(),
+    });
+    await expect(promise).rejects.toMatchObject({ name: 'AbortError' });
+    expect(JSON.stringify({ r, nodes, links })).toBe(snapshot);
+  });
+
+  it('rejects before running any iteration when the signal is already aborted', async () => {
+    const { nodes, links } = ringFixture(20);
+    const onProgress = vi.fn();
+    const controller = new AbortController();
+    controller.abort();
+    await expect(
+      computeLayoutAsync(nodes, links, { iterations: 30 }, { signal: controller.signal, onProgress })
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(onProgress).not.toHaveBeenCalled();
+  });
+});
+
+describe('layoutIfUnplacedAsync', () => {
+  it('does nothing when positions exist', async () => {
+    const r = createRole('r');
+    const a = addCharacter(r, { name: 'Ana' });
+    r.positions[a.id] = [7, 8];
+    const onProgress = vi.fn();
+    await layoutIfUnplacedAsync(r, { onProgress });
+    expect(r.positions).toEqual({ [a.id]: [7, 8] });
+    expect(onProgress).not.toHaveBeenCalled();
+  });
+
+  it('places a role without positions like layoutIfUnplaced', async () => {
+    const make = () => {
+      const r = createRole('r');
+      addCharacter(r, { name: 'Ana' });
+      addCharacter(r, { name: 'Beto' });
+      return r;
+    };
+    const a = make();
+    const b = make();
+    b.characters.forEach((c, i) => (c.id = a.characters[i].id));
+    layoutIfUnplaced(a);
+    await layoutIfUnplacedAsync(b);
+    expect(b.positions).toStrictEqual(a.positions);
   });
 });

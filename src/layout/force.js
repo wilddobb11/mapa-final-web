@@ -37,15 +37,42 @@ function mulberry32(seed) {
   };
 }
 
-export function computeLayout(nodes, links, { seed = 1, iterations = 600, k = 130 } = {}) {
+// Pairwise repulsion between all nodes, accumulated into fx/fy. Kept separate so it can be swapped
+// for a faster approximation without touching the rest of the iteration.
+function applyRepulsion(n, x, y, fx, fy, k2) {
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      let dx = x[i] - x[j];
+      let dy = y[i] - y[j];
+      let d2 = dx * dx + dy * dy;
+      if (d2 < 1e-6) {
+        // Coincident points: deterministic separation.
+        const a = (i * 31 + j * 17) * 0.618;
+        dx = Math.cos(a);
+        dy = Math.sin(a);
+        d2 = 1;
+      }
+      const d = Math.sqrt(d2);
+      const f = k2 / d / d; // repulsion k^2/d, divided by d to scale the (dx, dy) vector
+      fx[i] += dx * f;
+      fy[i] += dy * f;
+      fx[j] -= dx * f;
+      fy[j] -= dy * f;
+    }
+  }
+}
+
+// A resumable layout: step(maxMs) runs whole iterations until maxMs of wall time has passed (at least
+// one per call) and returns true once all are done. result() may be called at any time: before the
+// end it returns the current, unfinished positions.
+export function createLayout(nodes, links, { seed = 1, iterations = 600, k = 130 } = {}) {
   const n = nodes.length;
-  if (n === 0) return {};
   const index = new Map(nodes.map((node, i) => [node.id, i]));
   const rand = mulberry32(seed);
   const x = new Float64Array(n);
   const y = new Float64Array(n);
   const radius = k * Math.max(1, Math.sqrt(n) / 2);
-  const phase = rand() * Math.PI * 2;
+  const phase = n === 0 ? 0 : rand() * Math.PI * 2;
   for (let i = 0; i < n; i++) {
     const angle = phase + (i / n) * Math.PI * 2;
     x[i] = Math.cos(angle) * radius + (rand() - 0.5) * k * 0.5;
@@ -61,30 +88,14 @@ export function computeLayout(nodes, links, { seed = 1, iterations = 600, k = 13
   const k2 = k * k;
   const fx = new Float64Array(n);
   const fy = new Float64Array(n);
-  for (let it = 0; it < iterations; it++) {
+  let it = 0;
+  const total = n === 0 ? 0 : iterations;
+
+  function iterate() {
     const maxStep = 1.5 * k * (1 - it / iterations) + 0.001;
     fx.fill(0);
     fy.fill(0);
-    for (let i = 0; i < n; i++) {
-      for (let j = i + 1; j < n; j++) {
-        let dx = x[i] - x[j];
-        let dy = y[i] - y[j];
-        let d2 = dx * dx + dy * dy;
-        if (d2 < 1e-6) {
-          // Coincident points: deterministic separation.
-          const a = (i * 31 + j * 17) * 0.618;
-          dx = Math.cos(a);
-          dy = Math.sin(a);
-          d2 = 1;
-        }
-        const d = Math.sqrt(d2);
-        const f = k2 / d / d; // repulsion k^2/d, divided by d to scale the (dx, dy) vector
-        fx[i] += dx * f;
-        fy[i] += dy * f;
-        fx[j] -= dx * f;
-        fy[j] -= dy * f;
-      }
-    }
+    applyRepulsion(n, x, y, fx, fy, k2);
     for (const [i, j, w] of edges) {
       let dx = x[i] - x[j];
       let dy = y[i] - y[j];
@@ -113,13 +124,51 @@ export function computeLayout(nodes, links, { seed = 1, iterations = 600, k = 13
         y[i] += fy[i] * step;
       }
     }
+    it++;
   }
 
-  const out = {};
-  nodes.forEach((node, i) => {
-    out[node.id] = [Number.isFinite(x[i]) ? x[i] : 0, Number.isFinite(y[i]) ? y[i] : 0];
-  });
-  return out;
+  return {
+    step(maxMs) {
+      if (it >= total) return true;
+      const start = performance.now();
+      do {
+        iterate();
+      } while (it < total && performance.now() - start < maxMs);
+      return it >= total;
+    },
+    progress() {
+      return total === 0 ? 1 : it / total;
+    },
+    result() {
+      const out = {};
+      nodes.forEach((node, i) => {
+        out[node.id] = [Number.isFinite(x[i]) ? x[i] : 0, Number.isFinite(y[i]) ? y[i] : 0];
+      });
+      return out;
+    },
+  };
+}
+
+export function computeLayout(nodes, links, options) {
+  const layout = createLayout(nodes, links, options);
+  while (!layout.step(Infinity));
+  return layout.result();
+}
+
+const abortError = () => new DOMException('Aborted', 'AbortError');
+
+// Same result as computeLayout, but in slices that yield to the event loop. Never mutates its inputs.
+export async function computeLayoutAsync(nodes, links, options, { onProgress, signal, sliceMs = 12 } = {}) {
+  if (signal?.aborted) throw abortError();
+  const layout = createLayout(nodes, links, options);
+  let done = false;
+  while (!done) {
+    done = layout.step(sliceMs);
+    onProgress?.(layout.progress());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    if (signal?.aborted) throw abortError();
+  }
+  return layout.result();
 }
 
 // Gives a role that has no positions at all (a file saved without them) its map layout.
@@ -127,4 +176,11 @@ export function layoutIfUnplaced(role) {
   if (Object.keys(role.positions).length > 0) return;
   const { nodes, links } = buildLinks(role);
   role.positions = computeLayout(nodes, links);
+}
+
+// As layoutIfUnplaced, without blocking the window; assigns role.positions only when finished.
+export async function layoutIfUnplacedAsync(role, { signal, onProgress } = {}) {
+  if (Object.keys(role.positions).length > 0) return;
+  const { nodes, links } = buildLinks(role);
+  role.positions = await computeLayoutAsync(nodes, links, undefined, { signal, onProgress });
 }
