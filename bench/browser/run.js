@@ -35,13 +35,15 @@ const ms = (v) => `${v.toFixed(1)} ms`;
 const mb = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
 // Runs fn with a timeout; records its result, or FAILED: <message> and returns undefined.
+let progress = 'no step finished'; // last finished step of the running action, shown when it times out
 async function measure(profile, action, fn) {
   let timer;
+  progress = 'no step finished';
   try {
     const result = await Promise.race([
       fn(),
       new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error('timeout after 10 minutes')), ACTION_TIMEOUT);
+        timer = setTimeout(() => reject(new Error(`timeout after 10 minutes (${progress})`)), ACTION_TIMEOUT);
       }),
     ]);
     record(profile, action, result);
@@ -96,9 +98,38 @@ function installProbes() {
 }
 
 const startSteps = (page) => page.evaluate(() => (window.__steps = []));
-// Waits until `count` painted frames of the given event type exist.
-const waitSteps = (page, type, count) =>
-  page.waitForFunction((t, n) => window.__steps.filter((s) => s.type === t).length >= n, { timeout: 30000 }, type, count);
+// Per-step wait, default 3 minutes; override with BENCH_STEP_TIMEOUT_MS.
+const STEP_TIMEOUT = Number(process.env.BENCH_STEP_TIMEOUT_MS) || 3 * 60 * 1000;
+// Waits until `count` painted frames of the given event type exist; a timeout names the step.
+async function waitSteps(page, type, count) {
+  const start = performance.now();
+  try {
+    await page.waitForFunction((t, n) => window.__steps.filter((s) => s.type === t).length >= n, { timeout: STEP_TIMEOUT, polling: 50 }, type, count);
+    progress = `${type} step ${count} of ${STEPS} done at ${new Date().toISOString().slice(11, 19)}`;
+  } catch (error) {
+    throw new Error(`${type} step ${count} of ${STEPS} not painted after ${ms(performance.now() - start)} (cap ${STEP_TIMEOUT} ms): ${error.name}`);
+  }
+}
+// Waits until two consecutive animation frames arrive within 100 ms, so queued work is not billed to the next action.
+async function waitIdle(page) {
+  const start = performance.now();
+  const ok = await page.evaluate(
+    (cap) =>
+      new Promise((resolve) => {
+        const deadline = performance.now() + cap;
+        let last = performance.now();
+        const tick = (now) => {
+          if (now - last < 100 && now > last) return resolve(true);
+          last = now;
+          if (now > deadline) return resolve(false);
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }),
+    STEP_TIMEOUT,
+  );
+  if (!ok) throw new Error(`page not idle after ${ms(performance.now() - start)}`);
+}
 async function averageSteps(page, type, count) {
   await waitSteps(page, type, count);
   const steps = await page.evaluate((t) => window.__steps.filter((s) => s.type === t).map((s) => s.time), type);
@@ -181,25 +212,40 @@ async function undo(page) {
   return ms(time);
 }
 
-async function panAndZoom(page) {
+async function mapCenter(page) {
   const box = await (await page.$('canvas.map-canvas')).boundingBox();
-  const cx = box.x + box.width / 2;
-  const cy = box.y + box.height / 2;
+  return [box.x + box.width / 2, box.y + box.height / 2];
+}
+
+async function pan(page) {
+  await waitIdle(page);
+  const [cx, cy] = await mapCenter(page);
   await page.mouse.move(cx, cy);
+  await waitIdle(page);
   await startSteps(page);
   await page.mouse.down();
-  for (let i = 1; i <= STEPS; i++) {
-    await page.mouse.move(cx + i * 6, cy + i * 3);
-    await waitSteps(page, 'pointermove', i);
+  try {
+    for (let i = 1; i <= STEPS; i++) {
+      await page.mouse.move(cx + i * 6, cy + i * 3);
+      await waitSteps(page, 'pointermove', i);
+    }
+  } finally {
+    await page.mouse.up().catch(() => {});
   }
-  const pan = await averageSteps(page, 'pointermove', STEPS);
-  await page.mouse.up();
+  return averageSteps(page, 'pointermove', STEPS);
+}
+
+async function zoom(page) {
+  await waitIdle(page);
+  const [cx, cy] = await mapCenter(page);
+  await page.mouse.move(cx, cy);
+  await waitIdle(page);
   await startSteps(page);
   for (let i = 1; i <= STEPS; i++) {
     await page.mouse.wheel({ deltaY: i % 2 ? -120 : 120 });
     await waitSteps(page, 'wheel', i);
   }
-  return `pan ${pan}; zoom ${await averageSteps(page, 'wheel', STEPS)}`;
+  return averageSteps(page, 'wheel', STEPS);
 }
 
 async function scrollMatrix(page) {
@@ -281,7 +327,8 @@ async function runProfile(profile) {
     await measure(tag, 'Generar mapa', () => generateMap(page));
     await measure(tag, 'edit one matrix cell', () => editCell(page));
     await measure(tag, 'Deshacer', () => undo(page));
-    await measure(tag, 'pan + zoom map (frame time)', () => panAndZoom(page));
+    await measure(tag, 'pan map (frame time)', () => pan(page));
+    await measure(tag, 'zoom map (frame time)', () => zoom(page));
     await measure(tag, 'scroll matrix (frame time)', () => scrollMatrix(page));
     await measure(tag, 'hide + show one character', () => hideShow(page));
     await measure(tag, 'heap after edits', () => heapMb(page));
