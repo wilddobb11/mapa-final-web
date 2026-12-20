@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createRole, addCharacter, setRelation } from '../src/model/role.js';
+import { createRole, addCharacter, setRelation, getRelation } from '../src/model/role.js';
 import { buildLinks, computeLayout, layoutIfUnplaced } from '../src/layout/force.js';
 
 function roleWith(...names) {
@@ -167,5 +167,115 @@ describe('layoutIfUnplaced', () => {
     r.positions[r.characters[1].id] = [7, 8];
     layoutIfUnplaced(r);
     expect(r.positions).toEqual({ [r.characters[1].id]: [7, 8] });
+  });
+});
+
+function ringFixture(n) {
+  const nodes = ids(n).map((id) => ({ id }));
+  const links = [];
+  for (let i = 0; i < n; i++) {
+    links.push({ a: `n${i}`, b: `n${(i + 1) % n}`, w: i % 5 === 0 ? -0.5 : 0.25 + (i % 4) * 0.25 });
+  }
+  for (let c = 0; c < 10; c++) {
+    links.push({ a: `n${c}`, b: `n${(c * 7 + n / 2 + 3) % n | 0}`, w: c % 3 === 0 ? -1 : 0.75 });
+  }
+  return { nodes, links };
+}
+
+describe('golden: layouts up to 300 nodes are unchanged', () => {
+  const round = (x) => Math.round(x * 1e6) / 1e6;
+  const check = (n, seed, first, sumX, sumY) => {
+    const { nodes, links } = ringFixture(n);
+    const pos = computeLayout(nodes, links, { seed });
+    const v = nodes.map((node) => pos[node.id]);
+    expect(v.slice(0, 5).map((p) => p.map(round))).toEqual(first);
+    expect(round(v.reduce((s, p) => s + p[0], 0))).toBe(sumX);
+    expect(round(v.reduce((s, p) => s + p[1], 0))).toBe(sumY);
+  };
+
+  it('40 nodes, seed 1', () => {
+    check(
+      40,
+      1,
+      [[-661.370053, -1159.502591], [-247.735885, 135.882009], [-87.484732, -212.762549], [257.233536, -239.753219], [576.481625, -271.310194]],
+      -2616.541936,
+      -3328.620114
+    );
+  });
+
+  it('300 nodes, seed 7', () => {
+    check(
+      300,
+      7,
+      [[6059.490922, 112.080112], [-1206.552459, 88.091443], [-1380.416283, -227.280613], [-1293.045361, -548.877053], [-1243.854534, -835.418857]],
+      681.599621,
+      5037.34828
+    );
+  });
+});
+
+// Verbatim copy of the all-pairs implementation that buildLinks replaced.
+function referenceBuildLinks(role) {
+  const visible = role.characters.filter((c) => c.visible);
+  const nodes = visible.map((c) => ({ id: c.id }));
+  const raw = [];
+  let max = 0;
+  for (let i = 0; i < visible.length; i++) {
+    for (let j = i + 1; j < visible.length; j++) {
+      const a = visible[i].id;
+      const b = visible[j].id;
+      const w = (getRelation(role, a, b).v + getRelation(role, b, a).v) / 2;
+      if (w === 0) continue;
+      raw.push({ a, b, w });
+      max = Math.max(max, Math.abs(w));
+    }
+  }
+  const links = max === 0 ? [] : raw.map((l) => ({ a: l.a, b: l.b, w: l.w / max }));
+  return { nodes, links };
+}
+
+describe('buildLinks equals the old all-pairs implementation', () => {
+  function randomRole(seed) {
+    const rand = mulberry(seed);
+    const role = createRole('R');
+    const n = 5 + Math.floor(rand() * 40);
+    const chars = Array.from({ length: n }, (_, i) => addCharacter(role, { name: `C${i}` }));
+    for (const c of chars) if (rand() < 0.2) c.visible = false;
+    const pick = () => chars[Math.floor(rand() * n)];
+    const rel = (from, to, v) => {
+      role.relations[`${from.id}|${to.id}`] = { v, t: '' };
+    };
+    const count = Math.floor(rand() * n * 2);
+    for (let k = 0; k < count; k++) {
+      const a = pick();
+      const b = pick();
+      if (a === b) continue;
+      const v = Math.floor(rand() * 21) - 10;
+      const kind = rand();
+      if (kind < 0.3) rel(a, b, v);
+      else if (kind < 0.6) { rel(a, b, v); rel(b, a, Math.floor(rand() * 21) - 10); }
+      else if (kind < 0.8) { rel(a, b, 3); rel(b, a, -3); }
+      else { rel(a, b, v); rel(b, a, v); }
+    }
+    // Relations whose other end no longer exists.
+    role.relations[`${chars[0].id}|gone-id`] = { v: 7, t: '' };
+    role.relations[`gone-id|${chars[1].id}`] = { v: -4, t: '' };
+    return role;
+  }
+
+  it('matches nodes and links, including order, on 30 seeded roles', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const role = randomRole(seed);
+      expect(buildLinks(role)).toStrictEqual(referenceBuildLinks(role));
+    }
+  });
+
+  it('gives no links when every pair cancels or nothing is visible', () => {
+    const { role, chars } = roleWith('A', 'B');
+    role.relations[`${chars[0].id}|${chars[1].id}`] = { v: 3, t: '' };
+    role.relations[`${chars[1].id}|${chars[0].id}`] = { v: -3, t: '' };
+    expect(buildLinks(role).links).toEqual([]);
+    chars.forEach((c) => { c.visible = false; });
+    expect(buildLinks(role)).toStrictEqual(referenceBuildLinks(role));
   });
 });

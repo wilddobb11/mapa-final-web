@@ -1,19 +1,26 @@
-import { getRelation } from '../model/role.js';
-
 export function buildLinks(role) {
   const visible = role.characters.filter((c) => c.visible);
   const nodes = visible.map((c) => ({ id: c.id }));
+  const count = visible.length;
+  const index = new Map(visible.map((c, i) => [c.id, i]));
+  // One pass over the relations: sum both directions of each visible pair under a numeric key.
+  const sums = new Map();
+  for (const key of Object.keys(role.relations)) {
+    const cut = key.indexOf('|');
+    const i = index.get(key.slice(0, cut));
+    const j = index.get(key.slice(cut + 1));
+    if (i === undefined || j === undefined || i === j) continue;
+    const pair = i < j ? i * count + j : j * count + i;
+    sums.set(pair, (sums.get(pair) ?? 0) + role.relations[key].v);
+  }
+  // Sorted keys give the same order as the old double loop: by index of `a`, then of `b`.
   const raw = [];
   let max = 0;
-  for (let i = 0; i < visible.length; i++) {
-    for (let j = i + 1; j < visible.length; j++) {
-      const a = visible[i].id;
-      const b = visible[j].id;
-      const w = (getRelation(role, a, b).v + getRelation(role, b, a).v) / 2;
-      if (w === 0) continue;
-      raw.push({ a, b, w });
-      max = Math.max(max, Math.abs(w));
-    }
+  for (const pair of Float64Array.from(sums.keys()).sort()) {
+    const w = sums.get(pair) / 2;
+    if (w === 0) continue;
+    raw.push({ a: visible[Math.floor(pair / count)].id, b: visible[pair % count].id, w });
+    max = Math.max(max, Math.abs(w));
   }
   const links = max === 0 ? [] : raw.map((l) => ({ a: l.a, b: l.b, w: l.w / max }));
   return { nodes, links };
