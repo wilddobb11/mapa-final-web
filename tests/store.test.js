@@ -360,4 +360,27 @@ describe('store undo limits and listeners', () => {
     store.addRole('y');
     expect(other).toBe(2);
   });
+
+  it('revisionOf increases on commit, undo and rename and starts at 0', () => {
+    const a = createRole('A');
+    const store = createStore({ roles: [a], activeId: a.id });
+    expect(store.revisionOf(a.id)).toBe(0);
+    store.commit((role) => addCharacter(role, { name: 'Ana' }));
+    expect(store.revisionOf(a.id)).toBe(1);
+    store.undo();
+    expect(store.revisionOf(a.id)).toBe(2);
+    store.renameRole(a.id, 'B');
+    expect(store.revisionOf(a.id)).toBe(3);
+    const added = store.addRole('C');
+    expect(store.revisionOf(added.id)).toBe(1);
+    expect(store.revisionOf(a.id)).toBe(3); // other roles keep their counter
+    expect(store.revisionOf('missing')).toBe(0);
+  });
+
+  it('a commit that throws does not change the revision', () => {
+    const store = createStore();
+    const id = store.activeRole().id;
+    expect(() => store.commit(() => { throw new Error('x'); })).toThrow();
+    expect(store.revisionOf(id)).toBe(0);
+  });
 });

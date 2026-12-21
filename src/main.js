@@ -1,6 +1,9 @@
 import './styles.css';
 import { createStore } from './model/store.js';
-import { saveAll, loadAll, backupUnreadable } from './model/storage.js';
+import { openStorage } from './model/storage.js';
+import { readLegacy, backupLegacyUnreadable } from './model/legacyStorage.js';
+import { migrateLegacy } from './model/migrate.js';
+import { createAutosave } from './model/autosave.js';
 import { mountTopbar } from './ui/topbar.js';
 import { mountCharacters } from './ui/characters.js';
 import { mountMatrix } from './ui/matrix.js';
@@ -9,71 +12,111 @@ import { exportPng } from './ui/exportPng.js';
 import { createExampleRole } from './ui/example.js';
 import { startTutorial, tutorialSeen } from './ui/tutorial.js';
 import { createThemeButton } from './ui/theme.js';
-import { createLoading } from './ui/loading.js';
+import { createLoading, withLoading } from './ui/loading.js';
 
-const saved = loadAll();
-// Stored data that cannot be loaded is copied aside before autosave may overwrite it.
-const backup = saved ? 'none' : backupUnreadable();
-// First run (nothing stored at all) or blocked storage: start with the example role.
-const example = !saved && backup !== 'kept' ? createExampleRole() : null;
-const loading = createLoading();
-const store = createStore(example ? { roles: [example], activeId: example.id } : saved);
-mountTopbar(document.getElementById('topbar'), store, {
-  onExport: () => exportPng(map.exportCanvas(), store.activeRole().name),
-  unsaved: document.getElementById('unsaved'),
-  themeButton: createThemeButton(() => map.redraw()), // only called after the map is mounted
-  loading,
-});
-mountCharacters(document.getElementById('characters'), store);
-mountMatrix(document.getElementById('matrix'), store);
-const map = mountMap(document.getElementById('map'), store, { loading });
+// Autosave interval for now; Task 11b replaces it with the user's setting.
+const DEFAULT_AUTOSAVE_MS = 60000;
 
-// Panel tabs: show one container at a time.
-const tabs = [
-  { button: document.getElementById('tab-characters'), panel: document.getElementById('characters') },
-  { button: document.getElementById('tab-matrix'), panel: document.getElementById('matrix') },
-];
-for (const tab of tabs) {
-  tab.button.addEventListener('click', () => {
-    for (const other of tabs) {
-      const on = other === tab;
-      other.button.setAttribute('aria-selected', String(on));
-      other.panel.hidden = !on;
+const MESSAGES = {
+  kept: 'No se han podido recuperar los datos del autoguardado. Se ha guardado una copia sin modificar en el navegador.',
+  unavailable: 'El autoguardado no está disponible en este navegador. Usa «Guardar» para no perder tus cambios.',
+  failed: 'No se ha podido autoguardar. Usa «Guardar» para no perder tus cambios.',
+  conflict:
+    'Otra pestaña ha cambiado los datos guardados, así que esta ya no autoguarda. ' +
+    'Si quieres conservar los cambios de esta pestaña, usa «Guardar»; después, recárgala.',
+};
+
+// Decides what to show and whether autosave may run, before the UI is mounted.
+// Returns { storage, initial, alreadyStored, notice }: `storage` is null when autosave must stay off,
+// `initial` is the state for the store (null: start with the example role).
+async function startup() {
+  const storage = await openStorage();
+  if (!storage) {
+    // Blocked storage: old data is still shown (read-only), nothing is saved.
+    return { storage: null, initial: readLegacy(), alreadyStored: false, notice: 'unavailable' };
+  }
+  const loaded = await storage.load();
+  if (loaded.status === 'ok') return { storage, initial: loaded, alreadyStored: true, notice: null };
+
+  if (loaded.status === 'empty') {
+    const legacy = readLegacy();
+    if (legacy) {
+      // The old localStorage data is only read, never changed or deleted.
+      const result = await migrateLegacy(storage, legacy);
+      if (result === 'migrated') return { storage, initial: legacy, alreadyStored: true, notice: null };
+      return { storage: null, initial: legacy, alreadyStored: false, notice: 'unavailable' };
     }
+    // Old data that cannot be loaded is copied aside before anything is written.
+    const backup = backupLegacyUnreadable();
+    if (backup === 'kept') return { storage, initial: { roles: [] }, alreadyStored: false, notice: 'kept' };
+    if (backup === 'failed') return { storage: null, initial: null, alreadyStored: false, notice: 'unavailable' };
+    return { storage, initial: null, alreadyStored: false, notice: null };
+  }
+
+  // Unreadable: copy it aside before autosave may overwrite it.
+  const backup = await storage.backupUnreadable();
+  if (backup === 'kept') return { storage, initial: { roles: [] }, alreadyStored: false, notice: 'kept' };
+  return { storage: null, initial: null, alreadyStored: false, notice: 'unavailable' };
+}
+
+async function main() {
+  const loading = createLoading();
+  let started;
+  try {
+    started = await withLoading(loading, { message: 'Cargando tus listas…' }, startup);
+  } catch {
+    started = { storage: null, initial: null, alreadyStored: false, notice: 'unavailable' };
+  }
+  const { storage, alreadyStored, notice } = started;
+  // First run (nothing stored at all) or blocked storage without old data: start with the example role.
+  const example = !started.initial ? createExampleRole() : null;
+  const store = createStore(example ? { roles: [example], activeId: example.id } : started.initial);
+  mountTopbar(document.getElementById('topbar'), store, {
+    onExport: () => exportPng(map.exportCanvas(), store.activeRole().name),
+    unsaved: document.getElementById('unsaved'),
+    themeButton: createThemeButton(() => map.redraw()), // only called after the map is mounted
+    loading,
+  });
+  mountCharacters(document.getElementById('characters'), store);
+  mountMatrix(document.getElementById('matrix'), store);
+  const map = mountMap(document.getElementById('map'), store, { loading });
+
+  // Panel tabs: show one container at a time.
+  const tabs = [
+    { button: document.getElementById('tab-characters'), panel: document.getElementById('characters') },
+    { button: document.getElementById('tab-matrix'), panel: document.getElementById('matrix') },
+  ];
+  for (const tab of tabs) {
+    tab.button.addEventListener('click', () => {
+      for (const other of tabs) {
+        const on = other === tab;
+        other.button.setAttribute('aria-selected', String(on));
+        other.panel.hidden = !on;
+      }
+    });
+  }
+
+  // Deferred so the alert does not interrupt the event that caused it.
+  const warn = (message) => setTimeout(() => window.alert(message), 0);
+
+  if (notice) warn(MESSAGES[notice]);
+
+  // Timed autosave, created only after startup has loaded (or loaded nothing). It stays off without storage.
+  if (storage) {
+    createAutosave(store, storage, {
+      getIntervalMs: () => DEFAULT_AUTOSAVE_MS,
+      onProblem: (kind) => warn(MESSAGES[kind]),
+      alreadyStored,
+    });
+  }
+
+  if (!tutorialSeen()) startTutorial();
+
+  window.addEventListener('beforeunload', (e) => {
+    if (!store.isDirty()) return;
+    e.preventDefault();
+    e.returnValue = '';
   });
 }
 
-// Deferred so the alert does not interrupt the event that caused it.
-const warn = (message) => setTimeout(() => window.alert(message), 0);
-
-if (backup === 'kept') {
-  warn('No se han podido recuperar los datos del autoguardado. Se ha guardado una copia sin modificar en el navegador.');
-} else if (backup === 'failed') {
-  warn('El autoguardado no está disponible en este navegador. Usa «Guardar» para no perder tus cambios.');
-}
-
-// Autosave. It stays off when unreadable data could not be copied, so that data is not overwritten.
-if (backup !== 'failed') {
-  const messages = {
-    failed: 'No se ha podido autoguardar. Usa «Guardar» para no perder tus cambios.',
-    conflict:
-      'Otra pestaña ha cambiado los datos guardados, así que esta ya no autoguarda. ' +
-      'Si quieres conservar los cambios de esta pestaña, usa «Guardar»; después, recárgala.',
-  };
-  const warned = new Set(); // each problem is reported once
-  store.subscribe(() => {
-    const { roles, activeId } = store.getState();
-    const result = saveAll(roles, activeId, store.isDirty);
-    if (result === 'saved' || warned.has(result)) return;
-    warned.add(result);
-    warn(messages[result]);
-  });
-}
-
-if (!tutorialSeen()) startTutorial();
-
-window.addEventListener('beforeunload', (e) => {
-  if (!store.isDirty()) return;
-  e.preventDefault();
-  e.returnValue = '';
-});
+main();

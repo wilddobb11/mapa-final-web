@@ -1,0 +1,72 @@
+// Timed autosave. Every `getIntervalMs()` milliseconds it writes the roles that changed since the last
+// write (all of them on the first write when nothing was stored yet); with no changes it writes nothing.
+// Store notifications never trigger a write, and nothing is written when the page closes or is hidden.
+
+export function createAutosave(store, storage, { getIntervalMs, onProblem, alreadyStored = false, timers = globalThis }) {
+  let timer = null;
+  let stopped = false;
+  let inFlight = Promise.resolve(); // saves run one after another, never in parallel
+  const reported = new Set(); // each kind of problem is reported once
+
+  // The revisions at one moment. Captured BEFORE a save starts, so edits made while it runs stay pending.
+  function snapshot() {
+    const { roles } = store.getState();
+    return { ids: roles.map((r) => r.id), revisions: new Map(roles.map((r) => [r.id, store.revisionOf(r.id)])) };
+  }
+  let written = alreadyStored ? snapshot() : null; // null: no roles were ever stored for this database
+
+  function problem(kind) {
+    if (reported.has(kind)) return;
+    reported.add(kind);
+    onProblem(kind);
+  }
+
+  async function write() {
+    if (stopped) return;
+    const { roles, activeId } = store.getState();
+    const now = snapshot();
+    const changedIds = written
+      ? now.ids.filter((id) => written.revisions.get(id) !== now.revisions.get(id))
+      : [...now.ids];
+    // A deleted or reordered role changes what is stored even when no remaining role changed.
+    const sameList = written && written.ids.length === now.ids.length && written.ids.every((id, i) => id === now.ids[i]);
+    if (written && changedIds.length === 0 && sameList) return;
+    const dirtyIds = roles.filter((r) => store.isDirty(r.id)).map((r) => r.id);
+    let result;
+    try {
+      result = await storage.save({ roles, activeId, dirtyIds, changedIds });
+    } catch {
+      result = 'failed';
+    }
+    if (result === 'saved') {
+      written = now;
+    } else if (result === 'conflict') {
+      stop();
+      problem('conflict');
+    } else {
+      problem('failed');
+    }
+  }
+
+  function schedule() {
+    if (timer !== null) timers.clearTimeout(timer);
+    timer = null;
+    if (stopped) return;
+    const ms = getIntervalMs();
+    if (!(ms > 0)) return; // 0: disabled
+    timer = timers.setTimeout(() => {
+      timer = null;
+      schedule(); // the interval is read again before every tick
+      inFlight = inFlight.then(write);
+    }, ms);
+  }
+
+  function stop() {
+    stopped = true;
+    if (timer !== null) timers.clearTimeout(timer);
+    timer = null;
+  }
+
+  schedule();
+  return { reschedule: schedule, stop };
+}
