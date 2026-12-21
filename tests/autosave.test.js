@@ -240,7 +240,24 @@ describe('createAutosave', () => {
     expect(onProblem).toHaveBeenCalledTimes(1);
   });
 
-  it('stop() ends the ticks and registers no page-close handlers', async () => {
+  it('switching the active role alone is written at the next tick', async () => {
+    const { b, store } = twoRoleStore();
+    const storage = fakeStorage();
+    start(store, storage, { alreadyStored: true });
+    store.setActive(b.id);
+    await vi.advanceTimersByTimeAsync(MIN);
+    expect(storage.calls).toHaveLength(1);
+    expect(storage.calls[0].activeId).toBe(b.id);
+    expect(storage.calls[0].changedIds).toEqual([]);
+    await vi.advanceTimersByTimeAsync(MIN);
+    expect(storage.calls).toHaveLength(1);
+  });
+
+  it('stop() ends the ticks and registers no pagehide or visibilitychange handlers', async () => {
+    const added = [];
+    const target = { addEventListener: (type) => added.push(type) };
+    vi.stubGlobal('window', target);
+    vi.stubGlobal('document', target);
     const { store } = twoRoleStore();
     const storage = fakeStorage();
     const autosave = start(store, storage, { alreadyStored: true });
@@ -248,6 +265,8 @@ describe('createAutosave', () => {
     edit(store);
     await vi.advanceTimersByTimeAsync(5 * MIN);
     expect(storage.save).not.toHaveBeenCalled();
+    expect(added.filter((t) => t === 'pagehide' || t === 'visibilitychange')).toEqual([]);
+    vi.unstubAllGlobals();
   });
 
   it('works end to end with IndexedDB: a tick writes the roles and a second tab then sees a conflict', async () => {

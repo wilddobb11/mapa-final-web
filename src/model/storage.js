@@ -184,6 +184,30 @@ export async function openStorage({ name = 'friends' } = {}) {
     );
   }
 
+  // Deletes every record of `roles` and `meta`; `backup` is never touched. Used only to undo a failed
+  // migration. Does nothing ('failed') when another tab wrote since this tab last read or wrote.
+  function clear() {
+    let outcome = 'failed';
+    return run(
+      db,
+      ['roles', 'meta'],
+      'readwrite',
+      (tx) => {
+        tx.objectStore('meta').get(STATE_KEY).onsuccess = (e) => {
+          if (revisionOf(e.target.result) !== known) return;
+          tx.objectStore('roles').clear();
+          tx.objectStore('meta').clear();
+          outcome = 'cleared';
+        };
+      },
+      () => {
+        if (outcome === 'cleared') known = 0;
+        return outcome;
+      },
+      'failed',
+    );
+  }
+
   function close() {
     try {
       db.close();
@@ -192,5 +216,5 @@ export async function openStorage({ name = 'friends' } = {}) {
     }
   }
 
-  return { load, save, backupUnreadable, close };
+  return { load, save, clear, backupUnreadable, close };
 }

@@ -65,7 +65,7 @@ async function main() {
   try {
     started = await withLoading(loading, { message: 'Cargando tus listas…' }, startup);
   } catch {
-    started = { storage: null, initial: null, alreadyStored: false, notice: 'unavailable' };
+    started = { storage: null, initial: readLegacy(), alreadyStored: false, notice: 'unavailable' }; // read-only
   }
   const { storage, alreadyStored, notice } = started;
   // First run (nothing stored at all) or blocked storage without old data: start with the example role.
@@ -119,4 +119,8 @@ async function main() {
   });
 }
 
-main();
+main().catch(() => {
+  // Never leave the loading overlay stuck.
+  document.querySelector('.loading-overlay')?.remove();
+  delete document.body.dataset.loading;
+});

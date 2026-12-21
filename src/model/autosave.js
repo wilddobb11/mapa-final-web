@@ -10,8 +10,8 @@ export function createAutosave(store, storage, { getIntervalMs, onProblem, alrea
 
   // The revisions at one moment. Captured BEFORE a save starts, so edits made while it runs stay pending.
   function snapshot() {
-    const { roles } = store.getState();
-    return { ids: roles.map((r) => r.id), revisions: new Map(roles.map((r) => [r.id, store.revisionOf(r.id)])) };
+    const { roles, activeId } = store.getState();
+    return { activeId, ids: roles.map((r) => r.id), revisions: new Map(roles.map((r) => [r.id, store.revisionOf(r.id)])) };
   }
   let written = alreadyStored ? snapshot() : null; // null: no roles were ever stored for this database
 
@@ -30,7 +30,7 @@ export function createAutosave(store, storage, { getIntervalMs, onProblem, alrea
       : [...now.ids];
     // A deleted or reordered role changes what is stored even when no remaining role changed.
     const sameList = written && written.ids.length === now.ids.length && written.ids.every((id, i) => id === now.ids[i]);
-    if (written && changedIds.length === 0 && sameList) return;
+    if (written && changedIds.length === 0 && sameList && written.activeId === now.activeId) return;
     const dirtyIds = roles.filter((r) => store.isDirty(r.id)).map((r) => r.id);
     let result;
     try {

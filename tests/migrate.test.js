@@ -97,4 +97,75 @@ describe('migrateLegacy', () => {
     };
     expect(await migrateLegacy(altered, legacyOf(sampleRole('A')))).toBe('failed');
   });
+
+  // Opens a second handle on the same database name, as the next page start would.
+  async function openSame(name) {
+    const storage = await openStorage({ name });
+    opened.push(storage);
+    return storage;
+  }
+  const dbName = () => `friends-migrate-undo-${++counter}-${Math.random().toString(36).slice(2)}`;
+
+  it('after a read-back mismatch the store is empty again and a second startup migrates from the legacy payload again', async () => {
+    const payload = '{"roles":[1]}';
+    const ls = fakeLocalStorage(payload);
+    const name = dbName();
+    const real = await openSame(name);
+    await real.load();
+    const lying = {
+      save: real.save,
+      clear: real.clear,
+      load: async () => {
+        const result = await real.load();
+        result.roles[0].name = 'other';
+        return result;
+      },
+    };
+    const legacy = legacyOf(sampleRole('A'), sampleRole('B'));
+    expect(await migrateLegacy(lying, legacy)).toBe('failed');
+    expect(await real.load()).toEqual({ status: 'empty' });
+    const next = await openSame(name); // next start
+    expect((await next.load()).status).toBe('empty');
+    expect(await migrateLegacy(next, legacy)).toBe('migrated');
+    expect(ls.data.get('friends:roles')).toBe(payload);
+    expect(ls.calls).toEqual([]);
+  });
+
+  it('a load() that throws after the save also ends with a cleared store', async () => {
+    const name = dbName();
+    const real = await openSame(name);
+    await real.load();
+    const throwing = {
+      save: real.save,
+      clear: real.clear,
+      load: async () => {
+        throw new Error('boom');
+      },
+    };
+    expect(await migrateLegacy(throwing, legacyOf(sampleRole('A')))).toBe('failed');
+    expect(await real.load()).toEqual({ status: 'empty' });
+  });
+
+  it('never throws even when clear itself throws', async () => {
+    const storage = {
+      save: async () => 'saved',
+      load: async () => ({ status: 'unreadable' }),
+      clear: async () => {
+        throw new Error('no');
+      },
+    };
+    expect(await migrateLegacy(storage, legacyOf(sampleRole('A')))).toBe('failed');
+  });
+
+  it('a conflicting save does not clear', async () => {
+    const storage = { save: async () => 'conflict', load: vi.fn(), clear: vi.fn() };
+    expect(await migrateLegacy(storage, legacyOf(sampleRole('A')))).toBe('failed');
+    expect(storage.clear).not.toHaveBeenCalled();
+  });
+
+  it('a failed save does not clear', async () => {
+    const storage = { save: async () => 'failed', load: vi.fn(), clear: vi.fn() };
+    expect(await migrateLegacy(storage, legacyOf(sampleRole('A')))).toBe('failed');
+    expect(storage.clear).not.toHaveBeenCalled();
+  });
 });

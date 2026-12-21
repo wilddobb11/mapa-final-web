@@ -146,6 +146,55 @@ describe('storage', () => {
     expect((await (await open(name)).load()).roles).toEqual(fresh);
   });
 
+  it('clear empties roles and meta but keeps backups', async () => {
+    const name = freshName();
+    const a = await open(name);
+    await a.load();
+    await a.save(state([createRole('A'), createRole('B')]));
+    expect(await a.backupUnreadable()).toBe('kept');
+    expect(await a.clear()).toBe('cleared');
+    const counts = await new Promise((resolve) => {
+      const r = indexedDB.open(name);
+      r.onsuccess = () => {
+        const d = r.result;
+        const tx = d.transaction(['roles', 'meta', 'backup']);
+        const out = {};
+        for (const n of ['roles', 'meta', 'backup']) tx.objectStore(n).count().onsuccess = (e) => (out[n] = e.target.result);
+        tx.oncomplete = () => (d.close(), resolve(out));
+      };
+    });
+    expect(counts).toEqual({ roles: 0, meta: 0, backup: 1 });
+  });
+
+  it('clear then load is empty, and a following save works', async () => {
+    const a = await open(freshName());
+    await a.load();
+    await a.save(state([createRole('A')]));
+    expect(await a.clear()).toBe('cleared');
+    expect(await a.load()).toEqual({ status: 'empty' });
+    expect(await a.save(state([createRole('B')]))).toBe('saved');
+  });
+
+  it("clear does nothing and returns 'failed' when another tab wrote since this tab last read or wrote", async () => {
+    const name = freshName();
+    const a = await open(name);
+    const b = await open(name);
+    await a.load();
+    await b.load();
+    await a.save(state([createRole('A')]));
+    expect(await b.clear()).toBe('failed');
+    expect((await (await open(name)).load()).roles).toHaveLength(1);
+  });
+
+  it('clear failure resolves failed', async () => {
+    const a = await open(freshName());
+    await a.load();
+    vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementation(() => {
+      throw new DOMException('closed', 'InvalidStateError');
+    });
+    expect(await a.clear()).toBe('failed');
+  });
+
   it('openStorage returns null when indexedDB is undefined', async () => {
     const saved = globalThis.indexedDB;
     delete globalThis.indexedDB;
