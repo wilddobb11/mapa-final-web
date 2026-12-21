@@ -156,4 +156,4 @@ Exact shape of the undo entries and of the IndexedDB records; the slice size and
 
 ## Status
 
-Written 2026-12-20 from the conversation and approved by the user. The autosave section was revised on 2026-12-20 at the user's request (timed autosave, Opciones dialog, option to disable, no write on close). Phases 1 and 2 built and approved; Phase 3 built and awaiting review; Phases 4 to 6 not started. Progress and numbers: `docs/progress.md`; tasks: `docs/superpowers/plans/2026-12-20-optimization-implementation.md`.
+Written 2026-12-20 from the conversation and approved by the user. The autosave section was revised on 2026-12-20 at the user's request (timed autosave, Opciones dialog, option to disable, no write on close). Phases 1 to 5 built and approved by the user (the node size became fixed on 2026-12-20 at the user's request); Phase 6 (final check, docs, whole-branch review, then the `.exe`) in progress. Progress and numbers: `docs/progress.md`; tasks: `docs/superpowers/plans/2026-12-20-optimization-implementation.md`.
