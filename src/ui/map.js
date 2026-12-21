@@ -9,6 +9,7 @@ const FIT_MAX_SCALE = 1.5; // keeps a map with very few nodes from being blown u
 const FIT_MARGIN = 70;
 const CLICK_SLOP = 4; // pixels a press may move and still count as a click
 const TOUCH_SLOP = 10; // fingers wobble more than a mouse
+export const NODE_RADIUS = 20; // world units; the same for every node, relations are shown by the lines
 const MIN_HIT_RADIUS = 10;
 const DIM_ALPHA = 0.12;
 const EXPORT_MARGIN = 40;
@@ -28,13 +29,13 @@ function make(tag, props = {}, ...children) {
 }
 
 // Drawn graph: the characters that have a position, and one edge per related pair.
-function buildModel(role) {
+export function buildModel(role) {
   const nodes = role.characters
     .filter((c) => Object.hasOwn(role.positions, c.id))
     .map((c) => {
       const [x, y] = role.positions[c.id];
       const name = c.name.length > MAX_LABEL ? `${c.name.slice(0, MAX_LABEL - 1)}…` : c.name;
-      return { id: c.id, name, color: c.color, x, y, degree: 0, r: 0 };
+      return { id: c.id, name, color: c.color, x, y, r: NODE_RADIUS };
     });
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const edges = [];
@@ -49,10 +50,7 @@ function buildModel(role) {
     const ba = getRelation(role, to, from);
     if (ab.v === 0 && ba.v === 0) continue;
     edges.push({ a, b, ab, ba, w: (ab.v + ba.v) / 2 });
-    a.degree++;
-    b.degree++;
   }
-  for (const n of nodes) n.r = 16 + 3 * Math.sqrt(n.degree);
   return { nodes, byId, edges };
 }
 
