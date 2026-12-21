@@ -1,146 +1,210 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { saveAll, loadAll, backupUnreadable } from '../src/model/storage.js';
-import { serializeRole } from '../src/model/fileFormat.js';
+import 'fake-indexeddb/auto';
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { openStorage, isStoredRole } from '../src/model/storage.js';
 import { createRole, addCharacter, setRelation } from '../src/model/role.js';
 
-const KEY = 'friends:roles';
+let counter = 0;
+const opened = [];
+const freshName = () => `friends-test-${++counter}-${Math.random().toString(36).slice(2)}`;
 
-function memoryStorage() {
-  const data = new Map();
-  return {
-    data,
-    getItem: (key) => data.get(key) ?? null,
-    setItem: (key, value) => data.set(key, String(value)),
-  };
+async function open(name) {
+  const storage = await openStorage({ name });
+  opened.push(storage);
+  return storage;
 }
 
-const fail = () => {
-  throw new Error('blocked');
-};
+afterEach(() => {
+  vi.restoreAllMocks();
+  while (opened.length) opened.pop()?.close();
+});
 
-function sampleRole(name) {
+function bigRole(name, size = 50) {
   const role = createRole(name);
-  const ana = addCharacter(role, { name: 'Ana', properties: [{ key: 'Edad', value: '30' }] });
-  const beto = addCharacter(role, { name: 'Beto' });
-  beto.visible = false;
-  setRelation(role, ana.id, beto.id, { value: -4, type: 'rivales' });
-  role.positions[ana.id] = [1, 2];
+  const list = [];
+  for (let i = 0; i < size; i++) {
+    list.push(addCharacter(role, { name: `P${i}`, properties: [{ key: 'n', value: String(i) }] }));
+  }
+  for (let i = 1; i < size; i++) {
+    setRelation(role, list[0].id, list[i].id, { value: (i % 9) - 4, type: 'amigos' });
+    role.positions[list[i].id] = [i, -i];
+  }
+  if (list[3]) list[3].visible = false;
   return role;
 }
 
-let storage;
-beforeEach(() => {
-  storage = memoryStorage();
-  vi.stubGlobal('localStorage', storage);
-  loadAll(); // as at app start: this tab has seen the empty storage
+const state = (roles, extra = {}) => ({
+  roles,
+  activeId: roles[0].id,
+  dirtyIds: [],
+  changedIds: roles.map((r) => r.id),
+  ...extra,
 });
-afterEach(() => vi.unstubAllGlobals());
 
-describe('saveAll / loadAll', () => {
-  it('loads equal roles and keeps which one was active', () => {
-    const roles = [sampleRole('A'), sampleRole('B'), createRole('C')];
-    expect(saveAll(roles, roles[1].id)).toBe('saved');
-    const loaded = loadAll();
-    expect(loaded.roles.map(serializeRole)).toEqual(roles.map(serializeRole));
-    expect(loaded.activeId).toBe(loaded.roles[1].id);
+describe('storage', () => {
+  it('load on a new database is empty', async () => {
+    const storage = await open(freshName());
+    expect(await storage.load()).toEqual({ status: 'empty' });
   });
 
-  it('returns null when nothing is stored', () => {
-    expect(loadAll()).toBe(null);
+  it('save then load round-trips roles, active role and dirty ids exactly (generated 50-character role with relations and positions)', async () => {
+    const name = freshName();
+    const roles = [bigRole('A'), bigRole('B'), createRole('C')];
+    const a = await open(name);
+    await a.load();
+    expect(await a.save(state(roles, { activeId: roles[1].id, dirtyIds: [roles[2].id] }))).toBe('saved');
+    const b = await open(name);
+    const loaded = await b.load();
+    expect(loaded).toEqual({ status: 'ok', roles, activeId: roles[1].id, dirtyIds: [roles[2].id] });
   });
 
-  for (const raw of ['{not json', 'null', '5', '{}', '{"roles":[]}', '{"roles":[{"formato":"otro"}],"active":0}']) {
-    it(`returns null on corrupt data ${raw}`, () => {
-      storage.setItem(KEY, raw);
-      expect(loadAll()).toBe(null);
+  it('save writes only changedIds', async () => {
+    const name = freshName();
+    const roles = [bigRole('A', 3), bigRole('B', 3)];
+    const a = await open(name);
+    await a.load();
+    await a.save(state(roles));
+    roles[0].name = 'changed in memory only';
+    roles[1].name = 'B2';
+    const put = vi.spyOn(IDBObjectStore.prototype, 'put');
+    expect(await a.save(state(roles, { changedIds: [roles[1].id] }))).toBe('saved');
+    expect(put.mock.calls.filter(([value]) => value && value.characters).length).toBe(1);
+    put.mockRestore();
+    const loaded = await (await open(name)).load();
+    expect(loaded.roles.map((r) => r.name)).toEqual(['A', 'B2']);
+  });
+
+  it('a removed role is deleted from the store', async () => {
+    const name = freshName();
+    const roles = [bigRole('A', 2), bigRole('B', 2)];
+    const a = await open(name);
+    await a.load();
+    await a.save(state(roles));
+    expect(await a.save(state([roles[1]], { changedIds: [] }))).toBe('saved');
+    const loaded = await (await open(name)).load();
+    expect(loaded.roles.map((r) => r.id)).toEqual([roles[1].id]);
+  });
+
+  it("a second connection that saved first makes this save return 'conflict' and leaves the stored data as the other tab wrote it", async () => {
+    const name = freshName();
+    const a = await open(name);
+    const b = await open(name);
+    await a.load();
+    await b.load();
+    const mine = [createRole('mine')];
+    const theirs = [createRole('theirs')];
+    expect(await b.save(state(theirs))).toBe('saved');
+    expect(await a.save(state(mine))).toBe('conflict');
+    expect(await a.save(state(mine))).toBe('conflict');
+    const loaded = await (await open(name)).load();
+    expect(loaded.roles).toEqual(theirs);
+    // after reloading, this tab may save again
+    await a.load();
+    expect(await a.save(state(mine))).toBe('saved');
+  });
+
+  it('a stored role with a broken shape makes load return unreadable, and backupUnreadable keeps a copy that a later save does not overwrite', async () => {
+    const name = freshName();
+    const a = await open(name);
+    await a.load();
+    const good = bigRole('good', 2);
+    await a.save(state([good]));
+    // Corrupt one record directly.
+    const db = await new Promise((resolve, reject) => {
+      const r = indexedDB.open(name);
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
     });
-  }
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('roles', 'readwrite');
+      tx.objectStore('roles').put({ id: good.id, name: 5 });
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
 
-  it('falls back to the first role when the active index is invalid', () => {
-    storage.setItem(KEY, JSON.stringify({ active: 9, roles: [serializeRole(sampleRole('A'))] }));
-    const loaded = loadAll();
-    expect(loaded.activeId).toBe(loaded.roles[0].id);
+    const b = await open(name);
+    expect(await b.load()).toEqual({ status: 'unreadable' });
+    expect(await b.backupUnreadable()).toBe('kept');
+    expect(await b.backupUnreadable()).toBe('kept');
+    const fresh = [createRole('fresh')];
+    expect(await b.save(state(fresh))).toBe('saved');
+
+    const check = await new Promise((resolve, reject) => {
+      const r = indexedDB.open(name);
+      r.onsuccess = () => {
+        const d = r.result;
+        const req = d.transaction('backup').objectStore('backup').getAll();
+        req.onsuccess = () => {
+          d.close();
+          resolve(req.result);
+        };
+        req.onerror = () => reject(req.error);
+      };
+    });
+    expect(check.length).toBe(2);
+    expect(check[0].roles).toEqual([{ id: good.id, name: 5 }]);
+    expect((await (await open(name)).load()).roles).toEqual(fresh);
   });
 
-  it('does not crash when storage throws', () => {
-    vi.stubGlobal('localStorage', { getItem: fail, setItem: fail });
-    expect(loadAll()).toBe(null);
-    expect(saveAll([createRole('A')], 'x')).toBe('failed');
+  it('openStorage returns null when indexedDB is undefined', async () => {
+    const saved = globalThis.indexedDB;
+    delete globalThis.indexedDB;
+    try {
+      expect(await openStorage({ name: freshName() })).toBe(null);
+    } finally {
+      globalThis.indexedDB = saved;
+    }
   });
 
-  it('does not crash when there is no storage at all', () => {
-    vi.stubGlobal('localStorage', undefined);
-    expect(loadAll()).toBe(null);
-    expect(saveAll([createRole('A')], 'x')).toBe('failed');
+  it("returns 'failed' when a put throws (quota or aborted transaction) and changes nothing", async () => {
+    const name = freshName();
+    const a = await open(name);
+    await a.load();
+    const before = [createRole('before')];
+    await a.save(state(before));
+    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    expect(await a.save(state([createRole('after')]))).toBe('failed');
+    vi.restoreAllMocks();
+    expect((await (await open(name)).load()).roles).toEqual(before);
+    expect(await a.save(state(before, { changedIds: [] }))).toBe('saved');
   });
 
-  it('keeps which roles have unsaved changes', () => {
-    const roles = [createRole('A'), createRole('B'), createRole('C')];
-    saveAll(roles, roles[0].id, (id) => id === roles[1].id);
-    const loaded = loadAll();
-    expect(loaded.dirtyIds).toEqual([loaded.roles[1].id]);
+  it("returns 'failed' when the transaction cannot start, and load/backup fall back", async () => {
+    const a = await open(freshName());
+    vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementation(() => {
+      throw new DOMException('closed', 'InvalidStateError');
+    });
+    expect(await a.save(state([createRole('x')]))).toBe('failed');
+    expect(await a.load()).toEqual({ status: 'unreadable' });
+    expect(await a.backupUnreadable()).toBe('failed');
   });
 
-  it('treats data without the unsaved list as clean', () => {
-    storage.setItem(KEY, JSON.stringify({ active: 0, roles: [serializeRole(sampleRole('A'))] }));
-    expect(loadAll().dirtyIds).toEqual([]);
+  it('returns null when opening fails', async () => {
+    vi.spyOn(indexedDB, 'open').mockImplementation(() => {
+      throw new Error('denied');
+    });
+    expect(await openStorage({ name: freshName() })).toBe(null);
   });
 });
 
-describe('another tab', () => {
-  const other = JSON.stringify({ active: 0, roles: [serializeRole(createRole('Otra pestaña'))] });
-  const roles = [createRole('A'), createRole('B')];
-
-  it('is never overwritten after it changed the stored data, not even by switching role', () => {
-    saveAll(roles, roles[0].id);
-    storage.setItem(KEY, other);
-    expect(saveAll(roles, roles[1].id)).toBe('conflict');
-    expect(saveAll(roles, roles[1].id)).toBe('conflict');
-    expect(storage.getItem(KEY)).toBe(other);
-  });
-
-  it('is detected when it wrote into empty storage', () => {
-    storage.setItem(KEY, other);
-    expect(saveAll(roles, roles[0].id)).toBe('conflict');
-  });
-
-  it('is not suspected for data this tab read or wrote itself', () => {
-    storage.setItem(KEY, other);
-    loadAll();
-    expect(saveAll(roles, roles[0].id)).toBe('saved');
-    expect(saveAll(roles, roles[1].id)).toBe('saved');
-  });
-
-  it('is not suspected when the stored data was removed', () => {
-    saveAll(roles, roles[0].id);
-    storage.data.clear();
-    expect(saveAll(roles, roles[1].id)).toBe('saved');
-  });
-});
-
-describe('backupUnreadable', () => {
-  it('does nothing when nothing is stored', () => {
-    expect(backupUnreadable()).toBe('none');
-    expect(storage.data.size).toBe(0);
-  });
-
-  it('keeps the raw string under a second key, never replacing an older copy', () => {
-    storage.setItem(KEY, 'first');
-    expect(backupUnreadable()).toBe('kept');
-    expect(backupUnreadable()).toBe('kept');
-    storage.setItem(KEY, 'second');
-    expect(backupUnreadable()).toBe('kept');
-    expect([...storage.data.entries()]).toEqual([
-      [KEY, 'second'],
-      [`${KEY}:backup`, 'first'],
-      [`${KEY}:backup-2`, 'second'],
-    ]);
-  });
-
-  it('reports failure when the copy cannot be written or storage cannot be read', () => {
-    vi.stubGlobal('localStorage', { getItem: (key) => (key === KEY ? 'x' : null), setItem: fail });
-    expect(backupUnreadable()).toBe('failed');
-    vi.stubGlobal('localStorage', { getItem: fail, setItem: fail });
-    expect(backupUnreadable()).toBe('failed');
+describe('isStoredRole', () => {
+  const ok = () => bigRole('x', 2);
+  it('accepts a normal role', () => expect(isStoredRole(ok())).toBe(true));
+  it('rejects broken shapes', () => {
+    const bad = [
+      null,
+      5,
+      { ...ok(), id: 1 },
+      { ...ok(), name: undefined },
+      { ...ok(), characters: {} },
+      { ...ok(), relations: [] },
+      { ...ok(), positions: null },
+      { ...ok(), characters: [{ id: 'a', name: 'n', color: '#fff', visible: 1, properties: [] }] },
+      { ...ok(), characters: [{ id: 'a', name: 'n', color: '#fff', visible: true, properties: null }] },
+      { ...ok(), characters: [null] },
+    ];
+    for (const x of bad) expect(isStoredRole(x)).toBe(false);
   });
 });
