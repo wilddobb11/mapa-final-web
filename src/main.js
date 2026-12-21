@@ -4,6 +4,7 @@ import { openStorage } from './model/storage.js';
 import { readLegacy, backupLegacyUnreadable } from './model/legacyStorage.js';
 import { migrateLegacy } from './model/migrate.js';
 import { createAutosave } from './model/autosave.js';
+import { getAutosaveMinutes } from './model/settings.js';
 import { mountTopbar } from './ui/topbar.js';
 import { mountCharacters } from './ui/characters.js';
 import { mountMatrix } from './ui/matrix.js';
@@ -13,9 +14,6 @@ import { createExampleRole } from './ui/example.js';
 import { startTutorial, tutorialSeen } from './ui/tutorial.js';
 import { createThemeButton } from './ui/theme.js';
 import { createLoading, withLoading } from './ui/loading.js';
-
-// Autosave interval for now; Task 11b replaces it with the user's setting.
-const DEFAULT_AUTOSAVE_MS = 60000;
 
 const MESSAGES = {
   kept: 'No se han podido recuperar los datos del autoguardado. Se ha guardado una copia sin modificar en el navegador.',
@@ -71,11 +69,13 @@ async function main() {
   // First run (nothing stored at all) or blocked storage without old data: start with the example role.
   const example = !started.initial ? createExampleRole() : null;
   const store = createStore(example ? { roles: [example], activeId: example.id } : started.initial);
+  let autosave = null; // created after startup; the Opciones dialog may change the interval before (or without) it
   mountTopbar(document.getElementById('topbar'), store, {
     onExport: () => exportPng(map.exportCanvas(), store.activeRole().name),
     unsaved: document.getElementById('unsaved'),
     themeButton: createThemeButton(() => map.redraw()), // only called after the map is mounted
     loading,
+    onAutosaveChange: () => autosave?.reschedule(),
   });
   mountCharacters(document.getElementById('characters'), store);
   mountMatrix(document.getElementById('matrix'), store);
@@ -103,8 +103,8 @@ async function main() {
 
   // Timed autosave, created only after startup has loaded (or loaded nothing). It stays off without storage.
   if (storage) {
-    createAutosave(store, storage, {
-      getIntervalMs: () => DEFAULT_AUTOSAVE_MS,
+    autosave = createAutosave(store, storage, {
+      getIntervalMs: () => getAutosaveMinutes() * 60000,
       onProblem: (kind) => warn(MESSAGES[kind]),
       alreadyStored,
     });

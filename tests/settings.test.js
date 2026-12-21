@@ -1,0 +1,65 @@
+import { describe, it, expect } from 'vitest';
+import { AUTOSAVE_CHOICES, DEFAULT_AUTOSAVE_MINUTES, getAutosaveMinutes, setAutosaveMinutes } from '../src/model/settings.js';
+
+function fakeStorage(initial = {}) {
+  const data = new Map(Object.entries(initial));
+  return {
+    data,
+    getItem: (k) => (data.has(k) ? data.get(k) : null),
+    setItem: (k, v) => void data.set(k, String(v)),
+  };
+}
+const throwing = {
+  getItem() { throw new Error('blocked'); },
+  setItem() { throw new Error('blocked'); },
+};
+const KEY = 'friends:settings';
+
+describe('settings', () => {
+  it('has the agreed choices and default', () => {
+    expect(AUTOSAVE_CHOICES).toEqual([0, 1, 2, 5, 10, 15, 30, 60]);
+    expect(DEFAULT_AUTOSAVE_MINUTES).toBe(1);
+  });
+
+  it('defaults to 1 minute when nothing is stored', () => {
+    expect(getAutosaveMinutes(fakeStorage())).toBe(1);
+  });
+
+  it('returns a stored valid choice, including 0 (disabled)', () => {
+    for (const m of AUTOSAVE_CHOICES) {
+      expect(getAutosaveMinutes(fakeStorage({ [KEY]: JSON.stringify({ autosaveMinutes: m }) }))).toBe(m);
+    }
+  });
+
+  it('falls back to 1 for 3, 61, -1, a string, null or broken JSON', () => {
+    for (const bad of [3, 61, -1, '5', null]) {
+      expect(getAutosaveMinutes(fakeStorage({ [KEY]: JSON.stringify({ autosaveMinutes: bad }) }))).toBe(1);
+    }
+    expect(getAutosaveMinutes(fakeStorage({ [KEY]: '{oops' }))).toBe(1);
+    expect(getAutosaveMinutes(fakeStorage({ [KEY]: 'null' }))).toBe(1);
+  });
+
+  it('setAutosaveMinutes rejects values outside the list and writes nothing', () => {
+    const s = fakeStorage();
+    expect(setAutosaveMinutes(3, s)).toBe(false);
+    expect(setAutosaveMinutes('5', s)).toBe(false);
+    expect(s.data.size).toBe(0);
+  });
+
+  it('setAutosaveMinutes stores a valid choice', () => {
+    const s = fakeStorage();
+    expect(setAutosaveMinutes(0, s)).toBe(true);
+    expect(getAutosaveMinutes(s)).toBe(0);
+  });
+
+  it('setAutosaveMinutes keeps other settings keys', () => {
+    const s = fakeStorage({ [KEY]: JSON.stringify({ other: 'x', autosaveMinutes: 2 }) });
+    expect(setAutosaveMinutes(10, s)).toBe(true);
+    expect(JSON.parse(s.data.get(KEY))).toEqual({ other: 'x', autosaveMinutes: 10 });
+  });
+
+  it('returns 1 and false when storage throws', () => {
+    expect(getAutosaveMinutes(throwing)).toBe(1);
+    expect(setAutosaveMinutes(5, throwing)).toBe(false);
+  });
+});

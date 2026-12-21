@@ -3,6 +3,7 @@ import { importCharactersFromCsv, previewCsvImport, decodeCsv, formatImportSumma
 import { layoutIfUnplacedAsync } from '../layout/force.js';
 import { sanitizeFileName, downloadBlob } from './exportPng.js';
 import { startTutorial } from './tutorial.js';
+import { mountOptions } from './options.js';
 import { isLoadingActive, withLoading } from './loading.js';
 
 // Files above this size show the loading overlay at once, so it can paint before the parse blocks the page; smaller ones keep the default delay and never flash it.
@@ -45,7 +46,7 @@ function filePicker(accept, onFile) {
   return input;
 }
 
-export function mountTopbar(el, store, { onExport, unsaved, themeButton, loading }) {
+export function mountTopbar(el, store, { onExport, unsaved, themeButton, loading, onAutosaveChange }) {
   async function save() {
     const role = store.activeRole();
     const name = window.prompt('Nombre del archivo:', role.name);
@@ -86,6 +87,9 @@ export function mountTopbar(el, store, { onExport, unsaved, themeButton, loading
   select.setAttribute('aria-label', 'Lista activa');
   select.addEventListener('change', () => store.setActive(select.value));
 
+  const optionsButton = button('Opciones', () => {});
+  mountOptions(optionsButton, { onAutosaveChange });
+
   const undoButton = button('Deshacer', () => store.undo());
 
   el.replaceChildren(
@@ -112,6 +116,7 @@ export function mountTopbar(el, store, { onExport, unsaved, themeButton, loading
     button('Cargar', () => loadInput.click()),
     button('Importar CSV', () => csvInput.click()),
     button('Exportar PNG', onExport),
+    optionsButton,
     themeButton,
     loadInput,
     csvInput,
