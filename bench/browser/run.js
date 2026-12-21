@@ -109,6 +109,12 @@ function installProbes() {
       { capture: true, passive: true },
     );
   }
+  // Autosave ticks every minute by default: shorten long timers 10x so a write happens within the run.
+  // Installed on every document, so it applies both before and after the reload.
+  const setTimeoutOrig = window.setTimeout.bind(window);
+  const setIntervalOrig = window.setInterval.bind(window);
+  window.setTimeout = (fn, delay, ...args) => setTimeoutOrig(fn, delay >= 60000 ? delay / 10 : delay, ...args);
+  window.setInterval = (fn, delay, ...args) => setIntervalOrig(fn, delay >= 60000 ? delay / 10 : delay, ...args);
   window.addEventListener('unhandledrejection', (e) => console.log(`@@unhandledrejection ${e.reason}`));
   try {
     if (localStorage.getItem('friends:tutorial-seen') === null) localStorage.setItem('friends:tutorial-seen', '1');
@@ -185,6 +191,18 @@ async function waitForCount(page, count) {
     `${count} personajes`,
   );
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))));
+}
+
+// Ready = the startup (loading screen) has finished: the file input exists and no overlay is shown.
+async function waitReady(page) {
+  try {
+    await page.waitForFunction(
+      () => document.querySelector('input[type=file][accept^=".json"]') && !document.querySelector('.loading-overlay') && document.body.dataset.loading !== 'true',
+      { timeout: STEP_TIMEOUT, polling: 100 },
+    );
+  } catch (error) {
+    throw new Error(`app not ready after ${STEP_TIMEOUT} ms (cap): ${error.name}`);
+  }
 }
 
 // ---- Actions ----
@@ -344,13 +362,39 @@ async function hideShow(page) {
   return `hide ${describeRuns(hide)}; show ${describeRuns(show)}`;
 }
 
+// The stored role with `count` characters, read-only from IndexedDB ('friends' database, 'roles' store).
+const storedCount = (page, count) =>
+  page.evaluate(
+    (count) =>
+      new Promise((resolve) => {
+        const open = indexedDB.open('friends');
+        open.onerror = () => resolve(false);
+        open.onsuccess = () => {
+          const db = open.result;
+          if (!db.objectStoreNames.contains('roles')) return db.close(), resolve(false);
+          const request = db.transaction('roles', 'readonly').objectStore('roles').getAll();
+          request.onerror = () => (db.close(), resolve(false));
+          request.onsuccess = () => (db.close(), resolve(request.result.some((r) => r.characters?.length === count)));
+        };
+      }),
+    count,
+  );
+
 async function reloadAndRestore(page, count) {
-  const stored = await page.evaluate(() => localStorage.getItem('friends:roles')?.length ?? 0);
-  if (!stored) throw new Error('autosave stored nothing (localStorage empty or quota exceeded), nothing to restore');
+  const name = await page.evaluate(() => document.querySelector('#topbar select').selectedOptions[0].textContent);
+  // The (shortened) autosave tick writes the changed roles; wait until the stored role has all its characters.
+  const waitStart = performance.now();
+  while (!(await storedCount(page, count))) {
+    if (performance.now() - waitStart > STEP_TIMEOUT) throw new Error(`no autosave write observed in IndexedDB after ${ms(performance.now() - waitStart)} (cap ${STEP_TIMEOUT} ms)`);
+    await new Promise((r) => setTimeout(r, 500));
+  }
   const start = performance.now();
   await page.reload({ waitUntil: 'load', timeout: ACTION_TIMEOUT });
+  await waitReady(page);
   await waitForCount(page, count);
-  return `${ms(performance.now() - start)} (autosave ${mb(stored * 2)} in storage)`;
+  const restored = await page.evaluate(() => document.querySelector('#topbar select').selectedOptions[0].textContent);
+  if (restored !== name) throw new Error(`restored role "${restored}", expected "${name}"`);
+  return `${ms(performance.now() - start)} to usable, ${count} characters, role "${name}" (autosave wait ${ms(start - waitStart)})`;
 }
 
 // ---- Run ----
@@ -396,6 +440,7 @@ async function runProfile(profile) {
     await page.evaluateOnNewDocument(installProbes);
     await page.goto(pathToFileURL(DIST).href, { waitUntil: 'load' });
 
+    if (!(await measure(tag, 'app ready (startup)', async () => (await waitReady(page), 'ready')))) return;
     const loaded = await measure(tag, 'load file (Cargar)', () => loadFile(page, file, count));
     await rm(file, { force: true });
     if (!loaded) return;
