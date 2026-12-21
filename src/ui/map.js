@@ -1,6 +1,6 @@
 import { buildLinks, computeLayoutAsync } from '../layout/force.js';
 import { zoomAt, panBy, fitView } from '../map/viewport.js';
-import { getRelation, setPosition, setPositions } from '../model/role.js';
+import { setPosition, setPositions } from '../model/role.js';
 import { MAP_PALETTE } from './theme.js';
 import { withLoading, describeFailure, isMemoryFailure } from './loading.js';
 
@@ -38,20 +38,54 @@ export function buildModel(role) {
       return { id: c.id, name, color: c.color, x, y, r: NODE_RADIUS };
     });
   const byId = new Map(nodes.map((n) => [n.id, n]));
-  const edges = [];
-  const seen = new Set();
+  const index = new Map(nodes.map((n, i) => [n.id, i]));
+  const count = nodes.length;
+  // One pass over the relations, no split: each related pair gets one edge, created at the first
+  // key met (so edge order and direction follow the key order) and completed by the reverse key.
+  const pairs = new Map(); // low * count + high -> edge
   for (const key of Object.keys(role.relations)) {
-    const [from, to] = key.split('|');
-    const a = byId.get(from);
-    const b = byId.get(to);
-    if (!a || !b || a === b || seen.has(`${to}|${from}`)) continue;
-    seen.add(key);
-    const ab = getRelation(role, from, to);
-    const ba = getRelation(role, to, from);
-    if (ab.v === 0 && ba.v === 0) continue;
-    edges.push({ a, b, ab, ba, w: (ab.v + ba.v) / 2 });
+    const cut = key.indexOf('|');
+    const i = index.get(key.slice(0, cut));
+    const j = index.get(key.slice(cut + 1));
+    if (i === undefined || j === undefined || i === j) continue;
+    const pair = i < j ? i * count + j : j * count + i;
+    const edge = pairs.get(pair);
+    if (edge) edge.ba = role.relations[key];
+    else pairs.set(pair, { a: nodes[i], b: nodes[j], ab: role.relations[key], ba: null, w: 0 });
+  }
+  const edges = [];
+  for (const edge of pairs.values()) {
+    edge.ba ??= { v: 0, t: '' };
+    if (edge.ab.v === 0 && edge.ba.v === 0) continue;
+    edge.w = (edge.ab.v + edge.ba.v) / 2;
+    edges.push(edge);
   }
   return { nodes, byId, edges };
+}
+
+// Keeps the drawn model for the active role and rebuilds it only when something the map shows can
+// have changed: another role or role object, or a new revision (every commit, undo and rename bumps
+// it; markSaved, which only clears the unsaved flag, does not).
+export function createModelTracker(store, build = buildModel) {
+  let source = null;
+  let revision = -1;
+  let model = null;
+  const update = () => {
+    const role = store.activeRole();
+    const rev = store.revisionOf(role.id);
+    if (model && role === source && rev === revision) return false;
+    source = role;
+    revision = rev;
+    model = build(role);
+    return true;
+  };
+  update();
+  return {
+    get model() {
+      return model;
+    },
+    update,
+  };
 }
 
 // Strokes edges grouped by value, so thousands of them stay cheap to draw.
@@ -149,7 +183,8 @@ function drawMap(ctx, model, view, { selectedId = null, allNames = false, nameSi
 
 export function mountMap(el, store, { loading }) {
   let lastRoleId = store.getState().activeId;
-  let model = buildModel(store.activeRole());
+  const tracker = createModelTracker(store);
+  let model = tracker.model;
   let view = { x: 0, y: 0, scale: 1 };
   let needsFit = true; // applied on the next draw that has a size
   let selectedId = null;
@@ -419,10 +454,13 @@ export function mountMap(el, store, { loading }) {
       needsFit = true;
       seed = 1; // "Reorganizar" in one role must not change how another is generated
     }
-    model = buildModel(role);
-    // A change can land mid-press (a text field commits on blur when the map is pressed).
-    if (roleChanged) press = null;
-    else if (press?.node) rebindPress();
+    // Unchanged data (markSaved) keeps the model, and a press in progress with it.
+    if (tracker.update()) {
+      model = tracker.model;
+      // A change can land mid-press (a text field commits on blur when the map is pressed).
+      if (roleChanged) press = null;
+      else if (press?.node) rebindPress();
+    }
     if (selectedId && !model.byId.has(selectedId)) selectedId = null;
     updateHint();
     scheduleDraw();
