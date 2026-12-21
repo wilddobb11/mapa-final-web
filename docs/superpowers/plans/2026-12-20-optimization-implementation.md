@@ -21,7 +21,7 @@ Update this table when a phase is approved by the user. Status values: ☐ pendi
 | 3 | Loading screen, sliced map generation, Barnes–Hut | ✔ approved by the user |
 | 4 | Autosave in IndexedDB | ✔ approved by the user |
 | 5 | Measure and fix the rest | ✔ approved by the user |
-| 6 | Final check | ◐ in progress |
+| 6 | Final check | ✔ approved by the user |
 
 ## Execution protocol
 
@@ -376,9 +376,9 @@ Automated: `npm test`, `npm run build`, the measurement table complete with "ok"
 
 ### Task 15: Final verification and docs
 
-- [ ] **Step 1: Walk the spec's six success criteria** with both profiles in Chrome, Edge and the `.exe`, ticking each with output in hand; record in `docs/progress.md`.
-- [ ] **Step 2: Docs.** Update `README.md` and `src/ui/tutorial.js` only if they mention the 300 limit; add one line to `docs/superpowers/specs/2026-12-15-friends-design.md` under "Added after delivery" saying the cap was removed (link to the optimization design); update `CLAUDE.md` Handover with `npm run bench`; set the phase table above to ✔.
-- [ ] **Step 3: Final whole-branch review** by a fresh reviewer against the spec, with focus on the undo, migration and timed autosave paths; fix what it finds.
+- [x] **Step 1: Walk the spec's six success criteria** with both profiles in Chrome, Edge and the `.exe`, ticking each with output in hand; record in `docs/progress.md`.
+- [x] **Step 2: Docs.** Update `README.md` and `src/ui/tutorial.js` only if they mention the 300 limit; add one line to `docs/superpowers/specs/2026-12-15-friends-design.md` under "Added after delivery" saying the cap was removed (link to the optimization design); update `CLAUDE.md` Handover with `npm run bench`; set the phase table above to ✔.
+- [x] **Step 3: Final whole-branch review** by a fresh reviewer against the spec, with focus on the undo, migration and timed autosave paths; fix what it finds.
 
 ### Phase 6 gate
 

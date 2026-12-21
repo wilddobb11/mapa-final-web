@@ -8,9 +8,9 @@ Read in this order: `docs/progress.md` (current state), then `docs/superpowers/p
 
 ## Handover
 
-The first plan (phases 0-8) is complete. Further expansion starts as new work: agree it with the user, then give it its own design and plan under `docs/superpowers/`.
+The first plan (phases 0-8) and the optimization plan (`docs/superpowers/plans/2026-12-20-optimization-implementation.md`, concluded 2026-12-21) are complete. Further expansion starts as new work: agree it with the user, then give it its own design and plan under `docs/superpowers/`.
 
-- Commands: `npm test`, `npm run build` (browser version), `npm run build:exe` (needs .NET 10 SDK, output in `release/`).
+- Commands: `npm test`, `npm run build` (browser version), `npm run build:exe` (needs .NET 10 SDK, output in `release/`), `npm run bench` (Node timings and memory of the model and layout on generated large roles, run one profile at a time, see `bench/bench.js`), `npm run bench:browser` (the same in headless Chrome on the built page, temporary profile, see `bench/browser/README.md`).
 - Backup: private GitHub repository `wilddobb11/friends`, branch `master`. Push only when the user asks.
 - Commit after the user approves the work. Reply to the user in Spanish.
 - The user's real lists are not in the repository: they live in the app (`%LOCALAPPDATA%\friends` for the exe, browser storage for `index.html`). Never delete that data; tests must not touch it without restoring it.
