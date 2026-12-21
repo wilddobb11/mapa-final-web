@@ -2,7 +2,7 @@
 
 What has been built, phase by phase, and how. Read this first to know the current state of the project. Plan: `docs/superpowers/plans/2026-12-15-friends-implementation.md`.
 
-**Current state:** Phases 0-7, bug sweep and dark mode approved and committed. Phase 8 (Windows exe) approved and committed. The first plan is complete and pushed to GitHub. The user will plan the expansion in a new chat (see "Handover" in `CLAUDE.md`). Not started: phone layout.
+**Current state:** Optimization Phases 1-3 approved (cap removed, undo by entries, loading screen and fast layout). Next: Phase 4 (timed autosave in IndexedDB). Before that: Phases 0-7, bug sweep and dark mode approved and committed. Phase 8 (Windows exe) approved and committed. The first plan is complete and pushed to GitHub. The user will plan the expansion in a new chat (see "Handover" in `CLAUDE.md`). Not started: phone layout.
 
 ## Entry template
 
@@ -207,3 +207,57 @@ Phase 1 did not record "hide + show" or the browser heap after edits, so those t
 **Measurement correction (diagnosis, 2026-12-20):** the first Phase 2 measurement showed browser Deshacer at dense 500 going from 440 ms to 3830 ms. It was not a regression: Deshacer does not regenerate the map. The harness waited for a late painted frame that sometimes arrives about 3.8 s after the click, in the old and the new build alike (3 runs each; the page's own JS took about 450 ms). The harness now waits for the page to be idle first, reports the JS time and the time to the painted frame separately, and takes the median of 3 for actions under 1 second. The table above uses those corrected numbers (JS time, median of 3). Notes: `.superpowers/sdd/.../phase2-deshacer-diagnosis.md` (local).
 **Criteria covered:** none new (memory and commit cost of undo).
 **Pending / notes (Minor, deferred):** position arrays are kept by reference in journal entries (always assign fresh arrays); no store-level test undoes a mixed sequence of removal + `setPositions` + update; the CSV is parsed twice in the topbar.
+
+## Optimization, Phase 3: Loading screen and fast layout — 2026-12-20 — approved by user: yes
+
+**Built (Tasks 5-9b):**
+- Task 5: loading screen (overlay with message, progress and `Cancelar`; the rest of the page is `inert` while it shows).
+- Task 6: `buildLinks` works from the relations instead of testing every pair.
+- Task 7: layout computed in slices, so the window stays responsive and the task can be cancelled.
+- Task 8: Barnes-Hut approximation above 300 nodes; maps of 300 characters or fewer give the identical layout as before.
+- Task 9: loading screen wired to generate map, open file, save and CSV import.
+- Task 9b (added after the Task 9 browser run, not in the first plan): `parseRole` went from O(n^3) to O(n^2) (found by a diagnosis; this was the cause of the 120 s load) and the overlay is painted before parsing files over 1 MB.
+
+- Task 9c (added at the user's request after testing dense-500): every map node has the same fixed radius (20) instead of `16 + 3*sqrt(degree)`; relations are shown only by the lines. The look of every map changes on purpose; positions do not.
+
+**Findings from the user's manual test (2026-12-20), with `dense-500.json` (500 characters, every pair related, a synthetic worst case):** not a regression (the baseline build looks and loads the same). The nodes overlapped because the radius grew with the degree (fixed by Task 9c) and a fully connected role collapses into a disc about 400 units wide (about 16 units per node). The user then saw 2-second freezes on zoom in/out and on hiding a character (the headless harness measured about 14 ms per zoom frame and about 420 ms per hide, so the real window needs a measurement of its own). The user agreed to do this at the start of Phase 5: draw the map into a cached image while zooming or panning, a cheaper rebuild when hiding a character, simplified links for very large roles. A realistic sample (`realistic-400.json`, 400 characters, about 6 relations each) loads in 0.75 s, generates in 0.7 s and edits in 94 ms.
+
+**Design change during this phase (user, 2026-12-20):** the autosave will be timed instead of per change: every X minutes (1 minute default and minimum, up to 60 in a new Opciones dialog, or disabled), only when something changed, and nothing is written when the page closes. It is written in the spec and the plan (Tasks 11 and 11b of Phase 4) and not built yet.
+**Checks:** `npm test` -> 15 files, 240 tests passed. `npm run build` OK, `dist/index.html` 58.18 kB (gzip 21.54 kB), 0 matches for `<script src=` / `<link rel="stylesheet"`. `npm run bench` (Node, one profile at a time, `node --expose-gc`) and `npm run bench:browser` for dense 500, dense 1000, sparse 2500 x 20 and sparse 5000 x 20 (`BENCH_STEP_TIMEOUT_MS=60000`); dense 1000 stopped at the pan step (about 25 s per frame, outer 580 s bound), so its pan, zoom, scroll, hide/show, reload rows are missing.
+
+**Node, before (Phase 1) -> after:**
+
+| Profile | buildLinks | computeLayout (600 it) | serializeRole |
+| --- | --- | --- | --- |
+| dense 200 | 14 -> 23 ms | 0.5 -> 0.45 s | 16 -> 15 ms |
+| dense 500 | 90 -> 167 ms | 3.3 -> 2.8 s | 147 -> 150 ms |
+| dense 1000 | 0.5 -> 0.84 s | 14.2 -> 10.7 s | 0.6 -> 0.69 s |
+| sparse 1000 x 20 | 0.6 s -> 16 ms | 3.0 -> 1.3 s | 0.5 -> 1.2 s (noisy) |
+| sparse 2500 x 20 | 4.6 s -> 44 ms | 17.0 -> 3.7 s | 4.0 -> 8.7 s (noisy) |
+| sparse 5000 x 20 | 20.8 s -> 95 ms | 66.4 -> 8.6 s | 34.5 -> 36.7 s |
+
+Dense buildLinks is the same within noise (every pair has a relation, 477k links at 1000). Serialize did not change in this phase (Phase 4).
+
+**Browser, before (Phase 1) -> after:**
+
+| Profile | Cargar | Generar mapa total (longest block) | edit one cell (JS) |
+| --- | --- | --- | --- |
+| dense 500 | 8.6 -> 5.2 s | 4.1 s (4.1 s) -> 9.0 s (0.45 s) | 745 -> 420 ms |
+| dense 1000 | 48 -> 18.8 s | 24.5 s (24.5 s) -> 43.9 s (2.1 s) | 4.0 -> 2.1 s |
+| sparse 2500 x 20 | 120 -> 13.3 s | 26.1 s (26.1 s) -> 12.5 s (6.7 s) | 7.3 -> 7.2 s |
+| sparse 5000 x 20 | not loaded in 10 min -> 45 s | not reached -> 44.0 s (31.4 s) | 30.4 s |
+
+Pan/zoom/scroll frames stay fast (dense 500 14 ms, sparse 2500 8 ms, sparse 5000 13 ms). Reload and restore still fails for sparse 2500 and 5000 (autosave quota alert), as in the baseline; dense 500 restores in 4.2 s (2.7 MB autosave).
+
+**What improved:** loading big files (sparse 2500 120 s -> 13 s; sparse 5000 now loads in 45 s); buildLinks and computeLayout for sparse roles; the freeze during Generar mapa for dense 500/1000 (longest block 24.5 s -> 2.1 s at dense 1000) and sparse 2500 (26.1 s -> 6.7 s). Dense Generar mapa takes longer in total because the work is sliced so the window can repaint (dense 1000 43.9 s vs 24.5 s).
+**What remains slow, and the phase that fixes it:**
+- Autosave serialization (sparse 5000 36 s, sparse 2500 8.7 s) and the quota failure (dense 1000, sparse 2500, sparse 5000): Phase 4.
+- Dense 1000 map redraw of about 477k links, `buildModel` (about 1.5 s) and notifying subscribers; this also explains the 2-30 s of every edit / Deshacer at 1000+ and the 31 s longest block of sparse 5000 and 6.7 s of sparse 2500 in Generar mapa: Phase 5.
+- `addCharacter` O(n^2) name check: Phase 5 candidate.
+**Not measured:** the browser harness does not report whether the overlay appears nor the time until the app is usable after the load beyond "Cargar"; responsiveness under the overlay is only inferred from the longest main-thread block. The `.exe` was not tested.
+
+**Manual checks for the user (Phase 3 gate):**
+1. Generate the map of the example role: no overlay flash, same map as before.
+2. Open a large role and watch the progress; cancel once; let it finish once. Sample files (not in git, regenerate with the one-liner below): `C:/Users/user/AppData/Local/Temp/claude/s/170886756643/scratchpad/samples/dense-500.json` (1.4 MB) and `.../samples/sparse-2500.json` (31 MB). `bench/out` is not git-ignored, so they were not written there. There is no npm script that writes a role file; to make one, from the project folder: `node -e "import('./bench/generate.js').then(async g=>{const f=await import('./src/model/fileFormat.js');require('fs').writeFileSync('sparse-2500.json',JSON.stringify(f.serializeRole(g.createSparseRole(2500,20))))})"` (use `createDenseRole(500)` for the dense one).
+3. The window never shows "no responde" in the browser, nor in the `.exe` built with `npm run build:exe`.
+**Criteria covered:** none new.

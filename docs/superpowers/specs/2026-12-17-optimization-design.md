@@ -21,7 +21,7 @@ Today a large role can bring the app down in three ways: undo keeps 60 full copi
 
 - No rewrite in C, Rust or WebAssembly. The bottlenecks are in how the code works, and they behave the same in any language (discussed with the user, 2026-12-17).
 - No speed targets or strict benchmark budgets. Slower is accepted; freezing and crashing are not.
-- No new features beyond the loading screen and the Opciones dialog for the autosave interval. Visible behavior stays the same, except the cap, long waits that now show progress, and autosave happening on a timer instead of after every change.
+- No new features beyond the loading screen and the Opciones dialog for the autosave interval. Visible behavior stays the same, except the cap, long waits that now show progress, autosave happening on a timer instead of after every change, and the map nodes having one fixed size (see below).
 - No change to the file format here (version 2 belongs to the maps-and-timeline project).
 - Anti-goal: silently losing data, or leaving the window frozen with no sign of life.
 - "No limit" is literal only up to the computer's memory. If memory runs out, the app must show a message and keep the data, not close.
@@ -139,7 +139,7 @@ Follow the existing execution protocol (stop after each phase for the user's rev
 
 ## Decisions
 
-From the user (2026-12-17 and 2026-12-20): keep JavaScript and fix how the code works; this project before maps-and-timeline; remove the cap entirely; slower map generation is acceptable; approach A; a loading screen where needed; autosave by time instead of on every change (every X minutes, 1 minute minimum, adjustable in options up to 60 minutes, only when there are changes to save); no write when the page closes (the unsaved-changes warning is enough); an option to disable the autosave.
+From the user (2026-12-17 and 2026-12-20): keep JavaScript and fix how the code works; this project before maps-and-timeline; remove the cap entirely; slower map generation is acceptable; approach A; a loading screen where needed; autosave by time instead of on every change (every X minutes, 1 minute minimum, adjustable in options up to 60 minutes, only when there are changes to save); no write when the page closes (the unsaved-changes warning is enough); an option to disable the autosave; **(2026-12-20, after testing a 500-character fully connected role) the size of a map node no longer grows with its number of relations: every node has the same fixed radius and the relations are shown only by the lines** (before: `16 + 3·√degree`, which made a role with hundreds of relations per character unreadable). This changes the look of existing maps too, on purpose.
 
 **my call** (the user approved the design as a whole; these are details to check while reading):
 
@@ -156,4 +156,4 @@ Exact shape of the undo entries and of the IndexedDB records; the slice size and
 
 ## Status
 
-Written 2026-12-20 from the conversation. Waiting for the user's approval before the plan.
+Written 2026-12-20 from the conversation and approved by the user. The autosave section was revised on 2026-12-20 at the user's request (timed autosave, Opciones dialog, option to disable, no write on close). Phases 1 and 2 built and approved; Phase 3 built and awaiting review; Phases 4 to 6 not started. Progress and numbers: `docs/progress.md`; tasks: `docs/superpowers/plans/2026-12-20-optimization-implementation.md`.

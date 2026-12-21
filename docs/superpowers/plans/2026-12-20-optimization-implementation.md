@@ -18,7 +18,7 @@ Update this table when a phase is approved by the user. Status values: ☐ pendi
 | --- | --- | --- |
 | 1 | Remove the cap, generators, benchmark baseline | ✔ approved by the user |
 | 2 | Undo by entries | ✔ approved by the user |
-| 3 | Loading screen, sliced map generation, Barnes–Hut | ☐ |
+| 3 | Loading screen, sliced map generation, Barnes–Hut | ✔ approved by the user |
 | 4 | Autosave in IndexedDB | ☐ |
 | 5 | Measure and fix the rest | ☐ |
 | 6 | Final check | ☐ |
@@ -31,7 +31,8 @@ Same cycle as the first plan (`docs/superpowers/plans/2026-12-15-friends-impleme
 2. Run the automated lines of the **Phase gate** and tick them only with real output in hand.
 3. Append an entry to `docs/progress.md` using the template at the top of that file, with the before and after numbers.
 4. **Stop.** Report to the user in Spanish: what was built, which gate lines passed, which manual lines the user must check. Do not start the next phase.
-5. After the user approves, mark the phase ✔ and commit (the approval of the gate is the approval to commit). Tasks do not commit on their own.
+5. After the user approves, mark the phase ✔ and commit the docs (the approval of the gate is the approval to commit). **How commits work in practice (ruling 2026-12-20):** the work happens on the local branch `optimization`; each task is committed there by its implementer; `master` is only fast-forwarded to the branch after the user approves a phase gate; nothing is pushed unless the user asks.
+6. Design changes the user asks for mid-plan (the timed autosave, the Opciones dialog, Task 9b) are written into the spec and this plan first, committed, and only then built.
 
 If a task conflicts with the spec or this plan, stop and raise it before going on.
 
@@ -241,6 +242,28 @@ Manual (user): undo and Ctrl+Z after editing a cell, moving a node, adding, hidi
 - [ ] **Step 2: Run** `npm test`, `npm run build` — expect PASS.
 - [ ] **Step 3: Drive the built page** in headless Chrome with a generated 1000-character dense role loaded through the real file input, and a sparse 5000 one: generation shows the overlay with a moving percentage, Cancelar leaves the map and Deshacer exactly as before, finishing places the nodes, Ctrl+Z during the overlay does nothing, a small role never flashes the overlay.
 
+### Task 9b: Fast file parsing and overlay before parsing (added 2026-12-20 after a diagnosis)
+
+**Why:** the Task 9 browser run showed that loading a large file blocked the window for 49 s (dense 1000) and 117 s (sparse 2500), and sparse 5000 never loaded, with no overlay. The diagnosis found `parseRole` (`src/model/fileFormat.js`) called `setRelation` for every pair, and each call did two linear `findCharacter` lookups: O(n³). The overlay could not paint either, because the 300 ms timer cannot fire while the parse holds the thread.
+
+**Files:** Modify `src/model/fileFormat.js`, `src/ui/topbar.js`; Test: `tests/fileFormat.test.js`.
+
+**Done:** `parseRole` writes the stored relations directly (no per-pair lookup; same validation, same errors, same stored shape: a verbatim copy of the old path in the tests proves equal output on seeded random valid and corrupt files, and a guard test counts `Array.prototype.find` calls); `topbar.js` shows the overlay immediately (`delay: 0`) for files over 1 MB (`IMMEDIATE_OVERLAY_BYTES`) and keeps the 300 ms default for small files. Result: parse of dense 1000 5.7 s → 1.3 s, sparse 2500 122 s → 0.2 s, sparse 5000 never → 0.5 s.
+
+**Left for later:** the `addCharacter` name check is O(n²) (about 1 s at 1000 characters): Phase 5 candidate. `saveAll` and `buildModel` costs: Phases 4 and 5.
+
+### Task 9c: Fixed node size (added 2026-12-20 at the user's request)
+
+**Why:** with a role of 500 fully connected characters the node radius (`16 + 3·√degree` world units in `src/ui/map.js`) reached about 83, far above the layout spacing (k = 130), so nodes overlapped and nothing could be told apart. The user decided that the size must not depend on the number of relations; only the lines show them.
+
+**Files:** Modify `src/ui/map.js` (where `n.r` is computed, and anything that reads `degree` only for the radius); Test: `tests/` for the map model builder if one exists (`buildModel` is exported?), otherwise a small unit test of the radius rule extracted as a named constant.
+
+**Interfaces:** every node has `r = NODE_RADIUS` (a named constant, **20** world units: my call, between today's smallest, 16, and the usual 22 of a character with 4 relations). Hit-testing, name placement, the PNG export bounds and the label layout keep reading `n.r`, so they follow. The layout (`force.js`) never reads `r`: positions are unchanged.
+
+- [ ] **Step 1:** write the failing test: all nodes of a role with different numbers of relations have the same `r`.
+- [ ] **Step 2:** replace the formula by the constant; remove `degree` if nothing else uses it.
+- [ ] **Step 3:** `npm test`, `npm run build`; compare screenshots of the example role before and after (the look changes only in node size) and of dense-500 (nodes now distinguishable).
+
 ### Phase 3 gate
 
 Automated: `npm test`, `npm run build`, `npm run bench`.
@@ -336,7 +359,9 @@ Only the rows marked "fix" are done; each fix follows the same pattern: a failin
 - **Map drawing** (`src/ui/map.js`): while panning or zooming draw the links once into an offscreen canvas and reuse it, redrawing at full quality when the view stops moving.
 - **`buildLinks` over 1 s**: make it a slice-friendly generator consumed by `withLoading` between slices.
 - **`removeCharacter`**: keep a per-role index only if the scan itself is over 1 s; otherwise leave it.
-- **Memory failures**: make sure each heavy operation in `topbar.js` and `map.js` already goes through `withLoading` (so `describeFailure` applies); add the missing ones.
+- **Memory failures**: make sure each heavy operation in `topbar.js` and `map.js` already goes through `withLoading` (so `describeFailure` applies); add the missing ones. Task 9's review noted that save, CSV import and file load alert twice on a memory failure (`withLoading` shows the message and the caller's catch shows another); `generate` already avoids it with `isMemoryFailure`.
+- **Asked by the user after testing a 500-character fully connected role (2026-12-20), do these first in this phase:** zoom in/out freezes for about 2 s and hiding a character freezes for about 2 s in the user's window (headless measurements were 14 ms and 420 ms, so measure in a real, non-headless Chrome window with a temporary profile first). Fixes: (1) while zooming or panning, draw the map once into an offscreen canvas and show that image moved/scaled, redrawing sharp about 150 ms after the view stops; (2) a cheaper rebuild when hiding or showing a character (no full `buildModel`, and autosave serialization is already off this path after Phase 4); (3) only if still needed, simplified link drawing (no dashes, fewer strokes) above a link-count threshold, which must not change maps of 300 characters or fewer.
+- **Found by the Phase 3 measurements (expected "fix" rows):** `map.js` `buildModel` (about 1.5 s at dense 1000, it also runs on every notify) and the map redraw of about 477,000 links at dense 1000 (every edit, Deshacer and show costs 2-26 s, and pan or zoom is about 25 s per frame); sparse 5000 blocks the window 31 s in Generar mapa and each edit costs about 30 s (same causes); `addCharacter`'s O(n²) name check (about 1 s of the dense 1000 load).
 
 ### Phase 5 gate
 
