@@ -2,7 +2,7 @@
 
 What has been built, phase by phase, and how. Read this first to know the current state of the project. Plan: `docs/superpowers/plans/2026-12-15-friends-implementation.md`.
 
-**Current state:** Optimization Phases 1-3 approved (cap removed, undo by entries, loading screen and fast layout). Next: Phase 4 (timed autosave in IndexedDB). Before that: Phases 0-7, bug sweep and dark mode approved and committed. Phase 8 (Windows exe) approved and committed. The first plan is complete and pushed to GitHub. The user will plan the expansion in a new chat (see "Handover" in `CLAUDE.md`). Not started: phone layout.
+**Current state:** Optimization Phases 1-4 approved (cap removed, undo by entries, loading screen and fast layout, timed autosave in IndexedDB). The user also tested the Phase 4 build with the dense and sparse samples: zoom, clicking, panning and hiding characters no longer freeze, so the map-drawing fixes planned for Phase 5 are not needed unless the measurements say otherwise. Next: Phase 5 (measure and fix the rest), starting with repairing the browser harness. The `.exe` is built last, after Phase 6. Before that: Phases 0-7, bug sweep and dark mode approved and committed. Phase 8 (Windows exe) approved and committed. The first plan is complete and pushed to GitHub. Not started: phone layout.
 
 ## Entry template
 
@@ -261,3 +261,56 @@ Pan/zoom/scroll frames stay fast (dense 500 14 ms, sparse 2500 8 ms, sparse 5000
 2. Open a large role and watch the progress; cancel once; let it finish once. Sample files (not in git, regenerate with the one-liner below): `C:/Users/user/AppData/Local/Temp/claude/s/170886756643/scratchpad/samples/dense-500.json` (1.4 MB) and `.../samples/sparse-2500.json` (31 MB). `bench/out` is not git-ignored, so they were not written there. There is no npm script that writes a role file; to make one, from the project folder: `node -e "import('./bench/generate.js').then(async g=>{const f=await import('./src/model/fileFormat.js');require('fs').writeFileSync('sparse-2500.json',JSON.stringify(f.serializeRole(g.createSparseRole(2500,20))))})"` (use `createDenseRole(500)` for the dense one).
 3. The window never shows "no responde" in the browser, nor in the `.exe` built with `npm run build:exe`.
 **Criteria covered:** none new.
+
+## Optimization, Phase 4: Timed autosave in IndexedDB — 2026-12-20 — approved by user: yes
+
+**Built (Tasks 10, 11, 11b, 12):**
+- Task 10: IndexedDB storage module (`src/model/storage.js`): one atomic transaction per save, one record per role plus a `meta` record, and a revision number that detects a second tab having written in between (stale-tab conflict).
+- Task 11: timed autosave (`src/model/autosave.js`, wired in `src/main.js`): a tick every X minutes that writes only if something changed; nothing is written when the page closes. Migration from the old `localStorage` copy: the data is written to IndexedDB and verified by reading it back; the old copy is never deleted or changed; if the read-back fails, IndexedDB is cleared so the next start still finds the old copy. Startup is asynchronous, under the loading screen ("Cargando tus listas…").
+- Task 11b: `Opciones` dialog (`src/ui/options.js`) with the autosave interval: Desactivado, 1, 2, 5, 10, 15, 30 minutes and 1 hour (default 1 minute).
+- Task 12: size and write-time measurements in real Chrome (below).
+
+**Design decisions / changes the user asked for in this phase:** autosave is timed instead of per change (1 minute default and minimum, up to 1 hour, or disabled); nothing is written when the page closes (the browser's "unsaved changes" warning stays for the file); the edit path no longer serializes any role; the `.exe` build is left to the end (after all phases). Storage moved from `localStorage` (5 MB quota) to IndexedDB so large roles can be kept.
+**Checks:** `npm test` -> 20 files, 287 tests passed. `npm run build` OK, `dist/index.html` 65.26 kB (gzip 23.58 kB), 0 matches for `<script src=` / `<link rel="stylesheet"`. The `.exe` was not built or run.
+
+**Autosave, before (Phase 1/3) -> after (headless Chrome, temporary profile, timers shortened 10x so the real tick fires; `task13/t13.mjs`, derived from Task 12):**
+
+| Profile | Autosave write (before) | Write -> commit (after) | Longest main-thread block in the write | Stored size | Reload and restore (before -> after) |
+| --- | --- | --- | --- | --- | --- |
+| dense 500 | per change, 2.7 MB in localStorage | 334 ms | 313 ms | 7.0 MB | 7.5 s (Phase 1) / 4.2 s (Phase 3) -> 0.64 s |
+| dense 1000 | FAILED, quota alert | 1.7 s (mostly off the main thread) | none above 150 ms | 38 MB | no autosave -> 22.4 s |
+| sparse 1000 x 20 | per change | 24 ms | none above 150 ms | 0.7 MB | 6.7 s -> 0.12 s |
+| sparse 2500 x 20 | FAILED, quota alert | 62 ms | none above 150 ms | 2.1 MB | no autosave -> 0.24 s |
+| sparse 5000 x 20 | serialize 36 s, never loaded | 139 ms | none above 150 ms | 4.3 MB | no autosave -> 0.60 s |
+
+No alert or dialog appeared in any run. Restore time is measured from `page.reload` until the characters counter shows the full count. Each profile was run once.
+
+**Edit cost (browser harness, real page; autosave no longer on the edit path), before Phase 4 -> now (JS time, median of 3):**
+
+| Profile | edit one matrix cell | Deshacer |
+| --- | --- | --- |
+| dense 500 | 420 ms (Phase 3) -> 280 ms | 419 ms (Phase 2) -> 281 ms (painted frame about 3.8 s, the late-frame effect already documented in Phase 2) |
+| sparse 1000 x 20 | 718 ms (Phase 2) -> 28 ms | 1.1 s (Phase 2) -> 25 ms |
+
+Same run: dense 500 Cargar 4.8 s, Generar mapa 8.4 s (longest block 0.29 s), pan 15 ms/frame, zoom 21 ms avg (max 224 ms), hide + show about 0.3 s JS each; sparse 1000 Cargar 2.2 s, Generar mapa 2.5 s, pan 4 ms, zoom 3 ms, hide + show 32/36 ms JS. The remaining 280 ms at dense 500 is the map redraw and `buildModel` (Phase 5).
+
+**What remains slow, and the phase that fixes it:**
+- Dense 1000 reload and restore (22 s): it is the app building its in-memory form from the stored 38 MB, not IndexedDB; same cause as the load of big files. Phase 5.
+- Map redraw, `buildModel` and notifying subscribers on every edit, hide and Deshacer at dense sizes (dense 500 about 0.3 s, dense 1000 seconds); the 2 s freezes on zoom and on hiding a character reported by the user: Phase 5.
+
+**Not measured:** the `.exe`; two real tabs (the stale-tab check is covered by tests, not by the headless run); the real browser profile of the user (migration from their real `localStorage` data); the interval options other than the shortened default; sparse 2500 restore in a private window with the 31 MB sample file (the numbers above use a generated role of the same shape).
+**Stale harness (pending note, `bench/browser/run.js` not edited):** (1) the `reload and restore` step still reads `localStorage['friends:roles']` and fails with "autosave stored nothing"; it should wait for an autosave tick (shorten timers as `t13.mjs` does or use the 1-minute interval), read the IndexedDB `roles` store size and then reload. (2) The step `loadFile` looks up the file input right after `load`; with the asynchronous startup the input does not exist yet and the run fails with "Cannot read properties of null (reading 'uploadFile')", so it must wait for the selector. For this entry a patched copy outside the repo (`task13/run13.mjs`) was used for the edit/Deshacer rows.
+**Pending / notes (Minor, deferred, from the local ledger):**
+- Task 10: `onblocked` resolves null but the pending open request can later succeed on an unheld connection (close it in `onsuccess`; matters if VERSION > 1); `put`/`delete` inside request callbacks could be wrapped in try/catch + `tx.abort()` to keep the console clean; redundant `const result = await run; return result` (`storage.js` about 292-323) and function-scope `keys`; missing tests: invalid meta / order mismatch -> unreadable, save before load on a non-empty store -> conflict, open onblocked/onerror. Note: `save` never writes a role that is in `roles`, not in `changedIds` and not yet stored, so the caller passes all ids on the first save and on migration; a save before any load on a non-empty store returns conflict (startup always loads first).
+- Task 11: migration failure shows the generic "autosave unavailable" message; the `inFlight` chain grows if a save never settles; `clear()` guard gap (a second tab that wrote between this tab's save and its load can pass the guard, a window of milliseconds); `undo()` ignores `clear()`'s result (a double failure can leave data hiding the legacy copy); `vi.unstubAllGlobals` not in `finally` in the `stop()` test.
+- Task 11b: the `Cerrar` button of Opciones is left-aligned (reused `.tutorial-actions button:first-child{margin-right:auto}`) unlike the tutorial dialog; the topbar wraps "Modo claro" to a second row at 1200 px; `button('Opciones',()=>{})` + `mountOptions` handler is roundabout; no tests for stored array/string settings; the `dialog[open]` guard also blocks opening Opciones while the tutorial is open.
+
+**Manual checks for the user (Phase 4 gate):**
+1. SAFETY FIRST: before opening the new build with the real lists, press `Guardar` on each real list to keep a file copy. The migration never deletes the old copy in the browser storage, but a file copy is the safest.
+2. Open `dist/index.html` in the same browser you normally use for the app. All your lists are there (migrated from the old storage). On the first start the loading screen "Cargando tus listas…" shows briefly.
+3. Make an edit. The badge "Sin guardar en archivo" is unchanged. Wait more than 1 minute and reload: the edit is still there.
+4. Make an edit and close the tab right away: the browser warns about unsaved changes (file). By design, that edit is NOT in the autosave.
+5. Open `Opciones`, choose another interval and reload: the choice is kept. Choose `Desactivado`, edit, wait 3 minutes and reload: the edit is gone. Set 1 minuto again: within the next minute the pending edit is saved (reload to confirm).
+6. Open two tabs of the app at once. Edit in one, wait a minute, then edit in the other: the stale-tab message appears.
+7. Large file: in a PRIVATE window open `C:/Users/user/AppData/Local/Temp/claude/s/170886756643/scratchpad/samples/sparse-2500.json` (31 MB). Before it failed to autosave (alert); now it should save after the first minute without any alert, and a reload restores it quickly (measured with a generated sparse 2500 x 20 role: 0.24 s after reload).
+8. The `.exe` is not part of this gate (it is built after Phase 6).

@@ -19,8 +19,8 @@ Update this table when a phase is approved by the user. Status values: ☐ pendi
 | 1 | Remove the cap, generators, benchmark baseline | ✔ approved by the user |
 | 2 | Undo by entries | ✔ approved by the user |
 | 3 | Loading screen, sliced map generation, Barnes–Hut | ✔ approved by the user |
-| 4 | Autosave in IndexedDB | ☐ |
-| 5 | Measure and fix the rest | ☐ |
+| 4 | Autosave in IndexedDB | ✔ approved by the user |
+| 5 | Measure and fix the rest | ◐ in progress |
 | 6 | Final check | ☐ |
 
 ## Execution protocol
@@ -327,18 +327,18 @@ Manual (user): generate the map of the example role (no overlay flash, same map 
 - [ ] **Step 3: Implement** `settings.js`, then `options.js`, the topbar button (Spanish label `Opciones`) and the wiring in `main.js`. The dialog works in light and dark mode (existing CSS variables).
 - [ ] **Step 4: Run** `npm test`, `npm run build` — expect PASS. Drive the built page in headless Chrome: open Opciones, change to 5 minutes, reload, the select shows 5 minutes; with the default 1 minute and a fake clock (or `BENCH`-style page script that advances timers) confirm an edit is written at the tick and not before; with no edit nothing is written.
 
-### Task 12: Size check and the `.exe`
+### Task 12: Size check (the `.exe` was taken out by the user on 2026-12-20: it is built and checked once, in Phase 6)
 
 **Files:**
 - Modify: `bench/bench.js` only if useful; otherwise a throwaway page under the scratchpad
 
 - [ ] **Step 1: In a headless browser** (not Node) generate the dense 1000 and sparse 5000 roles with the same generators, call `storage.save` with all roles changed, and record the time the main thread is blocked (a `requestAnimationFrame` gap probe) and the stored size (`navigator.storage.estimate()`).
 - [ ] **Step 2: If the main thread is blocked more than 1 s, stop and report to the user** with the numbers and these options: a compact stored form (ids once, relations as typed arrays) or splitting a role into records. Do not implement either without asking. If it is under 1 s, record that and go on.
-- [ ] **Step 3: Check the `.exe`.** `npm run build:exe`, run `release/Mapa de relaciones.exe`, add a character, close, reopen: the data is back and `%LOCALAPPDATA%\friends` contains the IndexedDB files. Close any copy of the exe you started when you finish.
+- [ ] **Step 3 (SKIPPED by the user, moved to Phase 6 Task 15):** Check the `.exe`. `npm run build:exe`, run `release/Mapa de relaciones.exe`, add a character, close, reopen: the data is back and `%LOCALAPPDATA%\friends` contains the IndexedDB files. Close any copy of the exe you started when you finish.
 
 ### Phase 4 gate
 
-Automated: `npm test`, `npm run build`. Manual (user): reload keeps everything; open the app with the data you had before this change (browser version and `.exe`): all your lists are there; make an edit, wait more than a minute, reload: the edit is there; make an edit and close the tab right away: the browser warns about unsaved changes, and the edit is NOT in the autosave (by design); open Opciones, choose another interval or Desactivado, reload: the choice is kept; with Desactivado, edit, wait several minutes, reload: the edit is gone; two tabs show the stale-tab message.
+Automated: `npm test`, `npm run build`. Manual (user): reload keeps everything; open the app with the data you had before this change (browser version only: the `.exe` is built at the very end, Phase 6): all your lists are there; make an edit, wait more than a minute, reload: the edit is there; make an edit and close the tab right away: the browser warns about unsaved changes, and the edit is NOT in the autosave (by design); open Opciones, choose another interval or Desactivado, reload: the choice is kept; with Desactivado, edit, wait several minutes, reload: the edit is gone; two tabs show the stale-tab message.
 
 ---
 
@@ -347,6 +347,8 @@ Automated: `npm test`, `npm run build`. Manual (user): reload keeps everything; 
 **Goal:** Find what still freezes or crashes at the test range and fix only that.
 
 ### Task 13: Measurements
+
+**First, repair the browser harness (found stale at the Phase 4 gate):** `bench/browser/run.js` still reads `localStorage['friends:roles']` in its reload step and never waits for an autosave tick (it always fails with "autosave stored nothing"), and it looks for the file input right after `load`, before the asynchronous startup has created it. Make it wait for the input, shorten the timers (as the scratchpad scripts `task12/t12.mjs` and `task13/run13.mjs` do) or wait for a real tick, and check restore through the app instead of `localStorage`. Do this as the first step of Phase 5, with a test run on one small profile.
 
 - [ ] **Step 1: Measure, in headless Chrome driving the built page with the two generated roles,** and write one table in `docs/progress.md` (action, dense 1000, sparse 5000, verdict "ok" or "fix"): scrolling the matrix and opening the cell editor; panning and zooming the map (frame time); opening the character list; `removeCharacter` of a character with many relations; `buildLinks` (it runs before the overlay can paint, so a block over 1 s is a "fix"); `Guardar` and `Cargar` of the `.json` v1 (time, file size, any failure); hide and show a character; CSV import of 1000 rows. Verdict is "fix" when a single action blocks the window for more than 1 s or fails.
 - [ ] **Step 2: Save-file limit.** If `Guardar` or `Cargar` of the v1 file fails or exceeds 5 s at 5000 characters, do not change the format: report it to the user as the known limit that version 2 (maps-and-timeline project) solves.
@@ -360,6 +362,7 @@ Only the rows marked "fix" are done; each fix follows the same pattern: a failin
 - **`buildLinks` over 1 s**: make it a slice-friendly generator consumed by `withLoading` between slices.
 - **`removeCharacter`**: keep a per-role index only if the scan itself is over 1 s; otherwise leave it.
 - **Memory failures**: make sure each heavy operation in `topbar.js` and `map.js` already goes through `withLoading` (so `describeFailure` applies); add the missing ones. Task 9's review noted that save, CSV import and file load alert twice on a memory failure (`withLoading` shows the message and the caller's catch shows another); `generate` already avoids it with `isMemoryFailure`.
+- **Update (user, after testing the Phase 4 build, 2026-12-20):** loading the dense and the sparse sample files, zooming, clicking characters and panning the map no longer show the freezes. Hiding a character was re-tested afterwards and is also fine (the user judged the problem solved; reaction time is short even with 2500 characters). **The map-drawing asks below are therefore considered resolved by the user and are NOT to be built unless the Phase 5 measurements still mark a row "fix".** Before building any drawing fix, re-measure zoom, pan, click and hide/show in a real (non-headless) Chrome window on dense 500/1000 and sparse 2500/5000; only the rows that are still slow get the fix below.
 - **Asked by the user after testing a 500-character fully connected role (2026-12-20), do these first in this phase:** zoom in/out freezes for about 2 s and hiding a character freezes for about 2 s in the user's window (headless measurements were 14 ms and 420 ms, so measure in a real, non-headless Chrome window with a temporary profile first). Fixes: (1) while zooming or panning, draw the map once into an offscreen canvas and show that image moved/scaled, redrawing sharp about 150 ms after the view stops; (2) a cheaper rebuild when hiding or showing a character (no full `buildModel`, and autosave serialization is already off this path after Phase 4); (3) only if still needed, simplified link drawing (no dashes, fewer strokes) above a link-count threshold, which must not change maps of 300 characters or fewer.
 - **Found by the Phase 3 measurements (expected "fix" rows):** `map.js` `buildModel` (about 1.5 s at dense 1000, it also runs on every notify) and the map redraw of about 477,000 links at dense 1000 (every edit, Deshacer and show costs 2-26 s, and pan or zoom is about 25 s per frame); sparse 5000 blocks the window 31 s in Generar mapa and each edit costs about 30 s (same causes); `addCharacter`'s O(n²) name check (about 1 s of the dense 1000 load).
 
@@ -380,3 +383,9 @@ Automated: `npm test`, `npm run build`, the measurement table complete with "ok"
 ### Phase 6 gate
 
 Automated: `npm test`, `npm run build`, `npm run build:exe`, `npm run bench`. Manual (user): open your real lists in the browser version and in the `.exe`, edit, close, reopen.
+
+---
+
+## Ideas for later (asked by the user, not scheduled, not part of this plan)
+
+- **Locate the selected character on the map** (2026-12-20): with thousands of characters it is hard to find which node is the selected one after "Generar mapa" repositions everything. Something like highlighting or centering the selected character. Agree its design with the user before building it (it may fit the maps-and-timeline project).
