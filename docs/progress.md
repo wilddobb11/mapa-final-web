@@ -2,7 +2,7 @@
 
 What has been built, phase by phase, and how. Read this first to know the current state of the project. Plan: `docs/superpowers/plans/2026-12-15-friends-implementation.md`.
 
-**Current state:** Optimization Phases 1-4 approved (cap removed, undo by entries, loading screen and fast layout, timed autosave in IndexedDB). The user also tested the Phase 4 build with the dense and sparse samples: zoom, clicking, panning and hiding characters no longer freeze, so the map-drawing fixes planned for Phase 5 are not needed unless the measurements say otherwise. Next: Phase 5 (measure and fix the rest), starting with repairing the browser harness. The `.exe` is built last, after Phase 6. Before that: Phases 0-7, bug sweep and dark mode approved and committed. Phase 8 (Windows exe) approved and committed. The first plan is complete and pushed to GitHub. Not started: phone layout.
+**Current state:** Optimization Phases 1-5 approved (cap removed, undo by entries, loading screen and fast layout, timed autosave in IndexedDB, faster map model; the user judged the timings more than good). Next: Phase 6 (final check, docs, whole-branch review); the `.exe` is built last, after asking before touching the real data folder. Before that: Phases 0-7, bug sweep and dark mode approved and committed. Phase 8 (Windows exe) approved and committed. The first plan is complete and pushed to GitHub. Not started: phone layout.
 
 ## Entry template
 
@@ -314,3 +314,82 @@ Same run: dense 500 Cargar 4.8 s, Generar mapa 8.4 s (longest block 0.29 s), pan
 6. Open two tabs of the app at once. Edit in one, wait a minute, then edit in the other: the stale-tab message appears.
 7. Large file: in a PRIVATE window open `C:/Users/user/AppData/Local/Temp/claude/s/170886756643/scratchpad/samples/sparse-2500.json` (31 MB). Before it failed to autosave (alert); now it should save after the first minute without any alert, and a reload restores it quickly (measured with a generated sparse 2500 x 20 role: 0.24 s after reload).
 8. The `.exe` is not part of this gate (it is built after Phase 6).
+
+## Optimization, Phase 5: Measure and fix the rest — 2026-12-20 — approved by user: yes
+
+**Built (Tasks 13a, 13, 14):**
+- Task 13a: the browser harness (`bench/browser/run.js`) repaired for the asynchronous startup (waits for the file input) and for the IndexedDB restore check (reads the stored record instead of `localStorage`); added an "app ready" row.
+- Task 13: measurements of every action on dense 1000 and sparse 5000 x 20 in the built page (table below).
+- Task 14: `buildModel` walks the relations once without splitting every key; the map model is not rebuilt when the notify did not change the role (for example after `Guardar`).
+
+**Not needed (rows measured "ok"):** drawing the map into a cached image while panning/zooming, rendering only the visible rows of the character list, and a faster `removeCharacter`/`buildLinks`. The user, testing the Phase 4 build, also reported zoom, clicking, panning and hiding characters fine with the dense and sparse samples.
+**Checks:** `npm test` -> 20 files, 294 tests passed. `npm run build` OK, `dist/index.html` 65.64 kB (gzip 23.72 kB); CSS and JS are inline (the only `rel="stylesheet"` match is the inlined style tag; 0 `<link>` and 0 `<script src=`). The `.exe` was not built.
+
+**Before (Task 13) -> after (Task 14), dense 1000 in the built page:**
+
+| Action | Before | After |
+| --- | --- | --- |
+| Hide a character | 1329 ms | 677 ms |
+| Show a character | 1351 ms | 661 ms |
+| Edit one cell | 1350 ms | 672 ms |
+| Deshacer | 1340 ms | 714 ms |
+| Remove a character | 1852 ms | 1208 ms |
+| CSV import, 1000 rows | 1526 ms | 851 ms |
+| Guardar | 2100 ms | 781 ms |
+| Last block of Generar mapa | 1312 ms | 666 ms |
+
+Node: `buildModel` dense 1000 about 1.5 s -> 0.8 s; sparse 5000 x 20 187 -> 86 ms. Sparse 5000 rows were already "ok" except `Guardar`.
+
+**Rows that are NOT "ok" after the phase (the gate says "ok on every row"; stated plainly):**
+1. Remove a character at dense 1000: 1.2 s, slightly above the 1 s rule. The sample is a synthetic fully connected role (999,000 relations); the cost is the rebuild (0.8 s) plus the scan in `removeCharacter` (0.54 s in Node).
+2. `Guardar` of sparse 5000: about 30 s and 119.7 MB. This is the known limit of the v1 file format (two n×n arrays) and was not changed, by decision; version 2 of the maps-and-timeline project is to solve it. `Cargar` of that file works (1.4 s).
+3. Dense 1000 hide, show, edit and Deshacer are still about 0.7 s: under the rule, but not instant.
+4. The dense 1000 restore after reloading takes about 22 s (rebuilding from a 38 MB record behind the loading screen), unchanged: it is layout/model work behind the overlay.
+
+**Known and left as is:** `Cargar` and `Generar mapa` totals at dense 1000 (18-21 s) are work behind the loading screen, not a single blocking action.
+
+**Pending / notes (Minor, deferred, from the local ledger):**
+- Task 13a: the restore check proves a record with the right character count exists, not that it holds the latest edit; the harness accepts the `beforeunload` dialog.
+- Task 14: the `indexOf` key split lacks a `cut<0` guard (theoretical, ids are UUIDs); `MAX_LABEL` is duplicated in tests; the split-count guard could be brittle; no test of the `mountMap` subscriber on `markSaved` mid-press (only the tracker unit tests). Also noted: the skip applies only after `markSaved` (hide/show change the drawn map, so they must rebuild); `markSaved` mid-drag no longer cancels the drag.
+
+**Manual checks for the user (Phase 5 gate):**
+1. Run `npm run build`, open `dist/index.html` in a PRIVATE window and use `Cargar` with `C:/Users/user/AppData/Local/Temp/claude/s/170886756643/scratchpad/samples/dense-500.json`, then (in turn) `C:/Users/user/AppData/Local/Temp/claude/s/170886756643/scratchpad/samples/sparse-2500.json`.
+2. Scroll the matrix, edit a cell, press `Deshacer`, hide and show a character, remove a character: each reacts within about a second (dense 500) or instantly (sparse 2500).
+3. Pan, zoom and click characters on the map.
+4. Import a CSV of many rows (any CSV you already have will do).
+5. Press `Guardar` on `sparse-2500.json`, then `Cargar` the saved file to check it works (it takes a while; the file is about 31 MB).
+6. With the realistic sample `C:/Users/user/AppData/Local/Temp/claude/s/170886756643/scratchpad/samples/realistic-400.json` everything is immediate.
+
+### Measurements (Task 13)
+
+Measured 2026-12-20 on branch `optimization` (HEAD d8b154b), built `dist/index.html`, headless Chrome with a temporary profile (headed Chrome gave the same numbers for pan, zoom, scroll, list and hide). Times are medians of 3 unless the action is slower than 1 s (then one run). "fix" = one action blocks the window for more than 1 s or fails.
+
+| Action | dense 1000 | sparse 5000 x 20 | Verdict | What dominates (fix rows) |
+| --- | --- | --- | --- | --- |
+| Scroll matrix (30 steps, frame time) | 6.6 ms avg, max 9 | 6.3 ms avg, max 8 | ok | |
+| Open cell editor | 0.9 ms JS, 18 ms painted | 0.7 ms JS, 7 ms painted | ok | |
+| Pan map (30 steps, frame time) | 112 ms avg, max 192 (headed 114 / 188) | 16 ms avg, max 28 (headed 15 / 24) | ok (dense is choppy, about 9 frames/s) | |
+| Zoom map (30 steps) | 47 ms avg, max 54 (headed 48 / 67) | 15 ms avg, max 22 (headed 14 / 18) | ok | |
+| Open Personajes tab (all characters) / select a row | 33 ms / 27 ms painted (1000 rows) | 88 ms / 70 ms painted (5000 rows) | ok | |
+| Remove a character with many relations (UI, 1998 / 63 relations) | 1.85 s JS, 1.90 s painted | 304 ms JS, 336 ms painted | fix (dense) | `buildModel` 1.1 s + `removeCharacter` scan 0.54 s |
+| `removeCharacter` alone (Node) | 543 ms | 46 ms | ok | |
+| `buildLinks` (Node) | 880 ms (3 runs 872-903) | 95-108 ms | ok (dense is close to the limit) | |
+| `buildLinks` in the app before the overlay can paint (Generar mapa) | block 0-856 ms, overlay appears 871 ms after the click | block 0-108 ms, overlay 354 ms after the click | ok (dense 86% of the 1 s limit) | |
+| Guardar (.json v1) | 2.1 s block, 5.3 MB | 30.2 s block, 119.7 MB, no failure | fix (dense); sparse = known v1 limit | dense: `buildModel` 1.16 s (markSaved notify) + `serializeRole.relation` 0.55 s; sparse: `serializeRole.relation` 28.6 s of 31.8 s (50 M key lookups) |
+| Cargar of that file back | 2.4 s, 999 characters | 1.4 s, 4999 characters, no failure | ok (overlay is up) | |
+| Hide one character | 1.33 s JS, 1.38 s painted | 200 ms JS, 224 ms painted | fix (dense) | `buildModel` 1.1 s per notify (2.2 s in hide + show), `getRelation` 0.2 s |
+| Show one character | 1.35 s JS, 1.40 s painted | 201 ms JS, 229 ms painted | fix (dense) | same |
+| CSV import of 1000 rows | 1.5 s to the new count, 3.1 s to idle (first run), 1.6 s (profiled run) | 0.44 s | fix (dense) | `buildModel` in the store subscriber 1.16 s; the 1000 new characters have no position, so the model does not change |
+| Harness: Cargar | 17.8 s (longest blocks 1.86, 1.33 s) | 13.6 s (longest block 1.0 s) | ok (user: loads fine) | layout; overlay is shown |
+| Harness: Generar mapa | 20.7 s total, longest block 1.70 s | 13.5 s total, longest block 0.25 s | fix (dense) | the last block after the layout: commit then `buildModel` + redraw (1.3-1.4 s); layout `iterate` 11 s is spread over slices |
+| Harness: edit one cell | 1.35 s JS, 1.40 s painted | 158 ms JS, 177 ms painted | fix (dense) | `buildModel` 1.07 s + `getRelation` 0.22 s |
+| Harness: Deshacer | 1.34 s JS, 1.39 s painted | 156 ms JS, 171 ms painted | fix (dense) | same (`buildModel` in the notify) |
+| Harness: reload and restore | 5.4 s to usable | 0.54 s to usable | ok | |
+
+Not a "fix" by the 1 s rule but worth knowing: dense 1000 pan at 112 ms/frame is the map redraw of 477,310 links (the user judged pan and zoom fine in their real window).
+
+**Rows marked "fix" (all dense 1000, one root cause):** remove a character, Guardar, hide, show, CSV import, Generar mapa (last block), edit one cell, Deshacer. Every one of them runs the map subscriber in `src/ui/map.js`, which calls `buildModel(role)` on every store notify. At dense 1000 `buildModel` walks 999,000 relation keys (`split`, two `getRelation` calls, a string `seen` set) and costs 1.1-1.4 s each time (CPU profile, self time). Sparse 5000 has no fix row except the Guardar limit below.
+
+**Known v1 limit:** `Guardar` of sparse 5000 takes 30 s (119.7 MB file, 25 M cells in `matriz` and again in `tipos`), no failure. The profile puts 28.6 s in `serializeRole`'s `relation(a, b)` closure (a template-string key per cell, 50 M lookups). `Cargar` of the same file works (1.4 s, 4999 characters, no failure). It exceeds 5 s, so it is the known v1 limit that version 2 (maps-and-timeline project) solves; the format is not touched.
+
+Full report with the CPU profiles and the recommendation: `.superpowers/sdd/2026-12-20-optimization-implementation/task-13b-report.md`.

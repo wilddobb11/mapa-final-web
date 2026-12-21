@@ -20,8 +20,8 @@ Update this table when a phase is approved by the user. Status values: ☐ pendi
 | 2 | Undo by entries | ✔ approved by the user |
 | 3 | Loading screen, sliced map generation, Barnes–Hut | ✔ approved by the user |
 | 4 | Autosave in IndexedDB | ✔ approved by the user |
-| 5 | Measure and fix the rest | ◐ in progress |
-| 6 | Final check | ☐ |
+| 5 | Measure and fix the rest | ✔ approved by the user |
+| 6 | Final check | ◐ in progress |
 
 ## Execution protocol
 
