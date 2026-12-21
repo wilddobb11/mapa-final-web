@@ -16,6 +16,7 @@ export function recordInto(journal, fn) {
   }
 }
 
+// Position arrays are kept by reference in entries, so callers must always assign fresh arrays, never mutate in place.
 export function note(entry) {
   if (active) active.entries.push(entry);
 }

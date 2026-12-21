@@ -149,11 +149,23 @@ export function createLoading() {
   };
 }
 
-// Runs work behind the loading screen. The extra macrotask lets the page paint before heavy work starts.
+// Runs work behind the loading screen. With delay 0 the overlay is already in the DOM, so wait for a painted frame
+// (macrotask, rAF, macrotask) before the blocking work; otherwise one macrotask is enough. Without rAF (tests) only the macrotask.
+function yieldForPaint(immediate) {
+  const raf = globalThis.requestAnimationFrame;
+  const macrotask = () => new Promise((resolve) => setTimeout(resolve, 0));
+  if (immediate && typeof raf === 'function') {
+    // The first macrotask runs the delay-0 show timer, so the frame requested afterwards is the one that paints the overlay.
+    return macrotask().then(() => new Promise((resolve) => raf(() => setTimeout(resolve, 0))));
+  }
+  return macrotask();
+}
+
+
 export async function withLoading(loading, options, work) {
   const task = loading.start(options);
   try {
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await yieldForPaint(options?.delay === 0);
     return await work(task);
   } catch (error) {
     if (isMemoryFailure(error)) globalThis.alert?.(describeFailure(error));

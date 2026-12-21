@@ -93,3 +93,50 @@ describe('withLoading', () => {
     expect(() => loading.start().finish()).not.toThrow();
   });
 });
+
+describe('withLoading overlay timing', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    globalThis.document = { body: { dataset: {}, children: [], append() {} }, activeElement: null, createElement: () => ({ setAttribute() {}, append() {}, addEventListener() {}, remove() {}, removeAttribute() {} }) };
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    delete globalThis.document;
+  });
+
+  it('with delay 0 the overlay is present before the callback starts', async () => {
+    const loading = createLoading();
+    let seen = null;
+    const done = withLoading(loading, { delay: 0 }, async () => { seen = isLoadingActive(); });
+    await vi.runAllTimersAsync();
+    await done;
+    expect(seen).toBe(true);
+  });
+
+  it('with the default delay the overlay is not shown when the callback starts', async () => {
+    const loading = createLoading();
+    let seen = null;
+    const done = withLoading(loading, {}, async () => { seen = isLoadingActive(); });
+    await vi.runAllTimersAsync();
+    await done;
+    expect(seen).toBe(false);
+  });
+
+  it('with delay 0 the callback waits for a painted frame', async () => {
+    let frame = null;
+    globalThis.requestAnimationFrame = (cb) => { frame = cb; };
+    try {
+      const loading = createLoading();
+      const work = vi.fn(async () => {});
+      const done = withLoading(loading, { delay: 0 }, work);
+      await vi.runAllTimersAsync();
+      expect(work).not.toHaveBeenCalled(); // no frame has been painted yet
+      frame();
+      await vi.runAllTimersAsync();
+      await done;
+      expect(work).toHaveBeenCalledTimes(1);
+    } finally {
+      delete globalThis.requestAnimationFrame;
+    }
+  });
+});

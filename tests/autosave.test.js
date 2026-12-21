@@ -291,4 +291,28 @@ describe('createAutosave', () => {
     second.close();
     reloaded.close();
   });
+
+  it('a role added while a save is in flight is not in that save and is written by the next tick', async () => {
+    const { store } = twoRoleStore();
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    const orders = [];
+    const storage = {
+      save: vi.fn(async (state) => {
+        await gate;
+        orders.push({ ids: state.roles.map((r) => r.id), changedIds: [...state.changedIds] });
+        return 'saved';
+      }),
+    };
+    start(store, storage);
+    await vi.advanceTimersByTimeAsync(MIN); // first save starts and waits on the gate
+    const late = createRole('Late');
+    store.addLoadedRole(late);
+    release();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(orders[0].ids).not.toContain(late.id);
+    await vi.advanceTimersByTimeAsync(MIN);
+    expect(orders[1].ids).toContain(late.id);
+    expect(orders[1].changedIds).toContain(late.id);
+  });
 });

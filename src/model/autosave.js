@@ -23,7 +23,8 @@ export function createAutosave(store, storage, { getIntervalMs, onProblem, alrea
 
   async function write() {
     if (stopped) return;
-    const { roles, activeId } = store.getState();
+    const { activeId } = store.getState();
+    const roles = [...store.getState().roles]; // a copy: storage reads it inside IndexedDB callbacks, after the store may have changed
     const now = snapshot();
     const changedIds = written
       ? now.ids.filter((id) => written.revisions.get(id) !== now.revisions.get(id))

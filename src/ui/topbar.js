@@ -9,6 +9,13 @@ import { isLoadingActive, withLoading } from './loading.js';
 // Files above this size show the loading overlay at once, so it can paint before the parse blocks the page; smaller ones keep the default delay and never flash it.
 const IMMEDIATE_OVERLAY_BYTES = 1024 * 1024;
 
+// Roles with more characters than this show the saving overlay at once, because serializing blocks the page and a delayed overlay could never appear.
+export const IMMEDIATE_SAVE_CHARACTERS = 500;
+
+export function saveLoadingOptions(role) {
+  return { message: 'Guardando archivo…', ...(role.characters.length > IMMEDIATE_SAVE_CHARACTERS && { delay: 0 }) };
+}
+
 function button(label, onClick) {
   const b = document.createElement('button');
   b.type = 'button';
@@ -52,7 +59,7 @@ export function mountTopbar(el, store, { onExport, unsaved, themeButton, loading
     const name = window.prompt('Nombre del archivo:', role.name);
     if (name === null) return;
     try {
-      await withLoading(loading, { message: 'Guardando archivo…' }, async () => {
+      await withLoading(loading, saveLoadingOptions(role), async () => {
         const blob = new Blob([JSON.stringify(serializeRole(role))], { type: 'application/json' });
         downloadBlob(blob, `${sanitizeFileName(name, 'json')}.json`);
         store.markSaved(role.id);
