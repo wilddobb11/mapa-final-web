@@ -2,7 +2,7 @@
 
 What has been built, phase by phase, and how. Read this first to know the current state of the project. Plan: `docs/superpowers/plans/2026-12-15-friends-implementation.md`.
 
-**Current state:** The optimization plan is complete (Phases 1-6 approved on 2026-12-21): no character cap, undo by entries, loading screen with cancellable map generation, timed autosave in IndexedDB, faster map model. The new `.exe` was built on 2026-12-21 and is NOT yet checked (the user will try it; running it creates `%LOCALAPPDATA%\friends` data in the new storage). Earlier: the first plan (Phases 0-8) is complete. Not started: phone layout; ideas for later are listed at the end of the optimization plan.
+**Current state:** The optimization plan is complete (Phases 1-6 approved on 2026-12-21): no character cap, undo by entries, loading screen with cancellable map generation, timed autosave in IndexedDB, faster map model. The new `.exe` was built on 2026-12-21 and is NOT yet checked (the user will try it; running it creates `%LOCALAPPDATA%\friends` data in the new storage). Earlier: the first plan (Phases 0-8) is complete. Not started: phone layout; ideas for later are listed at the end of the optimization plan. **Next work (order decided 2026-12-21):** 1) search, locate and accessibility audit (plan `docs/superpowers/plans/2026-12-21-search-locate-implementation.md`, approved by the user, NOT started), then 2) physical maps and timeline (`docs/superpowers/specs/2026-12-17-maps-timeline-design.md`, plan not written), then 3) missions.
 
 ## Entry template
 

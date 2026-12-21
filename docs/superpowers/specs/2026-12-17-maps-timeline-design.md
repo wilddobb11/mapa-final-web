@@ -1,6 +1,6 @@
 # Friends: physical maps and timeline — design
 
-Date: 2026-12-17. Builds on `docs/superpowers/specs/2026-12-15-friends-design.md` and requires `docs/superpowers/specs/2026-12-17-optimization-design.md` to be done first. The implementation plan is not written yet: write it under `docs/superpowers/plans/` and agree it with the user before any code.
+Date: 2026-12-17. Order of work (decided 2026-12-21): the search, locate and accessibility plan (`docs/superpowers/plans/2026-12-21-search-locate-implementation.md`, approved, not started) comes before this one. Builds on `docs/superpowers/specs/2026-12-15-friends-design.md` and requires `docs/superpowers/specs/2026-12-17-optimization-design.md` to be done first. The implementation plan is not written yet: write it under `docs/superpowers/plans/` and agree it with the user before any code.
 
 ## Intent
 
