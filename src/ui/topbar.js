@@ -1,5 +1,5 @@
 import { serializeRole, parseRoleFile, FileFormatError } from '../model/fileFormat.js';
-import { importCharactersFromCsv, previewCsvImport, decodeCsv, formatImportSummary, CsvError } from '../model/csv.js';
+import { exportCharactersToCsv, importCharactersFromCsv, previewCsvImport, decodeCsv, formatImportSummary, CsvError } from '../model/csv.js';
 import { layoutIfUnplacedAsync } from '../layout/force.js';
 import { sanitizeFileName, downloadBlob } from './exportPng.js';
 import { startTutorial } from './tutorial.js';
@@ -70,6 +70,15 @@ export function mountTopbar(el, store, { onExport, unsaved, themeButton, loading
     }
   }
 
+  function exportCsv() {
+    const role = store.activeRole();
+    const name = window.prompt('Nombre del archivo CSV:', role.name);
+    if (name === null) return;
+    // The BOM lets Excel read the accents as UTF-8.
+    const blob = new Blob(['\uFEFF', exportCharactersToCsv(role)], { type: 'text/csv;charset=utf-8' });
+    downloadBlob(blob, `${sanitizeFileName(name, 'csv')}.csv`);
+  }
+
   const loadInput = filePicker('.json,application/json', (file) =>
     withLoading(loading, { message: 'Cargando archivo…', ...(file.size > IMMEDIATE_OVERLAY_BYTES && { delay: 0 }) }, async (task) => {
       const role = parseRoleFile(decodeCsv(await file.arrayBuffer()));
@@ -122,6 +131,7 @@ export function mountTopbar(el, store, { onExport, unsaved, themeButton, loading
     button('Guardar', save),
     button('Cargar', () => loadInput.click()),
     button('Importar CSV', () => csvInput.click()),
+    button('Exportar CSV', exportCsv),
     button('Exportar PNG', onExport),
     optionsButton,
     themeButton,

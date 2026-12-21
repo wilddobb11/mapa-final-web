@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createRole, addCharacter } from '../src/model/role.js';
-import { CsvError, parseCsv, importCharactersFromCsv, previewCsvImport, decodeCsv, formatImportSummary } from '../src/model/csv.js';
+import { CsvError, parseCsv, exportCharactersToCsv, importCharactersFromCsv, previewCsvImport, decodeCsv, formatImportSummary } from '../src/model/csv.js';
 
 describe('parseCsv', () => {
   it('parses a semicolon file with BOM and accented names', () => {
@@ -199,5 +199,29 @@ describe('formatImportSummary', () => {
     const lines = formatImportSummary({ added: 0, skipped }).split('\n');
     expect(lines).toHaveLength(23);
     expect(lines.at(-1)).toBe('… y 5 más.');
+  });
+});
+
+describe('exportCharactersToCsv', () => {
+  it('writes nombre, color and one column per property key, with semicolons', () => {
+    const role = createRole('R');
+    addCharacter(role, { name: 'Ana', color: '#ff0000', properties: [{ key: 'edad', value: '30' }] });
+    addCharacter(role, { name: 'Ruiz; Luis', color: '#00ff00', properties: [{ key: 'clan', value: 'a "b"' }] });
+    expect(exportCharactersToCsv(role)).toBe('nombre;color;edad;clan\r\nAna;#ff0000;30;\r\n"Ruiz; Luis";#00ff00;;"a ""b"""\r\n');
+  });
+
+  it('marks cells that start like a formula so spreadsheets do not run them', () => {
+    const role = createRole('R');
+    addCharacter(role, { name: '=SUM(A1)', color: '#0000ff', properties: [{ key: 'nota', value: '@x' }] });
+    expect(exportCharactersToCsv(role)).toBe("nombre;color;nota\r\n'=SUM(A1);#0000ff;'@x\r\n");
+  });
+
+  it('is read back by the importer: same names, colors and properties', () => {
+    const role = createRole('R');
+    addCharacter(role, { name: 'Ana', color: '#ff0000', properties: [{ key: 'edad', value: '30' }] });
+    addCharacter(role, { name: 'María; José', properties: [{ key: 'nota', value: 'línea 1\nlínea 2' }] });
+    const copy = createRole('Copia');
+    importCharactersFromCsv(copy, exportCharactersToCsv(role));
+    expect(copy.characters.map((c) => [c.name, c.color, c.properties])).toEqual(role.characters.map((c) => [c.name, c.color, c.properties]));
   });
 });

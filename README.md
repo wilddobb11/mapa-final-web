@@ -19,6 +19,7 @@ Windows executable: `npm run build:exe` (needs the .NET 10 SDK) builds `release/
 - "Generar mapa" draws the map; press it again after adding, hiding or showing characters.
 - "Guardar" downloads the active role as `.json`; "Cargar" adds it back as a new role.
 - "Importar CSV" adds characters to the active role. Column `nombre` is required, `color` (hex) is optional, other columns become properties.
+- "Exportar CSV" saves the active role's characters (name, color, properties) as a `.csv` that "Importar CSV" reads back.
 - "Exportar PNG" saves the map as an image.
 - "Modo oscuro" / "Modo claro" switches the theme; until you press it, the system setting is followed.
 - Work is autosaved in the browser, but the `.json` file is the safe copy.

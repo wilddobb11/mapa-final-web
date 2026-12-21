@@ -70,7 +70,8 @@ As in the source spec (JSON, version 1: `personajes`, `matriz`, `tipos`, `posici
 - Names already in the role are skipped and reported, as are blank names. The import stops with a message if it would exceed 300 characters.
 - The matrix for new characters starts empty (all 0).
 - Accepts comma or semicolon separators and UTF-8 with or without BOM (Excel in Spanish locales exports with semicolons). Quoted fields with commas and line breaks are handled.
-- No CSV export of the matrix (not requested).
+- CSV export (added 2026-12-21 at the user's request): "Exportar CSV" writes the active role's characters in the format above (`nombre`, `color`, one column per property key), semicolon-separated, UTF-8 with BOM so Excel reads the accents. Cells starting with `=`, `+`, `-`, `@`, tab or CR get a leading `'` so spreadsheets do not run them as formulas. The matrix is not exported.
+- Content Security Policy (added 2026-12-21): `index.html` carries a `<meta>` policy that allows only its own inline script and style, `data:` and `blob:` images, and nothing else (no network).
 
 ## Map and matrix
 

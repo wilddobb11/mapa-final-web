@@ -136,3 +136,24 @@ export function formatImportSummary({ added, skipped }) {
   }
   return lines.join('\n');
 }
+
+// A cell that starts with one of these is read as a formula by Excel and similar programs.
+const FORMULA_START = /^[=+\-@\t\r]/;
+
+function csvCell(value) {
+  let text = String(value);
+  if (FORMULA_START.test(text)) text = `'${text}`;
+  return /[;,"\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+// The role's characters as CSV text, in the format importCharactersFromCsv reads: columns
+// nombre, color and one per property key. Semicolons: Excel on Spanish Windows splits on them.
+export function exportCharactersToCsv(role) {
+  const keys = [];
+  for (const c of role.characters) for (const { key } of c.properties) if (!keys.includes(key)) keys.push(key);
+  const rows = [['nombre', 'color', ...keys]];
+  for (const c of role.characters) {
+    rows.push([c.name, c.color ?? '', ...keys.map((k) => c.properties.find((p) => p.key === k)?.value ?? '')]);
+  }
+  return rows.map((row) => row.map(csvCell).join(';')).join('\r\n') + '\r\n';
+}
