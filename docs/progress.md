@@ -2,7 +2,7 @@
 
 What has been built, phase by phase, and how. Read this first to know the current state of the project. Plan: `docs/superpowers/plans/2026-12-15-friends-implementation.md`.
 
-**Current state:** The optimization plan is complete (Phases 1-6 approved on 2026-12-21): no character cap, undo by entries, loading screen with cancellable map generation, timed autosave in IndexedDB, faster map model. The new `.exe` was built on 2026-12-21 and is NOT yet checked (the user will try it; running it creates `%LOCALAPPDATA%\friends` data in the new storage). Earlier: the first plan (Phases 0-8) is complete. Not started: phone layout; ideas for later are listed at the end of the optimization plan. **Next work (order decided 2026-12-21):** 1) search, locate and accessibility audit (plan `docs/superpowers/plans/2026-12-21-search-locate-implementation.md`, approved by the user, NOT started), then 2) physical maps and timeline (`docs/superpowers/specs/2026-12-17-maps-timeline-design.md`, plan not written), then 3) missions.
+**Current state:** The optimization plan is complete (Phases 1-6 approved on 2026-12-21): no character cap, undo by entries, loading screen with cancellable map generation, timed autosave in IndexedDB, faster map model. The new `.exe` was built on 2026-12-21 and is NOT yet checked (the user will try it; running it creates `%LOCALAPPDATA%\friends` data in the new storage). Earlier: the first plan (Phases 0-8) is complete. Not started: phone layout; ideas for later are listed at the end of the optimization plan. **Search, locate and accessibility** (plan `docs/superpowers/plans/2026-12-21-search-locate-implementation.md`) is complete, approved on 2026-12-22. **Next work (order decided 2026-12-21):** 1) physical maps and timeline (`docs/superpowers/specs/2026-12-17-maps-timeline-design.md`, plan not written), then 2) missions.
 
 ## Entry template
 
@@ -478,7 +478,7 @@ Both asked for by the user after the standards review.
 **Checks:** `npm test` -> 24 files, 327 tests passed; `npm run build` OK (74.69 kB); accessibility assertions 8/8 (7 failed before the fixes); axe leaves one best-practice note (context menu outside a landmark).
 **Pending / notes:** gaps left for the user to decide are listed in the report (dragging on the map, matrix grid navigation); no real screen reader was used.
 
-## Search and locate, Phase 4: Docs and final check — 2026-12-22 — approved by user: no
+## Search and locate, Phase 4: Docs and final check — 2026-12-22 — approved by user: yes
 
 **Built:** README, tutorial step "Explorar el mapa", design and `CLAUDE.md` handover; fixes from the final review in `src/model/search.js`, `src/ui/{search,map,characters}.js`.
 **How:** one independent reviewer (subagent) read the whole branch and then the fix commit. Fixed: types with short words, three-letter plurals, punctuation inside types, connectors, slow redraws while searching a dense role, a pending search surviving a role change, the menu outliving its character, Enter not scrolling to the map in narrow windows.
