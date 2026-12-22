@@ -12,15 +12,21 @@ With hundreds or thousands of characters it is hard to find one: in the list, an
 - **Search bar** above the tabs (visible with the list and with the map), one text box.
 - **Accessibility audit** against WCAG 2.2 AA: keyboard, focus, screen reader names, contrast, motion; a short report, then fix what is clear and cheap.
 
-## Search rules (user decision: plain text, also "edad 30" and "edad: 30")
+## Search rules (user decisions, 2026-12-21, extended with relations 2026-12-22)
 
 - Case and accent insensitive. The query is split on spaces and `:`; each piece is a word.
-- A character matches when every word appears in at least one of these texts: `name`, or `name + key + value` of one single property. So `magia` finds the property or value "magia"; `edad 30`, `edad: 30` and `Ana edad 30` find "edad" with "30" in the same property.
-- A word matches as a substring, so "30" also finds 130 or 300 (known, accepted).
-- An empty query matches everyone (no filter).
+- **Characters:** a character matches when every word appears (as a substring) in `name`, or in `name + key + value` of one single property. `edad 30`, `edad: 30` and `Ana edad 30` find "edad" with "30" in the same property; "30" also finds 130 (accepted).
+- **Relations:** a word that is (part of) a relation type used in the list searches relations. Gender and plural endings are ignored (`amigos` finds `amigas`, `rival` finds `rivales`). Words shorter than 3 letters are never type words.
+- A number from -10 to 10 right after a type word is the exact value (`amigos 5`). The other words say whose: at least one of the two characters matches them (`Ana enemigos`, `magia amigos`).
+- A query that is only a number from -10 to 10 (`-3`) finds characters as above and also relations with that value.
+- A relation matches in either direction. The matches are then both characters of each matching relation.
+- A name or property equal to a relation type is read as a relation (accepted limit).
+- An empty query is no filter.
 - Counter "12 de 400"; Esc clears; Enter moves the map to the next match.
-- **List:** only the matches are shown.
-- **Map:** non-matches are dimmed, matches get a ring and show their name even below the usual zoom, up to 50 matches (above that, only the ring). The matrix is not filtered.
+- **List:** only the matches are shown. Adding a character clears the search.
+- **Map:** while a search is active everything that does not match stays dimmed: non-matching characters and every line that is not a matching relation, even after clicking a character (its value and type labels show only on matching lines). Matches get a ring and show their name below the usual zoom, up to 50 matches. Without a search the map looks as before. The matrix is not filtered.
+- Locating a character outside the filter centers and pulses it without lifting the filter. A hidden character is listed but not on the map.
+- On very large roles the search waits briefly for the typing to stop.
 - The search state is not saved and not part of undo or the autosave.
 
 ## Non-goals and anti-goals

@@ -26,7 +26,7 @@ Update this table when a phase is approved by the user. Status values: ☐ pendi
 1. Mark the phase ◐. Run its tasks in order (implement, review, next).
 2. At the end of each phase: write its entry in `docs/progress.md` first (what was built, tests, numbers, "approved by user: no"), then STOP and report to the user in Spanish. Do not start the next phase before the user approves.
 3. After approval: set "approved by user: yes", mark the phase ✔, commit, fast-forward `master`. Push only when the user asks.
-4. Work on a branch `search-locate` from `master`. Commits end with `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>` and `Claude-Session: https://claude.ai/code/session_012q66XHek9qeUqxxfX2TkLM`.
+4. Work on a branch `search-locate` from `master`. Commits end with `Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>`.
 5. Browser checks use headless Chrome with a TEMPORARY profile only (`bench/browser/run.js` shows how). Never touch the user's real data or `%LOCALAPPDATA%\friends`; do not build or run the `.exe` (the user asks for it at the end).
 
 ## Global Constraints
@@ -41,6 +41,7 @@ Update this table when a phase is approved by the user. Status values: ☐ pendi
 ## Review Focus
 
 - Query with only spaces or colons, or accents and capitals (`ÁNGEL`, `Edad:30`): behaves like the plain words.
+- Relation words: gender and plural, a type of several words, a one-way relation, a type with value 0.
 - A character with no properties, or a property with an empty key or value: no crash, matches only by name or the non-empty part.
 - Search active while the role changes (character renamed, deleted, role switched): the list, counter and map stay consistent, and the search resets on role switch.
 - Locate on a hidden character or one without a map position: a clear Spanish message, no crash.
@@ -52,17 +53,15 @@ Update this table when a phase is approved by the user. Status values: ☐ pendi
 
 ### Task 1: Matcher
 
-**Files:**
-- Create: `src/model/search.js`, `tests/search.test.js`
+**Files:** Create `src/model/search.js`, `tests/search.test.js`.
 
 **Interfaces:**
-- Produces: `parseQuery(text: string): string[]` (words: lowercase, accents removed with `normalize('NFD')`, split on whitespace and `:`, empty pieces dropped); `matchCharacter(character, words: string[]): boolean`; `searchRole(role, text: string): Set<string> | null` (null when the query has no words, else the ids of matching characters).
+- `parseQuery(text): string[]` (lowercase, accents removed, split on whitespace and `:`).
+- `matchCharacter(character, words): boolean`.
+- `typeWords(role): Set<string>` (stems of the words of every relation type).
+- `searchRole(role, text, types = typeWords(role)): null | { ids: Set<string>, relations: Set<string> }` (`relations` holds matching `"from|to"` keys; `null` for an empty query). Rules: the design's "Search rules".
 
-- [ ] **Step 1: Write the failing tests** in `tests/search.test.js`: `parseQuery('  Edad: 30 ')` is `['edad','30']`; `parseQuery('ÁNGEL')` is `['angel']`; `parseQuery(' : ')` is `[]`; a character `{name:'Ana', properties:[{key:'edad',value:'30'},{key:'magia',value:'fuego'}]}` matches `magia`, `fuego`, `edad 30`, `edad: 30`, `Ana edad 30`, `ana`; does NOT match `edad fuego` (two words must share one property or the name), `magia 30`, `luis`; `searchRole` returns null for an empty query and a Set of ids otherwise; a character without properties matches only by name; matching 2500 characters with 5 properties each takes under 20 ms.
-- [ ] **Step 2: Run** `npx vitest run tests/search.test.js`: expected FAIL (module missing).
-- [ ] **Step 3: Implement** the three functions. A character matches when every word is contained in the folded `name`, or in the folded `name + ' ' + key + ' ' + value` of one property. Fold = lowercase plus NFD with combining marks removed.
-- [ ] **Step 4: Run** the test: PASS. Run `npm test`.
-- [ ] **Step 5: Commit** (`git add src/model/search.js tests/search.test.js`).
+- [ ] Failing tests, then implementation, `npm test`, commit.
 
 ### Task 2: Search state, bar and list filter
 
@@ -72,7 +71,7 @@ Update this table when a phase is approved by the user. Status values: ☐ pendi
 
 **Interfaces:**
 - Consumes: `searchRole` (Task 1); `store.getState()`, `store.activeRole()`, `store.revisionOf(id)`, `store.subscribe(fn)`.
-- Produces: `createSearch(store)` returning `{ set(text), get(): string, ids(): Set<string> | null, count(): number, subscribe(fn): () => void }`. `ids()` is recomputed only when the query, the active role id or its revision changed (cache key), and the query is reset to `''` when the active role changes. `mountSearch(el, search, { onNext })` renders the bar: an `input type="search"` with `aria-label="Buscar personajes"` and placeholder `Buscar por nombre o propiedad…`, a counter `role="status"` ("12 de 400", empty when no query, "Sin resultados" when 0), Esc clears, Enter calls `onNext()`.
+- Produces: `createSearch(store)` returning `{ set(text), get(): string, ids(): Set<string> | null, relations(): Set<string> | null, count(): number, subscribe(fn): () => void }`; the role's type words are cached by revision. `ids()` is recomputed only when the query, the active role id or its revision changed (cache key), and the query is reset to `''` when the active role changes. `mountSearch(el, search, { onNext })` renders the bar: an `input type="search"` with `aria-label="Buscar personajes"` and placeholder `Buscar por nombre o propiedad…`, a counter `role="status"` ("12 de 400", empty when no query, "Sin resultados" when 0), Esc clears, Enter calls `onNext()`; above 500 characters the input is applied after a 200 ms pause. Adding a character clears the search.
 - `mountCharacters(el, store, { search })`: the list shows only the characters whose id is in `search.ids()` (all when null); the counter line says "12 de 400 personajes" while filtering; a selected character that is filtered out stays selected and its editor stays open.
 
 - [ ] **Step 1: Write the failing tests** for `createSearch` with a fake store (object with `getState`, `activeRole`, `revisionOf`, `subscribe`): `ids()` null for an empty query; matching ids after `set('edad 30')`; `count()`; the cache is reused when nothing changed (spy on the matcher or count calls through a revision that does not move); a changed revision recomputes; switching the active role id resets the query to `''` and notifies subscribers; `subscribe` returns an unsubscribe function.
@@ -89,7 +88,7 @@ Update this table when a phase is approved by the user. Status values: ☐ pendi
 
 **Interfaces:**
 - Consumes: `search.ids()`, `search.subscribe`.
-- Produces: `mountMap(el, store, { loading, search })` redraws when the search changes (`scheduleDraw`, never a model rebuild). `drawMap(ctx, model, view, { ..., matchIds })`: with `matchIds` non-null, nodes not in it are drawn at `DIM_ALPHA` and the matches get a ring (a stroke wider than the selected one, in `colors.selected`); with at most 50 matches their names are drawn whatever the zoom; the selected node keeps its existing look. The returned object gains `nextMatch()`: moves the view so the next matching node (in model order, wrapping around, after the last one shown) is centered with a minimum scale of 1, and returns false when there is no match. `main.js` passes `onNext: () => map.nextMatch()`.
+- Produces: `mountMap(el, store, { loading, search })` redraws when the search changes (`scheduleDraw`, never a model rebuild). `drawMap(ctx, model, view, { ..., matchIds, matchRelations })`: with `matchIds` non-null, nodes not in it and every line that is not a matching relation are drawn at `DIM_ALPHA` (also with a selected node, whose labels show only on matching lines); the matches get a ring (a stroke wider than the selected one, in `colors.selected`); with at most 50 matches their names are drawn whatever the zoom; the selected node keeps its outline. The returned object gains `nextMatch()`: moves the view so the next matching node (in model order, wrapping around, after the last one shown) is centered with a minimum scale of 1, and returns false when there is no match. `main.js` passes `onNext: () => map.nextMatch()`.
 - The export (`exportCanvas`) never draws the search highlight.
 
 - [ ] **Step 1:** Extract the "is this node dimmed or ringed" decision into a small pure function if that makes it testable; test it (no query, query with matches, selected node plus query).
