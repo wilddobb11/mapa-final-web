@@ -1,4 +1,6 @@
-import { RoleError, addCharacter, updateCharacter, removeCharacter, normalizeColor } from '../model/role.js';
+import { RoleError, addCharacter, updateCharacter, removeCharacter, normalizeColor, setStatus } from '../model/role.js';
+import { statusesOf, isDead, nameWithStatuses } from '../model/statusView.js';
+import { statusBadges, openStatusDialog } from './statuses.js';
 import { openContextMenu } from './contextMenu.js';
 
 const LOCATE_PROBLEMS = {
@@ -81,7 +83,8 @@ export function mountCharacters(el, store, { search, onLocate }) {
     const swatch = make('span', { className: 'swatch' });
     // A button, so the editor can be opened with the keyboard; its click bubbles to the row.
     const nameSpan = make('button', { type: 'button', className: 'name' });
-    const row = make('li', {}, check, swatch, nameSpan);
+    const badges = make('span', { className: 'row-badges' });
+    const row = make('li', {}, check, swatch, nameSpan, badges);
     row.addEventListener('click', () => {
       selectedId = c.id;
       setMessage('');
@@ -100,7 +103,7 @@ export function mountCharacters(el, store, { search, onLocate }) {
         returnFocus: nameSpan,
       });
     });
-    rowRefs.set(c.id, { row, check, swatch, nameSpan });
+    rowRefs.set(c.id, { row, check, swatch, nameSpan, badges });
     return row;
   }
 
@@ -117,8 +120,14 @@ export function mountCharacters(el, store, { search, onLocate }) {
       ref.row.hidden = matches !== null && !matches.has(c.id);
       ref.check.checked = c.visible;
       ref.check.setAttribute('aria-label', `Mostrar ${c.name}`);
-      ref.swatch.style.background = c.color;
+      const dead = isDead(role, c.id);
+      ref.swatch.style.background = dead ? '' : c.color; // gray from the style sheet
+      ref.swatch.classList.toggle('dead', dead);
       ref.nameSpan.textContent = c.name;
+      const statuses = statusesOf(role, c.id);
+      if (statuses.length) ref.nameSpan.setAttribute('aria-label', nameWithStatuses(role, c));
+      else ref.nameSpan.removeAttribute('aria-label');
+      ref.badges.replaceChildren(statusBadges(statuses));
       if (c.id === selectedId) ref.nameSpan.setAttribute('aria-current', 'true');
       else ref.nameSpan.removeAttribute('aria-current');
       ref.row.className = c.id === selectedId ? 'selected' : '';
@@ -150,6 +159,32 @@ export function mountCharacters(el, store, { search, onLocate }) {
     return { node: make('div', { className: 'prop-row' }, key, value, remove), refs: { key, value } };
   }
 
+  // The statuses of the character in the scene on screen. The checkboxes are rebuilt only when the
+  // list of statuses changes, so a focused one keeps the focus.
+  function statusSection() {
+    const options = make('div', { className: 'status-options' });
+    const edit = make('button', { type: 'button', textContent: 'Editar estados…' });
+    edit.addEventListener('click', () => openStatusDialog(store, edit));
+    let defs = null;
+    let checks = [];
+    const sync = (character) => {
+      const role = store.activeRole();
+      if (role.statusDefs !== defs) {
+        defs = role.statusDefs;
+        checks = defs.map((def) => {
+          const check = make('input', { type: 'checkbox' });
+          check.addEventListener('change', () => run((r) => setStatus(r, character.id, def.id, check.checked)));
+          return { def, check };
+        });
+        options.replaceChildren(
+          ...checks.map(({ def, check }) => make('label', { className: 'check-row' }, check, statusBadges([def]), ` ${def.name}`)),
+        );
+      }
+      for (const { def, check } of checks) check.checked = role.statuses[character.id]?.includes(def.id) ?? false;
+    };
+    return { nodes: [make('h3', { textContent: 'Estados en esta escena' }), options, edit], sync };
+  }
+
   let editorKey = null;
   let editorRefs = null;
   function renderEditor(character) {
@@ -161,7 +196,8 @@ export function mountCharacters(el, store, { search, onLocate }) {
     const key = `${character.id}:${character.properties.length}`;
     if (key === editorKey) {
       // Same structure: sync values in place so focus is never lost.
-      const { name, color, props } = editorRefs;
+      const { name, color, props, statuses } = editorRefs;
+      statuses.sync(character);
       if (name.value !== character.name && (forceSync || document.activeElement !== name)) name.value = character.name;
       color.value = normalizeColor(character.color) ?? '#888888';
       character.properties.forEach((p, i) => {
@@ -192,10 +228,13 @@ export function mountCharacters(el, store, { search, onLocate }) {
       run((r) => removeCharacter(r, character.id));
     });
     const rows = character.properties.map((_, i) => propertyRow(character, i));
-    editorRefs = { name, color, props: rows.map((r) => r.refs) };
+    const statuses = statusSection();
+    statuses.sync(character);
+    editorRefs = { name, color, statuses, props: rows.map((r) => r.refs) };
     editor.replaceChildren(
       make('h2', { textContent: 'Editar personaje' }),
       make('div', { className: 'edit-row' }, name, color),
+      ...statuses.nodes,
       make('h3', { textContent: 'Propiedades' }),
       ...rows.map((r) => r.node),
       make('div', { className: 'editor-actions' }, addProp, locateButton, del),

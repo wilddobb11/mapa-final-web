@@ -2,6 +2,7 @@ import { buildLinks, computeLayoutAsync } from '../layout/force.js';
 import { zoomAt, panBy, fitView, centerOn } from '../map/viewport.js';
 import { setPosition, setPositions } from '../model/role.js';
 import { MAP_PALETTE } from './theme.js';
+import { statusesOf, isDead } from '../model/statusView.js';
 import { withLoading, describeFailure, isMemoryFailure } from './loading.js';
 
 const NAME_MIN_SCALE = 0.5; // names are hidden below this zoom, except for the selected node
@@ -17,6 +18,8 @@ const EXPORT_MAX_SIDE = 8000;
 const EXPORT_MAX_AREA = 40e6; // pixels
 const EXPORT_MIN_NAME_PIXELS = 14; // name size in the exported image
 const NAME_SIZE = 13;
+const DEAD_FILL = '#808080';
+const SYMBOL_GAP = 4;
 const MAX_LABEL = 100; // longer names (from files) would ruin the export bounds
 const MATCH_NAMES_MAX = 50; // up to this many matches show their names at any zoom
 const PULSE_MS = 700;
@@ -38,7 +41,10 @@ export function buildModel(role) {
     .map((c) => {
       const [x, y] = role.positions[c.id];
       const name = c.name.length > MAX_LABEL ? `${c.name.slice(0, MAX_LABEL - 1)}…` : c.name;
-      return { id: c.id, name, color: c.color, x, y, r: NODE_RADIUS };
+      const node = { id: c.id, name, color: c.color, x, y, r: NODE_RADIUS };
+      const statuses = statusesOf(role, c.id);
+      if (statuses.length) Object.assign(node, { statuses, dead: isDead(role, c.id) });
+      return node;
     });
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const index = new Map(nodes.map((n, i) => [n.id, i]));
@@ -166,6 +172,40 @@ function drawEdgeLabel(ctx, edge, selected, view, colors) {
   lines.forEach((line, i) => ctx.fillText(line, x, y - height / 2 + 10 + i * 15));
 }
 
+// The name of a node followed by its status symbols; `scale` follows the name size.
+function labelParts(ctx, node, scale) {
+  const texts = [node.name, ...(node.statuses ?? []).map((s) => s.symbol)];
+  const widths = texts.map((t) => ctx.measureText(t).width);
+  const width = widths.reduce((sum, w) => sum + w, 0) + SYMBOL_GAP * scale * (texts.length - 1);
+  return { texts, widths, width };
+}
+
+// Centered at x; each symbol is underlined in the color of its status.
+function drawLabel(ctx, node, x, y, scale, colors) {
+  ctx.lineWidth = 3 * scale;
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = colors.halo;
+  ctx.fillStyle = colors.text;
+  if (!node.statuses) {
+    ctx.strokeText(node.name, x, y);
+    ctx.fillText(node.name, x, y);
+    return;
+  }
+  const { texts, widths, width } = labelParts(ctx, node, scale);
+  let left = x - width / 2;
+  texts.forEach((text, i) => {
+    const center = left + widths[i] / 2;
+    ctx.strokeText(text, center, y);
+    ctx.fillStyle = colors.text;
+    ctx.fillText(text, center, y);
+    if (i > 0) {
+      ctx.fillStyle = node.statuses[i - 1].color;
+      ctx.fillRect(left, y + 8 * scale, widths[i], 2 * scale);
+    }
+    left += widths[i] + SYMBOL_GAP * scale;
+  });
+}
+
 // Draws the model in CSS pixels; the caller sets the resolution transform and clears.
 // With a search (`matchIds` not null) only the matches are lit, whatever is selected; without one,
 // a selected node lights itself, its lines and its neighbours.
@@ -203,7 +243,7 @@ function drawMap(ctx, model, view, options = {}) {
     const r = n.r * view.scale;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fillStyle = n.color;
+    ctx.fillStyle = n.dead ? DEAD_FILL : n.color;
     ctx.fill();
     ctx.strokeStyle = n === selected ? colors.selected : colors.outline;
     ctx.lineWidth = n === selected ? 3 : 1;
@@ -217,12 +257,7 @@ function drawMap(ctx, model, view, options = {}) {
       ctx.stroke();
     }
     if (showNames || n === selected || (match && matchIds.size <= MATCH_NAMES_MAX)) {
-      ctx.lineWidth = 3 * nameScale;
-      ctx.lineJoin = 'round';
-      ctx.strokeStyle = colors.halo;
-      ctx.strokeText(n.name, x, y + r + 11 * nameScale);
-      ctx.fillStyle = colors.text;
-      ctx.fillText(n.name, x, y + r + 11 * nameScale);
+      drawLabel(ctx, n, x, y + r + 11 * nameScale, nameScale, colors);
     }
   }
   ctx.globalAlpha = 1;
@@ -501,7 +536,7 @@ export function mountMap(el, store, { loading, search }) {
     let maxX = -Infinity;
     let maxY = -Infinity;
     for (const n of model.nodes) {
-      const half = Math.max(n.r, ctx.measureText(n.name).width / 2 + 2 * nameScale);
+      const half = Math.max(n.r, labelParts(ctx, n, nameScale).width / 2 + 2 * nameScale);
       minX = Math.min(minX, n.x - half);
       maxX = Math.max(maxX, n.x + half);
       minY = Math.min(minY, n.y - n.r);

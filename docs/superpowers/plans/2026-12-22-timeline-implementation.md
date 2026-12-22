@@ -19,8 +19,8 @@ Update when a phase is approved. Values: ☐ pending, ◐ in progress, ✔ appro
 | 1 | Scene model, file format v2, measurement | 1-4 | ✔ approved |
 | 2 | Store, undo and autosave per scene | 5-6 | ✔ approved |
 | 3 | Bottom bar, scene list, views follow the scene | 7-8 | ✔ approved |
-| 4 | Statuses and "Muerto" | 9 | ☐ pending |
-| 5 | Ver cambios, example, docs, final review | 10-11 | ☐ pending |
+| 4 | Statuses and "Muerto" | 9 | ✔ approved |
+| 5 | Ver cambios, example, docs, final review | 10-11 | ◐ in progress |
 
 ## Execution protocol
 
@@ -154,7 +154,7 @@ Update when a phase is approved. Values: ☐ pending, ◐ in progress, ✔ appro
 
 **Behavior:** character editor section "Estados en esta escena" with one checkbox per definition and a button "Editar estados…" (dialog: add, rename, color, symbol, delete with confirmation). Symbols by the name in the list, matrix headers and map labels (also in the PNG); dead characters drawn gray with ✝; their relations stay editable. Accessible names include the status names.
 
-- [ ] Failing tests (order of symbols = order of definitions; no status gives ''); implement; `npm test`, build; headless Chrome; commit.
+- [x] Failing tests (order of symbols = order of definitions; no status gives ''); implement; `npm test`, build; headless Chrome; commit.
 
 ---
 

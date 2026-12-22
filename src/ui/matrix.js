@@ -1,5 +1,7 @@
 import { RoleError, MIN_VALUE, MAX_VALUE, setRelation, getRelation } from '../model/role.js';
 import { visibleRange } from '../map/viewport.js';
+import { statusesOf, isDead, nameWithStatuses } from '../model/statusView.js';
+import { statusBadges } from './statuses.js';
 
 const CELL_W = 44;
 const CELL_H = 36;
@@ -58,10 +60,19 @@ export function mountMatrix(el, store) {
 
   const find = (role, id) => role.characters.find((c) => c.id === id);
 
-  function header(name, hidden, className) {
-    const label = hidden ? `${name} (oculto en el mapa)` : name;
-    const node = make('div', { className: `matrix-header ${className}${hidden ? ' dim' : ''}`, textContent: name, title: label });
+  function header(role, character, className) {
+    const hidden = !character.visible;
+    const full = nameWithStatuses(role, character);
+    const label = hidden ? `${full} (oculto en el mapa)` : full;
+    const node = make('div', { className: `matrix-header ${className}${hidden ? ' dim' : ''}`, title: label });
     node.setAttribute('aria-label', label);
+    const statuses = statusesOf(role, character.id);
+    if (statuses.length === 0) node.textContent = character.name;
+    else {
+      node.classList.add('with-status');
+      node.classList.toggle('dead', isDead(role, character.id));
+      node.append(make('span', { className: 'header-name', textContent: character.name }), statusBadges(statuses));
+    }
     return node;
   }
 
@@ -78,7 +89,7 @@ export function mountMatrix(el, store) {
     node.setAttribute('role', 'button');
     const hidden = !from.visible || !to.visible;
     if (hidden) node.classList.add('dim');
-    node.title = `${from.name} → ${to.name}: ${rel.v === 0 && !rel.t ? 'sin relación' : describe(rel)}${hidden ? ' (oculto en el mapa)' : ''}`;
+    node.title = `${nameWithStatuses(role, from)} → ${nameWithStatuses(role, to)}: ${rel.v === 0 && !rel.t ? 'sin relación' : describe(rel)}${hidden ? ' (oculto en el mapa)' : ''}`;
     node.setAttribute('aria-label', node.title);
     if (rel.v === 0) {
       node.append(make('span', { className: 'none', textContent: '–' }));
@@ -109,14 +120,14 @@ export function mountMatrix(el, store) {
 
     const colHeaders = [];
     for (let j = c0; j < c1; j++) {
-      colHeaders.push(place(header(chars[j].name, !chars[j].visible, 'col'), HEADER_W + j * CELL_W, 0, CELL_W, HEADER_H));
+      colHeaders.push(place(header(role, chars[j], 'col'), HEADER_W + j * CELL_W, 0, CELL_W, HEADER_H));
     }
     colLayer.replaceChildren(cornerWrap, ...colHeaders);
 
     const rowHeaders = [];
     const cells = [];
     for (let i = r0; i < r1; i++) {
-      rowHeaders.push(place(header(chars[i].name, !chars[i].visible, 'row'), 0, i * CELL_H, HEADER_W, CELL_H));
+      rowHeaders.push(place(header(role, chars[i], 'row'), 0, i * CELL_H, HEADER_W, CELL_H));
       for (let j = c0; j < c1; j++) {
         cells.push(place(cell(role, chars[i], chars[j]), HEADER_W + j * CELL_W, i * CELL_H, CELL_W, CELL_H));
       }
