@@ -471,7 +471,7 @@ Both asked for by the user after the standards review.
 **Checks:** `npm test` -> 24 files, 327 tests passed; `npm run build` OK (74.22 kB). Headless Chrome with a temporary profile (400 characters): right click, Esc, click outside, Shift+F10 then Enter, editor button, unplaced and hidden messages, menu kept inside the window, no pulse with reduced motion; no page errors.
 **Pending / notes:** right click not checked in the `.exe` (the user checks it at the end; the button is the fallback).
 
-## Search and locate, Phase 3: Accessibility audit — 2026-12-22 — approved by user: no
+## Search and locate, Phase 3: Accessibility audit — 2026-12-22 — approved by user: yes
 
 **Built:** `docs/accessibility-audit.md`; fixes in `index.html`, `src/main.js` (tab keyboard pattern), `src/ui/characters.js` (`aria-current`), `src/ui/map.js` (canvas label), `src/ui/tutorial.js` (table corner), `src/styles.css` (`--field-border`).
 **How:** axe-core installed outside the repo; keyboard, focus, reflow and contrast checked by scripts in headless Chrome with a temporary profile.
