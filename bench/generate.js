@@ -1,4 +1,5 @@
-import { createRole } from '../src/model/role.js';
+import { createRole, setRelation } from '../src/model/role.js';
+import { newScene } from '../src/model/timeline.js';
 
 const COLORS = ['#e76f51', '#f4a261', '#e9c46a', '#2a9d8f', '#4a90d9', '#9b72cf', '#d66ba0', '#6a994e'];
 
@@ -58,6 +59,21 @@ export function createSparseRole(n, perCharacter, seed = 1) {
       if (j >= i) j++; // skip self
       role.relations[`${ids[i]}|${ids[j]}`] = { v: randomValue(rand), t: '' };
     }
+  }
+  return role;
+}
+
+// A timeline where every scene changes one relation, so no two scenes share a table (the worst case
+// for size). perCharacter >= n - 1 relates every pair.
+export function createCampaign(n, perCharacter, scenes, seed = 1) {
+  const role = perCharacter >= n - 1 ? createDenseRole(n, seed) : createSparseRole(n, perCharacter, seed);
+  const ids = role.characters.map((c) => c.id);
+  for (let s = 1; s < scenes; s++) {
+    newScene(role);
+    const a = s % n;
+    const b = (a + 1) % n;
+    const value = role.relations[`${ids[a]}|${ids[b]}`]?.v === 5 ? 6 : 5;
+    setRelation(role, ids[a], ids[b], { value, type: '' });
   }
   return role;
 }

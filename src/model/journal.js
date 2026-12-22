@@ -1,3 +1,5 @@
+import { showScene, restoreTable } from './timeline.js';
+
 // A journal records the inverse of each model edit so it can be undone
 // without cloning the whole role.
 let active = null;
@@ -34,7 +36,8 @@ function revertEntry(role, entry) {
     }
     case 'remove':
       role.characters.splice(entry.index, 0, entry.character);
-      for (const [key, rel] of entry.relations) role.relations[key] = rel;
+      for (const [table, key, rel] of entry.relations) table[key] = rel;
+      for (const [statuses, list] of entry.statuses) statuses[entry.character.id] = list;
       if (entry.position) role.positions[entry.character.id] = entry.position;
       break;
     case 'update': {
@@ -52,6 +55,20 @@ function revertEntry(role, entry) {
       break;
     case 'positions':
       role.positions = entry.prev;
+      break;
+    case 'own':
+      restoreTable(role, entry.sceneId, entry.tableId, entry.relations);
+      break;
+    case 'status':
+      if (entry.prev) entry.statuses[entry.characterId] = entry.prev;
+      else delete entry.statuses[entry.characterId];
+      break;
+    case 'defs':
+      role.statusDefs = entry.prev;
+      break;
+    case 'scenes':
+      role.scenes = entry.scenes;
+      showScene(role, entry.sceneId);
       break;
   }
 }

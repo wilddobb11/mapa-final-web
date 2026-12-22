@@ -16,7 +16,7 @@ Update when a phase is approved. Values: ☐ pending, ◐ in progress, ✔ appro
 
 | Phase | Name | Tasks | Status |
 | --- | --- | --- | --- |
-| 1 | Scene model, file format v2, measurement | 1-4 | ☐ pending |
+| 1 | Scene model, file format v2, measurement | 1-4 | ✔ approved |
 | 2 | Store, undo and autosave per scene | 5-6 | ☐ pending |
 | 3 | Bottom bar, scene list, views follow the scene | 7-8 | ☐ pending |
 | 4 | Statuses and "Muerto" | 9 | ☐ pending |
@@ -28,7 +28,7 @@ Update when a phase is approved. Values: ☐ pending, ◐ in progress, ✔ appro
 2. At the end of each phase: write its entry in `docs/progress.md` ("approved by user: no"), STOP and report in Spanish.
 3. **The user tests only in a private window** until Phase 5: every page opened from `file://` shares the autosave, and a new build upgrades it. Say this in every phase report.
 4. Never touch the user's data or `%LOCALAPPDATA%\friends`; do not build or run the `.exe` unless asked.
-5. Commits end with the attribution lines given by the session.
+5. Following `CLAUDE.md`, a phase is committed only after the user approves it; the "commit" steps in the tasks are done then. Commits end with the attribution lines given by the session.
 
 ## Global Constraints
 
@@ -61,8 +61,8 @@ Update when a phase is approved. Values: ☐ pending, ◐ in progress, ✔ appro
 - Invariant: `role.relations === current.relations` and `role.statuses === current.statuses`.
 - `ensureTimeline(role): role` (adds one scene "Escena 1" around existing relations), `currentScene(role)`, `showScene(role, id)` (not recorded), `newScene(role): Scene` (copies the last, appends, shows), `duplicateScene(role, id): Scene` (inserts after, shows), `moveScene(role, id, toIndex)`, `deleteScene(role, id)` (throws `RoleError` on the last one; shows the previous one), `renameScene(role, id, {name, label})`.
 
-- [ ] Failing tests: `createRole` has one scene "Escena 1"; `newScene` after showing scene 1 of 3 copies scene 3 and appends; `duplicateScene` inserts after the given one; `moveScene` changes only the order (deep equal of every scene before and after); deleting the current scene shows the previous (the next for the first); the last scene cannot be deleted; `revert` of each operation restores order, content and `sceneId`; copies share `tableId` and the table object.
-- [ ] Implement; `npm test`; commit.
+- [x] Failing tests: `createRole` has one scene "Escena 1"; `newScene` after showing scene 1 of 3 copies scene 3 and appends; `duplicateScene` inserts after the given one; `moveScene` changes only the order (deep equal of every scene before and after); deleting the current scene shows the previous (the next for the first); the last scene cannot be deleted; `revert` of each operation restores order, content and `sceneId`; copies share `tableId` and the table object.
+- [x] Implement; `npm test`; commit.
 
 ### Task 2: Edits stay in their scene
 
@@ -73,8 +73,8 @@ Update when a phase is approved. Values: ☐ pending, ◐ in progress, ✔ appro
 - `setStatus(role, characterId, statusId, on)`, `saveStatusDef(role, {id?, name, color, symbol})`, `removeStatusDef(role, id)` (removes it from every scene; `'muerto'` cannot be removed or renamed).
 - `removeCharacter` clears the character from every table and every scene's statuses; its undo restores all, keeping the sharing.
 
-- [ ] Failing tests: duplicate, edit a relation in the copy, the original is unchanged (and the reverse); a status set in one scene is absent from the others; undo of a relation edit; remove a character present in 3 scenes and undo (all restored, shared tables still shared); removing a status definition and undo; empty name or symbol throws `RoleError` in Spanish.
-- [ ] Implement; `npm test`; commit.
+- [x] Failing tests: duplicate, edit a relation in the copy, the original is unchanged (and the reverse); a status set in one scene is absent from the others; undo of a relation edit; remove a character present in 3 scenes and undo (all restored, shared tables still shared); removing a status definition and undo; empty name or symbol throws `RoleError` in Spanish.
+- [x] Implement; `npm test`; commit.
 
 ### Task 3: File format version 2
 
@@ -82,16 +82,16 @@ Update when a phase is approved. Values: ☐ pending, ◐ in progress, ✔ appro
 
 **Format:** `{formato, version: 2, nombre, personajes, posiciones, estados: [{nombre, color, simbolo, muerto?}], tablas: [[[de, a, valor, tipo]]], escenas: [{nombre, etiqueta, tabla, estados: {"<personaje>": [<estado>]}}], escenaActual}`; `de`, `a`, `tabla`, statuses and `escenaActual` are indexes. Each distinct `tableId` is written once.
 
-- [ ] Failing tests: round trip of a role with 3 scenes (2 sharing a table) keeps content and sharing; a version 1 file loads as one scene with its matrix; a table, character, status or scene index out of range, a value outside -10..10, a missing or empty `escenas`, or `version: 3` throw `FileFormatError` with a Spanish message.
-- [ ] Implement `serializeRole` (version 2) and `parseRole` (1 and 2); update the callers' tests (`migrate`, `legacyStorage`, golden files stay version 1 inputs); `npm test`; commit.
+- [x] Failing tests: round trip of a role with 3 scenes (2 sharing a table) keeps content and sharing; a version 1 file loads as one scene with its matrix; a table, character, status or scene index out of range, a value outside -10..10, a missing or empty `escenas`, or `version: 3` throw `FileFormatError` with a Spanish message.
+- [x] Implement `serializeRole` (version 2) and `parseRole` (1 and 2); update the callers' tests (`migrate`, `legacyStorage`, golden files stay version 1 inputs); `npm test`; commit.
 
 ### Task 4: Measure a large campaign
 
 **Files:** Modify `bench/generate.js` (`createCampaign(characters, perCharacter, scenes, seed)`: every scene changes at least one relation), `bench/bench.js`.
 
-- [ ] Test the generator (counts, every scene with its own table).
-- [ ] Measure 50 fully related, 100×20, 300×20 and 1000×20 characters with 150 scenes: heap, file size, serialize, parse, duplicate a scene, switch scenes, remove a character. One profile at a time.
-- [ ] **Stop.** Report the numbers. If 100×20 is not under 100 ms to switch, or 300×20 cannot save or load, discuss approach B before Phase 2.
+- [x] Test the generator (counts, every scene with its own table).
+- [x] Measure 50 fully related, 100×20, 300×20 and 1000×20 characters with 150 scenes: heap, file size, serialize, parse, duplicate a scene, switch scenes, remove a character. One profile at a time.
+- [x] **Stop.** Report the numbers. If 100×20 is not under 100 ms to switch, or 300×20 cannot save or load, discuss approach B before Phase 2.
 
 ---
 

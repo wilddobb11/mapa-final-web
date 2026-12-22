@@ -1,4 +1,5 @@
 import { createRole } from './role.js';
+import { ensureTimeline } from './timeline.js';
 import { createHistory } from './history.js';
 import { createJournal, recordInto, revert } from './journal.js';
 
@@ -8,7 +9,7 @@ export function createStore(initial) {
   let roles;
   let activeId;
   if (initial && initial.roles?.length) {
-    roles = initial.roles;
+    roles = initial.roles.map(ensureTimeline);
     activeId = roles.some((r) => r.id === initial.activeId) ? initial.activeId : roles[0].id;
   } else {
     roles = [createRole(DEFAULT_ROLE_NAME)];

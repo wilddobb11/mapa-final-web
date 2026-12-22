@@ -484,3 +484,20 @@ Both asked for by the user after the standards review.
 **How:** one independent reviewer (subagent) read the whole branch and then the fix commit. Fixed: types with short words, three-letter plurals, punctuation inside types, connectors, slow redraws while searching a dense role, a pending search surviving a role change, the menu outliving its character, Enter not scrolling to the map in narrow windows.
 **Checks:** `npm test` -> 24 files, 334 tests passed; `npm run build` OK; `npm run bench` in line with earlier figures (layout and model code unchanged); headless Chrome with a temporary profile, 2500 characters and the fixed cases, no page errors.
 **Left open:** Enter says nothing when no match is on the map; after Ctrl+Z with the context menu open the focus goes to the page; hiding a character during a search on a fully connected 1000-character role takes about 1.4 s (0.7 s without a search); the accessibility gaps in `docs/accessibility-audit.md`; the `.exe` is not rebuilt.
+
+## Timeline, Phase 1: Scene model, file format v2, measurement — 2026-12-22 — approved by user: yes
+
+**Built:** `src/model/timeline.js` (new, scenes); `src/model/role.js` (copy-on-write, statuses, removing a character from every scene), `src/model/journal.js` (undo entries for scenes, sharing and statuses), `src/model/fileFormat.js` (version 2, version 1 still loads), `src/model/store.js` (roles without scenes get one); `bench/{generate,bench}.js` (campaign profiles); tests `timeline` (new), `fileFormat`, `generate`.
+**How:** `role.relations` and `role.statuses` are the objects of the scene on screen, so the views are unchanged. A shared table is copied on the first write that changes a value. No screen for scenes yet.
+**Public interfaces:** `ensureTimeline`, `currentScene`, `showScene(role, id)`, `newScene(role)`, `duplicateScene(role, id)`, `moveScene(role, id, toIndex)`, `deleteScene(role, id)`, `renameScene(role, id, {name, label})`, `setStatus(role, characterId, statusId, on)`, `saveStatusDef(role, def)`, `removeStatusDef(role, id)`.
+**Checks:** `npm test` -> 25 files, 371 tests passed; `npm run build` OK (78.99 kB). Campaigns of 150 scenes, every scene with its own table (Node):
+
+| Characters | Memory | Save file | Save / load file | Copy whole role / one scene | Remove a character |
+| --- | --- | --- | --- | --- | --- |
+| 50, all related | 15 MB | 4.6 MB | 0.22 / 0.18 s | 127 / 2 ms | 141 ms |
+| 100 x 20 | 15 MB | 3.6 MB | 0.18 / 0.15 s | 114 / 1 ms | 103 ms |
+| 300 x 20 | 58 MB | 12 MB | 0.56 / 0.51 s | 384 / 4 ms | 294 ms |
+| 1000 x 20 | 116 MB | 43 MB | 2.1 / 2.0 s | 1360 / 16 ms | 1090 ms |
+
+**Pending / notes:** switching scenes costs nothing in the model; the screen redraw can only be measured in Phase 3. The autosave still writes the whole role until Phase 2 (the last column but one shows why it changes). Approach B is not needed. Until Phase 5, try builds of this branch only in a private window. `tests/generate.test.js` was overwritten by mistake during the work and restored from git before the checks above.
+

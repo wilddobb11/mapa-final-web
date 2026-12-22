@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { FileFormatError, serializeRole, parseRole, parseRoleFile } from '../src/model/fileFormat.js';
-import { MIN_VALUE, MAX_VALUE, RoleError, createRole, addCharacter, updateCharacter, setRelation, getRelation, normalizeColor } from '../src/model/role.js';
+import { MIN_VALUE, MAX_VALUE, RoleError, createRole, addCharacter, updateCharacter, setRelation, getRelation, normalizeColor, setStatus, saveStatusDef } from '../src/model/role.js';
+import { showScene, newScene, duplicateScene, renameScene } from '../src/model/timeline.js';
 import { mulberry32, createDenseRole } from '../bench/generate.js';
 
 const SPEC_EXAMPLE = {
@@ -46,19 +47,17 @@ function sampleRole() {
 }
 
 describe('serializeRole', () => {
-  it('writes the file format with zero/empty diagonals', () => {
+  it('writes version 2 with sparse relation tables', () => {
     const data = serializeRole(sampleRole());
     expect(data.formato).toBe('matriz-relaciones');
-    expect(data.version).toBe(1);
+    expect(data.version).toBe(2);
     expect(data.nombre).toBe('Mi rol');
     expect(data.personajes[0]).toMatchObject({ nombre: 'Ana', visible: true, propiedades: [{ clave: 'Edad', valor: '30' }] });
     expect(data.personajes[2].visible).toBe(false);
-    expect(data.matriz).toEqual([
-      [0, 8, 0],
-      [8, 0, -3],
-      [0, 0, 0],
-    ]);
-    expect(data.tipos[1]).toEqual(['amigos', '', 'rivales']);
+    expect(data.tablas).toEqual([[[0, 1, 8, 'amigos'], [1, 0, 8, 'amigos'], [1, 2, -3, 'rivales']]]);
+    expect(data.escenas).toEqual([{ nombre: 'Escena 1', etiqueta: '', tabla: 0, estados: {} }]);
+    expect(data.escenaActual).toBe(0);
+    expect(data.estados).toEqual([{ nombre: 'Muerto', color: '#777777', simbolo: '✝', muerto: true }]);
     expect(data.posiciones).toEqual([[1, 2], [3, 4], [5, 6]]);
   });
 
@@ -142,7 +141,7 @@ describe('parseRole', () => {
   }
 
   bad('wrong formato', (d) => (d.formato = 'otro'));
-  bad('unsupported version', (d) => (d.version = 2));
+  bad('unsupported version', (d) => (d.version = 3));
   bad('missing nombre on a character', (d) => delete d.personajes[1].nombre);
   bad('non-string nombre on a character', (d) => (d.personajes[1].nombre = 7));
   bad('non-boolean visible', (d) => (d.personajes[1].visible = 'si'));
@@ -408,4 +407,64 @@ describe('parseRole against the per-pair reference', () => {
     expect(Object.keys(role.relations)).toHaveLength(400 * 399);
     expect(elapsed).toBeLessThan(1500);
   });
+});
+
+describe('timelines in files', () => {
+  function timeline() {
+    const role = sampleRole();
+    const [ana, beto] = role.characters;
+    const hurt = saveStatusDef(role, { name: 'Herido', color: '#f00', symbol: 'H' });
+    duplicateScene(role, role.sceneId); // shares the table of scene 1
+    setStatus(role, ana.id, hurt.id, true);
+    setStatus(role, ana.id, 'muerto', true);
+    newScene(role);
+    setRelation(role, ana.id, beto.id, { value: -10, type: 'odio' });
+    renameScene(role, role.sceneId, { name: 'Huida', label: 'Día 2' });
+    showScene(role, role.scenes[1].id);
+    return role;
+  }
+
+  it('round-trips scenes, statuses, sharing and the scene shown', () => {
+    const role = timeline();
+    const data = serializeRole(role);
+    expect(data.tablas).toHaveLength(2);
+    expect(data.escenas.map((e) => e.tabla)).toEqual([0, 0, 1]);
+    const loaded = parseRoleFile(JSON.stringify(data));
+    expect(serializeRole(loaded)).toEqual(data);
+    expect(loaded.scenes[0].relations).toBe(loaded.scenes[1].relations);
+    expect(loaded.scenes[0].tableId).toBe(loaded.scenes[1].tableId);
+    expect(loaded.sceneId).toBe(loaded.scenes[1].id);
+    expect(loaded.relations).toBe(loaded.scenes[1].relations);
+    expect(loaded.statuses).toBe(loaded.scenes[1].statuses);
+  });
+
+  it('loads a version 1 file as one scene with its matrix', () => {
+    const role = parseRole(SPEC_EXAMPLE);
+    expect(role.scenes).toHaveLength(1);
+    expect(Object.keys(role.scenes[0].relations)).toHaveLength(4);
+    expect(role.relations).toBe(role.scenes[0].relations);
+  });
+
+  const damaged = {
+    'missing tablas': (d) => delete d.tablas,
+    'missing escenas': (d) => delete d.escenas,
+    'empty escenas': (d) => (d.escenas = []),
+    'table index out of range': (d) => (d.escenas[0].tabla = 2),
+    'character index out of range in a table': (d) => (d.tablas[0][0][1] = 3),
+    'a relation with oneself': (d) => (d.tablas[0][0][1] = 0),
+    'value out of range': (d) => (d.tablas[0][0][2] = 11),
+    'non-string type': (d) => (d.tablas[0][0][3] = 5),
+    'status index out of range': (d) => (d.escenas[1].estados['0'] = [7]),
+    'status on a missing character': (d) => (d.escenas[1].estados['9'] = [0]),
+    'scene index out of range': (d) => (d.escenaActual = 3),
+    'status without name': (d) => (d.estados[1].nombre = ' '),
+    'non-string scene name': (d) => (d.escenas[0].nombre = 1),
+  };
+  for (const [label, damage] of Object.entries(damaged)) {
+    it(`rejects ${label} with a Spanish FileFormatError`, () => {
+      const data = serializeRole(timeline());
+      damage(data);
+      expect(() => parseRole(data)).toThrow(FileFormatError);
+    });
+  }
 });

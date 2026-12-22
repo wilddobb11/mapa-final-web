@@ -1,4 +1,5 @@
 import { note } from './journal.js';
+import { ensureTimeline, ownTable, DEAD_ID } from './timeline.js';
 
 export const MIN_VALUE = -10;
 export const MAX_VALUE = 10;
@@ -21,7 +22,7 @@ export class RoleError extends Error {
 }
 
 export function createRole(name) {
-  return { id: crypto.randomUUID(), name, characters: [], relations: {}, positions: {} };
+  return ensureTimeline({ id: crypto.randomUUID(), name, characters: [], relations: {}, positions: {} });
 }
 
 function findCharacter(role, id) {
@@ -72,14 +73,24 @@ export function updateCharacter(role, id, patch) {
 export function removeCharacter(role, id) {
   findCharacter(role, id);
   const index = role.characters.findIndex((c) => c.id === id);
+  // Every scene loses the character. Shared tables are visited once, so they stay shared.
   const relations = [];
-  for (const key of Object.keys(role.relations)) {
-    const [a, b] = key.split('|');
-    if (a === id || b === id) relations.push([key, role.relations[key]]);
+  for (const table of new Set(role.scenes.map((s) => s.relations))) {
+    for (const key of Object.keys(table)) {
+      const [a, b] = key.split('|');
+      if (a !== id && b !== id) continue;
+      relations.push([table, key, table[key]]);
+      delete table[key];
+    }
   }
-  note({ k: 'remove', index, character: role.characters[index], relations, position: role.positions[id] });
+  const statuses = [];
+  for (const scene of role.scenes) {
+    if (!scene.statuses[id]) continue;
+    statuses.push([scene.statuses, scene.statuses[id]]);
+    delete scene.statuses[id];
+  }
+  note({ k: 'remove', index, character: role.characters[index], relations, statuses, position: role.positions[id] });
   role.characters = role.characters.filter((c) => c.id !== id);
-  for (const [key] of relations) delete role.relations[key];
   delete role.positions[id];
 }
 
@@ -95,6 +106,8 @@ export function setPosition(role, id, xy) {
 
 function writeRelation(role, fromId, toId, v, t) {
   const key = `${fromId}|${toId}`;
+  const old = role.relations[key];
+  if ((old?.v ?? 0) !== v || (old?.t ?? '') !== t) ownTable(role);
   note({ k: 'rel', key, prev: role.relations[key] });
   if (v === 0 && t === '') delete role.relations[key];
   else role.relations[key] = { v, t };
@@ -114,4 +127,53 @@ export function setRelation(role, fromId, toId, { value, type }, mutual = false)
 
 export function getRelation(role, fromId, toId) {
   return role.relations[`${fromId}|${toId}`] ?? { v: 0, t: '' };
+}
+
+// Statuses of a character in the scene on screen. Lists are replaced, never mutated.
+function writeStatuses(statuses, characterId, list) {
+  note({ k: 'status', statuses, characterId, prev: statuses[characterId] });
+  if (list.length > 0) statuses[characterId] = list;
+  else delete statuses[characterId];
+}
+
+function findStatusDef(role, id) {
+  const def = role.statusDefs.find((d) => d.id === id);
+  if (!def) throw new RoleError('El estado no existe.');
+  return def;
+}
+
+export function setStatus(role, characterId, statusId, on) {
+  findCharacter(role, characterId);
+  findStatusDef(role, statusId);
+  const list = role.statuses[characterId] ?? [];
+  if (list.includes(statusId) === on) return;
+  writeStatuses(role.statuses, characterId, on ? [...list, statusId] : list.filter((s) => s !== statusId));
+}
+
+export function saveStatusDef(role, { id, name, color, symbol }) {
+  const old = id === undefined ? null : findStatusDef(role, id);
+  const def = {
+    id: old?.id ?? crypto.randomUUID(),
+    name: typeof name === 'string' ? name.trim() : '',
+    color: normalizeColor(color) ?? old?.color ?? '#777777',
+    symbol: typeof symbol === 'string' ? symbol.trim() : '',
+  };
+  if (!def.name) throw new RoleError('El nombre del estado no puede estar vacío.');
+  if (!def.symbol) throw new RoleError('El símbolo del estado no puede estar vacío.');
+  if (def.id === DEAD_ID && def.name !== old.name) throw new RoleError('El estado «Muerto» no se puede renombrar.');
+  note({ k: 'defs', prev: role.statusDefs });
+  role.statusDefs = old ? role.statusDefs.map((d) => (d === old ? def : d)) : [...role.statusDefs, def];
+  return def;
+}
+
+export function removeStatusDef(role, id) {
+  if (id === DEAD_ID) throw new RoleError('El estado «Muerto» no se puede borrar.');
+  findStatusDef(role, id);
+  for (const scene of role.scenes) {
+    for (const [characterId, list] of Object.entries(scene.statuses)) {
+      if (list.includes(id)) writeStatuses(scene.statuses, characterId, list.filter((s) => s !== id));
+    }
+  }
+  note({ k: 'defs', prev: role.statusDefs });
+  role.statusDefs = role.statusDefs.filter((d) => d.id !== id);
 }

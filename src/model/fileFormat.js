@@ -1,7 +1,9 @@
 import { MIN_VALUE, MAX_VALUE, RoleError, createRole, addCharacter, normalizeColor } from './role.js';
+import { DEAD_ID, makeScene, showScene } from './timeline.js';
 
 const FORMAT = 'matriz-relaciones';
-const VERSION = 1;
+// Version 2 keeps the whole timeline; version 1 (one matrix) still loads.
+const VERSION = 2;
 
 export class FileFormatError extends Error {
   constructor(message) {
@@ -10,10 +12,32 @@ export class FileFormatError extends Error {
   }
 }
 
+// Relations are written sparse, and a table shared by several scenes is written once.
+// Characters, tables and statuses are referred to by their index in the file.
 export function serializeRole(role) {
   const ids = role.characters.map((c) => c.id);
-  const relation = (a, b) => role.relations[`${a}|${b}`] ?? { v: 0, t: '' };
-  const cell = (pick) => ids.map((a) => ids.map((b) => (a === b ? pick({ v: 0, t: '' }) : pick(relation(a, b)))));
+  const characterIndex = new Map(ids.map((id, i) => [id, i]));
+  const statusIndex = new Map(role.statusDefs.map((d, i) => [d.id, i]));
+  const tableIndex = new Map();
+  const tables = [];
+  const scenes = role.scenes.map((scene) => {
+    let index = tableIndex.get(scene.tableId);
+    if (index === undefined) {
+      index = tables.length;
+      tableIndex.set(scene.tableId, index);
+      tables.push(
+        Object.entries(scene.relations).map(([key, { v, t }]) => {
+          const [a, b] = key.split('|');
+          return [characterIndex.get(a), characterIndex.get(b), v, t];
+        }),
+      );
+    }
+    const statuses = {};
+    for (const [id, list] of Object.entries(scene.statuses)) {
+      statuses[characterIndex.get(id)] = list.map((status) => statusIndex.get(status));
+    }
+    return { nombre: scene.name, etiqueta: scene.label, tabla: index, estados: statuses };
+  });
   const positions = ids.map((id) => (role.positions[id] ? [...role.positions[id]] : null));
   return {
     formato: FORMAT,
@@ -25,9 +49,16 @@ export function serializeRole(role) {
       visible: c.visible,
       propiedades: c.properties.map((p) => ({ clave: p.key, valor: p.value })),
     })),
-    matriz: cell((r) => r.v),
-    tipos: cell((r) => r.t),
     posiciones: positions.some(Boolean) ? positions : [],
+    estados: role.statusDefs.map((d) => ({
+      nombre: d.name,
+      color: d.color,
+      simbolo: d.symbol,
+      ...(d.id === DEAD_ID ? { muerto: true } : {}),
+    })),
+    tablas: tables,
+    escenas: scenes,
+    escenaActual: role.scenes.findIndex((s) => s.id === role.sceneId),
   };
 }
 
@@ -44,6 +75,130 @@ function parseProperties(raw, who) {
   });
 }
 
+function isValue(value) {
+  return Number.isInteger(value) && value >= MIN_VALUE && value <= MAX_VALUE;
+}
+
+const isIndex = (x, length) => Number.isInteger(x) && x >= 0 && x < length;
+
+function fail(message) {
+  throw new FileFormatError(message);
+}
+
+function parseCharacters(role, list) {
+  list.forEach((p, i) => {
+    if (!isObject(p) || typeof p.nombre !== 'string') {
+      throw new FileFormatError(`El personaje ${i + 1} no tiene nombre.`);
+    }
+    if (p.visible !== undefined && typeof p.visible !== 'boolean') {
+      throw new FileFormatError(`El campo "visible" de "${p.nombre}" debe ser verdadero o falso.`);
+    }
+    const color = normalizeColor(p.color) ?? undefined;
+    const character = addCharacter(role, { name: p.nombre, color, properties: parseProperties(p.propiedades, p.nombre) });
+    character.visible = p.visible ?? true;
+  });
+}
+
+function parsePositions(role, pos, ids) {
+  if (pos === undefined || (Array.isArray(pos) && pos.length === 0)) return;
+  if (!Array.isArray(pos) || pos.length !== ids.length) fail('"posiciones" debe tener una entrada por personaje.');
+  pos.forEach((xy, i) => {
+    if (xy === null) return; // hidden or new character, not placed on the map
+    if (!Array.isArray(xy) || xy.length !== 2 || !xy.every(Number.isFinite)) {
+      fail(`La posición ${i + 1} debe ser un par de números.`);
+    }
+    role.positions[ids[i]] = [xy[0], xy[1]];
+  });
+}
+
+// Version 1: the single matrix becomes the relations of the first scene.
+function parseMatrix(role, data, ids) {
+  // Same checks as setRelation, without its per-pair character lookups (ids are unique, never equal on i !== j).
+  // A 0 with no type is not stored, exactly as writeRelation leaves it out.
+  const n = ids.length;
+  for (let i = 0; i < n; i++) {
+    const values = data.matriz[i];
+    const types = data.tipos[i];
+    for (let j = 0; j < n; j++) {
+      if (i === j) continue;
+      const value = values[j];
+      const type = types[j];
+      if (!isValue(value)) {
+        fail(`El valor de la fila ${i + 1}, columna ${j + 1} debe ser un entero entre ${MIN_VALUE} y ${MAX_VALUE}.`);
+      }
+      if (typeof type !== 'string') fail(`El tipo de la fila ${i + 1}, columna ${j + 1} debe ser texto.`);
+      if (value !== 0 || type !== '') role.relations[`${ids[i]}|${ids[j]}`] = { v: value, t: type };
+    }
+  }
+}
+
+// Fills role.statusDefs and returns the ids in file order.
+function parseStatusDefs(role, list = []) {
+  if (!Array.isArray(list)) fail('"estados" debe ser una lista.');
+  const dead = role.statusDefs[0];
+  const defs = [];
+  const ids = list.map((d, i) => {
+    if (!isObject(d) || typeof d.nombre !== 'string' || typeof d.simbolo !== 'string' || !d.nombre.trim() || !d.simbolo.trim()) {
+      fail(`El estado ${i + 1} no tiene nombre y símbolo.`);
+    }
+    const isDead = d.muerto === true && !defs.some((x) => x.id === DEAD_ID);
+    const def = {
+      id: isDead ? DEAD_ID : crypto.randomUUID(),
+      name: isDead ? dead.name : d.nombre.trim(),
+      color: normalizeColor(d.color) ?? dead.color,
+      symbol: d.simbolo.trim(),
+    };
+    defs.push(def);
+    return def.id;
+  });
+  role.statusDefs = defs.some((d) => d.id === DEAD_ID) ? defs : [dead, ...defs];
+  return ids;
+}
+
+function parseTable(table, t, ids) {
+  if (!Array.isArray(table)) fail(`La tabla ${t + 1} no es una lista.`);
+  const relations = {};
+  for (const entry of table) {
+    const [a, b, value, type] = Array.isArray(entry) && entry.length === 4 ? entry : [];
+    if (!isIndex(a, ids.length) || !isIndex(b, ids.length) || a === b || !isValue(value) || typeof type !== 'string') {
+      fail(`La tabla ${t + 1} tiene una relación no válida.`);
+    }
+    if (value !== 0 || type !== '') relations[`${ids[a]}|${ids[b]}`] = { v: value, t: type };
+  }
+  return relations;
+}
+
+function parseSceneStatuses(raw = {}, s, ids, statusIds) {
+  const bad = () => fail(`La escena ${s + 1} tiene estados no válidos.`);
+  if (!isObject(raw)) bad();
+  const statuses = {};
+  for (const [key, list] of Object.entries(raw)) {
+    const id = /^\d+$/.test(key) ? ids[key] : undefined;
+    if (id === undefined || !Array.isArray(list) || !list.every((i) => isIndex(i, statusIds.length))) bad();
+    if (list.length > 0) statuses[id] = [...new Set(list.map((i) => statusIds[i]))];
+  }
+  return statuses;
+}
+
+function parseTimeline(role, data, ids) {
+  const statusIds = parseStatusDefs(role, data.estados);
+  if (!Array.isArray(data.tablas)) fail('El archivo no tiene las tablas de relaciones.');
+  const tables = data.tablas.map((table, t) => ({ id: crypto.randomUUID(), relations: parseTable(table, t, ids) }));
+  if (!Array.isArray(data.escenas) || data.escenas.length === 0) fail('El archivo no tiene escenas.');
+  role.scenes = data.escenas.map((e, s) => {
+    if (!isObject(e) || typeof e.nombre !== 'string' || !isIndex(e.tabla, tables.length)) {
+      fail(`La escena ${s + 1} no es válida.`);
+    }
+    const table = tables[e.tabla];
+    const label = typeof e.etiqueta === 'string' ? e.etiqueta : '';
+    const statuses = parseSceneStatuses(e.estados, s, ids, statusIds);
+    return makeScene(e.nombre.trim() || `Escena ${s + 1}`, label, table.id, table.relations, statuses);
+  });
+  const shown = data.escenaActual ?? 0;
+  if (!isIndex(shown, role.scenes.length)) fail('La escena actual no existe.');
+  showScene(role, role.scenes[shown].id);
+}
+
 function checkSquare(matrix, n, label) {
   if (!Array.isArray(matrix) || matrix.length !== n || matrix.some((row) => !Array.isArray(row) || row.length !== n)) {
     throw new FileFormatError(`"${label}" debe ser una matriz de ${n}×${n}.`);
@@ -53,60 +208,22 @@ function checkSquare(matrix, n, label) {
 export function parseRole(data) {
   if (!isObject(data)) throw new FileFormatError('El archivo no tiene el formato esperado.');
   if (data.formato !== FORMAT) throw new FileFormatError('El archivo no es un mapa de relaciones válido.');
-  if (data.version !== VERSION) throw new FileFormatError(`Versión de archivo no soportada: ${data.version}.`);
+  const { version } = data;
+  if (version !== 1 && version !== VERSION) throw new FileFormatError(`Versión de archivo no soportada: ${version}.`);
   if (typeof data.nombre !== 'string') throw new FileFormatError('El archivo no tiene nombre.');
   if (!Array.isArray(data.personajes)) throw new FileFormatError('El archivo no tiene lista de personajes.');
-  const n = data.personajes.length;
-  checkSquare(data.matriz, n, 'matriz');
-  checkSquare(data.tipos, n, 'tipos');
+  if (version === 1) {
+    checkSquare(data.matriz, data.personajes.length, 'matriz');
+    checkSquare(data.tipos, data.personajes.length, 'tipos');
+  }
 
   const role = createRole(data.nombre.trim() ? data.nombre : 'Sin nombre');
   try {
-    data.personajes.forEach((p, i) => {
-      if (!isObject(p) || typeof p.nombre !== 'string') {
-        throw new FileFormatError(`El personaje ${i + 1} no tiene nombre.`);
-      }
-      if (p.visible !== undefined && typeof p.visible !== 'boolean') {
-        throw new FileFormatError(`El campo "visible" de "${p.nombre}" debe ser verdadero o falso.`);
-      }
-      const color = normalizeColor(p.color) ?? undefined;
-      const character = addCharacter(role, { name: p.nombre, color, properties: parseProperties(p.propiedades, p.nombre) });
-      character.visible = p.visible ?? true;
-    });
-
+    parseCharacters(role, data.personajes);
     const ids = role.characters.map((c) => c.id);
-    // Same checks as setRelation, without its per-pair character lookups (ids are unique, never equal on i !== j).
-    // A 0 with no type is not stored, exactly as writeRelation leaves it out.
-    for (let i = 0; i < n; i++) {
-      const values = data.matriz[i];
-      const types = data.tipos[i];
-      for (let j = 0; j < n; j++) {
-        if (i === j) continue;
-        const value = values[j];
-        const type = types[j];
-        if (!Number.isInteger(value) || value < MIN_VALUE || value > MAX_VALUE) {
-          throw new FileFormatError(`El valor de la fila ${i + 1}, columna ${j + 1} debe ser un entero entre ${MIN_VALUE} y ${MAX_VALUE}.`);
-        }
-        if (typeof type !== 'string') {
-          throw new FileFormatError(`El tipo de la fila ${i + 1}, columna ${j + 1} debe ser texto.`);
-        }
-        if (value !== 0 || type !== '') role.relations[`${ids[i]}|${ids[j]}`] = { v: value, t: type };
-      }
-    }
-
-    const pos = data.posiciones;
-    if (pos !== undefined && !(Array.isArray(pos) && pos.length === 0)) {
-      if (!Array.isArray(pos) || pos.length !== n) {
-        throw new FileFormatError('"posiciones" debe tener una entrada por personaje.');
-      }
-      pos.forEach((xy, i) => {
-        if (xy === null) return; // hidden or new character, not placed on the map
-        if (!Array.isArray(xy) || xy.length !== 2 || !xy.every(Number.isFinite)) {
-          throw new FileFormatError(`La posición ${i + 1} debe ser un par de números.`);
-        }
-        role.positions[ids[i]] = [xy[0], xy[1]];
-      });
-    }
+    if (version === 1) parseMatrix(role, data, ids);
+    else parseTimeline(role, data, ids);
+    parsePositions(role, data.posiciones, ids);
   } catch (error) {
     if (error instanceof RoleError) throw new FileFormatError(error.message);
     throw error;

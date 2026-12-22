@@ -3,10 +3,11 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createStore } from '../src/model/store.js';
-import { setRelation } from '../src/model/role.js';
+import { removeCharacter, setRelation } from '../src/model/role.js';
+import { duplicateScene, showScene } from '../src/model/timeline.js';
 import { buildLinks, computeLayout } from '../src/layout/force.js';
-import { serializeRole } from '../src/model/fileFormat.js';
-import { createDenseRole, createSparseRole, mulberry32 } from './generate.js';
+import { serializeRole, parseRoleFile } from '../src/model/fileFormat.js';
+import { createCampaign, createDenseRole, createSparseRole, mulberry32 } from './generate.js';
 
 const PROFILES = [
   { name: 'dense 200', make: () => createDenseRole(200) },
@@ -15,6 +16,10 @@ const PROFILES = [
   { name: 'sparse 1000 x 20', make: () => createSparseRole(1000, 20) },
   { name: 'sparse 2500 x 20', make: () => createSparseRole(2500, 20) },
   { name: 'sparse 5000 x 20', make: () => createSparseRole(5000, 20) },
+  { name: 'campaign 50 all related, 150 scenes', campaign: true, make: () => createCampaign(50, 49, 150) },
+  { name: 'campaign 100 x 20, 150 scenes', campaign: true, make: () => createCampaign(100, 20, 150) },
+  { name: 'campaign 300 x 20, 150 scenes', campaign: true, make: () => createCampaign(300, 20, 150) },
+  { name: 'campaign 1000 x 20, 150 scenes', campaign: true, make: () => createCampaign(1000, 20, 150) },
 ];
 const COMMITS = 60;
 const SAMPLE = 20;
@@ -90,7 +95,37 @@ function planEdits(role, count, seed = 7) {
   return edits;
 }
 
+// A whole timeline: what it takes to hold, save, load and edit it.
+function runCampaign(profile) {
+  const before = heap();
+  const role = profile.make();
+  emit('heap held by the role', mb(heap() - before));
+  let text;
+  measure('save file (serialize + JSON)', () => {
+    const { result, time } = timed(() => JSON.stringify(serializeRole(role)));
+    text = result;
+    return `${ms(time)}, ${mb(text.length)}`;
+  });
+  measure('load file (parse)', () => ms(timed(() => parseRoleFile(text)).time));
+  // What the autosave hands to IndexedDB today (whole role) and will hand it per scene.
+  measure('copy whole role (autosave today)', () => ms(timed(() => structuredClone(role)).time));
+  measure('copy one scene (autosave per scene)', () => ms(timed(() => structuredClone(role.scenes[0])).time));
+  measure('duplicate a scene', () => ms(timed(() => duplicateScene(role, role.scenes[70].id)).time));
+  measure('first edit in the copy', () => {
+    const [a, b] = role.characters.map((c) => c.id);
+    return ms(timed(() => setRelation(role, a, b, { value: 7, type: '' })).time);
+  });
+  measure('switch scene (avg of 20, model only)', () => {
+    let total = 0;
+    for (let i = 0; i < SAMPLE; i++) total += timed(() => showScene(role, role.scenes[i * 7].id)).time;
+    return ms(total / SAMPLE);
+  });
+  measure('buildLinks of a scene', () => ms(timed(() => buildLinks(role)).time));
+  measure('remove a character', () => ms(timed(() => removeCharacter(role, role.characters[5].id)).time));
+}
+
 function runProfile(profile) {
+  if (profile.campaign) return runCampaign(profile);
   let role;
   measure('generate', () => {
     const { result, time } = timed(profile.make);

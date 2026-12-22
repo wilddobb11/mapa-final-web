@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createDenseRole, createSparseRole } from '../bench/generate.js';
+import { createDenseRole, createSparseRole, createCampaign } from '../bench/generate.js';
 
 const keysOf = (role) => Object.keys(role.relations);
 
@@ -48,5 +48,21 @@ describe('test-role generators', () => {
         expect(a).not.toBe(b);
       }
     }
+  });
+});
+
+describe('createCampaign', () => {
+  it('builds scenes that each have their own table with one change', () => {
+    const role = createCampaign(10, 3, 5);
+    expect(role.characters).toHaveLength(10);
+    expect(role.scenes).toHaveLength(5);
+    expect(new Set(role.scenes.map((s) => s.tableId)).size).toBe(5);
+    for (let i = 1; i < 5; i++) expect(role.scenes[i].relations).not.toEqual(role.scenes[i - 1].relations);
+    expect(role.relations).toBe(role.scenes.find((s) => s.id === role.sceneId).relations);
+  });
+
+  it('relates every pair when perCharacter covers everyone else', () => {
+    const role = createCampaign(10, 9, 2);
+    expect(Object.keys(role.scenes[0].relations)).toHaveLength(90);
   });
 });
