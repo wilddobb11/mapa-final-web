@@ -16,7 +16,7 @@ With hundreds or thousands of characters it is hard to find one: in the list, an
 
 - Case and accent insensitive. The query is split on spaces and `:`; each piece is a word.
 - **Characters:** a character matches when every word appears (as a substring) in `name`, or in `name + key + value` of one single property. `edad 30`, `edad: 30` and `Ana edad 30` find "edad" with "30" in the same property; "30" also finds 130 (accepted).
-- **Relations:** a word that is (part of) a relation type used in the list searches relations. Gender and plural endings are ignored (`amigos` finds `amigas`, `rival` finds `rivales`). Words shorter than 3 letters are never type words.
+- **Relations:** a whole word of a relation type used in the list searches relations (types are split on spaces and punctuation; "de", "del", "con" and the type's own short words are then ignored). Gender and plural endings are ignored (`amigos` finds `amigas`, `rival` finds `rivales`). Words shorter than 3 letters are never type words.
 - A number from -10 to 10 right after a type word is the exact value (`amigos 5`). The other words say whose: at least one of the two characters matches them (`Ana enemigos`, `magia amigos`).
 - A query that is only a number from -10 to 10 (`-3`) finds characters as above and also relations with that value.
 - A relation matches in either direction. The matches are then both characters of each matching relation.

@@ -2,6 +2,7 @@
 import { MIN_VALUE, MAX_VALUE } from './role.js';
 
 const MIN_TYPE_WORD = 3; // "de", "en"... are not relation words
+const CONNECTORS = ['de', 'del', 'con']; // "amigo de Ana"
 
 const fold = (text) =>
   String(text ?? '')
@@ -13,7 +14,8 @@ const fold = (text) =>
 function stem(word) {
   const singular = word.endsWith('s') ? word.slice(0, -1) : word;
   const root = singular.replace(/[aeo]$/, '');
-  return root.length >= MIN_TYPE_WORD ? root : word;
+  if (root.length >= MIN_TYPE_WORD) return root;
+  return singular.length >= MIN_TYPE_WORD ? singular : word;
 }
 
 export function parseQuery(text) {
@@ -32,10 +34,12 @@ export function matchCharacter(character, words) {
   });
 }
 
+// The stems of a type's words, split on spaces and also on punctuation ("amigo/rival", "ex-pareja").
+// Short words are kept as written: they never start a relation search, but are ignored within one.
 const stemsOf = (type) =>
-  parseQuery(type)
-    .filter((w) => w.length >= MIN_TYPE_WORD)
-    .map(stem);
+  [...parseQuery(type), ...fold(type).split(/[^\p{L}\p{N}]+/u)]
+    .filter(Boolean)
+    .map((w) => (w.length >= MIN_TYPE_WORD ? stem(w) : w));
 
 export function typeWords(role) {
   const types = new Set();
@@ -66,7 +70,8 @@ function readQuery(words, types) {
     else rest.push(word);
     afterType = false;
   }
-  return { wanted, values: [...values], rest };
+  const filler = (w) => CONNECTORS.includes(w) || (w.length < MIN_TYPE_WORD && types.has(w));
+  return { wanted, values: [...values], rest: wanted.length ? rest.filter((w) => !filler(w)) : rest };
 }
 
 // null for an empty query; else the matching character ids and the matching "from|to" relation keys.

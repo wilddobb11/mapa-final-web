@@ -74,10 +74,10 @@ describe('matchCharacter', () => {
 });
 
 describe('typeWords', () => {
-  it('collects the stems of every word of the types, without short words', () => {
+  it('collects the stems of every word of the types, short ones as written', () => {
     const { role, ids } = sample();
     setRelation(role, ids.Dan, ids.Ana, { value: 1, type: 'en deuda' });
-    expect([...typeWords(role)].sort()).toEqual(['amig', 'deud', 'enemig', 'rival']);
+    expect([...typeWords(role)].sort()).toEqual(['amig', 'deud', 'en', 'enemig', 'rival']);
   });
 });
 
@@ -124,5 +124,45 @@ describe('searchRole', () => {
     const { role, ids } = sample();
     setRelation(role, ids.Dan, ids.Ana, { value: 0, type: 'vecinos' });
     expect([...searchRole(role, 'vecinos').relations]).toEqual([`${ids.Dan}|${ids.Ana}`]);
+  });
+});
+
+describe('relation types with short words, short roots and punctuation', () => {
+  function found(type, query) {
+    const role = createRole('t');
+    const a = addCharacter(role, { name: 'Ana' }).id;
+    const b = addCharacter(role, { name: 'Brom' }).id;
+    setRelation(role, a, b, { value: 3, type });
+    return searchRole(role, query).relations.size === 1;
+  }
+
+  it('finds a type by its own text, short words included', () => {
+    for (const [type, query] of [
+      ['hijo de', 'hijo de'],
+      ['hijo de', 'Ana hijo de'],
+      ['compañeros de trabajo', 'compañeros de trabajo'],
+      ['amigos', 'amigo de Ana'],
+      ['en deuda', 'en deuda'],
+    ]) {
+      expect(found(type, query), `${type} / ${query}`).toBe(true);
+    }
+  });
+
+  it('ignores plural endings on three-letter words', () => {
+    for (const [type, query] of [['tío', 'tíos'], ['tíos', 'tío'], ['tía', 'tías']]) {
+      expect(found(type, query), `${type} / ${query}`).toBe(true);
+    }
+  });
+
+  it('splits types on punctuation, and still matches the whole token', () => {
+    for (const [type, query] of [
+      ['amigos, socios', 'amigos'],
+      ['amigo/rival', 'rivales'],
+      ['(amigos)', 'amigo'],
+      ['ex-pareja', 'pareja'],
+      ['ex-pareja', 'ex-pareja'],
+    ]) {
+      expect(found(type, query), `${type} / ${query}`).toBe(true);
+    }
   });
 });

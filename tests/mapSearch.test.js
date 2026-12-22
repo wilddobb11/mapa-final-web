@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { edgeMatches, nextMatchNode, locateStatus } from '../src/ui/map.js';
+import { edgeMatches, nextMatchNode, locateStatus, splitEdges } from '../src/ui/map.js';
 
 const node = (id) => ({ id });
 
@@ -43,5 +43,19 @@ describe('locateStatus', () => {
   it('tells a hidden character from one not yet placed', () => {
     expect(locateStatus(model, role, 'h')).toBe('hidden');
     expect(locateStatus(model, role, 'u')).toBe('unplaced');
+  });
+});
+
+describe('splitEdges', () => {
+  const edges = [{ a: { id: 'a' }, b: { id: 'b' } }, { a: { id: 'a' }, b: { id: 'c' } }];
+  const relations = new Set(['b|a']);
+
+  it('splits the lines and reuses the split while nothing changes', () => {
+    const first = splitEdges(edges, relations);
+    expect(first.lit).toEqual([edges[0]]);
+    expect(first.dimmed).toEqual([edges[1]]);
+    expect(splitEdges(edges, relations)).toBe(first);
+    expect(splitEdges(edges, new Set()).lit).toEqual([]);
+    expect(splitEdges([...edges], relations)).not.toBe(first);
   });
 });

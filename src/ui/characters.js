@@ -59,7 +59,7 @@ export function mountCharacters(el, store, { search, onLocate }) {
     const name = nameInput.value;
     if (!run((role) => addCharacter(role, { name }))) return;
     nameInput.value = '';
-    search.set(''); // a filter must not hide the character just added
+    search.clear(); // a filter must not hide the character just added
   }
   addButton.addEventListener('click', addNew);
   nameInput.addEventListener('keydown', (e) => {
@@ -205,7 +205,6 @@ export function mountCharacters(el, store, { search, onLocate }) {
   function render() {
     const role = store.activeRole();
     if (role.id !== lastRoleId) {
-      closeMenu();
       lastRoleId = role.id;
       selectedId = null;
       setMessage('');
@@ -219,6 +218,7 @@ export function mountCharacters(el, store, { search, onLocate }) {
     renderEditor(selected());
   }
 
+  store.subscribe(() => closeMenu()); // its character may be gone or changed
   store.subscribe(render);
   search.subscribe(render);
   render();

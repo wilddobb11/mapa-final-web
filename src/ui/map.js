@@ -96,6 +96,17 @@ export function edgeMatches(edge, relations) {
   return relations.has(`${edge.a.id}|${edge.b.id}`) || relations.has(`${edge.b.id}|${edge.a.id}`);
 }
 
+// Lines split by the search; kept while the model and the result are the same, so redraws stay cheap.
+let lastSplit = {};
+export function splitEdges(edges, relations) {
+  if (lastSplit.edges === edges && lastSplit.relations === relations) return lastSplit;
+  const lit = [];
+  const dimmed = [];
+  for (const e of edges) (edgeMatches(e, relations) ? lit : dimmed).push(e);
+  lastSplit = { edges, relations, lit, dimmed };
+  return lastSplit;
+}
+
 // The first matching node after `lastId`, in model order, wrapping around.
 export function nextMatchNode(nodes, ids, lastId) {
   if (!ids) return null;
@@ -167,9 +178,7 @@ function drawMap(ctx, model, view, options = {}) {
   let dimmed = [];
   if (matchIds) {
     near = new Set(model.nodes.filter((n) => matchIds.has(n.id)));
-    const matches = model.edges.map((e) => edgeMatches(e, matchRelations));
-    lit = model.edges.filter((_, i) => matches[i]);
-    dimmed = model.edges.filter((_, i) => !matches[i]);
+    ({ lit, dimmed } = splitEdges(model.edges, matchRelations));
   } else if (selected) {
     lit = model.edges.filter(touchesSelected);
     dimmed = model.edges.filter((e) => !touchesSelected(e));
@@ -377,6 +386,7 @@ export function mountMap(el, store, { loading, search }) {
     const node = nextMatchNode(model.nodes, search.ids(), lastMatchId);
     if (!node) return false;
     lastMatchId = node.id;
+    el.scrollIntoView({ block: 'nearest' }); // narrow windows stack the map below the list
     center(node);
     return true;
   }

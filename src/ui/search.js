@@ -27,10 +27,14 @@ export function createSearch(store) {
   store.subscribe(() => {
     if (store.getState().activeId === roleId) return;
     roleId = store.getState().activeId;
-    if (query === '') return;
+    clear();
+  });
+
+  // Notifies even with an empty query, so typing that has not been applied yet is dropped too.
+  function clear() {
     query = '';
     notify();
-  });
+  }
 
   return {
     set(text) {
@@ -38,6 +42,7 @@ export function createSearch(store) {
       query = text;
       notify();
     },
+    clear,
     get: () => query,
     ids: () => result()?.ids ?? null,
     relations: () => result()?.relations ?? null,

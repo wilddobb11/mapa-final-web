@@ -66,3 +66,15 @@ describe('createSearch', () => {
     expect(listener).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('createSearch clearing', () => {
+  it('notifies on clear and on a role switch even with an empty query, so pending typing is dropped', () => {
+    const { store, search } = setup();
+    const listener = vi.fn();
+    search.subscribe(listener);
+    search.clear();
+    expect(listener).toHaveBeenCalledTimes(1);
+    store.addRole('Otro');
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
+});
