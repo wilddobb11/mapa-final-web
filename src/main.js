@@ -9,6 +9,7 @@ import { mountTopbar } from './ui/topbar.js';
 import { mountCharacters } from './ui/characters.js';
 import { mountMatrix } from './ui/matrix.js';
 import { mountMap } from './ui/map.js';
+import { createSearch, mountSearch } from './ui/search.js';
 import { exportPng } from './ui/exportPng.js';
 import { createExampleRole } from './ui/example.js';
 import { startTutorial, tutorialSeen } from './ui/tutorial.js';
@@ -69,6 +70,7 @@ async function main() {
   // First run (nothing stored at all) or blocked storage without old data: start with the example role.
   const example = !started.initial ? createExampleRole() : null;
   const store = createStore(example ? { roles: [example], activeId: example.id } : started.initial);
+  const search = createSearch(store); // before the views, so they redraw with the query already reset
   let autosave = null; // created after startup; the Opciones dialog may change the interval before (or without) it
   mountTopbar(document.getElementById('topbar'), store, {
     onExport: () => exportPng(map.exportCanvas(), store.activeRole().name),
@@ -77,9 +79,10 @@ async function main() {
     loading,
     onAutosaveChange: () => autosave?.reschedule(),
   });
-  mountCharacters(document.getElementById('characters'), store);
+  mountSearch(document.getElementById('search'), store, search, { onNext: () => map.nextMatch() });
+  mountCharacters(document.getElementById('characters'), store, { search });
   mountMatrix(document.getElementById('matrix'), store);
-  const map = mountMap(document.getElementById('map'), store, { loading });
+  const map = mountMap(document.getElementById('map'), store, { loading, search });
 
   // Panel tabs: show one container at a time.
   const tabs = [

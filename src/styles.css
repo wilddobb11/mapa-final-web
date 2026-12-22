@@ -89,7 +89,7 @@ button:hover:not(:disabled) { background: var(--button-hover); }
 button:disabled { opacity: 0.5; cursor: default; }
 button.danger { color: var(--danger); }
 .theme-toggle { min-width: 9rem; } /* both labels, so nothing moves on toggle */
-input[type="text"], select { min-height: 44px; padding: 0 0.6rem; border: 1px solid var(--control-border); border-radius: 6px; color: var(--text); background: var(--field-bg); }
+input[type="text"], input[type="search"], select { min-height: 44px; padding: 0 0.6rem; border: 1px solid var(--control-border); border-radius: 6px; color: var(--text); background: var(--field-bg); }
 input[type="color"] { min-height: 44px; width: 56px; padding: 2px; }
 input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent); }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -127,6 +127,10 @@ input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent);
   #map { height: auto; min-height: 0; }
 }
 
+#search { flex: none; margin-bottom: 0.5rem; }
+#search input { width: 100%; }
+.search-count { margin: 0.25rem 0 0; }
+.search-count:empty { margin: 0; }
 .tabs { display: flex; gap: 0.25rem; margin-bottom: 0.75rem; }
 .tabs button { flex: 1; }
 .tabs button[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }

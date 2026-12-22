@@ -7,7 +7,7 @@ function make(tag, props = {}, ...children) {
   return node;
 }
 
-export function mountCharacters(el, store) {
+export function mountCharacters(el, store, { search }) {
   let selectedId = null;
   let lastRoleId = store.getState().activeId;
   let message = '';
@@ -51,7 +51,9 @@ export function mountCharacters(el, store) {
 
   function addNew() {
     const name = nameInput.value;
-    if (run((role) => addCharacter(role, { name }))) nameInput.value = '';
+    if (!run((role) => addCharacter(role, { name }))) return;
+    nameInput.value = '';
+    search.set(''); // a filter must not hide the character just added
   }
   addButton.addEventListener('click', addNew);
   nameInput.addEventListener('keydown', (e) => {
@@ -84,8 +86,10 @@ export function mountCharacters(el, store) {
       rowRefs = new Map();
       list.replaceChildren(...role.characters.map(buildRow));
     }
+    const matches = search.ids();
     for (const c of role.characters) {
       const ref = rowRefs.get(c.id);
+      ref.row.hidden = matches !== null && !matches.has(c.id);
       ref.check.checked = c.visible;
       ref.check.setAttribute('aria-label', `Mostrar ${c.name}`);
       ref.swatch.style.background = c.color;
@@ -178,12 +182,14 @@ export function mountCharacters(el, store) {
     }
     if (selectedId && !role.characters.some((c) => c.id === selectedId)) selectedId = null;
     const n = role.characters.length;
-    counter.textContent = n === 1 ? '1 personaje' : `${n} personajes`;
+    const total = n === 1 ? '1 personaje' : `${n} personajes`;
+    counter.textContent = search.ids() ? `${search.count()} de ${total}` : total;
     status.textContent = message;
     renderList(role);
     renderEditor(selected());
   }
 
   store.subscribe(render);
+  search.subscribe(render);
   render();
 }

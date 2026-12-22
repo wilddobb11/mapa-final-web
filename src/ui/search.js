@@ -1,0 +1,100 @@
+// The search query shared by the character list and the map. It is never saved and never changes a role.
+import { searchRole, typeWords } from '../model/search.js';
+
+const DEBOUNCE_ABOVE = 500; // characters; larger roles wait for the typing to stop
+const DEBOUNCE_MS = 200;
+
+export function createSearch(store) {
+  let query = '';
+  let roleId = store.getState().activeId;
+  let cache = null; // { role, revision, types, query, result }
+  const listeners = new Set();
+  const notify = () => listeners.forEach((listener) => listener());
+
+  function result() {
+    if (query === '') return null;
+    const role = store.activeRole();
+    const revision = store.revisionOf(role.id);
+    if (!cache || cache.role !== role || cache.revision !== revision) cache = { role, revision, types: typeWords(role) };
+    if (cache.query !== query) {
+      cache.query = query;
+      cache.result = searchRole(role, query, cache.types);
+    }
+    return cache.result;
+  }
+
+  // Subscribed first, so later subscribers of the store already see the reset query.
+  store.subscribe(() => {
+    if (store.getState().activeId === roleId) return;
+    roleId = store.getState().activeId;
+    if (query === '') return;
+    query = '';
+    notify();
+  });
+
+  return {
+    set(text) {
+      if (text === query) return;
+      query = text;
+      notify();
+    },
+    get: () => query,
+    ids: () => result()?.ids ?? null,
+    relations: () => result()?.relations ?? null,
+    count: () => result()?.ids.size ?? 0,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}
+
+export function mountSearch(el, store, search, { onNext }) {
+  const input = document.createElement('input');
+  input.type = 'search';
+  input.placeholder = 'Buscar nombre, propiedad o relación…';
+  input.setAttribute('aria-label', 'Buscar personajes y relaciones');
+  const counter = document.createElement('p');
+  counter.className = 'counter search-count';
+  counter.setAttribute('role', 'status');
+  el.replaceChildren(input, counter);
+
+  let timer = 0;
+  const apply = () => {
+    clearTimeout(timer);
+    timer = 0;
+    search.set(input.value);
+  };
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    if (input.value !== '' && store.activeRole().characters.length > DEBOUNCE_ABOVE) timer = setTimeout(apply, DEBOUNCE_MS);
+    else apply();
+  });
+  input.addEventListener('keydown', (e) => {
+    if (e.isComposing) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      input.value = '';
+      apply();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (timer) apply();
+      onNext();
+    }
+  });
+
+  function render() {
+    const count = search.ids() && search.count();
+    counter.textContent = count === null ? '' : count === 0 ? 'Sin resultados' : `${count} de ${store.activeRole().characters.length}`;
+  }
+  search.subscribe(() => {
+    // Cleared from outside (role switch, new character): drop any pending input too.
+    if (search.get() === '' && input.value !== '') {
+      clearTimeout(timer);
+      input.value = '';
+    }
+    render();
+  });
+  store.subscribe(render);
+  render();
+}
