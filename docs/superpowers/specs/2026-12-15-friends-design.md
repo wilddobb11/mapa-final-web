@@ -106,6 +106,7 @@ Decided by the user: all text shown in the app (UI, tutorial, messages) is in Sp
 - **Windows executable**, requested on 2026-12-16: a C# WinForms + WebView2 host in `desktop/` that embeds the built page. The web app keeps zero runtime dependencies; only the host uses the WebView2 package. Its data is separate from the browser version.
 
 - **No character cap, large roles, timed autosave**, requested on 2026-12-17 and 2026-12-20: the 300-character limit was removed; undo stores per-edit entries instead of role copies; map generation, file loading, saving and CSV import show a loading screen (only map generation can be cancelled); layouts above 300 characters use a Barnes-Hut approximation (300 or fewer are identical to before); the autosave moved from `localStorage` to IndexedDB and runs on a timer (1 minute by default, adjustable or disabled in the Opciones dialog, only when something changed, not on close); map nodes have one fixed size. Details: `docs/superpowers/specs/2026-12-17-optimization-design.md`.
+- **Search, locate and accessibility**, requested on 2026-12-21 and extended on 2026-12-22: a search box for names, properties and relations, "Localizar en el mapa", and a WCAG 2.2 AA audit (`docs/accessibility-audit.md`). Details: `docs/superpowers/specs/2026-12-21-search-locate-design.md`.
 
 ## Status
 
