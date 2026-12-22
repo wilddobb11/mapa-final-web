@@ -1,0 +1,112 @@
+// Search over characters (name, properties) and relations (type, value). Pure: it never changes a role.
+import { MIN_VALUE, MAX_VALUE } from './role.js';
+
+const MIN_TYPE_WORD = 3; // "de", "en"... are not relation words
+
+const fold = (text) =>
+  String(text ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '');
+
+// Drops the plural and gender ending: amigos, amiga -> amig; rivales, rival -> rival.
+function stem(word) {
+  const singular = word.endsWith('s') ? word.slice(0, -1) : word;
+  const root = singular.replace(/[aeo]$/, '');
+  return root.length >= MIN_TYPE_WORD ? root : word;
+}
+
+export function parseQuery(text) {
+  return fold(text)
+    .split(/[\s:]+/)
+    .filter(Boolean);
+}
+
+// Every word must be in the name, or all in the name plus one single property.
+export function matchCharacter(character, words) {
+  const name = fold(character.name);
+  if (words.every((w) => name.includes(w))) return true;
+  return (character.properties ?? []).some((p) => {
+    const text = `${name} ${fold(p.key)} ${fold(p.value)}`;
+    return words.every((w) => text.includes(w));
+  });
+}
+
+const stemsOf = (type) =>
+  parseQuery(type)
+    .filter((w) => w.length >= MIN_TYPE_WORD)
+    .map(stem);
+
+export function typeWords(role) {
+  const types = new Set();
+  for (const key in role.relations) types.add(role.relations[key].t);
+  return new Set([...types].flatMap(stemsOf));
+}
+
+const asValue = (word) => {
+  if (!/^-?\d+$/.test(word)) return null;
+  const n = Number(word);
+  return n >= MIN_VALUE && n <= MAX_VALUE ? n : null;
+};
+
+// Splits the words into relation types, exact values (the number right after a type) and the rest.
+function readQuery(words, types) {
+  const wanted = [];
+  const values = new Set();
+  const rest = [];
+  let afterType = false;
+  for (const word of words) {
+    const value = asValue(word);
+    if (word.length >= MIN_TYPE_WORD && types.has(stem(word))) {
+      wanted.push(stem(word));
+      afterType = true;
+      continue;
+    }
+    if (afterType && value !== null) values.add(value);
+    else rest.push(word);
+    afterType = false;
+  }
+  return { wanted, values: [...values], rest };
+}
+
+// null for an empty query; else the matching character ids and the matching "from|to" relation keys.
+export function searchRole(role, text, types = typeWords(role)) {
+  const words = parseQuery(text);
+  if (words.length === 0) return null;
+  const { wanted, values, rest } = readQuery(words, types);
+  const relations = new Set();
+  const ids = new Set();
+  const byType = wanted.length > 0;
+  const lone = !byType && words.length === 1 ? asValue(words[0]) : null;
+
+  const whose = byType && rest.length > 0 ? new Set(role.characters.filter((c) => matchCharacter(c, rest)).map((c) => c.id)) : null;
+  if (!byType) {
+    for (const c of role.characters) if (matchCharacter(c, words)) ids.add(c.id);
+    if (lone === null) return { ids, relations };
+  }
+
+  if (values.length > 1) return { ids, relations }; // one relation cannot have two values
+  const value = byType ? (values[0] ?? null) : lone;
+  const typeMatches = new Map(); // a role repeats few types over many relations
+  const hasType = (type) => {
+    let found = typeMatches.get(type);
+    if (found === undefined) {
+      const stems = stemsOf(type);
+      typeMatches.set(type, (found = wanted.every((w) => stems.includes(w))));
+    }
+    return found;
+  };
+
+  for (const key in role.relations) {
+    const { v, t } = role.relations[key];
+    if (value !== null && v !== value) continue;
+    if (byType && !hasType(t)) continue;
+    const cut = key.indexOf('|');
+    const from = key.slice(0, cut);
+    const to = key.slice(cut + 1);
+    if (whose && !whose.has(from) && !whose.has(to)) continue;
+    relations.add(key);
+    ids.add(from).add(to);
+  }
+  return { ids, relations };
+}

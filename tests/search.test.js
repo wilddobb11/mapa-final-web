@@ -1,0 +1,128 @@
+import { describe, it, expect } from 'vitest';
+import { createRole, addCharacter, setRelation } from '../src/model/role.js';
+import { parseQuery, matchCharacter, typeWords, searchRole } from '../src/model/search.js';
+
+const person = (name, properties = []) => ({ name, properties });
+const prop = (key, value) => ({ key, value });
+
+// Ana: amigos (5) with Bea both ways; sees Carl as enemy (-3, one way); Bea and Dan are "rivales" (-5).
+function sample() {
+  const role = createRole('test');
+  const ids = {};
+  for (const [name, properties] of [
+    ['Ana', [prop('magia', 'fuego')]],
+    ['Bea', []],
+    ['Carl', [prop('edad', '5')]],
+    ['Dan', []],
+  ]) {
+    ids[name] = addCharacter(role, { name, properties }).id;
+  }
+  const relate = (a, b, value, type, mutual) => setRelation(role, ids[a], ids[b], { value, type }, mutual);
+  relate('Ana', 'Bea', 5, 'amigas', true);
+  relate('Ana', 'Carl', -3, 'enemigos', false);
+  relate('Bea', 'Dan', -5, 'rivales', true);
+  relate('Carl', 'Dan', 7, 'amigos', true);
+  return { role, ids };
+}
+
+function run(text) {
+  const { role, ids } = sample();
+  const result = searchRole(role, text);
+  if (!result) return null;
+  const names = Object.fromEntries(Object.entries(ids).map(([name, id]) => [id, name]));
+  return {
+    names: [...result.ids].map((id) => names[id]).sort(),
+    relations: [...result.relations].map((key) => key.split('|').map((id) => names[id]).join('>')).sort(),
+  };
+}
+
+describe('parseQuery', () => {
+  it('lowercases, drops accents and splits on spaces and colons', () => {
+    expect(parseQuery('  Edad: 30 ')).toEqual(['edad', '30']);
+    expect(parseQuery('ÁNGEL')).toEqual(['angel']);
+    expect(parseQuery(' : ')).toEqual([]);
+  });
+});
+
+describe('matchCharacter', () => {
+  const ana = person('Ana', [prop('edad', '30'), prop('magia', 'Fuego')]);
+
+  it('matches the name, a key, a value, or key and value of one property', () => {
+    for (const text of ['ana', 'magia', 'fuego', 'edad 30', 'edad: 30', 'Ana edad 30']) {
+      expect(matchCharacter(ana, parseQuery(text)), text).toBe(true);
+    }
+  });
+
+  it('does not join two different properties', () => {
+    for (const text of ['edad fuego', 'magia 30', 'luis']) {
+      expect(matchCharacter(ana, parseQuery(text)), text).toBe(false);
+    }
+  });
+
+  it('copes with no properties and with empty keys or values', () => {
+    expect(matchCharacter(person('Ana'), ['ana'])).toBe(true);
+    expect(matchCharacter(person('Ana'), ['magia'])).toBe(false);
+    expect(matchCharacter(person('Ana', [{ key: '', value: 'x' }, {}]), ['x'])).toBe(true);
+  });
+
+  it('is fast on 2500 characters with 5 properties each', () => {
+    const many = Array.from({ length: 2500 }, (_, i) => person(`P${i}`, Array.from({ length: 5 }, (_, j) => prop(`k${j}`, `v${i}`))));
+    const start = performance.now();
+    for (const c of many) matchCharacter(c, ['k4', 'v2499']);
+    expect(performance.now() - start).toBeLessThan(20 * 3); // 20 ms budget, slack for a loaded machine
+  });
+});
+
+describe('typeWords', () => {
+  it('collects the stems of every word of the types, without short words', () => {
+    const { role, ids } = sample();
+    setRelation(role, ids.Dan, ids.Ana, { value: 1, type: 'en deuda' });
+    expect([...typeWords(role)].sort()).toEqual(['amig', 'deud', 'enemig', 'rival']);
+  });
+});
+
+describe('searchRole', () => {
+  it('is null for an empty query', () => {
+    expect(run('')).toBeNull();
+    expect(run(' : ')).toBeNull();
+  });
+
+  it('finds characters and no relations for plain words', () => {
+    expect(run('magia')).toEqual({ names: ['Ana'], relations: [] });
+  });
+
+  it('finds relations by type, ignoring gender and number', () => {
+    const expected = { names: ['Ana', 'Bea', 'Carl', 'Dan'], relations: ['Ana>Bea', 'Bea>Ana', 'Carl>Dan', 'Dan>Carl'] };
+    expect(run('amigos')).toEqual(expected);
+    expect(run('Amiga')).toEqual(expected);
+    expect(run('rival').relations).toEqual(['Bea>Dan', 'Dan>Bea']);
+  });
+
+  it('takes the number after a type as the exact value', () => {
+    expect(run('amigos 5')).toEqual({ names: ['Ana', 'Bea'], relations: ['Ana>Bea', 'Bea>Ana'] });
+    expect(run('enemigos -3')).toEqual({ names: ['Ana', 'Carl'], relations: ['Ana>Carl'] });
+    expect(run('amigos 4')).toEqual({ names: [], relations: [] });
+    expect(run('amigos 5 7')).toEqual({ names: [], relations: [] });
+  });
+
+  it('uses the other words to say whose relations', () => {
+    expect(run('Ana enemigos')).toEqual({ names: ['Ana', 'Carl'], relations: ['Ana>Carl'] });
+    expect(run('Carl enemigos')).toEqual({ names: ['Ana', 'Carl'], relations: ['Ana>Carl'] });
+    expect(run('magia amigos')).toEqual({ names: ['Ana', 'Bea'], relations: ['Ana>Bea', 'Bea>Ana'] });
+    expect(run('Dan enemigos')).toEqual({ names: [], relations: [] });
+    // A number that is not right after a type belongs to the other words.
+    expect(run('edad 5 amigos')).toEqual({ names: ['Carl', 'Dan'], relations: ['Carl>Dan', 'Dan>Carl'] });
+  });
+
+  it('treats a lone number as both a value and a text', () => {
+    expect(run('-3')).toEqual({ names: ['Ana', 'Carl'], relations: ['Ana>Carl'] });
+    // Carl has "edad 5"; Ana and Bea are related with 5.
+    expect(run('5')).toEqual({ names: ['Ana', 'Bea', 'Carl'], relations: ['Ana>Bea', 'Bea>Ana'] });
+  });
+
+  it('finds a relation with a type and value 0', () => {
+    const { role, ids } = sample();
+    setRelation(role, ids.Dan, ids.Ana, { value: 0, type: 'vecinos' });
+    expect([...searchRole(role, 'vecinos').relations]).toEqual([`${ids.Dan}|${ids.Ana}`]);
+  });
+});
