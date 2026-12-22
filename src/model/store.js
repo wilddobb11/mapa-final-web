@@ -1,5 +1,5 @@
 import { createRole } from './role.js';
-import { ensureTimeline } from './timeline.js';
+import { ensureTimeline, showScene } from './timeline.js';
 import { createHistory } from './history.js';
 import { createJournal, recordInto, revert } from './journal.js';
 
@@ -78,8 +78,17 @@ export function createStore(initial) {
       resetHistory();
       notify();
     },
+    // Looking at another scene: stored with the role, but neither an edit nor part of the undo history.
+    showScene(sceneId) {
+      const role = activeRole();
+      if (sceneId === role.sceneId || !role.scenes.some((s) => s.id === sceneId)) return;
+      showScene(role, sceneId);
+      bump(activeId);
+      notify();
+    },
     commit(fn) {
       const role = activeRole();
+      const { sceneId } = role;
       const journal = createJournal();
       try {
         recordInto(journal, () => fn(role));
@@ -87,15 +96,18 @@ export function createStore(initial) {
         revert(role, journal.entries);
         throw error;
       }
-      history.record(journal.entries);
+      history.record({ sceneId, entries: journal.entries });
       bump(activeId);
       dirty.add(activeId);
       notify();
     },
     undo() {
-      const entries = history.undo();
-      if (!entries) return false;
-      revert(activeRole(), entries);
+      const step = history.undo();
+      if (!step) return false;
+      const role = activeRole();
+      // Undo goes back to the scene the edit was made in. It exists: deleting it is a later step.
+      showScene(role, step.sceneId);
+      revert(role, step.entries);
       bump(activeId);
       dirty.add(activeId);
       notify();

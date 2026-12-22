@@ -6,6 +6,11 @@ import { note } from './journal.js';
 
 export const DEAD_ID = 'muerto';
 
+// How many times each relations table has been written in place, so storage can tell which ones changed.
+const stamps = new WeakMap();
+export const touch = (table) => stamps.set(table, stampOf(table) + 1);
+export const stampOf = (table) => stamps.get(table) ?? 0;
+
 const deadStatus = () => ({ id: DEAD_ID, name: 'Muerto', color: '#777777', symbol: '✝' });
 
 export const makeScene = (name, label, tableId, relations, statuses) => ({

@@ -17,8 +17,8 @@ Update when a phase is approved. Values: ☐ pending, ◐ in progress, ✔ appro
 | Phase | Name | Tasks | Status |
 | --- | --- | --- | --- |
 | 1 | Scene model, file format v2, measurement | 1-4 | ✔ approved |
-| 2 | Store, undo and autosave per scene | 5-6 | ☐ pending |
-| 3 | Bottom bar, scene list, views follow the scene | 7-8 | ☐ pending |
+| 2 | Store, undo and autosave per scene | 5-6 | ✔ approved |
+| 3 | Bottom bar, scene list, views follow the scene | 7-8 | ◐ in progress |
 | 4 | Statuses and "Muerto" | 9 | ☐ pending |
 | 5 | Ver cambios, example, docs, final review | 10-11 | ☐ pending |
 
@@ -105,10 +105,10 @@ Update when a phase is approved. Values: ☐ pending, ◐ in progress, ✔ appro
 - `store.commit(fn)` records the scene it ran in; `store.undo()` shows that scene, then reverts.
 - `store.showScene(sceneId)`: changes view only (bumps `revisionOf`, notifies, not dirty, not undoable, keeps history).
 - Scene actions go through `commit`: `commit((r) => newScene(r))`.
-- `store.sceneRevision(roleId, sceneId)`, `store.tableRevision(roleId, tableId)`: bumped when that scene or table changes.
+- **Changed while building (2026-12-22):** the store keeps no per-scene revisions. `storage` compares each scene and table with what it last wrote (tables by object and by a write stamp, `touch`/`stampOf` in `timeline.js`), so only changed records are written; `storage.save` keeps its signature and `autosave.js` and `main.js` are unchanged. This replaces the `sceneRevision`, `tableRevision`, `changedScenes` and `changedTables` of the first version of this plan.
 
-- [ ] Failing tests: undo after switching scenes reverts in the right scene and shows it; undo of delete scene, then of an edit made in it; `showScene` leaves `isDirty` false and `canUndo` unchanged; a relation edit bumps only the current table's revision; removing a character bumps every table that held it.
-- [ ] Implement; `npm test`; commit.
+- [x] Failing tests: undo after switching scenes reverts in the right scene and shows it; undo of delete scene, then of an edit made in it; `showScene` leaves `isDirty` false and `canUndo` unchanged; a relation edit bumps only the current table's revision; removing a character bumps every table that held it.
+- [x] Implement; `npm test`; commit.
 
 ### Task 6: Autosave per scene (authorized change)
 
@@ -116,11 +116,11 @@ Update when a phase is approved. Values: ☐ pending, ◐ in progress, ✔ appro
 
 **Interfaces:**
 - Database version 2: `roles` holds the role without scene bodies (`sceneOrder`), new stores `scenes` (`[roleId, sceneId]`) and `tables` (`[roleId, tableId]`).
-- `storage.save({roles, activeId, dirtyIds, changedIds, changedScenes, changedTables})` where the last two are `[roleId, id][]`; records no longer referenced are deleted in the same transaction. Same results `'saved' | 'conflict' | 'failed'`.
+- `storage.save({roles, activeId, dirtyIds, changedIds})` as before; for each changed role it writes the role record and the changed scenes and tables, and deletes the ones no longer referenced, in one transaction.
 - `storage.load()` returns complete roles with sharing restored.
 
-- [ ] Failing tests: round trip with 3 scenes and a shared table; editing one scene puts only its record and table (spy on `put`); deleting a scene or role removes its records; a version 1 database opens, its roles become one-scene timelines, and the raw old records are copied to `backup` inside the upgrade and never deleted; a failing upgrade leaves version 1 intact; stale-tab conflict unchanged.
-- [ ] Implement; `npm test`, `npm run build`; headless Chrome: build from `master`, save data, open the new build in the same temporary profile, everything is there; commit.
+- [x] Failing tests: round trip with 3 scenes and a shared table; editing one scene puts only its record and table (spy on `put`); deleting a scene or role removes its records; a version 1 database opens, its roles become one-scene timelines, and the raw old records are copied to `backup` inside the upgrade and never deleted; a failing upgrade leaves version 1 intact; stale-tab conflict unchanged.
+- [x] Implement; `npm test`, `npm run build`; headless Chrome: build from `master`, save data, open the new build in the same temporary profile, everything is there; commit.
 
 ---
 

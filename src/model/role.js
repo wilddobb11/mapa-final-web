@@ -1,5 +1,5 @@
 import { note } from './journal.js';
-import { ensureTimeline, ownTable, DEAD_ID } from './timeline.js';
+import { ensureTimeline, ownTable, touch, DEAD_ID } from './timeline.js';
 
 export const MIN_VALUE = -10;
 export const MAX_VALUE = 10;
@@ -81,6 +81,7 @@ export function removeCharacter(role, id) {
       if (a !== id && b !== id) continue;
       relations.push([table, key, table[key]]);
       delete table[key];
+      touch(table);
     }
   }
   const statuses = [];
@@ -109,6 +110,7 @@ function writeRelation(role, fromId, toId, v, t) {
   const old = role.relations[key];
   if ((old?.v ?? 0) !== v || (old?.t ?? '') !== t) ownTable(role);
   note({ k: 'rel', key, prev: role.relations[key] });
+  touch(role.relations);
   if (v === 0 && t === '') delete role.relations[key];
   else role.relations[key] = { v, t };
 }

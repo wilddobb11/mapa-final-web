@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createStore } from '../src/model/store.js';
 import { addCharacter, createRole, setRelation, setPosition, setPositions } from '../src/model/role.js';
+import { newScene, deleteScene } from '../src/model/timeline.js';
 
 describe('createStore', () => {
   it('starts with one empty role "Rol 1" active', () => {
@@ -382,5 +383,64 @@ describe('store undo limits and listeners', () => {
     const id = store.activeRole().id;
     expect(() => store.commit(() => { throw new Error('x'); })).toThrow();
     expect(store.revisionOf(id)).toBe(0);
+  });
+});
+
+describe('store with scenes', () => {
+  function setup() {
+    const store = createStore();
+    store.commit((r) => addCharacter(r, { name: 'Ana' }));
+    store.commit((r) => addCharacter(r, { name: 'Beto' }));
+    const [a, b] = store.activeRole().characters.map((c) => c.id);
+    const relate = (value) => store.commit((r) => setRelation(r, a, b, { value, type: '' }));
+    const values = () => store.activeRole().scenes.map((s) => s.relations[`${a}|${b}`]?.v ?? 0);
+    return { store, role: store.activeRole(), relate, values };
+  }
+
+  it('undo after switching scenes shows the edited scene and reverts it there', () => {
+    const { store, role, relate, values } = setup();
+    const first = role.sceneId;
+    relate(1);
+    store.commit((r) => newScene(r));
+    const second = role.sceneId;
+    relate(2);
+    store.showScene(first);
+    expect(store.undo()).toBe(true);
+    expect(role.sceneId).toBe(second);
+    expect(values()).toEqual([1, 1]);
+  });
+
+  it('undo brings back a deleted scene, then reverts the edit made in it', () => {
+    const { store, role, relate, values } = setup();
+    relate(1);
+    store.commit((r) => newScene(r));
+    const second = role.sceneId;
+    relate(2);
+    store.showScene(role.scenes[0].id);
+    store.commit((r) => deleteScene(r, second));
+    store.undo();
+    expect(values()).toEqual([1, 2]);
+    store.undo();
+    expect(values()).toEqual([1, 1]);
+    expect(role.sceneId).toBe(second);
+  });
+
+  it('showScene notifies and counts as a change to autosave, but is not an edit', () => {
+    const { store, role } = setup();
+    store.commit((r) => newScene(r));
+    store.markSaved(role.id);
+    const listener = vi.fn();
+    store.subscribe(listener);
+    const revision = store.revisionOf(role.id);
+    const canUndo = store.canUndo();
+    store.showScene(role.scenes[0].id);
+    expect(role.sceneId).toBe(role.scenes[0].id);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(store.revisionOf(role.id)).toBeGreaterThan(revision);
+    expect(store.isDirty(role.id)).toBe(false);
+    expect(store.canUndo()).toBe(canUndo);
+    store.showScene(role.scenes[0].id);
+    store.showScene('nada');
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 });

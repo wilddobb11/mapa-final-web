@@ -501,3 +501,11 @@ Both asked for by the user after the standards review.
 
 **Pending / notes:** switching scenes costs nothing in the model; the screen redraw can only be measured in Phase 3. The autosave still writes the whole role until Phase 2 (the last column but one shows why it changes). Approach B is not needed. Until Phase 5, try builds of this branch only in a private window. `tests/generate.test.js` was overwritten by mistake during the work and restored from git before the checks above.
 
+## Timeline, Phase 2: Undo and autosave per scene — 2026-12-22 — approved by user: yes
+
+**Built:** `src/model/store.js` (`showScene`; undo returns to the scene of the edit), `src/model/storage.js` (database version 2: `roles`, `scenes`, `tables`; upgrade from version 1), `src/model/{timeline,role,journal}.js` (write stamps on tables); tests `storageScenes` (new), `store`.
+**How:** differs from the plan: storage itself finds what changed, so `autosave.js`, `main.js` and the `save` signature stay as they were. The upgrade copies the old role records to `backup` inside its own transaction and never deletes them.
+**Public interfaces:** `store.showScene(sceneId)`, `touch(table)`, `stampOf(table)`.
+**Checks:** `npm test` -> 26 files, 383 tests passed; `npm run build` OK (81.92 kB). Headless Chrome, temporary profile: data saved by the `master` build (2 roles) opened with this build, same characters, relations and positions, old records in `backup`, autosave and reload fine, no page errors. The `master` build opened afterwards says autosave is not available and does not change the data.
+**Pending / notes:** save and load times of a large timeline not measured in the browser (Phase 1 figures are from Node). No screen for scenes yet. Until Phase 5, try this branch only in a private window.
+
