@@ -166,3 +166,22 @@ describe('relation types with short words, short roots and punctuation', () => {
     }
   });
 });
+
+describe('connectors in relation queries', () => {
+  const role = createRole('t');
+  const [a, b, c] = ['Ana', 'Brom', 'Cai'].map((name) => addCharacter(role, { name }).id);
+  setRelation(role, a, b, { value: 5, type: 'amigos' });
+  setRelation(role, a, c, { value: 5, type: 'hijo de' });
+  setRelation(role, b, c, { value: 2, type: 'casada con' });
+  setRelation(role, c, b, { value: 1, type: 'amigo del alma' });
+
+  it('are ignored even when a type contains them', () => {
+    expect([...searchRole(role, 'amigos con Ana').relations]).toEqual([`${a}|${b}`]);
+    expect([...searchRole(role, 'hijo del Ana').relations]).toEqual([`${a}|${c}`]);
+    expect(searchRole(role, 'con').relations.size).toBe(0);
+  });
+
+  it('do not separate a type from its value', () => {
+    expect([...searchRole(role, 'hijo de 5').relations]).toEqual([`${a}|${c}`]);
+  });
+});

@@ -59,18 +59,18 @@ function readQuery(words, types) {
   const values = new Set();
   const rest = [];
   let afterType = false;
+  const filler = (w) => CONNECTORS.includes(w) || (w.length < MIN_TYPE_WORD && types.has(w));
   for (const word of words) {
     const value = asValue(word);
-    if (word.length >= MIN_TYPE_WORD && types.has(stem(word))) {
+    if (!filler(word) && word.length >= MIN_TYPE_WORD && types.has(stem(word))) {
       wanted.push(stem(word));
       afterType = true;
       continue;
     }
     if (afterType && value !== null) values.add(value);
     else rest.push(word);
-    afterType = false;
+    if (!filler(word)) afterType = false; // "hijo de 5"
   }
-  const filler = (w) => CONNECTORS.includes(w) || (w.length < MIN_TYPE_WORD && types.has(w));
   return { wanted, values: [...values], rest: wanted.length ? rest.filter((w) => !filler(w)) : rest };
 }
 

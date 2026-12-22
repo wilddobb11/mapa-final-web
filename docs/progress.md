@@ -477,3 +477,10 @@ Both asked for by the user after the standards review.
 **How:** axe-core installed outside the repo; keyboard, focus, reflow and contrast checked by scripts in headless Chrome with a temporary profile.
 **Checks:** `npm test` -> 24 files, 327 tests passed; `npm run build` OK (74.69 kB); accessibility assertions 8/8 (7 failed before the fixes); axe leaves one best-practice note (context menu outside a landmark).
 **Pending / notes:** gaps left for the user to decide are listed in the report (dragging on the map, matrix grid navigation); no real screen reader was used.
+
+## Search and locate, Phase 4: Docs and final check — 2026-12-22 — approved by user: no
+
+**Built:** README, tutorial step "Explorar el mapa", design and `CLAUDE.md` handover; fixes from the final review in `src/model/search.js`, `src/ui/{search,map,characters}.js`.
+**How:** one independent reviewer (subagent) read the whole branch and then the fix commit. Fixed: types with short words, three-letter plurals, punctuation inside types, connectors, slow redraws while searching a dense role, a pending search surviving a role change, the menu outliving its character, Enter not scrolling to the map in narrow windows.
+**Checks:** `npm test` -> 24 files, 334 tests passed; `npm run build` OK; `npm run bench` in line with earlier figures (layout and model code unchanged); headless Chrome with a temporary profile, 2500 characters and the fixed cases, no page errors.
+**Left open:** Enter says nothing when no match is on the map; after Ctrl+Z with the context menu open the focus goes to the page; hiding a character during a search on a fully connected 1000-character role takes about 1.4 s (0.7 s without a search); the accessibility gaps in `docs/accessibility-audit.md`; the `.exe` is not rebuilt.
