@@ -35,7 +35,7 @@ export function valueShade(value) {
 }
 
 export function mountMatrix(el, store) {
-  let open = null; // { roleId, fromId, toId } while the editor is shown
+  let open = null; // { roleId, sceneId, fromId, toId } while the editor is shown
   let lastRoleId = store.getState().activeId;
 
   const status = make('p', { className: 'status', role: 'alert' });
@@ -166,7 +166,7 @@ export function mountMatrix(el, store) {
     const from = find(role, fromId);
     const to = find(role, toId);
     if (!from || !to || fromId === toId) return;
-    open = { roleId: role.id, fromId, toId };
+    open = { roleId: role.id, sceneId: role.sceneId, fromId, toId };
     const rel = getRelation(role, fromId, toId);
     const value = make('input', { type: 'number', min: MIN_VALUE, max: MAX_VALUE, step: 1, value: String(rel.v) });
     value.setAttribute('aria-label', 'Valor de la relación');
@@ -242,7 +242,8 @@ export function mountMatrix(el, store) {
       lastRoleId = role.id;
       status.textContent = '';
     }
-    if (open && (open.roleId !== role.id || !find(role, open.fromId) || !find(role, open.toId))) closeEditor();
+    // Another scene is another relation: what was being typed must not be saved there.
+    if (open && (open.roleId !== role.id || open.sceneId !== role.sceneId || !find(role, open.fromId) || !find(role, open.toId))) closeEditor();
     const none = role.characters.length === 0;
     empty.hidden = !none;
     scroller.hidden = none;

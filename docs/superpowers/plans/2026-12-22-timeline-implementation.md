@@ -18,7 +18,7 @@ Update when a phase is approved. Values: ☐ pending, ◐ in progress, ✔ appro
 | --- | --- | --- | --- |
 | 1 | Scene model, file format v2, measurement | 1-4 | ✔ approved |
 | 2 | Store, undo and autosave per scene | 5-6 | ✔ approved |
-| 3 | Bottom bar, scene list, views follow the scene | 7-8 | ◐ in progress |
+| 3 | Bottom bar, scene list, views follow the scene | 7-8 | ✔ approved |
 | 4 | Statuses and "Muerto" | 9 | ☐ pending |
 | 5 | Ver cambios, example, docs, final review | 10-11 | ☐ pending |
 
@@ -134,15 +134,15 @@ Update when a phase is approved. Values: ☐ pending, ◐ in progress, ✔ appro
 
 **Behavior:** bar under the whole layout: "◀" "▶" (labels "Escena anterior", "Escena siguiente"), a range input, "Name · label (3 de 30)", button "Escenas". The button opens a dialog with the list: select a scene to show it; "Nueva", "Duplicar", "Renombrar", "Subir", "Bajar", "Borrar" (confirm; disabled for the last one). "Ver cambios" is added in Task 10.
 
-- [ ] Failing tests for `stepScene`; implement; `npm test`, build.
-- [ ] Headless Chrome: every action by mouse and keyboard, focus returns, both themes, 320 px width without horizontal scroll, 150 scenes. Commit.
+- [x] Failing tests for `stepScene`; implement; `npm test`, build.
+- [x] Headless Chrome: every action by mouse and keyboard, focus returns, both themes, 320 px width without horizontal scroll, 150 scenes. Commit.
 
 ### Task 8: Views follow the scene
 
 **Files:** Modify `src/ui/matrix.js`, `src/ui/map.js`, `src/ui/topbar.js` as needed.
 
-- [ ] Headless Chrome first (expected to fail where noted): switch scene with the matrix editor open (**the editor must close**); start "Generar mapa" and switch scene (nothing is committed); search active while switching (list, counter and map follow); node positions identical in every scene; "Guardar" then "Cargar" keeps all scenes; CSV import adds characters to every scene.
-- [ ] Fix; `npm test`, build; commit.
+- [x] Headless Chrome first (expected to fail where noted): switch scene with the matrix editor open (**the editor must close**); start "Generar mapa" and switch scene (nothing is committed); search active while switching (list, counter and map follow); node positions identical in every scene; "Guardar" then "Cargar" keeps all scenes; CSV import adds characters to every scene.
+- [x] Fix; `npm test`, build; commit.
 
 ---
 

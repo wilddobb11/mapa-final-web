@@ -9,6 +9,7 @@ import { mountTopbar } from './ui/topbar.js';
 import { mountCharacters } from './ui/characters.js';
 import { mountMatrix } from './ui/matrix.js';
 import { mountMap } from './ui/map.js';
+import { mountTimeline } from './ui/timeline.js';
 import { createSearch, mountSearch } from './ui/search.js';
 import { exportPng } from './ui/exportPng.js';
 import { createExampleRole } from './ui/example.js';
@@ -83,6 +84,7 @@ async function main() {
   mountCharacters(document.getElementById('characters'), store, { search, onLocate: (id) => map.locate(id) });
   mountMatrix(document.getElementById('matrix'), store);
   const map = mountMap(document.getElementById('map'), store, { loading, search });
+  mountTimeline(document.getElementById('timeline'), store);
 
   // Panel tabs: show one container at a time.
   const tabs = [

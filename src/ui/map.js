@@ -349,6 +349,7 @@ export function mountMap(el, store, { loading, search }) {
     if (generating) return;
     if (reseed) seed++;
     const roleId = store.getState().activeId;
+    const { sceneId } = store.activeRole();
     setGenerating(true);
     try {
       await withLoading(loading, { message: 'Generando mapa…', cancellable: true }, async (task) => {
@@ -360,8 +361,8 @@ export function mountMap(el, store, { loading, search }) {
           { seed },
           { onProgress: (fraction) => task.progress(fraction), signal: task.signal },
         );
-        // Nothing is committed if the role changed meanwhile, and no undo step when an empty map stays empty.
-        if (store.getState().activeId !== roleId) return;
+        // Nothing is committed if the role or the scene changed meanwhile, and no undo step when an empty map stays empty.
+        if (store.getState().activeId !== roleId || role.sceneId !== sceneId) return;
         if (nodes.length === 0 && Object.keys(role.positions).length === 0) return;
         needsFit = true;
         store.commit((r) => setPositions(r, positions));
