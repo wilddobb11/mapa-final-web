@@ -455,7 +455,7 @@ Both asked for by the user after the standards review.
 - **Exportar CSV** (button in the top bar, my design call: the character list, not the matrix): columns `nombre`, `color` and one per property key, separator `;`, UTF-8 with BOM, cells that start with `= + - @`, tab or CR get a leading `'` (formula injection guard; such a name keeps the apostrophe if re-imported). `src/model/csv.js` `exportCharactersToCsv`, `src/ui/topbar.js`. README and tutorial mention it.
 - **Tests:** `npm test` 302 tests in 21 files (3 new: format, formula guard, round trip through the importer). Built page in headless Chrome with a temporary profile: loading a 400-character role, Exportar CSV, Guardar, Opciones, Tutorial, Generar mapa and Exportar PNG produced 0 CSP violations or page errors; the CSV had the BOM and 401 lines (header plus 400). The `.exe` was rebuilt with both changes and not run.
 
-## Search and locate, Phase 1: Search — 2026-12-22 — approved by user: no
+## Search and locate, Phase 1: Search — 2026-12-22 — approved by user: yes
 
 **Built:** `src/model/search.js` (matcher for characters and relations), `src/ui/search.js` (search state and bar), `src/ui/characters.js` (filtered list; adding a character clears the search), `src/ui/map.js` (dimming, rings, matching lines, Enter to the next match), `index.html`, `src/main.js`, `src/styles.css`; tests `search`, `searchState`, `mapSearch`.
 **How:** relation search was added to the design with the user on 2026-12-22 (rules in the design doc). Differences from the plan: filtered rows are hidden, not rebuilt; the next-match centering stays inline until Phase 2.

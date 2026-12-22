@@ -16,8 +16,8 @@ Update this table when a phase is approved by the user. Status values: ☐ pendi
 
 | Phase | Name | Status |
 | --- | --- | --- |
-| 1 | Search: matcher, bar, list filter, map highlight | ◐ in progress |
-| 2 | Locate on the map | ☐ pending |
+| 1 | Search: matcher, bar, list filter, map highlight | ✔ approved by the user |
+| 2 | Locate on the map | ◐ in progress |
 | 3 | Accessibility audit and fixes | ☐ pending |
 | 4 | Docs and final check | ☐ pending |
 
