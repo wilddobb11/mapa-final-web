@@ -89,15 +89,26 @@ async function main() {
     { button: document.getElementById('tab-characters'), panel: document.getElementById('characters') },
     { button: document.getElementById('tab-matrix'), panel: document.getElementById('matrix') },
   ];
-  for (const tab of tabs) {
-    tab.button.addEventListener('click', () => {
-      for (const other of tabs) {
-        const on = other === tab;
-        other.button.setAttribute('aria-selected', String(on));
-        other.panel.hidden = !on;
-      }
+  // Only the selected tab is in the Tab order; arrows, Home and End move between tabs.
+  const show = (tab) => {
+    for (const other of tabs) {
+      const on = other === tab;
+      other.button.setAttribute('aria-selected', String(on));
+      other.button.tabIndex = on ? 0 : -1;
+      other.panel.hidden = !on;
+    }
+  };
+  tabs.forEach((tab, i) => {
+    tab.button.addEventListener('click', () => show(tab));
+    tab.button.addEventListener('keydown', (e) => {
+      const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      const next = tabs[(to + tabs.length) % tabs.length];
+      show(next);
+      next.button.focus();
     });
-  }
+  });
 
   // Deferred so the alert does not interrupt the event that caused it.
   const warn = (message) => setTimeout(() => window.alert(message), 0);

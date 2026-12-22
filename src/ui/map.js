@@ -262,7 +262,7 @@ export function mountMap(el, store, { loading, search }) {
   );
   const canvas = make('canvas', { className: 'map-canvas' });
   canvas.setAttribute('role', 'img');
-  canvas.setAttribute('aria-label', 'Mapa de relaciones');
+  canvas.setAttribute('aria-label', 'Mapa de relaciones. La misma información está en las pestañas Personajes y Matriz.');
   const hint = make('p', { className: 'map-message' });
   const stage = make('div', { className: 'map-stage' }, canvas, hint);
   el.replaceChildren(toolbar, stage);

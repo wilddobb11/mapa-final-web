@@ -119,6 +119,8 @@ export function mountCharacters(el, store, { search, onLocate }) {
       ref.check.setAttribute('aria-label', `Mostrar ${c.name}`);
       ref.swatch.style.background = c.color;
       ref.nameSpan.textContent = c.name;
+      if (c.id === selectedId) ref.nameSpan.setAttribute('aria-current', 'true');
+      else ref.nameSpan.removeAttribute('aria-current');
       ref.row.className = c.id === selectedId ? 'selected' : '';
     }
   }

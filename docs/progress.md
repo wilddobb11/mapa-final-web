@@ -470,3 +470,10 @@ Both asked for by the user after the standards review.
 **Public interfaces:** `centerOn(view, [wx, wy], [width, height], minScale = 1)`, `locateStatus(model, role, id)`, `map.locate(id)` -> `'ok' | 'hidden' | 'unplaced'`, `openContextMenu({ x, y, items, returnFocus })` -> close function, `mountCharacters(el, store, { search, onLocate })`.
 **Checks:** `npm test` -> 24 files, 327 tests passed; `npm run build` OK (74.22 kB). Headless Chrome with a temporary profile (400 characters): right click, Esc, click outside, Shift+F10 then Enter, editor button, unplaced and hidden messages, menu kept inside the window, no pulse with reduced motion; no page errors.
 **Pending / notes:** right click not checked in the `.exe` (the user checks it at the end; the button is the fallback).
+
+## Search and locate, Phase 3: Accessibility audit — 2026-12-22 — approved by user: no
+
+**Built:** `docs/accessibility-audit.md`; fixes in `index.html`, `src/main.js` (tab keyboard pattern), `src/ui/characters.js` (`aria-current`), `src/ui/map.js` (canvas label), `src/ui/tutorial.js` (table corner), `src/styles.css` (`--field-border`).
+**How:** axe-core installed outside the repo; keyboard, focus, reflow and contrast checked by scripts in headless Chrome with a temporary profile.
+**Checks:** `npm test` -> 24 files, 327 tests passed; `npm run build` OK (74.69 kB); accessibility assertions 8/8 (7 failed before the fixes); axe leaves one best-practice note (context menu outside a landmark).
+**Pending / notes:** gaps left for the user to decide are listed in the report (dragging on the map, matrix grid navigation); no real screen reader was used.

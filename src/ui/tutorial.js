@@ -21,7 +21,7 @@ function exampleTable() {
     'table',
     {},
     ...rows.map((row, i) =>
-      make('tr', {}, ...row.map((text, j) => make(i === 0 || j === 0 ? 'th' : 'td', { textContent: text }))),
+      make('tr', {}, ...row.map((text, j) => make(text && (i === 0 || j === 0) ? 'th' : 'td', { textContent: text }))),
     ),
   );
 }
