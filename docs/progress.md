@@ -463,7 +463,7 @@ Both asked for by the user after the standards review.
 **Checks:** `npm test` -> 24 files, 323 tests passed; `npm run build` OK (71.23 kB). Headless Chrome with a temporary profile: 400 characters (`edad 30`, `magia`, `amigos`, `P0 amigos`, no results, Enter, Esc, add, role switch), the example role (click on a character during `Lira enemigas`), 2500 characters (each query applied within the 200 ms pause plus under about 80 ms); no page errors.
 **Pending / notes:** not checked in the `.exe` or in light theme; with thousands of lines the dimmed ones still add up to a visible background (same opacity as selection); CSV import does not clear the search.
 
-## Search and locate, Phase 2: Locate — 2026-12-22 — approved by user: no
+## Search and locate, Phase 2: Locate — 2026-12-22 — approved by user: yes
 
 **Built:** `src/map/viewport.js` (`centerOn`), `src/ui/map.js` (`locateStatus`, `locate`, pulse), `src/ui/contextMenu.js` (new), `src/ui/characters.js` (right click on a row, `Localizar` button in the editor, messages), `src/main.js`, `src/styles.css`; tests in `viewport` and `mapSearch`.
 **How:** a character unchecked since the last generate is still drawn, so it is located as normal; "hidden" is reported only when it is not on the map. The pulse is two rings for 700 ms, skipped with `prefers-reduced-motion`.
