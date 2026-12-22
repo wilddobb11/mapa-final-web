@@ -18,6 +18,7 @@ const EXPORT_MAX_AREA = 40e6; // pixels
 const EXPORT_MIN_NAME_PIXELS = 14; // name size in the exported image
 const NAME_SIZE = 13;
 const MAX_LABEL = 100; // longer names (from files) would ruin the export bounds
+const MATCH_NAMES_MAX = 50; // up to this many matches show their names at any zoom
 const nameFont = (size) => `${size}px system-ui, sans-serif`;
 const LABEL_FONT = '12px system-ui, sans-serif';
 
@@ -88,6 +89,22 @@ export function createModelTracker(store, build = buildModel) {
   };
 }
 
+// A line matches the search when its relation does in either direction.
+export function edgeMatches(edge, relations) {
+  return relations.has(`${edge.a.id}|${edge.b.id}`) || relations.has(`${edge.b.id}|${edge.a.id}`);
+}
+
+// The first matching node after `lastId`, in model order, wrapping around.
+export function nextMatchNode(nodes, ids, lastId) {
+  if (!ids) return null;
+  const from = nodes.findIndex((n) => n.id === lastId) + 1;
+  for (let i = 0; i < nodes.length; i++) {
+    const node = nodes[(from + i) % nodes.length];
+    if (ids.has(node.id)) return node;
+  }
+  return null;
+}
+
 // Strokes edges grouped by value, so thousands of them stay cheap to draw.
 function strokeEdges(ctx, edges, view, colors) {
   const groups = new Map();
@@ -131,22 +148,31 @@ function drawEdgeLabel(ctx, edge, selected, view, colors) {
 }
 
 // Draws the model in CSS pixels; the caller sets the resolution transform and clears.
-function drawMap(ctx, model, view, { selectedId = null, allNames = false, nameSize = NAME_SIZE, colors = MAP_PALETTE.light } = {}) {
+// With a search (`matchIds` not null) only the matches are lit, whatever is selected; without one,
+// a selected node lights itself, its lines and its neighbours.
+function drawMap(ctx, model, view, options = {}) {
+  const { selectedId = null, matchIds = null, matchRelations = null, allNames = false, nameSize = NAME_SIZE, colors = MAP_PALETTE.light } = options;
   const selected = model.byId.get(selectedId);
+  const touchesSelected = (e) => e.a === selected || e.b === selected;
   let near = null;
-  let own = [];
-  let others = model.edges;
-  if (selected) {
+  let lit = model.edges;
+  let dimmed = [];
+  if (matchIds) {
+    near = new Set(model.nodes.filter((n) => matchIds.has(n.id)));
+    const matches = model.edges.map((e) => edgeMatches(e, matchRelations));
+    lit = model.edges.filter((_, i) => matches[i]);
+    dimmed = model.edges.filter((_, i) => !matches[i]);
+  } else if (selected) {
+    lit = model.edges.filter(touchesSelected);
+    dimmed = model.edges.filter((e) => !touchesSelected(e));
     near = new Set([selected]);
-    own = model.edges.filter((e) => e.a === selected || e.b === selected);
-    others = model.edges.filter((e) => e.a !== selected && e.b !== selected);
-    for (const e of own) near.add(e.a).add(e.b);
+    for (const e of lit) near.add(e.a).add(e.b);
   }
 
-  ctx.globalAlpha = selected ? DIM_ALPHA : 1;
-  strokeEdges(ctx, others, view, colors);
+  ctx.globalAlpha = DIM_ALPHA;
+  strokeEdges(ctx, dimmed, view, colors);
   ctx.globalAlpha = 1;
-  strokeEdges(ctx, own, view, colors);
+  strokeEdges(ctx, lit, view, colors);
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -165,7 +191,15 @@ function drawMap(ctx, model, view, { selectedId = null, allNames = false, nameSi
     ctx.strokeStyle = n === selected ? colors.selected : colors.outline;
     ctx.lineWidth = n === selected ? 3 : 1;
     ctx.stroke();
-    if (showNames || n === selected) {
+    const match = matchIds !== null && near.has(n);
+    if (match) {
+      ctx.beginPath();
+      ctx.arc(x, y, Math.max(r + 4, 6), 0, Math.PI * 2);
+      ctx.strokeStyle = colors.selected;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+    if (showNames || n === selected || (match && matchIds.size <= MATCH_NAMES_MAX)) {
       ctx.lineWidth = 3 * nameScale;
       ctx.lineJoin = 'round';
       ctx.strokeStyle = colors.halo;
@@ -178,16 +212,17 @@ function drawMap(ctx, model, view, { selectedId = null, allNames = false, nameSi
 
   if (!selected) return;
   ctx.font = LABEL_FONT;
-  for (const e of own) drawEdgeLabel(ctx, e, selected, view, colors);
+  for (const e of lit.filter(touchesSelected)) drawEdgeLabel(ctx, e, selected, view, colors);
 }
 
-export function mountMap(el, store, { loading }) {
+export function mountMap(el, store, { loading, search }) {
   let lastRoleId = store.getState().activeId;
   const tracker = createModelTracker(store);
   let model = tracker.model;
   let view = { x: 0, y: 0, scale: 1 };
   let needsFit = true; // applied on the next draw that has a size
   let selectedId = null;
+  let lastMatchId = null; // where Enter in the search box got to
   let press = null; // the pointer interaction in progress
   let generating = false;
   let seed = 1;
@@ -246,7 +281,12 @@ export function mountMap(el, store, { loading }) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, width, height);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawMap(ctx, model, view, { selectedId, colors: MAP_PALETTE[document.documentElement.dataset.theme] });
+    drawMap(ctx, model, view, {
+      selectedId,
+      matchIds: search.ids(),
+      matchRelations: search.relations(),
+      colors: MAP_PALETTE[document.documentElement.dataset.theme],
+    });
   }
 
   function scheduleDraw() {
@@ -301,6 +341,18 @@ export function mountMap(el, store, { loading }) {
   function zoomBy(factor) {
     view = zoomAt(view, [stage.clientWidth / 2, stage.clientHeight / 2], factor);
     scheduleDraw();
+  }
+
+  // Centers the next drawn match, zooming in to at least 1. False when there is none.
+  function nextMatch() {
+    const node = nextMatchNode(model.nodes, search.ids(), lastMatchId);
+    if (!node) return false;
+    lastMatchId = node.id;
+    needsFit = false;
+    const scale = Math.max(view.scale, 1);
+    view = { x: stage.clientWidth / 2 - node.x * scale, y: stage.clientHeight / 2 - node.y * scale, scale };
+    scheduleDraw();
+    return true;
   }
 
   const localPoint = (e) => {
@@ -466,6 +518,12 @@ export function mountMap(el, store, { loading }) {
     scheduleDraw();
   });
 
+  // Only a redraw: the model does not depend on the search.
+  search.subscribe(() => {
+    lastMatchId = null;
+    scheduleDraw();
+  });
+
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(scheduleDraw).observe(stage);
   // The canvas size in CSS pixels can stay the same when only devicePixelRatio changes (another monitor).
   (function watchPixelRatio() {
@@ -481,5 +539,5 @@ export function mountMap(el, store, { loading }) {
   updateHint();
   scheduleDraw();
 
-  return { generate, exportCanvas, redraw: scheduleDraw };
+  return { generate, exportCanvas, nextMatch, redraw: scheduleDraw };
 }
