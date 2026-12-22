@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { visibleRange, zoomAt, panBy, fitView } from '../src/map/viewport.js';
+import { visibleRange, zoomAt, panBy, fitView, centerOn } from '../src/map/viewport.js';
 
 describe('visibleRange', () => {
   it('at scroll 0 covers the viewport plus overscan', () => {
@@ -103,5 +103,20 @@ describe('fitView', () => {
         expect(view.scale).toBeGreaterThanOrEqual(0.02);
       }
     }
+  });
+});
+
+describe('centerOn', () => {
+  const at = (view, [wx, wy]) => [wx * view.scale + view.x, wy * view.scale + view.y];
+
+  it('puts the world point at the center and raises a small scale', () => {
+    const view = centerOn({ x: 0, y: 0, scale: 0.1 }, [500, -200], [800, 600], 1);
+    expect(view.scale).toBe(1);
+    expect(at(view, [500, -200])).toEqual([400, 300]);
+  });
+
+  it('keeps a larger scale and stays within the zoom limits', () => {
+    expect(centerOn({ x: 5, y: 5, scale: 3 }, [10, 10], [800, 600], 1).scale).toBe(3);
+    expect(centerOn({ x: 0, y: 0, scale: 1 }, [0, 0], [800, 600], 20).scale).toBe(8);
   });
 });

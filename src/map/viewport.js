@@ -22,6 +22,12 @@ export function panBy(view, dx, dy) {
   return { x: view.x + dx, y: view.y + dy, scale: view.scale };
 }
 
+// View with the world point in the middle of a width x height area, zoomed in to at least `minScale`.
+export function centerOn(view, [wx, wy], [width, height], minScale = 1) {
+  const scale = clampScale(Math.max(view.scale, minScale));
+  return { x: width / 2 - wx * scale, y: height / 2 - wy * scale, scale };
+}
+
 // View that centers all positions (id -> [x, y]) with `margin` screen pixels around them.
 export function fitView(positions, [width, height], margin = 60) {
   const points = Object.values(positions);

@@ -1,4 +1,10 @@
 import { RoleError, addCharacter, updateCharacter, removeCharacter, normalizeColor } from '../model/role.js';
+import { openContextMenu } from './contextMenu.js';
+
+const LOCATE_PROBLEMS = {
+  hidden: 'Ese personaje está oculto: marca su casilla y pulsa «Generar mapa».',
+  unplaced: 'Ese personaje aún no está en el mapa: pulsa «Generar mapa».',
+};
 
 function make(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -7,7 +13,7 @@ function make(tag, props = {}, ...children) {
   return node;
 }
 
-export function mountCharacters(el, store, { search }) {
+export function mountCharacters(el, store, { search, onLocate }) {
   let selectedId = null;
   let lastRoleId = store.getState().activeId;
   let message = '';
@@ -60,6 +66,12 @@ export function mountCharacters(el, store, { search }) {
     if (e.key === 'Enter' && !e.isComposing) addNew(); // Enter also ends IME composition
   });
 
+  function locate(id) {
+    setMessage(LOCATE_PROBLEMS[onLocate(id)] ?? '');
+  }
+
+  let closeMenu = () => {};
+
   // Rows are reused while the list of ids is unchanged, so focus and in-flight clicks survive edits.
   let rowRefs = new Map();
   function buildRow(c) {
@@ -74,6 +86,19 @@ export function mountCharacters(el, store, { search }) {
       selectedId = c.id;
       setMessage('');
       render();
+    });
+    // Right click, and the keyboard Menu key or Shift+F10 on the name.
+    row.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      closeMenu();
+      const box = row.getBoundingClientRect();
+      const fromPointer = e.clientX !== 0 || e.clientY !== 0;
+      closeMenu = openContextMenu({
+        x: fromPointer ? e.clientX : box.left,
+        y: fromPointer ? e.clientY : box.bottom,
+        items: [{ label: 'Localizar en el mapa', run: () => locate(c.id) }],
+        returnFocus: nameSpan,
+      });
     });
     rowRefs.set(c.id, { row, check, swatch, nameSpan });
     return row;
@@ -156,6 +181,9 @@ export function mountCharacters(el, store, { search }) {
         editorRefs.props.at(-1)?.key.focus();
       }
     });
+    const locateButton = make('button', { type: 'button', textContent: 'Localizar' });
+    locateButton.title = 'Localizar en el mapa';
+    locateButton.addEventListener('click', () => locate(character.id));
     const del = make('button', { type: 'button', className: 'danger', textContent: 'Borrar personaje' });
     del.addEventListener('click', () => {
       if (!window.confirm(`¿Borrar a "${store.activeRole().characters.find((c) => c.id === character.id)?.name}"?`)) return;
@@ -168,14 +196,14 @@ export function mountCharacters(el, store, { search }) {
       make('div', { className: 'edit-row' }, name, color),
       make('h3', { textContent: 'Propiedades' }),
       ...rows.map((r) => r.node),
-      addProp,
-      del,
+      make('div', { className: 'editor-actions' }, addProp, locateButton, del),
     );
   }
 
   function render() {
     const role = store.activeRole();
     if (role.id !== lastRoleId) {
+      closeMenu();
       lastRoleId = role.id;
       selectedId = null;
       setMessage('');

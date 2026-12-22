@@ -462,3 +462,11 @@ Both asked for by the user after the standards review.
 **Public interfaces:** `parseQuery`, `matchCharacter`, `typeWords`, `searchRole(role, text, types?)` -> `{ ids, relations } | null`; `createSearch(store)` -> `{ set, get, ids, relations, count, subscribe }`; `mountSearch(el, store, search, { onNext })`; `edgeMatches`, `nextMatchNode`; `mountMap(el, store, { loading, search })` also returns `nextMatch()`.
 **Checks:** `npm test` -> 24 files, 323 tests passed; `npm run build` OK (71.23 kB). Headless Chrome with a temporary profile: 400 characters (`edad 30`, `magia`, `amigos`, `P0 amigos`, no results, Enter, Esc, add, role switch), the example role (click on a character during `Lira enemigas`), 2500 characters (each query applied within the 200 ms pause plus under about 80 ms); no page errors.
 **Pending / notes:** not checked in the `.exe` or in light theme; with thousands of lines the dimmed ones still add up to a visible background (same opacity as selection); CSV import does not clear the search.
+
+## Search and locate, Phase 2: Locate — 2026-12-22 — approved by user: no
+
+**Built:** `src/map/viewport.js` (`centerOn`), `src/ui/map.js` (`locateStatus`, `locate`, pulse), `src/ui/contextMenu.js` (new), `src/ui/characters.js` (right click on a row, `Localizar` button in the editor, messages), `src/main.js`, `src/styles.css`; tests in `viewport` and `mapSearch`.
+**How:** a character unchecked since the last generate is still drawn, so it is located as normal; "hidden" is reported only when it is not on the map. The pulse is two rings for 700 ms, skipped with `prefers-reduced-motion`.
+**Public interfaces:** `centerOn(view, [wx, wy], [width, height], minScale = 1)`, `locateStatus(model, role, id)`, `map.locate(id)` -> `'ok' | 'hidden' | 'unplaced'`, `openContextMenu({ x, y, items, returnFocus })` -> close function, `mountCharacters(el, store, { search, onLocate })`.
+**Checks:** `npm test` -> 24 files, 327 tests passed; `npm run build` OK (74.22 kB). Headless Chrome with a temporary profile (400 characters): right click, Esc, click outside, Shift+F10 then Enter, editor button, unplaced and hidden messages, menu kept inside the window, no pulse with reduced motion; no page errors.
+**Pending / notes:** right click not checked in the `.exe` (the user checks it at the end; the button is the fallback).

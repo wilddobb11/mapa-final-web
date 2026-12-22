@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { edgeMatches, nextMatchNode } from '../src/ui/map.js';
+import { edgeMatches, nextMatchNode, locateStatus } from '../src/ui/map.js';
 
 const node = (id) => ({ id });
 
@@ -28,5 +28,20 @@ describe('nextMatchNode', () => {
   it('is null without a drawn match or without a search', () => {
     expect(nextMatchNode(nodes, new Set(['z']), null)).toBeNull();
     expect(nextMatchNode(nodes, null, null)).toBeNull();
+  });
+});
+
+describe('locateStatus', () => {
+  const role = { characters: [{ id: 'a', visible: true }, { id: 'h', visible: false }, { id: 'u', visible: true }, { id: 'd', visible: false }] };
+  const model = { byId: new Map([['a', {}], ['d', {}]]) };
+
+  it('is ok for a drawn node, even one unchecked since the last generate', () => {
+    expect(locateStatus(model, role, 'a')).toBe('ok');
+    expect(locateStatus(model, role, 'd')).toBe('ok');
+  });
+
+  it('tells a hidden character from one not yet placed', () => {
+    expect(locateStatus(model, role, 'h')).toBe('hidden');
+    expect(locateStatus(model, role, 'u')).toBe('unplaced');
   });
 });

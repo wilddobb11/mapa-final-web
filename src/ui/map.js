@@ -1,5 +1,5 @@
 import { buildLinks, computeLayoutAsync } from '../layout/force.js';
-import { zoomAt, panBy, fitView } from '../map/viewport.js';
+import { zoomAt, panBy, fitView, centerOn } from '../map/viewport.js';
 import { setPosition, setPositions } from '../model/role.js';
 import { MAP_PALETTE } from './theme.js';
 import { withLoading, describeFailure, isMemoryFailure } from './loading.js';
@@ -19,6 +19,8 @@ const EXPORT_MIN_NAME_PIXELS = 14; // name size in the exported image
 const NAME_SIZE = 13;
 const MAX_LABEL = 100; // longer names (from files) would ruin the export bounds
 const MATCH_NAMES_MAX = 50; // up to this many matches show their names at any zoom
+const PULSE_MS = 700;
+const PULSE_SPREAD = 40; // pixels the ring of a located node travels
 const nameFont = (size) => `${size}px system-ui, sans-serif`;
 const LABEL_FONT = '12px system-ui, sans-serif';
 
@@ -103,6 +105,12 @@ export function nextMatchNode(nodes, ids, lastId) {
     if (ids.has(node.id)) return node;
   }
   return null;
+}
+
+// Whether a character can be shown on the map: drawn, unchecked, or not placed yet.
+export function locateStatus(model, role, id) {
+  if (model.byId.has(id)) return 'ok';
+  return role.characters.find((c) => c.id === id)?.visible ? 'unplaced' : 'hidden';
 }
 
 // Strokes edges grouped by value, so thousands of them stay cheap to draw.
@@ -223,6 +231,7 @@ export function mountMap(el, store, { loading, search }) {
   let needsFit = true; // applied on the next draw that has a size
   let selectedId = null;
   let lastMatchId = null; // where Enter in the search box got to
+  let pulse = null; // { id, start } while a located node is being pointed out
   let press = null; // the pointer interaction in progress
   let generating = false;
   let seed = 1;
@@ -287,6 +296,26 @@ export function mountMap(el, store, { loading, search }) {
       matchRelations: search.relations(),
       colors: MAP_PALETTE[document.documentElement.dataset.theme],
     });
+    drawPulse(ctx);
+  }
+
+  // Two rings that grow out of the located node; keeps drawing until they are done.
+  function drawPulse(ctx) {
+    const node = pulse && model.byId.get(pulse.id);
+    const t = pulse ? (performance.now() - pulse.start) / PULSE_MS : 1;
+    if (!node || t >= 1) {
+      pulse = null;
+      return;
+    }
+    const phase = (t * 2) % 1;
+    ctx.globalAlpha = 1 - phase;
+    ctx.beginPath();
+    ctx.arc(node.x * view.scale + view.x, node.y * view.scale + view.y, node.r * view.scale + 6 + phase * PULSE_SPREAD, 0, Math.PI * 2);
+    ctx.strokeStyle = MAP_PALETTE[document.documentElement.dataset.theme].selected;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    scheduleDraw();
   }
 
   function scheduleDraw() {
@@ -348,11 +377,25 @@ export function mountMap(el, store, { loading, search }) {
     const node = nextMatchNode(model.nodes, search.ids(), lastMatchId);
     if (!node) return false;
     lastMatchId = node.id;
-    needsFit = false;
-    const scale = Math.max(view.scale, 1);
-    view = { x: stage.clientWidth / 2 - node.x * scale, y: stage.clientHeight / 2 - node.y * scale, scale };
-    scheduleDraw();
+    center(node);
     return true;
+  }
+
+  function center(node) {
+    needsFit = false;
+    view = centerOn(view, [node.x, node.y], [stage.clientWidth, stage.clientHeight]);
+    scheduleDraw();
+  }
+
+  // Selects, centers and points out a character. Returns 'ok', 'hidden' or 'unplaced'.
+  function locate(id) {
+    const found = locateStatus(model, store.activeRole(), id);
+    if (found !== 'ok') return found;
+    selectedId = id;
+    el.scrollIntoView({ block: 'nearest' }); // narrow windows stack the map below the list
+    pulse = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? null : { id, start: performance.now() };
+    center(model.byId.get(id));
+    return found;
   }
 
   const localPoint = (e) => {
@@ -539,5 +582,5 @@ export function mountMap(el, store, { loading, search }) {
   updateHint();
   scheduleDraw();
 
-  return { generate, exportCanvas, nextMatch, redraw: scheduleDraw };
+  return { generate, exportCanvas, nextMatch, locate, redraw: scheduleDraw };
 }

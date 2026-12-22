@@ -80,7 +80,7 @@ async function main() {
     onAutosaveChange: () => autosave?.reschedule(),
   });
   mountSearch(document.getElementById('search'), store, search, { onNext: () => map.nextMatch() });
-  mountCharacters(document.getElementById('characters'), store, { search });
+  mountCharacters(document.getElementById('characters'), store, { search, onLocate: (id) => map.locate(id) });
   mountMatrix(document.getElementById('matrix'), store);
   const map = mountMap(document.getElementById('map'), store, { loading, search });
 
