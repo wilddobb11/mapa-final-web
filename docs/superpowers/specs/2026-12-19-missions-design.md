@@ -2,6 +2,8 @@
 
 Date: 2026-12-19. Third project. Requires `2026-12-17-optimization-design.md` and `2026-12-17-maps-timeline-design.md` to be done first, since missions use zones, positions per scene, the timeline and character properties. The implementation plan is not written yet: write it under `docs/superpowers/plans/` and agree it with the user before any code.
 
+**Needs review before planning (noted 2026-12-22):** this draft assumes changes that carry from one scene to the next. The agreed timeline has independent scenes (`2026-12-22-timeline-design.md`), so a development that lasts several scenes and the mission state per scene must be designed again with the user.
+
 ## Intent
 
 The relation system was born in a narrative role without dice; the mission idea comes from a role that uses dice. Missions must serve both. A mission is a pending task tied to a place on a physical map. The app organizes the information; **the game master always decides**. Nothing is automated: no dice are rolled by the app, no success chance is computed, nothing is approved or failed on its own.

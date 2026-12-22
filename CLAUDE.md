@@ -4,11 +4,13 @@
 
 Local relationship-map app ("friends"): per-role adjacency matrix of characters shown as a force-directed node map. PC first (single `index.html`, opens by double click, also packaged as a Windows `.exe`), phone later. Vite + plain JavaScript, zero runtime dependencies in the web app. UI text in Spanish; code and docs in English.
 
-Read in this order: `docs/progress.md` (current state), then `docs/superpowers/plans/2026-12-15-friends-implementation.md` (plan and execution protocol), `docs/superpowers/specs/2026-12-15-friends-design.md` (decisions), and `Mapa de relaciones especificación del proyecto.md` (source spec).
+Read in this order: `docs/progress.md` (current state), then the design and plan of the work in progress (see Handover). Background: `docs/superpowers/specs/2026-12-15-friends-design.md` and `Mapa de relaciones especificación del proyecto.md` (source spec; later designs override it).
 
 ## Handover
 
-The first plan (phases 0-8) and the optimization plan (`docs/superpowers/plans/2026-12-20-optimization-implementation.md`, concluded 2026-12-21) are complete, and so is the search, locate and accessibility plan (`docs/superpowers/plans/2026-12-21-search-locate-implementation.md`; open accessibility gaps in `docs/accessibility-audit.md`). Further expansion starts as new work: agree it with the user, then give it its own design and plan under `docs/superpowers/`.
+The first plan (phases 0-8) and the optimization plan (`docs/superpowers/plans/2026-12-20-optimization-implementation.md`, concluded 2026-12-21) are complete, and so is the search, locate and accessibility plan (`docs/superpowers/plans/2026-12-21-search-locate-implementation.md`; open accessibility gaps in `docs/accessibility-audit.md`). 
+
+In progress: timeline and statuses (design `docs/superpowers/specs/2026-12-22-timeline-design.md`, plan `docs/superpowers/plans/2026-12-22-timeline-implementation.md`; it has its own execution protocol). Do not change approved behavior without the user's authorization. Any other expansion starts as new work: agree it with the user, then give it its own design and plan under `docs/superpowers/`.
 
 - Commands: `npm test`, `npm run build` (browser version), `npm run build:exe` (needs .NET 10 SDK, output in `release/`), `npm run bench` (Node timings and memory of the model and layout on generated large roles, run one profile at a time, see `bench/bench.js`), `npm run bench:browser` (the same in headless Chrome on the built page, temporary profile, see `bench/browser/README.md`).
 - Backup: private GitHub repository `wilddobb11/friends`, branch `master`. Push only when the user asks.

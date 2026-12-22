@@ -1,6 +1,10 @@
 # Friends: physical maps and timeline — design
 
-Date: 2026-12-17. Order of work (decided 2026-12-21): the search, locate and accessibility plan (`docs/superpowers/plans/2026-12-21-search-locate-implementation.md`, approved, not started) comes before this one. Builds on `docs/superpowers/specs/2026-12-15-friends-design.md` and requires `docs/superpowers/specs/2026-12-17-optimization-design.md` to be done first. The implementation plan is not written yet: write it under `docs/superpowers/plans/` and agree it with the user before any code.
+Date: 2026-12-17, **revised with the user on 2026-12-22 (still a draft, brainstorming in progress)**. Builds on `docs/superpowers/specs/2026-12-15-friends-design.md`; the optimization and the search/locate projects it follows are complete. The implementation plan is not written yet: write it under `docs/superpowers/plans/` and agree it with the user before any code.
+
+**Delivery 1 (timeline and statuses) is designed in `2026-12-22-timeline-design.md` (approved; plan `docs/superpowers/plans/2026-12-22-timeline-implementation.md`); where the two differ, that one wins.** This document remains the base for deliveries 2 and 3.
+
+**Do not change already implemented, approved behavior without the user's authorization** (2026-12-22): the plan must list what existing behavior and files it modifies.
 
 ## Intent
 
@@ -15,52 +19,62 @@ Two additions to each role:
 
 ### Physical maps
 
-- A role has **several maps** (for example "Oficina piso 1", "Casa"), switched with tabs. Each map has a name and an optional PNG background.
-- 2D, seen from above. No 3D, no layers (nesting of zones covers that).
+- A role has **several maps** (for example "Ciudad 1", "Casa"), shown in their own tab. Each map has a name.
+- Each map has **layers, and each layer is a level** (streets, buildings, underground). Layers can be shown overlaid, faded (opacity) or hidden. Work goes to the **active layer**. Markers and characters belong to a layer and follow its visibility.
+- A layer's background is an optional PNG, or the user's own drawing with **basic drawing tools** (no need for other apps). The app does not interpret drawings: only the app's markers tell it where a character is.
+- **Drawing tools** (agreed 2026-12-22), on the active layer: freehand brush (color, width), straight line, rectangle, circle and polygon (outline or filled), layer background color, text, eraser, undo, optional guide grid. A stroke or shape can be selected later to move or delete it whole. No textures, object stamps, editable curves or flood fill.
+- 2D, seen from above. No 3D.
 - Places are marked with three tools:
   - **Polygon**: click point by point, close, give a name and a color.
   - **Rectangle or circle**: drag to create.
   - **Pin**: a named point for a small place.
 - Places can be moved, renamed, reshaped, recolored and deleted. They are stored as shapes, not as an image.
 - Nesting is deduced from geometry: a place inside another belongs to it. When places overlap, the smallest one wins.
-- The app deduces in which place each character is from where it stands.
+- The app deduces in which place each character is from where it stands, and labels it (for example "ubicación: taberna", including when the place is a pin).
 - Characters are drawn as a circle with their color and name, like on the relation map.
 - Dropping a character in a zone puts it in the next free cell of a grid fitted to that zone. When the zone is full, it shows a counter ("Sala (40)"); pressing it shows the list.
 - Characters not placed on any map are not shown on any map. They are simply not important at that moment.
 - Each map has its own hidden-characters control. It is a view setting and does not depend on the timeline.
 - Each map can be exported to PNG (minor priority).
-- Clicking a character on a map shows a small menu:
-  - **Ver relaciones**: lines from that character to the characters on the same map, in the current scene, colored as on the relation map. Only for the selected character; never all lines at once.
-  - **Iniciar grupo**: creates a group with that character.
+- **Relations on a map** (colored as on the relation map, characters of visible layers only):
+  - Clicking a character offers **Ver relaciones** (only its lines) and **Iniciar grupo**.
+  - Checkbox **"Ver todas las relaciones"**: every line.
+  - Per character checkbox **"Mostrar siempre sus relaciones"**, independent of the general one.
+  - The checkboxes are view settings: they stay when the scene changes.
+- **Fog of war**: a separate cover per layer, apart from its drawings (drawing tools never change it). Its state belongs to the scene. The master chooses freely among three ways to remove it: an eraser brush (adjustable size), rectangles or polygons, and one click on a marker to reveal its area. The same tools can **put fog back** (mistakes, custom shapes), and there are "Cubrir todo" and "Destapar todo" for the active layer.
+- **"Vista de jugadores"** (the players look at the master's screen at times): a button that hides the unrevealed areas completely and hides the master's panels. Relation lines are shown there only if the separate checkbox "Mostrar relaciones a los jugadores" (off at start) is on, then only those checked, and never to someone under fog.
+  - Shown, only in revealed areas: drawings and backgrounds of visible layers, characters (circle and name), markers with their names, statuses. Never shown: the panels, the matrix, character properties, relations (except as above).
+  - Checkbox **"Oculto para jugadores"** on each marker, character and status; the master still sees them, faded. **my call:** it belongs to the scene.
 - **Groups**: one circle that stands for several characters, with name and member count ("Guardias (12)"). Members are added by dragging them onto the group or by picking them from a list. Moving the group moves everyone; pressing it shows the members, and a member can be taken out. A character is in at most one group. Groups exist only on physical maps (not on the relation map) and are temporary: they only move people together.
 
 ### Timeline
 
-- **One timeline per role**, shared by the matrix, the relation map and all physical maps. Choosing a scene shows everything at that moment. A character moving from one map to another in a scene is one change: it leaves one map and appears on the other.
+- **One timeline per role**, shared by the matrix, the relation map and all physical maps, and visible on every screen. Choosing a scene shows everything at that moment.
 - Time is a list of **scenes in order**, each with a name and a free label ("Día 1 mañana", "Día 1 tarde").
-- Scenes can be added, **inserted** between two others, **duplicated**, renamed and deleted.
-- Each scene stores only **its changes**. What does not change stays as in the previous scene.
-- What can change from one scene to another: character positions (map and point, or unplaced), relations (value and type), groups (created, members, moved, dissolved), zones (added, changed, removed) and character statuses.
-- Editing in a scene writes the change in that scene. It lasts in later scenes until a later scene changes the same thing.
-- Deleting a scene drops its changes; later scenes then follow the scene before it.
+- **Each scene is a complete, independent page.** Editing changes only the scene on screen: nothing carries over to other scenes.
+- Scenes can be added, **duplicated**, renamed, deleted and **moved**. A new scene starts as a copy of the current one. Moving or deleting a scene leaves every other scene untouched (the master's responsibility, like moving a page in a book).
+- What belongs to a scene: the map itself (layers, backgrounds, drawings, markers), character positions (map, layer and point, or unplaced), relations (value and type), groups, statuses and fog.
+- **Map changes only** (drawings, backgrounds, markers, layers) have an option **"Aplicar a las escenas siguientes"** (2026-12-22). Nothing else carries over. It touches only the element applied and is undoable; for each later scene where that element is already different, the app **asks** whether to overwrite or keep it (**my call:** the question offers "do the same for the rest").
+- Characters (name, color, properties) are common to all scenes; adding or deleting one applies to the whole role.
 - Navigation: a **slider**, a **scene list** and **previous / next buttons**, all three available.
 - Existing roles: their current matrix becomes scene 1. New roles start blank (no characters, one empty scene) with the tutorial.
+- The example role includes a map and a few scenes, to try things out.
 - Relation map: nodes do not move when changing scenes; only the lines change (color and thickness). "Generar mapa" relays them out for the current scene, as today.
-- **"Ver cambios"** toggle: highlights what changed in the current scene: matrix cells, relation-map lines, and characters that moved or changed status on physical maps. An **options tab** sets what is highlighted in each view.
+- **"Ver cambios"** toggle: highlights what differs from the previous scene in the current order: matrix cells, relation-map lines, and characters that moved or changed status on physical maps. An **options tab** sets what is highlighted in each view.
 
 ### Character statuses
 
 - Each role has its own list of statuses: name, color and a short symbol (an emoji or a letter), for example "Enfermo 🤒", "Herido 🩹", "Prisionero ⛓".
-- A status is set on a character in a scene and lasts until removed in a later scene.
+- A status is set on a character in a scene; new scenes copy it until removed there.
 - A character can have several statuses at once; their symbols are shown side by side next to the name in the matrix, the relation map and the physical maps.
-- **"Muerto"** exists in every role from the start and also draws the character in gray with a cross (✝). Removing it in a later scene "revives" the character.
+- **"Muerto"** exists in every role from the start and also draws the character in gray with a cross (✝). Removing it in a scene "revives" the character in that scene.
 - Dead characters keep their relations, which can still be edited.
 
 ## Non-goals
 
-- No drawing of the map itself (coasts, rivers, roads), brush painting, curved borders or layers. A PNG background covers that.
+- No recognition of drawings; no advanced drawing (only basic tools).
 - No 3D.
-- No relation lines on physical maps except for the selected character.
+- No automatic propagation of a change to other scenes (only the explicit map option above).
 - No groups on the relation map, no characters in two groups, no permanent groups.
 - No status lists shared between roles.
 - No phone layout yet (still "PC first, nothing may block the phone": pointer events only).
@@ -75,36 +89,26 @@ Two additions to each role:
 
 Stays in `src/model`, pure and unit-tested, like today.
 
-Not time-dependent (role level): characters (name, color, properties, the existing visibility checkbox), maps (name, background), status definitions, per-map hidden characters, relation-map node positions (`role.positions`).
+Role level: characters (name, color, properties, visibility checkbox), the list of maps, status definitions, per-map hidden characters, relation-map view settings and node positions (`role.positions`).
 
-Time-dependent: everything in the "What can change" list above.
+Scene level: see "Timeline".
 
-**my call:** a role keeps `scenes: [{ id, name, label, changes: [...] }]`. Each change has a kind (`relation`, `position`, `group`, `zone`, `status`) and its data. The state at scene N is the state at scene N−1 plus the changes of scene N. Scene 1 holds the initial state as changes.
+**my call:** each scene behaves as a full snapshot; storage may share unchanged data between scenes to stay small (a dense role copied per scene would be too large), without that ever being visible. Autosave already runs in IndexedDB; delivery 1 changes it to write only changed scenes (authorized). Storing images apart from the role would be a new addition to it: measure first and ask the user.
 
-Computing the state: when moving one scene forward or back, apply the difference; on a jump, rebuild from the nearest kept state. Keep a few computed states (checkpoints) only if the budget needs them.
-
-Undo: uses the "store the edit" history from the optimization project. Adding, inserting, duplicating and deleting scenes are undoable.
-
-Deleting a character removes its changes from every scene.
+Undo: the existing journal of edits. Adding, duplicating, moving and deleting scenes are undoable.
 
 Geometry helpers (point in polygon, area, containing place, grid inside a zone) are pure functions with tests.
 
 ## File format
 
-**my call:** version 2 of `matriz-relaciones`.
-
-- Relations stored as a sparse list (one entry per non-zero pair), not as two n×n arrays.
-- New fields with Spanish names, like the existing ones: `escenas`, `cambios`, `mapas`, `zonas`, `estados`, `grupos`.
-- Background PNGs stored inside the file as data URLs.
-- Loading a version 1 file gives a role with one scene that holds its matrix.
-- The file stays one `.json` per role. "Cargar" still adds it as a new role.
+Version 2 of `matriz-relaciones`, defined in the delivery 1 plan (scenes, sparse relation tables, statuses; version 1 still loads). Deliveries 2 and 3 add maps, layers, markers, groups, drawings and fog; backgrounds are stored inside the file, which stays one `.json` per role.
 
 ## Code structure
 
 Follows the current split: pure logic in `src/model`, `src/layout`, `src/map`, unit-tested; a thin DOM layer in `src/ui`.
 
 ```
-src/model/timeline.js   scenes, changes, state at a scene, insert/duplicate/delete
+src/model/timeline.js   independent scenes: create, duplicate, move, delete
 src/model/places.js     maps and zones, geometry, containing place
 src/model/statuses.js   status definitions, "Muerto"
 src/model/fileFormat.js version 2 + reading version 1
@@ -120,32 +124,34 @@ tests/*.test.js         one per logic module
 
 Names may change in the plan; keep the split.
 
+## Approaches (delivery 1, chosen 2026-12-22)
+
+- **A (chosen):** every scene is a complete, independent copy; the scene on screen behaves like today's role, so matrix, map, search and undo barely change; unchanged tables are shared between scenes.
+- **B (fallback if measurements fail):** a common base plus differences per scene: small, but more logic and a fault in the base reaches every scene.
+- **C (rejected):** share relations row by row: rewrites how relations are kept across the app.
+
+**Authorized by the user (2026-12-22):** change the autosave so each scene is stored separately and only changed scenes are written. **Measure in the first phase** with a generated campaign of 300 characters and 150 scenes, before building the screen, and report the numbers. The file format must not repeat unchanged data and must not depend on how scenes are kept internally.
+
 ## Suggested phases
 
 The plan must follow the existing execution protocol (stop after each phase for the user's review, log in `docs/progress.md`).
 
-1. Timeline model and file format v2, including reading v1 (no UI).
-2. Timeline UI; matrix and relation map follow the scene; "Ver cambios" in matrix and relation map.
-3. Physical maps: maps, background, zones (polygon, rectangle/circle, pin), editing.
-4. Characters on maps: placement, grid and counter, per-map hidden control, "Ver relaciones", PNG export.
-5. Groups.
-6. Statuses and "Muerto".
-7. Options tab for "Ver cambios", tutorial, README, final review.
+**Agreed (2026-12-22):** three deliveries, each with its own plan: (1) timeline and statuses; (2) maps with layers, PNG backgrounds, markers, characters, relations and groups; (3) drawing tools, fog of war, player view and "Aplicar a las escenas siguientes". Delivery 1 is built first; deliveries 2 and 3 start in a new chat.
 
 ## Decisions
 
-From the user (2026-12-17): everything under Goals and Non-goals.
+From the user: the Goals and Non-goals above (2026-12-17 and 2026-12-22). The missions design (`2026-12-19-missions-design.md`) must be reviewed against independent scenes before planning it.
 
-**my call** (to confirm with the user): data model with per-scene changes, file format v2 details, code structure, phase order, characters outside any zone keep a free position, scene 1 holding the initial state.
+**my call** (to confirm with the user): data model, file format v2 details, code structure, characters outside any zone keep a free position.
+
+**Proposed, not yet confirmed:** background images up to 20 MB, reduced automatically to 4096 px per side (there is no official standard); tabs "Relaciones" and "Mapas" (the user accepted the delivery proposal with these names).
 
 ## Open questions
 
-1. Can scenes be reordered (drag in the list), or only inserted where needed?
-2. Characters dropped on a **pin**: shown in a counter and list next to the pin ("Taberna (3)")?
-3. Size limit or warning for background PNGs (they make the file and autosave larger)?
-4. Should the example role (first run) show a map and a few scenes, or stay as it is?
-5. UI names: "Mapa de relaciones" stays; physical maps called "Mapas" or "Lugares"? Timeline called "Línea de tiempo" and units "Escenas"?
+None on what gets built.
+
+**my call:** a group belongs to one layer; moving it moves all its members, and adding a character from another layer brings that character to the group's layer.
 
 ## Status
 
-Draft from the conversation of 2026-12-17. Waiting for the user's answers to the open questions and approval.
+Delivery 1: designed and approved (2026-12-22). Deliveries 2 and 3: decisions recorded here; design to be completed and approved in a new session.
