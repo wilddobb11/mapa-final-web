@@ -1,6 +1,7 @@
 import { createRole, addCharacter, setRelation, setStatus, saveStatusDef } from '../model/role.js';
 import { newScene, renameScene, showScene, DEAD_ID } from '../model/timeline.js';
 import { addMap, addPlace, contentOf } from '../model/maps.js';
+import { addMark } from '../model/drawing.js';
 import { placeInto } from '../model/placement.js';
 import { layoutIfUnplaced } from '../layout/force.js';
 
@@ -42,6 +43,11 @@ const PLACES = [
   ['Taberna', '#a0522d', { type: 'rect', x: 0, y: 0, w: 320, h: 220 }],
   ['Plaza', '#5a7a9a', { type: 'circle', x: 520, y: 130, r: 130 }],
   ['Camino', '#6b8e23', { type: 'polygon', points: [[40, 300], [640, 300], [700, 420], [0, 420]] }],
+];
+// Drawn by hand on the same layer: the walls of the inn, open at the door, and its label.
+const DRAWING = [
+  { kind: 'stroke', color: '#808080', width: 8, points: [[125, 236], [-16, 236], [-16, -16], [336, -16], [336, 236], [195, 236]] },
+  { kind: 'text', color: '#808080', size: 28, x: 112, y: 268, text: 'Entrada' },
 ];
 const START = { Taberna: ['Lira', 'Sela', 'Brom', 'Tavi'], Plaza: ['Morwen', 'Vex', 'Grum', 'Nyx'] };
 
@@ -93,6 +99,7 @@ export function createExampleRole() {
   const mapId = addMap(role, 'Posada del Cruce').id;
   const layerId = contentOf(role, mapId).layers[0].id;
   const places = new Map(PLACES.map(([name, color, shape]) => [name, addPlace(role, mapId, layerId, { name, color, shape }).id]));
+  for (const mark of DRAWING) addMark(role, mapId, layerId, mark);
   const move = (moves) => {
     for (const [place, names] of Object.entries(moves)) {
       for (const name of names) placeInto(role, ids.get(name), { mapId, layerId, placeId: places.get(place) });

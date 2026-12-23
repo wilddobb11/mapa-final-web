@@ -91,6 +91,7 @@ const STEPS = [
       p('La pestaña «Mapas» dibuja dónde está cada uno. «Nuevo mapa» crea un mapa, «Capas» sus plantas y su imagen de fondo (PNG), y con «Rectángulo», «Círculo», «Polígono» o «Chincheta» marcas lugares.'),
       p('Arrastra el fondo, o usa las flechas, para moverte. Arrastra personajes desde la lista, o haz clic derecho y elige «Poner en…». Puedes agruparlos con «Iniciar grupo» y ver sus líneas con «Ver relaciones».'),
       p('Cada escena tiene su propio mapa y sus posiciones. «Aplicar … a las siguientes» copia lo dibujado hacia adelante, preguntando si algo es distinto.'),
+      p('«Dibujar» sirve para hacer el mapa a mano, capa por capa: pincel, líneas, figuras, texto y goma, con color de fondo o «Sin fondo». «Seleccionar» mueve o borra lo dibujado; sal con «Listo» o Esc.'),
       p('«Niebla» tapa y destapa cada capa: «Cubrir todo» y luego pincel, rectángulo, polígono o un lugar. «Vista de jugadores» muestra el mapa sin lo cubierto ni lo marcado como «Oculto para jugadores»; sal con «Salir» o Esc.'),
     ],
   },

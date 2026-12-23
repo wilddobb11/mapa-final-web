@@ -96,4 +96,12 @@ describe('the map of the example', () => {
     expect(placed.some((id) => second.spots[id]?.x !== first.spots[id].x || second.spots[id]?.y !== first.spots[id].y)).toBe(true);
     expect(second.maps[map.id]).toBe(first.maps[map.id]);
   });
+
+  it('has walls and a label drawn around the inn, from the first scene on', () => {
+    const { marks, fill } = first.maps[map.id].layers[0].drawing;
+    expect(fill).toBeNull();
+    expect(marks.map((m) => m.kind)).toContain('stroke');
+    expect(marks.find((m) => m.kind === 'text').text).toBe('Entrada');
+    expect(role.scenes.every((s) => s.maps[map.id] === first.maps[map.id])).toBe(true);
+  });
 });

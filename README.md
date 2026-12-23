@@ -26,7 +26,8 @@ Windows executable: `npm run build:exe` (needs the .NET 10 SDK) builds `release/
 - "Importar CSV" adds characters to the active role. Column `nombre` is required, `color` (hex) is optional, other columns become properties.
 - "Exportar CSV" saves the active role's characters (name, color, properties) as a `.csv` that "Importar CSV" reads back.
 - "Exportar PNG" saves the map on screen as an image.
-- The "Mapas" tab holds physical maps: layers with an optional PNG background ("Capas"), places drawn as rectangles, circles, polygons or pins, and characters dragged from the list or placed with "Poner en…". Drag the background or use the arrow keys to move around. Characters can be grouped and show their relation lines on request. Every scene keeps its own maps and positions; "Aplicar … a las siguientes" copies a place, a layer or a map to the later scenes, asking where they differ.
+- The "Mapas" tab holds physical maps: layers with an optional PNG background ("Capas"), places drawn as rectangles, circles, polygons or pins, and characters dragged from the list or placed with "Poner en…". Drag the background or use the arrow keys to move around. Characters can be grouped and show their relation lines on request. Every scene keeps its own maps and positions; "Aplicar … a las siguientes" copies a place, a layer or a map (with its drawing) to the later scenes, asking where they differ.
+- "Dibujar" draws each layer of a map by hand (brush, lines, shapes, text, eraser, background color or "Sin fondo"), scene by scene; "Seleccionar" moves or deletes what was drawn.
 - "Niebla" covers and uncovers each layer of a map, scene by scene. "Oculto para jugadores" (places, characters, statuses) and "Vista de jugadores" show the map without giving those away; "Salir" or Esc goes back.
 - "Modo oscuro" / "Modo claro" switches the theme; until you press it, the system setting is followed.
 - Work is autosaved in the browser, but the `.json` file is the safe copy.
