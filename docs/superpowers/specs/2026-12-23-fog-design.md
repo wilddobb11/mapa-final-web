@@ -86,4 +86,4 @@ How the list of actions is kept and how "adds what is uncovered" is expressed in
 
 - A layer hidden and shown again from the player view gets back the state it had ("Atenuada" stays so).
 - A layer keeps its fog after being deleted, also in the file: brought back to that scene, it is never uncovered by that.
-- "Exportar PNG": to be exactly as the view is configured; whether that includes the fog is still being asked.
+- "Exportar PNG": stays as it is, without fog. A screenshot covers the case of an image exactly as on screen.

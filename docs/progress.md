@@ -677,3 +677,5 @@ Switching scenes was measured without maps on screen (there is no screen yet).
 **Still open:** "Exportar PNG". The user asked for it to be exactly as the view is configured; today it differs only in leaving out the fog and the "Ver relaciones" lines (and it covers the whole map, in light colors). Waiting for the answer about the fog.
 **Checks:** `npm test` -> 41 files, 555 tests passed; `npm run build` OK; headless Chrome: a faded layer stays faded after hiding and showing it in the player view.
 
+
+**Closed (user, 2026-12-23):** "Exportar PNG" stays as it is; a screenshot is enough. Deleting a whole map still drops its fog, left as is for now.
