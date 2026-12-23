@@ -35,3 +35,7 @@
 ## Timeline screens, 2026-12-22
 
 Same method on the scene bar, the scene list, the status section and dialog, "Ver cambios" (list in both themes, matrix) and the new Opciones section: axe reports no violations; scene and status actions work by keyboard and give focus back; no horizontal scroll at 320 px. Fixed after the final review: focus was invisible on a removed relation, the change ring was hard to see on red cells, and Ctrl+Z did nothing on the scene slider. Known: at 320 px the scene caption cuts off the position and the slider is short (left as is by the user's decision). Not tested: a real screen reader.
+
+## Maps screens, 2026-12-23
+
+Same method (axe on the maps tab and its dialogs, both themes): four accessible names that did not contain their visible text were fixed, and later every "Capas" button was given the name of its layer and the focus was kept after deleting a character, a property or a place. Left: the context menu is outside a landmark, as before; the map cannot be panned by keyboard (waiting for the user's decision). Not tested: a real screen reader, touch.

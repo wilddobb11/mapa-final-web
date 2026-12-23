@@ -207,9 +207,10 @@ export function mountCharacters(el, store, { search, changes, onLocate, maps }) 
     key.addEventListener('change', save);
     value.addEventListener('change', save);
     const remove = make('button', { type: 'button', textContent: 'Quitar' });
-    remove.addEventListener('click', () =>
-      run((r) => updateCharacter(r, character.id, { properties: r.characters.find((c) => c.id === character.id).properties.filter((_, i) => i !== index) })),
-    );
+    remove.addEventListener('click', () => {
+      run((r) => updateCharacter(r, character.id, { properties: r.characters.find((c) => c.id === character.id).properties.filter((_, i) => i !== index) }));
+      editorRefs?.addProp.focus(); // the row that held the focus is gone
+    });
     return { node: make('div', { className: 'prop-row' }, key, value, remove), refs: { key, value } };
   }
 
@@ -289,12 +290,13 @@ export function mountCharacters(el, store, { search, changes, onLocate, maps }) 
     del.addEventListener('click', () => {
       if (!window.confirm(`¿Borrar a "${store.activeRole().characters.find((c) => c.id === character.id)?.name}"?`)) return;
       run((r) => removeCharacter(r, character.id));
+      nameInput.focus(); // the editor that held the focus is gone
     });
     const rows = character.properties.map((_, i) => propertyRow(character, i));
     const statuses = statusSection();
     statuses.sync(character);
     const location = make('p', { className: 'hint', textContent: locationText(store.activeRole(), character.id) });
-    editorRefs = { name, color, statuses, location, props: rows.map((r) => r.refs) };
+    editorRefs = { name, color, statuses, location, addProp, props: rows.map((r) => r.refs) };
     editor.replaceChildren(
       make('h2', { textContent: 'Editar personaje' }),
       make('div', { className: 'edit-row' }, name, color),

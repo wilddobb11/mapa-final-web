@@ -1,6 +1,6 @@
 // Usage: npm run bench:browser [-- --profile "dense 200"] [-- --target dist]
 // Drives the built page (dist/index.html, opened from file://) in the installed Chrome and times
-// what a user does. Add new actions to ACTIONS (see runProfile).
+// what a user does. Add new actions in runProfile.
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';

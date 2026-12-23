@@ -112,8 +112,8 @@ function runCampaign(profile) {
     return `${ms(time)}, ${mb(text.length)}`;
   });
   measure('load file (parse)', () => ms(timed(() => parseRoleFile(text)).time));
-  // What the autosave hands to IndexedDB today (whole role) and will hand it per scene.
-  measure('copy whole role (autosave today)', () => ms(timed(() => structuredClone(role)).time));
+  // What the autosave handed to IndexedDB before scenes (whole role) and what it hands per scene now.
+  measure('copy whole role (before scenes)', () => ms(timed(() => structuredClone(role)).time));
   measure('copy one scene (autosave per scene)', () => ms(timed(() => structuredClone(role.scenes[0])).time));
   measure('duplicate a scene', () => ms(timed(() => duplicateScene(role, role.scenes[70].id)).time));
   measure('first edit in the copy', () => {

@@ -150,7 +150,7 @@ html { scroll-padding-bottom: 8rem; }
   #board { height: auto; min-height: 0; }
 }
 
-/* On a narrow screen the two bars of the maps tab must not squeeze the map. */
+/* On a narrow screen the bars of the maps tab must not squeeze the map. */
 @media (max-width: 899.98px) {
   #board:has(> #places:not([hidden])) { height: auto; }
   #places .map-stage { flex: none; height: max(320px, 55vh); }

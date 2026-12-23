@@ -2,7 +2,7 @@
 
 What has been built, phase by phase, and how. Read this first to know the current state of the project. First plan: `docs/superpowers/plans/2026-12-15-friends-implementation.md`; later plans are beside it.
 
-**Current state:** Complete and approved: the first plan (Phases 0-8), the optimization plan, the search, locate and accessibility plan, and timeline and statuses (delivery 1 of 3; design `docs/superpowers/specs/2026-12-22-timeline-design.md`, plan `docs/superpowers/plans/2026-12-22-timeline-implementation.md`), all as of 2026-12-22. The `.exe` was rebuilt with the timeline on 2026-12-22 (not tried by running it). **Next:** physical maps (delivery 2) and drawing with fog of war (delivery 3), see `docs/superpowers/specs/2026-12-17-maps-timeline-design.md`; then missions. Not started: phone layout.
+**Current state (2026-12-23):** Complete and approved: the first plan (Phases 0-8), the optimization plan, the search, locate and accessibility plan, and timeline and statuses (delivery 1 of 3). Physical maps (delivery 2, plan `docs/superpowers/plans/2026-12-22-maps-implementation.md`, branch `maps`): Phases 1-5 approved, Phases 6 and 7 built and waiting for the user's review. The `.exe` was last built with the timeline and does not include maps. **Next:** drawing with fog of war (delivery 3), then missions. Not started: phone layout.
 
 ## Entry template
 
@@ -392,7 +392,7 @@ Not a "fix" by the 1 s rule but worth knowing: dense 1000 pan at 112 ms/frame is
 
 **Known v1 limit:** `Guardar` of sparse 5000 takes 30 s (119.7 MB file, 25 M cells in `matriz` and again in `tipos`), no failure. The profile puts 28.6 s in `serializeRole`'s `relation(a, b)` closure (a template-string key per cell, 50 M lookups). `Cargar` of the same file works (1.4 s, 4999 characters, no failure). It exceeds 5 s, so it is the known v1 limit that version 2 (maps-and-timeline project) solves; the format is not touched.
 
-Full report with the CPU profiles and the recommendation: `.superpowers/sdd/2026-12-20-optimization-implementation/task-13b-report.md`.
+The full report with the CPU profiles was a local, git-ignored file that was not kept.
 
 ## Optimization, Phase 6: Final verification (Task 15 Step 1) — 2026-12-21 — approved by user: yes
 
@@ -615,3 +615,10 @@ Switching scenes was measured without maps on screen (there is no screen yet).
 **Final review (independent, Opus; a first try on Fable stopped for lack of usage credits):** nothing critical. Fixed, each with a failing check first: "the rest" no longer answers for a change that leaves characters unplaced; a held arrow is one undo step (it could push out the whole history); "Poner en…" lands inside a narrow place; the name field keeps the focus after drawing a pin or polygon; deleting a map says how many characters are left unplaced; a huge polygon from a file no longer breaks drawing; a drag interrupted by Ctrl+Z is dropped instead of reaching another scene. Also four accessible names that did not contain their visible text.
 **Minor findings, fixed afterwards at the user's request:** "Ver todas las relaciones" after deleting the selected character; the message for a too small shape drawn by keyboard; the counter of a full zone with a group; drawing on a hidden layer; a message when applying only adds. Also the ones deferred in Phase 1: map edits that change nothing add no undo step; an invalid color keeps the old one; ids such as `constructor` in a file are refused; a stored background that has gone missing no longer makes the whole autosave unreadable (the list loads without it and says so).
 **Checks:** `npm test` -> 37 files, 500 tests passed; `npm run build` OK (163 kB); benchmarks and headless Chrome: see `testing.md`.
+
+## Audit of code and documents — 2026-12-23
+
+**Asked by the user:** check the stable code for inconsistencies, against the documents, and that the documents are current (independent reviewer, Opus). Nothing critical.
+**Fixed (no approved behavior changes):** the loading screen shows over the "Capas" dialog; the PNG of a map holds long place and counter names; the focus stays in the page after "Borrar personaje", "Quitar" and "Borrar lugar"; every "Capas" button names its layer; the question about deleting later has its own title; the maps tab redraws when the screen's pixel ratio changes; the tutorial says the list checkbox is for the relation map; stale comments; documents brought up to date.
+**Note:** commits of Phases 6 and 7 and of these fixes are on branch `maps` before approval, so that each step can be checked and undone; nothing of them is pushed.
+**Waiting for the user's decision (would change approved behavior):** "Ajustar" on a map ignores characters and groups; saving an unchanged matrix cell adds an undo step; no keyboard panning on a map; counts differ when characters are hidden on a map; CSV export keeps only the first of two properties with the same name; Windows shutdown closes the `.exe` without asking; labels "Mapa"/"Mapas físicos" in Opciones against the tab names; delete buttons styled differently.

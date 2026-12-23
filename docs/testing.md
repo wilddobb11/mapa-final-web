@@ -23,6 +23,7 @@ Browser checks of each screen were one-off scripts run in headless Chrome with a
 | 2026-12-21/22 | Search, locate, accessibility | 323 to 334 | Browser checks up to 2500 characters; accessibility audit; independent review. |
 | 2026-12-22 | Timeline, phases 1-4 | 371 to 391 | Campaign measurements; database upgrade from the previous build; browser checks per phase. |
 | 2026-12-22 | Timeline, phase 5 and deep review | 405 | Final review and stress tests (below); checks by hand by the user, approved. |
+| 2026-12-22/23 | Physical maps, phases 1-7, reviews and audit | 447 to 501 | Sections below; phases 1-5 approved by the user. |
 
 ## Final stress tests, 2026-12-22
 
@@ -37,18 +38,6 @@ Browser checks of each screen were one-off scripts run in headless Chrome with a
 | 100 | 17 ms | 0.3 s | 0.3 s |
 | 300 | 17-25 ms | 0.8 s | 0.7 s |
 | 1000 | 21-52 ms | 2.9 s | 2.0 s |
-
-## Known limits
-
-- The first autosave after loading a whole campaign pauses the window once without a loading screen: 1.2 s (500 characters x 150 scenes), 2.5 s (1000 x 150).
-- Restoring 1000 characters x 150 scenes blocks the window for 1.7 s at startup.
-- A fully related role of 1000 characters takes about 0.7 s per edit; removing a character there takes about 1.2 s.
-
-## Not tested
-
-- A real screen reader, Windows high contrast, 200 % text-only zoom.
-- The `.exe` with the timeline: rebuilt on 2026-12-22, not run.
-- Touch on a real device.
 
 ## Maps, Phase 1 (2026-12-22)
 
@@ -97,3 +86,16 @@ Browser checks of each screen were one-off scripts run in headless Chrome with a
 - After the final review: 496 tests; a headless check of the interrupted drag, the name focus and the held arrow (the drag one seen failing without its fix); earlier checks rerun; no page errors.
 - Minor findings fixed later: 500 tests; headless check of the shape message, the hidden layer, the apply message and the lines after deleting the selected character; earlier checks rerun; no page errors.
 - Not tested: touch, a screen reader, the `.exe`, a real map image.
+- After the audit of code and documents: 501 tests; headless check of the loading screen over a dialog, the focus after deleting and the layer button names; earlier checks rerun; no page errors.
+
+## Known limits
+
+- The first autosave after loading a whole campaign pauses the window once without a loading screen: 1.2 s (500 characters x 150 scenes), 2.5 s (1000 x 150).
+- Restoring 1000 characters x 150 scenes blocks the window for 1.7 s at startup.
+- A fully related role of 1000 characters takes about 0.7 s per edit; removing a character there takes about 1.2 s.
+
+## Not tested
+
+- A real screen reader, Windows high contrast, 200 % text-only zoom.
+- The `.exe` with the timeline: rebuilt on 2026-12-22, not run.
+- Touch on a real device.

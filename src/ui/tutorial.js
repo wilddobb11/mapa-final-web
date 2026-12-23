@@ -48,7 +48,7 @@ const STEPS = [
     title: 'Añadir personajes',
     body: () => [
       p('En la pestaña «Personajes», escribe un nombre y pulsa «Añadir personaje» (o Intro).'),
-      p('Pulsa un personaje de la lista para cambiar su nombre y su color, usar «Añadir propiedad» o «Borrar personaje». La casilla junto al nombre decide si sale en el mapa.'),
+      p('Pulsa un personaje de la lista para cambiar su nombre y su color, usar «Añadir propiedad» o «Borrar personaje». La casilla junto al nombre decide si sale en el mapa de relaciones.'),
       p('«Importar CSV» añade varios a la vez desde un archivo con una columna «nombre». «Exportar CSV» guarda la lista de personajes en un archivo que puedes abrir en Excel.'),
     ],
   },

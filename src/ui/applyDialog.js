@@ -52,7 +52,7 @@ function sentence(store, change, deletingPlace) {
 
 const question = (store, deletingPlace) => (change) =>
   ask(
-    'Aplicar a las escenas siguientes',
+    deletingPlace ? 'Borrar también en las escenas siguientes' : 'Aplicar a las escenas siguientes',
     (close) => {
       const rest = make('input', { type: 'checkbox' });
       const answer = (choice) => () => close({ choice, rest: rest.checked });

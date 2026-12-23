@@ -1,6 +1,6 @@
 # Friends: physical maps and timeline — design
 
-Date: 2026-12-17, **revised with the user on 2026-12-22 (deliveries 2 and 3 are still a draft)**. Builds on `docs/superpowers/specs/2026-12-15-friends-design.md`; the optimization and the search/locate projects it follows are complete. The implementation plan is not written yet: write it under `docs/superpowers/plans/` and agree it with the user before any code.
+Date: 2026-12-17, **revised with the user on 2026-12-22 (delivery 3 is still a draft; delivery 2 was detailed and built from its own design)**. Builds on `docs/superpowers/specs/2026-12-15-friends-design.md`; the optimization and the search/locate projects it follows are complete. The implementation plan is not written yet: write it under `docs/superpowers/plans/` and agree it with the user before any code.
 
 **Delivery 1 (timeline and statuses) is designed in `2026-12-22-timeline-design.md` (approved; plan `docs/superpowers/plans/2026-12-22-timeline-implementation.md`); where the two differ, that one wins.** Delivery 2 (maps) is detailed in `2026-12-22-maps-design.md`, which wins where they differ. This document remains the base for delivery 3.
 
@@ -160,4 +160,4 @@ None on what gets built.
 
 ## Status
 
-Delivery 1: designed, approved and built (2026-12-22; state in `docs/progress.md`). Deliveries 2 and 3: decisions recorded here; design to be completed and approved in a new session.
+Delivery 1: designed, approved and built (2026-12-22; state in `docs/progress.md`). Delivery 2: built from `2026-12-22-maps-design.md` (file format version 3, tabs "Relaciones" and "Mapas"; state in `docs/progress.md`); the file format, code structure and tab names above are superseded by it. Delivery 3: decisions recorded here; design to be completed and approved in a new session.

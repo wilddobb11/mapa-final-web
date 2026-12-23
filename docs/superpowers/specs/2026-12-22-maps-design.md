@@ -1,6 +1,6 @@
 # Physical maps: design (delivery 2 of 3)
 
-Brainstormed with the user and checked by an independent reviewer on 2026-12-22. **Approved by the user on 2026-12-22.** It details delivery 2 of `2026-12-17-maps-timeline-design.md` and builds on `2026-12-22-timeline-design.md`; where they differ, this one wins. No plan is written yet.
+Brainstormed with the user and checked by an independent reviewer on 2026-12-22. **Approved by the user on 2026-12-22.** It details delivery 2 of `2026-12-17-maps-timeline-design.md` and builds on `2026-12-22-timeline-design.md`; where they differ, this one wins. Plan: `../plans/2026-12-22-maps-implementation.md`; built on branch `maps` (state in `../../progress.md`).
 
 Items marked **(call)** were filled in by the designer, not asked for.
 

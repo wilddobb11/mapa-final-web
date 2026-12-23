@@ -1,6 +1,6 @@
 # Conversation summary
 
-What the user asked for and decided in each working session, written from the session records on 2026-12-22. It is a summary, not a transcript. Designs and `progress.md` hold the detail; if something differs, they win.
+What the user asked for and decided in each working session, written from the session records on 2026-12-22 and kept up since. It is a summary, not a transcript. Designs and `progress.md` hold the detail; if something differs, they win.
 
 ## Session 1 — 2026-12-15 to 2026-12-16: the first version
 
@@ -76,3 +76,4 @@ After an independent review of the design: deleting a layer leaves its character
 - The user asked for Phase 6 (apply to the following scenes), built on 2026-12-23.
 - The user deferred testing Phase 6 and asked for Phase 7 (changes, export, example, docs), to try both together.
 - Phase 7 built and reviewed. The user asked never to use the Fable model (no usage credits).
+- The user asked to fix the minor findings, and then for a review of all the code and documents by a subagent. Done; the points that would change approved behavior are waiting for the user's decision.

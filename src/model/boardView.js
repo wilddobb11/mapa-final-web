@@ -43,18 +43,24 @@ export function boardEdges(role, nodes, { selectedId = null, showAll = false, al
 }
 
 // The rectangle an image of the whole board needs, margin included; null when there is nothing on it.
-// `images` gives the size of each background; a node or group may carry `half`, half the width of its name.
+// `images` gives the size of each background; a node, group, counter or place may carry `half`, half the
+// width of its name.
 export function exportArea(board, images) {
   const boxes = [];
   for (const layer of board.layers) {
     const image = layer.imageId && images[layer.imageId];
     if (image) boxes.push({ x: 0, y: 0, w: image.width, h: image.height });
-    for (const { shape } of layer.places) boxes.push(bounds(shape));
+    for (const { shape, half } of layer.places) {
+      const box = bounds(shape);
+      boxes.push(box);
+      // The name sits at the top of the place, centred, and may be wider than it.
+      if (half) boxes.push({ x: box.x + box.w / 2 - half, y: box.y, w: half * 2, h: LABEL_HEIGHT });
+    }
   }
   const circle = ({ x, y, r, half = r }) => boxes.push({ x: x - half, y: y - r, w: half * 2, h: r * 2 + LABEL_HEIGHT });
   board.nodes.forEach(circle);
   board.groups.forEach((g) => circle({ r: GROUP_RADIUS, ...g }));
-  board.counters.forEach(({ x, y }) => circle({ x, y, r: NODE_RADIUS }));
+  board.counters.forEach(({ x, y, half }) => circle({ x, y, r: NODE_RADIUS, half }));
   if (!boxes.length) return null;
   const x = Math.min(...boxes.map((b) => b.x)) - EXPORT_MARGIN;
   const y = Math.min(...boxes.map((b) => b.y)) - EXPORT_MARGIN;

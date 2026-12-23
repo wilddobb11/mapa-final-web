@@ -81,9 +81,11 @@ function createOverlayView() {
     show(cancellable, onCancel) {
       if (!root) build(cancellable, onCancel);
       previousFocus = document.activeElement;
-      inerted = [...document.body.children].map((el) => [el, el.inert]);
+      // A modal dialog covers the page whatever its z-index: the overlay goes inside it.
+      const host = document.querySelector?.('dialog[open]') ?? document.body;
+      inerted = [...host.children].map((el) => [el, el.inert]);
       for (const [el] of inerted) el.inert = true;
-      document.body.append(root);
+      host.append(root);
       document.body.dataset.loading = 'true';
       cancelButton?.focus();
     },

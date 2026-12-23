@@ -201,3 +201,16 @@ describe('a full zone that holds a group', () => {
     expect(board.counters.map((x) => x.ids.length)).toEqual([4]);
   });
 });
+
+describe('exportArea with long names', () => {
+  it('holds the name of a place and of a counter whole', () => {
+    const board = {
+      layers: [{ imageId: null, places: [{ shape: { type: 'pin', x: 0, y: 0 }, half: 200 }] }],
+      nodes: [],
+      counters: [{ x: 0, y: 500, half: 300 }],
+      groups: [],
+    };
+    const area = exportArea(board, {});
+    expect([area.x, area.width]).toEqual([-340, 680]);
+  });
+});

@@ -178,6 +178,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
   let mapId = null;
   const views = new Map(); // mapId -> view transform; a map without one is fitted on the next draw
   let press = null;
+  let awaitingRemoval = false; // "Borrar lugar" was pressed: the focus goes to the map once the place is gone
   let frame = 0;
   let moving = null; // the character or group being dragged on the map: { id, x, y }
   let selectedId = null; // the character whose lines are asked for with "Ver relaciones"
@@ -290,6 +291,8 @@ export function mountPlaces(el, store, { loading, search, changes }) {
   );
   const editButton = button('Editar lugar', () => tools.edit());
   const removeButton = button('Borrar lugar', () => tools.remove());
+  // The button hides with the place it deletes; the focus stays on the map.
+  removeButton.addEventListener('click', () => (awaitingRemoval = true));
   const placeBar = make('div', { className: 'map-toolbar' }, ...toolButtons, listButton, editButton, removeButton);
   const viewOf = () => store.activeRole().mapViews[mapId] ?? {};
   const allCheck = make('input', { type: 'checkbox' });
@@ -337,6 +340,10 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     editButton.hidden = !place;
     removeButton.hidden = !place;
     applyPlaceButton.hidden = !place;
+    if (awaitingRemoval && !place) {
+      awaitingRemoval = false;
+      canvas.focus({ preventScroll: true });
+    }
     status.textContent = mapId ? tools.hint : '';
     canvas.style.cursor = tools.tool === 'select' ? 'grab' : 'crosshair';
   }
@@ -735,7 +742,13 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     let ctx = out.getContext('2d');
     ctx.font = NAME_FONT;
     const withName = (item, name) => ({ ...item, half: Math.max(item.r ?? GROUP_RADIUS, ctx.measureText(name).width / 2) });
-    const area = exportArea({ ...board, nodes: board.nodes.map((n) => withName(n, n.name)), groups: board.groups.map((g) => withName(g, g.label)) }, role.images);
+    const named = {
+      layers: board.layers.map((l) => ({ ...l, places: l.places.map((place) => withName({ shape: place.shape, r: 0 }, place.name)) })),
+      nodes: board.nodes.map((n) => withName(n, n.name)),
+      groups: board.groups.map((g) => withName(g, g.label)),
+      counters: board.counters.map((c) => ({ ...c, half: counterBox(ctx, c, { x: 0, y: 0, scale: 1 }).width / 2 })),
+    };
+    const area = exportArea(named, role.images);
     if (!area) return null;
     const ratio = Math.min(2, EXPORT_MAX_SIDE / Math.max(area.width, area.height), Math.sqrt(EXPORT_MAX_AREA / (area.width * area.height)));
     out.width = Math.floor(area.width * ratio);
@@ -757,6 +770,17 @@ export function mountPlaces(el, store, { loading, search, changes }) {
   }
 
   changes.subscribe(scheduleDraw);
+  // The canvas size in CSS pixels can stay the same when only devicePixelRatio changes (another monitor).
+  (function watchPixelRatio() {
+    window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener(
+      'change',
+      () => {
+        scheduleDraw();
+        watchPixelRatio();
+      },
+      { once: true },
+    );
+  })();
   const exportName = () => `${store.activeRole().name} - ${current()?.name ?? ''}`;
 
   // The items of the list's menu that only make sense with the map on screen.

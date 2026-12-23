@@ -103,20 +103,20 @@ export function openLayers(store, { mapId, opener, loading }) {
       const name = window.prompt('Nuevo nombre de la capa:', layer.name);
       if (name === null || !name.trim() || name.trim() === layer.name) return;
       run((r) => renameLayer(r, mapId, layer.id, name));
-    });
+    }, `Renombrar: capa ${layer.name}`);
     const apply = button('Aplicar a las siguientes', key('apply'), () => applyToLater(store, { mapId, layerId: layer.id }), `Aplicar a las siguientes: capa ${layer.name}`);
     const image = button(layer.imageId ? 'Cambiar fondo…' : 'Fondo…', key('image'), () => {
       imageFor = layer.id;
       input.click();
-    });
-    const clear = button('Quitar fondo', key('clear'), () => run((r) => setBackground(r, mapId, layer.id, null)));
+    }, `${layer.imageId ? 'Cambiar fondo…' : 'Fondo…'}: capa ${layer.name}`);
+    const clear = button('Quitar fondo', key('clear'), () => run((r) => setBackground(r, mapId, layer.id, null)), `Quitar fondo: capa ${layer.name}`);
     enabled(clear, layer.imageId !== null);
     const remove = button('Borrar', key('delete'), () => {
       const role = store.activeRole();
       const placed = placedOn(role, role.sceneId, mapId, layer.id);
       const warning = placed === 0 ? '' : placed === 1 ? ' 1 personaje quedará sin colocar.' : ` ${placed} personajes quedarán sin colocar.`;
       if (window.confirm(`¿Borrar la capa "${layer.name}" en esta escena?${warning}`)) run((r) => deleteLayer(r, mapId, layer.id));
-    });
+    }, `Borrar: capa ${layer.name}`);
     remove.className = 'danger';
     enabled(remove, count > 1);
 

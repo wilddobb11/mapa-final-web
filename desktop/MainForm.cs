@@ -12,7 +12,7 @@ sealed class MainForm : Form
 
     const string AppTitle = "Mapa de relaciones";
 
-    // Fixed origin: localStorage stays the same wherever the exe is. Nothing is sent to the network.
+    // Fixed origin: the stored lists (IndexedDB) stay the same wherever the exe is. Nothing is sent to the network.
     const string Origin = "https://friends.local/";
 
     readonly WebView2 webView = new() { Dock = DockStyle.Fill, AllowExternalDrop = false };
@@ -114,7 +114,7 @@ sealed class MainForm : Form
     protected override async void OnFormClosing(FormClosingEventArgs e)
     {
         base.OnFormClosing(e);
-        // On shutdown the window must not hold Windows back; the work is autosaved anyway.
+        // On shutdown the window must not hold Windows back. Changes since the last autosave are lost.
         if (closeConfirmed || !loaded || e.CloseReason == CloseReason.WindowsShutDown) return;
 
         e.Cancel = true;
