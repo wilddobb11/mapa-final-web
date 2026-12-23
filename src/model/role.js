@@ -1,5 +1,5 @@
 import { note } from './journal.js';
-import { ensureTimeline, ownTable, touch, DEAD_ID } from './timeline.js';
+import { ensureTimeline, ownTable, touch, setBoard, withoutCharacter, DEAD_ID } from './timeline.js';
 
 export const MIN_VALUE = -10;
 export const MAX_VALUE = 10;
@@ -89,6 +89,10 @@ export function removeCharacter(role, id) {
     if (!scene.statuses[id]) continue;
     statuses.push([scene.statuses, scene.statuses[id]]);
     delete scene.statuses[id];
+  }
+  for (const scene of role.scenes) {
+    const board = withoutCharacter(scene, id);
+    if (board.spots !== scene.spots || board.groups !== scene.groups) setBoard(role, scene, board);
   }
   note({ k: 'remove', index, character: role.characters[index], relations, statuses, position: role.positions[id] });
   role.characters = role.characters.filter((c) => c.id !== id);

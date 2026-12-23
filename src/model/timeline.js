@@ -34,6 +34,28 @@ function findScene(role, id) {
   return scene;
 }
 
+// The spots and groups of a scene without a character; a group left empty disappears. The same objects
+// come back when the character was in neither.
+export function withoutCharacter(scene, id) {
+  let { spots, groups } = scene;
+  if (spots[id]) {
+    spots = { ...spots };
+    delete spots[id];
+  }
+  if (groups.some((g) => g.members.includes(id))) {
+    groups = groups.map((g) => ({ ...g, members: g.members.filter((m) => m !== id) })).filter((g) => g.members.length > 0);
+  }
+  return { spots, groups };
+}
+
+// Takes off the maps of a scene every spot and group that `test` matches.
+export function unplaceWhere(role, scene, test) {
+  const spots = Object.fromEntries(Object.entries(scene.spots).filter(([, spot]) => !test(spot)));
+  const groups = scene.groups.filter((g) => !test(g));
+  if (Object.keys(spots).length === Object.keys(scene.spots).length && groups.length === scene.groups.length) return;
+  setBoard(role, scene, { spots, groups });
+}
+
 // Changes the scene on screen. Not recorded: looking is not editing.
 export function showScene(role, id) {
   const scene = findScene(role, id);

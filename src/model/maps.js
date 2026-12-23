@@ -1,7 +1,7 @@
 // Physical maps. The list of maps is common to the role; what is in a map belongs to each scene.
 // A scene's content of a map is never mutated, only replaced (with a new id), so scenes share it safely.
 import { RoleError, normalizeColor } from './role.js';
-import { currentScene, setBoard } from './timeline.js';
+import { currentScene, setBoard, unplaceWhere } from './timeline.js';
 import { note } from './journal.js';
 import { isValidShape } from '../map/geometry.js';
 
@@ -80,7 +80,10 @@ export function renameMap(role, mapId, name) {
 export function deleteMap(role, mapId) {
   findMap(role, mapId);
   setMaps(role, role.maps.filter((m) => m.id !== mapId));
-  for (const scene of role.scenes) setContent(role, scene.id, mapId, undefined);
+  for (const scene of role.scenes) {
+    setContent(role, scene.id, mapId, undefined);
+    unplaceWhere(role, scene, (at) => at.mapId === mapId);
+  }
 }
 
 export function addLayer(role, mapId, name) {
@@ -108,6 +111,7 @@ export function deleteLayer(role, mapId, layerId) {
     if (content.layers.length === 1) throw new RoleError('No se puede borrar la única capa del mapa.');
     return { layers: content.layers.filter((l) => l.id !== layerId), deleted: [...content.deleted, layerId] };
   });
+  unplaceWhere(role, currentScene(role), (at) => at.mapId === mapId && at.layerId === layerId);
 }
 
 // Images are immutable and kept once per role; layers refer to them. Unused ones are not saved.
