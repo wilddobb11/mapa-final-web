@@ -120,8 +120,13 @@ sealed class MainForm : Form
     protected override async void OnFormClosing(FormClosingEventArgs e)
     {
         base.OnFormClosing(e);
-        // A Windows shutdown is only held back when there is something to lose.
-        if (closeConfirmed || !loaded || (e.CloseReason == CloseReason.WindowsShutDown && !unsaved)) return;
+        if (closeConfirmed || !loaded) return;
+        // A Windows shutdown is not held back and nothing is asked: unsaved changes only get a warning.
+        if (e.CloseReason == CloseReason.WindowsShutDown)
+        {
+            if (unsaved) WarnUnsaved();
+            return;
+        }
 
         e.Cancel = true;
         if (checkingClose) return; // one question at a time
@@ -158,6 +163,20 @@ sealed class MainForm : Form
         {
             return null; // The page is gone (its process failed): nothing left to ask.
         }
+    }
+
+    void WarnUnsaved()
+    {
+        if (WindowState == FormWindowState.Minimized) ShowWindow(Handle, 9 /* SW_RESTORE */);
+        var accept = new TaskDialogButton("Aceptar");
+        TaskDialog.ShowDialog(this, new TaskDialogPage
+        {
+            Caption = AppTitle,
+            Text = "Hay cambios sin guardar en archivo.",
+            Icon = TaskDialogIcon.Warning,
+            Buttons = { accept },
+            AllowCancel = true, // Esc
+        });
     }
 
     // A task dialog rather than a MessageBox: its buttons are Spanish whatever the Windows language is.

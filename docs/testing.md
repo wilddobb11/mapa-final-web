@@ -86,7 +86,7 @@ Browser checks of each screen were one-off scripts run in headless Chrome with a
 - After the final review: 496 tests; a headless check of the interrupted drag, the name focus and the held arrow (the drag one seen failing without its fix); earlier checks rerun; no page errors.
 - Minor findings fixed later: 500 tests; headless check of the shape message, the hidden layer, the apply message and the lines after deleting the selected character; earlier checks rerun; no page errors.
 - Not tested: touch, a screen reader, the `.exe`, a real map image.
-- The eight changes the user approved after the audit: 504 tests; headless check of "Ajustar", arrow panning, labels, red buttons and the message to the `.exe`; earlier checks rerun; the desktop project compiles with no warnings. Not tried: a Windows shutdown with the `.exe`.
+- The eight changes the user approved after the audit: 504 tests; headless check of "Ajustar", arrow panning, labels, red buttons and the message to the `.exe`; earlier checks rerun; the desktop project compiles with no warnings. The `.exe` was then built (`npm run build:exe`) and not run. Not tried: a Windows shutdown with it.
 - After the audit of code and documents: 501 tests; headless check of the loading screen over a dialog, the focus after deleting and the layer button names; earlier checks rerun; no page errors.
 
 ## Known limits
