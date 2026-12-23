@@ -31,9 +31,9 @@ function roleWithMaps() {
 }
 
 describe('maps in the file', () => {
-  it('writes version 3, each content and image in use once', () => {
+  it('writes each content and image in use once', () => {
     const data = serializeRole(roleWithMaps());
-    expect(data.version).toBe(3);
+    expect(data.version).toBe(4);
     expect(data.contenidos).toHaveLength(2);
     expect(data.imagenes).toEqual([{ datos: PNG, ancho: 4, alto: 2 }]);
     expect(data.escenas[0].mapas).toEqual({ 0: 0 });

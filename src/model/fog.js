@@ -3,10 +3,21 @@
 // scenes share them safely. No entry means uncovered.
 import { currentScene, setBoard } from './timeline.js';
 import { contentOf } from './maps.js';
-import { contains } from '../map/geometry.js';
+import { contains, isCoordinate, isValidShape } from '../map/geometry.js';
+import { RoleError } from './role.js';
 
 export const PIN_REVEAL = 100; // map units around a pin
 const MAX_STROKE_POINTS = 2000;
+
+export function isFogShape(shape) {
+  if (shape?.type === 'all') return true;
+  if (shape?.type !== 'stroke') return shape?.type !== 'pin' && isValidShape(shape);
+  const { r, points } = shape;
+  return (
+    isCoordinate(r) && r > 0 && Array.isArray(points) && points.length >= 1 && points.length <= MAX_STROKE_POINTS &&
+    points.every((p) => Array.isArray(p) && p.length === 2 && p.every(isCoordinate))
+  );
+}
 
 export const fogOf = (role, mapId, layerId) => currentScene(role).fog[mapId]?.[layerId] ?? null;
 
@@ -27,6 +38,7 @@ function opsOf(role, mapId, layerId) {
 
 export function addFog(role, mapId, layerId, cover, shape) {
   const ops = opsOf(role, mapId, layerId);
+  if (!isFogShape(shape)) throw new RoleError('La forma de la niebla no es válida.');
   if (!cover && !ops.length) return; // nothing to reveal
   setFog(role, currentScene(role), mapId, layerId, [...ops, { id: crypto.randomUUID(), cover, shape }]);
 }

@@ -40,7 +40,7 @@ export function serializeMaps(role, characterIndex) {
           id: l.id,
           nombre: l.name,
           imagen: writeImage(l.imageId),
-          lugares: l.places.map((p) => ({ id: p.id, nombre: p.name, color: p.color, forma: p.shape })),
+          lugares: l.places.map((p) => ({ id: p.id, nombre: p.name, color: p.color, forma: p.shape, ...(p.secret && { oculto: true }) })),
         })),
         borrados: [...content.deleted],
       });
@@ -135,7 +135,8 @@ export function parseMaps(role, data, characterIds, fail) {
       const places = l.lugares.map((p) => {
         const shape = isObject(p) && parseShape(p.forma);
         if (!shape || !isName(p.nombre)) bad();
-        return { id: unique(p.id), name: p.nombre.trim(), color: normalizeColor(p.color) ?? '#777777', shape };
+        const place = { id: unique(p.id), name: p.nombre.trim(), color: normalizeColor(p.color) ?? '#777777', shape };
+        return p.oculto === true ? { ...place, secret: true } : place;
       });
       return { id: unique(l.id), name: l.nombre.trim(), imageId: l.imagen === null ? null : imageIds[l.imagen], places };
     });

@@ -152,9 +152,10 @@ export function activeLayerOf(role, mapId) {
   return layers.find((l) => l.id === role.mapViews[mapId]?.activeLayerId) ?? layers[0];
 }
 
-function validPlace({ name, color, shape }) {
+function validPlace({ name, color, shape, secret }) {
   if (!isValidShape(shape)) throw new RoleError('La forma del lugar no es válida.');
-  return { name: validName(name, 'del lugar'), color: normalizeColor(color) ?? DEFAULT_COLOR, shape: structuredClone(shape) };
+  const place = { name: validName(name, 'del lugar'), color: normalizeColor(color) ?? DEFAULT_COLOR, shape: structuredClone(shape) };
+  return secret ? { ...place, secret: true } : place; // "Oculto para jugadores"
 }
 
 export function addPlace(role, mapId, layerId, fields) {

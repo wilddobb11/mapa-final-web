@@ -164,3 +164,22 @@ export function standingOn(role, mapId) {
   }
   return ids.size;
 }
+
+// "Oculto para jugadores", per scene: the character itself, or one of its statuses.
+export function isSecret(role, characterId, statusId) {
+  const marks = role.secrets[characterId];
+  return statusId === undefined ? Boolean(marks?.self) : Boolean(marks?.statuses?.includes(statusId));
+}
+
+export function setSecret(role, characterId, on, statusId) {
+  checkCharacter(role, characterId);
+  if (isSecret(role, characterId, statusId) === on) return;
+  const marks = { ...role.secrets[characterId] };
+  if (statusId === undefined) marks.self = on;
+  else marks.statuses = on ? [...(marks.statuses ?? []), statusId] : marks.statuses.filter((id) => id !== statusId);
+  if (!marks.self) delete marks.self;
+  if (!marks.statuses?.length) delete marks.statuses;
+  const secrets = { ...role.secrets, [characterId]: marks };
+  if (!Object.keys(marks).length) delete secrets[characterId];
+  set(role, { secrets });
+}

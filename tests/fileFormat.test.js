@@ -47,10 +47,10 @@ function sampleRole() {
 }
 
 describe('serializeRole', () => {
-  it('writes version 3 with sparse relation tables', () => {
+  it('writes version 4 with sparse relation tables', () => {
     const data = serializeRole(sampleRole());
     expect(data.formato).toBe('matriz-relaciones');
-    expect(data.version).toBe(3);
+    expect(data.version).toBe(4);
     expect(data.nombre).toBe('Mi rol');
     expect(data.personajes[0]).toMatchObject({ nombre: 'Ana', visible: true, propiedades: [{ clave: 'Edad', valor: '30' }] });
     expect(data.personajes[2].visible).toBe(false);
@@ -141,7 +141,7 @@ describe('parseRole', () => {
   }
 
   bad('wrong formato', (d) => (d.formato = 'otro'));
-  bad('unsupported version', (d) => (d.version = 4));
+  bad('unsupported version', (d) => (d.version = 5));
   bad('missing nombre on a character', (d) => delete d.personajes[1].nombre);
   bad('non-string nombre on a character', (d) => (d.personajes[1].nombre = 7));
   bad('non-boolean visible', (d) => (d.personajes[1].visible = 'si'));

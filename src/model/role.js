@@ -93,6 +93,11 @@ export function removeCharacter(role, id) {
   for (const scene of role.scenes) {
     const board = withoutCharacter(scene, id);
     if (board.spots !== scene.spots || board.groups !== scene.groups) setBoard(role, scene, board);
+    // Not part of withoutCharacter: taking someone off a map must not lift their mark.
+    if (scene.secrets[id]) {
+      const { [id]: gone, ...secrets } = scene.secrets;
+      setBoard(role, scene, { secrets });
+    }
   }
   note({ k: 'remove', index, character: role.characters[index], relations, statuses, position: role.positions[id] });
   role.characters = role.characters.filter((c) => c.id !== id);

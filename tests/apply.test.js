@@ -209,3 +209,23 @@ describe('decide, when characters would be left unplaced', () => {
     expect(accepted).toEqual([extra]);
   });
 });
+
+describe('what is hidden from players', () => {
+  it('a mark alone is not a conflict, and an added or overwritten place takes it', () => {
+    const role = createRole('R');
+    const mapId = addMap(role, 'M').id;
+    const layerId = contentOf(role, mapId).layers[0].id;
+    const shape = { type: 'rect', x: 0, y: 0, w: 50, h: 50 };
+    const place = addPlace(role, mapId, layerId, { name: 'Pozo', color: '#000000', shape });
+    const first = role.sceneId;
+    newScene(role);
+    showScene(role, first);
+    updatePlace(role, mapId, layerId, place.id, { secret: true });
+    expect(planApply(role, { mapId })).toEqual([]);
+    updatePlace(role, mapId, layerId, place.id, { name: 'Cripta' });
+    const hidden = addPlace(role, mapId, layerId, { name: 'Nuevo', color: '#000000', shape, secret: true });
+    applyChanges(role, { mapId }, planApply(role, { mapId }));
+    const there = role.scenes[1].maps[mapId].layers[0].places;
+    expect(there.map((p) => [p.id, p.secret])).toEqual([[place.id, true], [hidden.id, true]]);
+  });
+});
