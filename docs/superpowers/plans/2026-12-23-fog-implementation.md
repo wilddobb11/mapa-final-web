@@ -26,7 +26,7 @@
 | 1 | Model, file, autosave, measurement | 1-4 | ✔ approved |
 | 2 | Fog on the master's screen | 5-6 | ✔ approved |
 | 3 | Hidden marks and player view | 7-9 | ✔ approved |
-| 4 | Docs and final review | 10 | ◐ built, waiting for the user's review |
+| 4 | Docs and final review | 10 | ✔ approved |
 
 ## Review Focus
 
