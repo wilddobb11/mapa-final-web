@@ -2,7 +2,7 @@
 
 What has been built, phase by phase, and how. Read this first to know the current state of the project. First plan: `docs/superpowers/plans/2026-12-15-friends-implementation.md`; later plans are beside it.
 
-**Current state (2026-12-23):** Complete and approved: the first plan (Phases 0-8), the optimization plan, the search, locate and accessibility plan, timeline and statuses (delivery 1 of 3), and fog of war with the player view (first part of delivery 3, branch `fog`, on top of `maps`). Physical maps (delivery 2, branch `maps`): Phases 1-5 approved, Phases 6 and 7 built and waiting for the user's review. The `.exe` was rebuilt on 2026-12-23 with the maps, before the fog (not tried by running it). **Next:** the drawing tools (second part of delivery 3; design and plan approved; all 5 phases built, the last waiting for review, branch `draw`), then missions. Not started: phone layout.
+**Current state (2026-12-23):** Complete and approved: the first plan (Phases 0-8), the optimization plan, the search, locate and accessibility plan, timeline and statuses (delivery 1 of 3), and fog of war with the player view (first part of delivery 3, branch `fog`, on top of `maps`). Physical maps (delivery 2, branch `maps`): Phases 1-5 approved, Phases 6 and 7 built and waiting for the user's review. The `.exe` was rebuilt on 2026-12-23 with the maps, before the fog (not tried by running it). **Next:** the drawing tools (second part of delivery 3; design and plan approved; complete and approved, branch `draw`), then missions. Not started: phone layout.
 
 ## Entry template
 
@@ -726,7 +726,7 @@ Switching scenes was measured without maps on screen (there is no screen yet).
 **Checks:** `npm test` -> 44 files, 592 tests passed; `npm run build` OK (206 kB). Headless Chrome, temporary profile, 30 scenes: added unasked, the question, keep, overwrite, one undo, the layer button with "the rest"; switching scene 35 ms.
 **Not tried:** the `.exe`, a real screen. What the user has not tried is listed in [pending-checks.md](pending-checks.md).
 
-## Drawing, Phase 5: example, tutorial, README, final review — 2026-12-23 — approved by user: no
+## Drawing, Phase 5: example, tutorial, README, final review — 2026-12-23 — approved by user: yes (2026-12-23)
 
 **Built:** walls and the label «Entrada» on the example map (`src/ui/example.js`), a "Dibujar" paragraph in the tutorial, the README line.
 **Review:** one independent reviewer (Opus) read the whole branch: no critical findings. Fixed, each seen failing first or checked in the browser: (1) a brush stroke of more than 2000 pointer moves was lost on release; (2) the eraser did nothing when its centre was on an erased part; (3) white could not be picked as the first background: pressing "Sin fondo" off now gives the color in the swatch; (4) a selected mark could be deleted on a hidden layer; (5) the middle of a filled self-crossing shape could not be picked or erased; (6) an eraser path past the coordinate limit made a file that would not open; (7) a background color written as a list in a file was accepted.
