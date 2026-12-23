@@ -26,7 +26,7 @@ All act on the active layer.
 - **Text:** click, type, confirm. **(call)** A few sizes; to change the words, delete it and write it again.
 - **Eraser**, of adjustable width: it rubs out what it passes over, like on paper (user). It reaches only the drawing: never the background color, the background image, places, characters or fog. **(call)** What is rubbed out belongs to what was there: moving an element keeps its gaps, and later strokes are not affected.
 - **Select:** click a stroke, shape or text to move it or delete it whole. **(call)** No resizing or recoloring.
-- **Background color** of the layer, or none. **(call)** It covers the whole layer however far it extends, so it hides the layers below; a map has no fixed size.
+- **Background color** of the layer, or **"Sin fondo"** (user), the default: with no color and no image the layer is transparent, and its lines lie over the layers below. **(call)** A color covers the whole layer however far it extends, so it hides the layers below; a map has no fixed size.
 - **Guide grid**, optional. **(call)** A help while drawing only: no snapping, not saved with the list, not shown to players, not exported.
 - Each stroke, shape, text, erase, move, delete and background change is one undo step, in the same history as the rest (button and Ctrl+Z).
 - Everything also works by keyboard, as places and fog do. Pointer events only.
