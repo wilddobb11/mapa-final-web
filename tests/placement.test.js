@@ -5,8 +5,9 @@ import { createJournal, recordInto, revert } from '../src/model/journal.js';
 import { addMap, contentOf, addLayer, deleteLayer, deleteMap, addPlace } from '../src/model/maps.js';
 import {
   placeCharacter, unplaceCharacter, locationOf, zoneOccupants, createGroup, addToGroup,
-  removeFromGroup, moveGroup, renameGroup, placedOn,
+  removeFromGroup, moveGroup, renameGroup, placedOn, pointIn, standingOn,
 } from '../src/model/placement.js';
+import { contains } from '../src/map/geometry.js';
 
 function setup() {
   const role = createRole('R');
@@ -152,5 +153,30 @@ describe('positions stay loadable', () => {
     const beto = addCharacter(role, { name: 'Caro' }).id;
     put(beto, 999995, 25);
     for (const spot of Object.values(role.spots)) expect(Math.max(Math.abs(spot.x), Math.abs(spot.y))).toBeLessThanOrEqual(1e6);
+  });
+});
+
+describe('narrow places and whole maps', () => {
+  it('puts a character inside a place too thin for a grid cell', () => {
+    const role = createRole('r');
+    const mapId = addMap(role, 'Ciudad').id;
+    const layerId = contentOf(role, mapId).layers[0].id;
+    const shape = { type: 'polygon', points: [[0, 0], [400, 0], [400, 24], [24, 24], [24, 400], [0, 400]] };
+    const place = addPlace(role, mapId, layerId, { name: 'Pasillo', color: '#000000', shape });
+    const { x, y } = pointIn(role, { mapId, layerId, placeId: place.id });
+    expect(contains(shape, [x, y])).toBe(true);
+  });
+
+  it('counts the characters that stand on a map in any scene, once each', () => {
+    const role = createRole('r');
+    const [a, b] = ['Ana', 'Beto'].map((name) => addCharacter(role, { name }).id);
+    const mapId = addMap(role, 'Ciudad').id;
+    const layerId = contentOf(role, mapId).layers[0].id;
+    placeCharacter(role, a, { mapId, layerId, x: 0, y: 0 });
+    newScene(role);
+    createGroup(role, 'G', a);
+    placeCharacter(role, b, { mapId, layerId, x: 90, y: 0 });
+    expect(standingOn(role, mapId)).toBe(2);
+    expect(standingOn(role, 'other')).toBe(0);
   });
 });

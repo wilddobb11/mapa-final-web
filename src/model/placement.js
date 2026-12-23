@@ -3,7 +3,7 @@
 import { RoleError } from './role.js';
 import { currentScene, setBoard, withoutCharacter } from './timeline.js';
 import { contentOf } from './maps.js';
-import { CELL, MAX_COORDINATE, bounds, isCoordinate, placeAt, placeCells } from '../map/geometry.js';
+import { CELL, MAX_COORDINATE, innerPoint, isCoordinate, placeAt, placeCells } from '../map/geometry.js';
 
 // Closer than this, a cell counts as taken.
 const TAKEN_DISTANCE = CELL * 0.8;
@@ -61,8 +61,7 @@ export function pointIn(role, { mapId, layerId, placeId, x, y }) {
   const { places } = findLayer(role, mapId, layerId);
   const place = places.find((p) => p.id === placeId);
   if (!place) throw new RoleError('El lugar no existe.');
-  const box = bounds(place.shape);
-  const [cx, cy] = placeCells(places, place)[0] ?? [box.x + box.w / 2, box.y + box.h / 2];
+  const [cx, cy] = placeCells(places, place)[0] ?? innerPoint(places, place);
   return { x: cx, y: cy };
 }
 
@@ -150,4 +149,14 @@ export function placedOn(role, sceneId, mapId, layerId) {
   const on = (x) => x.mapId === mapId && (layerId === undefined || x.layerId === layerId);
   const grouped = scene.groups.filter(on).reduce((sum, g) => sum + g.members.length, 0);
   return Object.values(scene.spots).filter(on).length + grouped;
+}
+
+// How many characters stand on a map in any scene, each counted once: what deleting it would leave unplaced.
+export function standingOn(role, mapId) {
+  const ids = new Set();
+  for (const scene of role.scenes) {
+    for (const [id, spot] of Object.entries(scene.spots)) if (spot.mapId === mapId) ids.add(id);
+    for (const group of scene.groups) if (group.mapId === mapId) for (const id of group.members) ids.add(id);
+  }
+  return ids.size;
 }

@@ -80,11 +80,16 @@ export function area(shape) {
 export function bounds(shape) {
   switch (shape.type) {
     case 'polygon': {
-      const xs = shape.points.map((p) => p[0]);
-      const ys = shape.points.map((p) => p[1]);
-      const x = Math.min(...xs);
-      const y = Math.min(...ys);
-      return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+      // A loop, not Math.min(...list): a file may bring more points than a call takes arguments.
+      let [x, y] = shape.points[0];
+      let [right, bottom] = shape.points[0];
+      for (const [px, py] of shape.points) {
+        if (px < x) x = px;
+        if (py < y) y = py;
+        if (px > right) right = px;
+        if (py > bottom) bottom = py;
+      }
+      return { x, y, w: right - x, h: bottom - y };
     }
     case 'rect':
       return { x: shape.x, y: shape.y, w: shape.w, h: shape.h };
@@ -123,6 +128,22 @@ export function zoneCells(shape) {
 // The cells of a zone that belong to it: not to a place inside it, on a pin, or beyond the map limit.
 export function placeCells(places, place) {
   return zoneCells(place.shape).filter((cell) => cell.every(isCoordinate) && placeAt(places, cell) === place);
+}
+
+// A point that belongs to this place, for one too thin or too covered to hold a grid cell: the centre of
+// its box, or else the first of a finer mesh. The centre when there is none.
+export function innerPoint(places, place) {
+  const { x, y, w, h } = bounds(place.shape);
+  const centre = [x + w / 2, y + h / 2];
+  if (place.shape.type === 'pin' || placeAt(places, centre) === place) return centre;
+  const steps = 200;
+  for (let row = 0; row < steps; row++) {
+    for (let column = 0; column < steps; column++) {
+      const point = [x + ((column + 0.5) * w) / steps, y + ((row + 0.5) * h) / steps];
+      if (placeAt(places, point) === place) return point;
+    }
+  }
+  return centre;
 }
 
 export function moveShape(shape, dx, dy) {

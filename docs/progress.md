@@ -607,3 +607,11 @@ Switching scenes was measured without maps on screen (there is no screen yet).
 **Calls made:** the order of layers is not propagated (a missing layer goes above the one below it in the source); accepting only deletions never leaves a map without layers.
 **Checks:** `npm test` -> 37 files, 486 tests passed; `npm run build` OK (158 kB). Headless Chrome: see `testing.md`.
 **Pending / notes:** a failure while starting is swallowed by `main().catch` and leaves an empty page with nothing in the console (existing behavior, not changed).
+
+## Maps, Phase 7: changes, export, example, docs — 2026-12-23 — approved by user: no
+
+**Built:** `moved` in `src/model/changes.js` and the "Mapas físicos" view of "Ver cambios"; `exportArea` in `src/model/boardView.js` and "Exportar PNG" on the maps tab; a map in the example; a ninth tutorial step "Mapas"; README.
+**How:** dashed rings mark who moved or changed status, on the group or counter when inside one; the export holds the visible layers, places, characters and the lines the view asks for.
+**Final review (independent, Opus; a first try on Fable stopped for lack of usage credits):** nothing critical. Fixed, each with a failing check first: "the rest" no longer answers for a change that leaves characters unplaced; a held arrow is one undo step (it could push out the whole history); "Poner en…" lands inside a narrow place; the name field keeps the focus after drawing a pin or polygon; deleting a map says how many characters are left unplaced; a huge polygon from a file no longer breaks drawing; a drag interrupted by Ctrl+Z is dropped instead of reaching another scene. Also four accessible names that did not contain their visible text.
+**Deferred (minor):** "Ver todas las relaciones" shows nothing after deleting the selected character until the map is clicked; drawing a too small shape by keyboard gives no message; a full zone with a group shows no counter; drawing still works after hiding the working layer; applying only additions gives no message.
+**Checks:** `npm test` -> 37 files, 496 tests passed; `npm run build` OK (162 kB); benchmarks and headless Chrome: see `testing.md`.

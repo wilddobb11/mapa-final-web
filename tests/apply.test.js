@@ -195,3 +195,17 @@ describe('decide', () => {
     expect(asked).toEqual(['layer']);
   });
 });
+
+describe('decide, when characters would be left unplaced', () => {
+  it('asks every time, even after "the rest" of that kind', async () => {
+    const extra = { sceneId: 1, element: 'place', id: 'p', layerId: 'l', kind: 'delete', ask: true, placed: 0 };
+    const occupied = { sceneId: 1, element: 'layer', id: 'm', layerId: 'm', kind: 'delete', ask: true, placed: 3 };
+    const asked = [];
+    const accepted = await decide([extra, occupied], (c) => {
+      asked.push(c.id);
+      return c.placed ? { choice: 'no' } : { choice: 'yes', rest: true };
+    });
+    expect(asked).toEqual(['p', 'm']);
+    expect(accepted).toEqual([extra]);
+  });
+});

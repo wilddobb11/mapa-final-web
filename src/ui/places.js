@@ -11,7 +11,7 @@ import { RoleError } from '../model/role.js';
 import { openLayers } from './layers.js';
 import { openContextMenu } from './contextMenu.js';
 import { openHidden, openOccupants, openPutIn, removeFromMap, reveal } from './characterDialogs.js';
-import { addToGroup, createGroup, locationOf, moveGroup, placeCharacter } from '../model/placement.js';
+import { standingOn, addToGroup, createGroup, locationOf, moveGroup, placeCharacter } from '../model/placement.js';
 import { EXPORT_MAX_AREA, EXPORT_MAX_SIDE, drawEdgeLabel, drawLabel, edgeMatches, nextMatchNode, strokeEdges } from './map.js';
 import { MAP_PALETTE } from './theme.js';
 
@@ -232,7 +232,9 @@ export function mountPlaces(el, store, { loading, search, changes }) {
   });
   const deleteButton = button('Borrar', () => {
     const map = current();
-    if (!window.confirm(`¿Borrar el mapa "${map.name}" de todas las escenas? Sus personajes quedarán sin colocar.`)) return;
+    const placed = standingOn(store.activeRole(), map.id);
+    const warning = placed === 0 ? '' : placed === 1 ? ' 1 personaje quedará sin colocar.' : ` ${placed} personajes quedarán sin colocar.`;
+    if (!window.confirm(`¿Borrar el mapa "${map.name}" de todas las escenas?${warning}`)) return;
     run((role) => deleteMap(role, map.id));
   });
   deleteButton.className = 'danger';
@@ -545,7 +547,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     canvas.focus({ preventScroll: true });
     const point = localPoint(e);
     canvas.setPointerCapture(e.pointerId);
-    press = { pointerId: e.pointerId, start: point, last: point, moved: false, tool: false };
+    press = { pointerId: e.pointerId, start: point, last: point, moved: false, tool: false, context: contextKey() };
     // Characters lie over the places, so with the selection tool they are reached first.
     if (tools.tool === 'select') press.found = hit(point);
     if (!press.found) press.tool = tools.down(point);
@@ -610,6 +612,11 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     else if (e.key === 'Escape' && selectedId) showLinesOf(null);
   });
 
+  canvas.addEventListener('keyup', (e) => {
+    if (e.key.startsWith('Arrow')) tools.flush();
+  });
+  canvas.addEventListener('blur', () => tools.flush());
+
   canvas.addEventListener(
     'wheel',
     (e) => {
@@ -620,6 +627,9 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     },
     { passive: false },
   );
+
+  // The list, scene and map on screen: what a press on the canvas belongs to.
+  const contextKey = () => `${store.activeRole().id}|${store.activeRole().sceneId}|${mapId}`;
 
   function render() {
     const role = store.activeRole();
@@ -636,6 +646,12 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     for (const control of [select, renameButton, deleteButton, layersButton, hiddenButton, zoomIn, zoomOut, fitButton]) control.disabled = !mapId;
     hint.hidden = mapId !== null;
     canvas.setAttribute('aria-label', mapId ? `Mapa físico «${current().name}»` : 'Sin mapas');
+    // Ctrl+Z can change what is on screen while something is held: it is dropped, never put elsewhere.
+    if (press && press.context !== contextKey()) {
+      press = null;
+      moving = null;
+      tools.cancel();
+    }
     tools.sync(mapId ? `${role.id}|${role.sceneId}|${mapId}|${activeLayerOf(role, mapId).id}` : '');
     showTools();
     showRelationBar();

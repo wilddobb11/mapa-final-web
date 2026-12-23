@@ -92,6 +92,7 @@ Browser checks of each screen were one-off scripts run in headless Chrome with a
 - `npm test`: 37 files, 492 tests. New: who moved on the maps, the export area, the map of the example.
 - Headless Chrome, temporary profile: the example's map; "Ver cambios" rings; "Exportar PNG" on both tabs and on an empty map; checks of earlier phases rerun; no page errors.
 - axe scan of the maps tab and its dialogs in both themes: four accessible names that did not contain their visible text were fixed. Left: the context menu is outside a landmark (moderate, as before).
-- `npm run bench`: run; no profile failed.
+- `npm run bench` and `npm run bench:browser`: no step failed. Edit, undo, pan, load and map generation at dense 1000 and sparse 5000 match the figures recorded at the optimization plan.
 - Switching scenes with 100 characters, 150 scenes and 3 maps: about 18 ms on both tabs, with and without "Ver cambios" and all relation lines.
+- After the final review: 496 tests; a headless check of the interrupted drag, the name focus and the held arrow (the drag one seen failing without its fix); earlier checks rerun; no page errors.
 - Not tested: touch, a screen reader, the `.exe`, a real map image.

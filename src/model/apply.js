@@ -122,7 +122,8 @@ export function applyChanges(role, { mapId, placeId }, changes) {
 }
 
 // The changes to make: those that need no question and those accepted. `answer(change)` gives
-// { choice: 'yes' | 'no' | 'cancel', rest }; `rest` repeats it for the same kind only. Null if cancelled.
+// { choice: 'yes' | 'no' | 'cancel', rest }; `rest` repeats it for the same kind only, never for a change
+// that leaves characters unplaced: that one is always asked. Null if cancelled.
 export async function decide(changes, answer) {
   const accepted = [];
   const forKind = new Map();
@@ -130,7 +131,7 @@ export async function decide(changes, answer) {
   for (const change of changes) {
     const at = `${change.sceneId}|${change.layerId}`;
     if (change.element === 'place' && refused.has(at)) continue;
-    let choice = change.ask ? forKind.get(change.kind) : 'yes';
+    let choice = !change.ask ? 'yes' : change.placed ? undefined : forKind.get(change.kind);
     if (!choice) {
       const given = await answer(change);
       if (given.choice === 'cancel') return null;

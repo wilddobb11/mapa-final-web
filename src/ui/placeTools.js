@@ -26,7 +26,8 @@ export function createPlaceTools({ store, mapId, view, center, redraw, onChange 
   let cursor = null; // where the keyboard points
   let selectedId = null;
   let handle = null; // handle moved by the arrows; null moves the whole place
-  let drag = null; // { kind: 'move' | 'handle' | 'draw', from, shape, original }
+  let drag = null; // { kind: 'move' | 'handle' | 'draw' | 'point', from, shape, original }
+  let nudge = null; // { place, shape } being moved by a held arrow; one undo step, made on release
   let context = '';
   let notice = '';
 
@@ -55,7 +56,15 @@ export function createPlaceTools({ store, mapId, view, center, redraw, onChange 
     }
   }
 
+  function flush() {
+    if (!nudge) return;
+    const { place, shape } = nudge;
+    nudge = null;
+    reshape(place, shape);
+  }
+
   function setTool(name) {
+    flush();
     tool = name;
     draft = null;
     drag = null;
@@ -112,6 +121,7 @@ export function createPlaceTools({ store, mapId, view, center, redraw, onChange 
       context = key;
       draft = null;
       drag = null;
+      nudge = null;
       cursor = null;
       selectedId = null;
       handle = null;
@@ -135,12 +145,10 @@ export function createPlaceTools({ store, mapId, view, center, redraw, onChange 
     down(screen) {
       const point = toWorld(screen);
       cursor = null;
-      if (tool === 'pin') {
-        finish({ type: 'pin', x: point[0], y: point[1] });
-        return true;
-      }
-      if (tool === 'polygon') {
-        polygonPoint(point, false);
+      flush();
+      // On release: a dialog opened while the button is down loses the focus of its first field.
+      if (tool === 'pin' || tool === 'polygon') {
+        drag = { kind: 'point', from: point };
         return true;
       }
       if (tool !== 'select') {
@@ -157,7 +165,7 @@ export function createPlaceTools({ store, mapId, view, center, redraw, onChange 
     },
 
     move(screen) {
-      if (!drag) return;
+      if (!drag || drag.kind === 'point') return;
       const [x, y] = toWorld(screen);
       if (drag.kind === 'draw') drag.shape = fromDrag[tool](drag.from, [x, y]);
       else if (drag.kind === 'handle') drag.shape = resizeShape(drag.original.shape, drag.index, [x, y]);
@@ -167,9 +175,12 @@ export function createPlaceTools({ store, mapId, view, center, redraw, onChange 
 
     up() {
       if (!drag) return;
-      const { kind, shape, original } = drag;
+      const { kind, from, shape, original } = drag;
       drag = null;
-      if (kind !== 'draw') reshape(original, shape);
+      if (kind === 'point') {
+        if (tool === 'pin') finish({ type: 'pin', x: from[0], y: from[1] });
+        else polygonPoint(from, false);
+      } else if (kind !== 'draw') reshape(original, shape);
       else if (shape) finish(shape);
     },
 
@@ -209,9 +220,11 @@ export function createPlaceTools({ store, mapId, view, center, redraw, onChange 
         changed();
         return true;
       }
+      if (!arrow) flush();
       const place = selected();
       if (!place) return false;
-      const points = handles(place.shape);
+      const shape = nudge?.shape ?? place.shape;
+      const points = handles(shape);
       if (e.key === ' ') {
         handle = handle === null ? (points.length ? 0 : null) : handle + 1 < points.length ? handle + 1 : null;
         changed(handle === null ? 'Las flechas mueven el lugar.' : `Las flechas mueven el punto ${handle + 1} de ${points.length}.`);
@@ -224,12 +237,16 @@ export function createPlaceTools({ store, mapId, view, center, redraw, onChange 
       if (!arrow) return false;
       const [dx, dy] = [arrow[0] * step, arrow[1] * step];
       const at = handle === null ? null : points[handle];
-      reshape(place, at ? resizeShape(place.shape, handle, [at[0] + dx, at[1] + dy]) : moveShape(place.shape, dx, dy));
+      nudge = { place, shape: at ? resizeShape(shape, handle, [at[0] + dx, at[1] + dy]) : moveShape(shape, dx, dy) };
+      redraw();
       return true;
     },
 
+    // The end of a held arrow: on its release, or when the canvas loses the focus.
+    flush,
+
     // The shape to draw for a place while it is being dragged.
-    shapeOf: (place) => (drag?.original?.id === place.id ? drag.shape : place.shape),
+    shapeOf: (place) => (drag?.original?.id === place.id ? drag.shape : nudge?.place.id === place.id ? nudge.shape : place.shape),
 
     draw(ctx, colors) {
       const v = view();

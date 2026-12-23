@@ -75,3 +75,4 @@ After an independent review of the design: deleting a layer leaves its character
 - The user approved Phase 5, asked to rename groups (added) and to upload branch `maps` to GitHub.
 - The user asked for Phase 6 (apply to the following scenes), built on 2026-12-23.
 - The user deferred testing Phase 6 and asked for Phase 7 (changes, export, example, docs), to try both together.
+- Phase 7 built and reviewed. The user asked never to use the Fable model (no usage credits).

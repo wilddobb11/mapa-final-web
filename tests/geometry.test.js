@@ -115,3 +115,10 @@ describe('editing shapes', () => {
     expect(parentOf(all, outer)).toBeNull();
   });
 });
+
+describe('huge polygons', () => {
+  it('have bounds, however many points a file brings', () => {
+    const points = Array.from({ length: 200000 }, (_, i) => [i % 1000, Math.floor(i / 1000)]);
+    expect(bounds({ type: 'polygon', points })).toEqual({ x: 0, y: 0, w: 999, h: 199 });
+  });
+});
