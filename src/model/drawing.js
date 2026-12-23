@@ -208,3 +208,17 @@ export function eraseMarks(role, mapId, layerId, { r, points }) {
   });
   if (changed) change(role, mapId, layerId, { marks: after });
 }
+
+// The mark a tool makes from the points given to it, or null if they make none.
+export function markFrom(tool, points, { color, width, filled }) {
+  const [first, last] = [points[0], points.at(-1)];
+  const apart = first[0] !== last[0] || first[1] !== last[1];
+  if (tool === 'brush') return { kind: 'stroke', color, width, points };
+  if (tool === 'line') return apart ? { kind: 'stroke', color, width, points: [first, last] } : null;
+  let shape;
+  if (tool === 'rect') {
+    shape = { type: 'rect', x: Math.min(first[0], last[0]), y: Math.min(first[1], last[1]), w: Math.abs(last[0] - first[0]), h: Math.abs(last[1] - first[1]) };
+  } else if (tool === 'circle') shape = { type: 'circle', x: first[0], y: first[1], r: Math.hypot(last[0] - first[0], last[1] - first[1]) };
+  else shape = { type: 'polygon', points };
+  return isValidShape(shape) ? { kind: 'shape', color, width, filled, shape } : null;
+}

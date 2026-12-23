@@ -3,7 +3,7 @@ import { createRole } from '../src/model/role.js';
 import { newScene, showScene } from '../src/model/timeline.js';
 import { addMap, contentOf } from '../src/model/maps.js';
 import { createStore } from '../src/model/store.js';
-import { drawingOf, addMark, eraseMarks, moveMark, removeMark, setFill, hitMark, markBounds, drawingBounds, isMark, setTextMeasure } from '../src/model/drawing.js';
+import { drawingOf, addMark, eraseMarks, moveMark, removeMark, setFill, hitMark, markBounds, drawingBounds, isMark, setTextMeasure, markFrom } from '../src/model/drawing.js';
 
 const line = (points, extra) => ({ kind: 'stroke', color: '#808080', width: 8, points, ...extra });
 const box = (x, y, w, h, filled = false) => ({ kind: 'shape', color: '#808080', width: 4, filled, shape: { type: 'rect', x, y, w, h } });
@@ -159,5 +159,37 @@ describe('marks of a layer', () => {
     ];
     for (const mark of bad) expect(() => run((r, m, l) => addMark(r, m, l, mark))).toThrow();
     expect(isMark(line([[0, 0]]))).toBe(true);
+  });
+});
+
+describe('what a tool makes', () => {
+  const style = { color: '#112233', width: 8, filled: true };
+  const made = (tool, points) => markFrom(tool, points, style);
+
+  it('a brush keeps its path, a line only its ends', () => {
+    const points = [[0, 0], [10, 40], [90, 5]];
+    expect(made('brush', points)).toEqual({ kind: 'stroke', color: '#112233', width: 8, points });
+    expect(made('line', points).points).toEqual([[0, 0], [90, 5]]);
+    expect(made('brush', [[3, 3]]).points).toEqual([[3, 3]]);
+  });
+
+  it('a rectangle from two corners, a circle from its centre, a polygon from its points', () => {
+    expect(made('rect', [[90, 80], [10, 20]])).toMatchObject({ kind: 'shape', filled: true, shape: { type: 'rect', x: 10, y: 20, w: 80, h: 60 } });
+    expect(made('circle', [[10, 10], [13, 14]]).shape).toEqual({ type: 'circle', x: 10, y: 10, r: 5 });
+    expect(made('polygon', [[0, 0], [50, 0], [50, 50]]).shape).toEqual({ type: 'polygon', points: [[0, 0], [50, 0], [50, 50]] });
+  });
+
+  it('nothing from a shape or a line too small to see', () => {
+    for (const [tool, points] of [['line', [[5, 5], [5, 5]]], ['rect', [[5, 5], [5, 40]]], ['circle', [[5, 5]]], ['polygon', [[0, 0], [9, 9]]]]) {
+      expect(made(tool, points)).toBeNull();
+    }
+  });
+});
+
+describe('picking a moved mark', () => {
+  it('follows it in both directions', () => {
+    const moved = { id: 'a', kind: 'stroke', color: '#000000', width: 4, points: [[0, 0], [100, 0]], dx: 30, dy: 200 };
+    expect(hitMark([moved], [80, 200], 2)).toBe('a');
+    expect(hitMark([moved], [80, 0], 2)).toBeNull();
   });
 });

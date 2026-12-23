@@ -4,6 +4,9 @@ import { bounds } from '../map/geometry.js';
 import { addMap, renameMap, deleteMap, activeLayerOf } from '../model/maps.js';
 import { createPlaceTools } from './placeTools.js';
 import { createFogTools } from './fogTools.js';
+import { createDrawTools } from './drawTools.js';
+import { paintDrawing } from './drawPaint.js';
+import { drawingBounds } from '../model/drawing.js';
 import { createFogCache } from './fogPaint.js';
 import { createPlayerBar } from './playerView.js';
 import { fogOf } from '../model/fog.js';
@@ -166,13 +169,23 @@ function drawChanged(ctx, at, radius, view, colors) {
   ctx.setLineDash([]);
 }
 
-// Draws the ground of a board: each layer's background and places. `shapeOf` follows a place being dragged,
-// and `fogOver` draws a layer's fog over it and everything under it.
-function drawGround(ctx, board, view, colors, images, imageOf, shapeOf = (place) => place.shape, fogOver) {
+// Draws the ground of a board: each layer's background color, image, drawing and places. `shapeOf` follows
+// a place being dragged, `drawingOver` paints a layer's marks and `fogOver` draws its fog over it and
+// everything under it.
+function drawGround(ctx, board, view, colors, images, imageOf, { shapeOf = (place) => place.shape, drawingOver, fogOver } = {}) {
   ctx.font = NAME_FONT;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   for (const layer of board.layers) {
+    if (layer.drawing?.fill) {
+      // A background color has no edges: it covers all that is on screen.
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = layer.opacity;
+      ctx.fillStyle = layer.drawing.fill;
+      ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+      ctx.restore();
+    }
     const image = layer.imageId && imageOf(layer.imageId);
     if (image) {
       const { width, height } = images[layer.imageId];
@@ -180,6 +193,7 @@ function drawGround(ctx, board, view, colors, images, imageOf, shapeOf = (place)
       ctx.drawImage(image, view.x, view.y, width * view.scale, height * view.scale);
       ctx.globalAlpha = 1;
     }
+    if (layer.drawing?.marks.length) drawingOver(layer);
     for (const place of layer.places) drawPlace(ctx, { ...place, shape: shapeOf(place) }, view, colors, layer.opacity);
     fogOver?.(layer);
   }
@@ -198,8 +212,9 @@ export function mountPlaces(el, store, { loading, search, changes }) {
   let pulse = null; // { id, start } while a located character is being pointed out
   const images = new Map(); // imageId -> Image, decoded once
   const fogs = createFogCache();
+  const drawings = createFogCache(paintDrawing);
   let fogMapId = null; // the map whose fog is cached
-  let fogOn = false; // the fog bar is up, instead of the place and relation bars
+  let mode = 'places'; // which bar is up: 'places' (with the relations one), 'fog' or 'draw'
   let players = false; // the player view is up; never saved
 
   // The decoded image, or null while it loads; images never change under an id.
@@ -330,7 +345,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
 
   function showRelationBar() {
     const character = store.activeRole().characters.find((c) => c.id === selectedId);
-    relationBar.hidden = !mapId || fogOn;
+    relationBar.hidden = !mapId || mode !== 'places';
     allCheck.checked = Boolean(mapId && viewOf().showAll);
     selectedBar.hidden = !character;
     selectedName.textContent = character?.name ?? '';
@@ -355,7 +370,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     focusMap: () => canvas.focus({ preventScroll: true }),
   });
   const fogButton = button('Niebla', () => {
-    fogOn = !fogOn;
+    mode = mode === 'fog' ? 'places' : 'fog';
     fog.reset();
     tools.hide();
     selectedId = null;
@@ -363,12 +378,39 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     fogButton.focus();
     render();
   });
+  const draw_ = createDrawTools({
+    store,
+    mapId: () => mapId,
+    view: () => views.get(mapId) ?? START_VIEW,
+    center: () => [stage.clientWidth / 2, stage.clientHeight / 2],
+    redraw: () => scheduleDraw(),
+    onChange: () => showTools(),
+    shown: () => layerShown(),
+    focusMap: () => canvas.focus({ preventScroll: true }),
+    leave: () => stopDrawing(),
+  });
+  const drawButton = button('Dibujar', () => {
+    mode = 'draw';
+    draw_.reset();
+    tools.hide();
+    selectedId = null;
+    render();
+    canvas.focus({ preventScroll: true });
+  });
+  function stopDrawing({ focus = true } = {}) {
+    if (mode !== 'draw') return;
+    mode = 'places';
+    press = null;
+    draw_.reset();
+    render();
+    if (focus) drawButton.focus();
+  }
   const playerButton = button('Vista de jugadores', () => enterPlayers());
   // It floats over the map: in any of the bars it would wrap them and move the map.
   playerButton.className = 'player-enter';
   stage.append(playerButton);
   // It stays at hand in whichever bar is up; in the top one it would push it to a second line.
-  const placeFogButton = () => (fogOn ? fog.bar.prepend(fogButton) : placeBar.append(fogButton));
+  const placeFogButton = () => (mode === 'fog' ? fog.bar.prepend(fogButton) : placeBar.append(fogButton, drawButton));
   placeFogButton();
   const playerBar = createPlayerBar(store, {
     mapId: () => mapId,
@@ -389,8 +431,9 @@ export function mountPlaces(el, store, { loading, search, changes }) {
   function enterPlayers() {
     if (!mapId || document.querySelector('dialog[open]')) return;
     players = true; // before anything draws
-    fogBefore = fogOn;
-    fogOn = true;
+    fogBefore = mode === 'fog'; // the drawing mode is left for good
+    mode = 'fog';
+    draw_.reset();
     press = null;
     moving = null;
     pulse = null;
@@ -410,7 +453,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
 
   function leavePlayers() {
     players = false;
-    fogOn = fogBefore;
+    mode = fogBefore ? 'fog' : 'places';
     fog.reset();
     placeFogButton();
     document.body.classList.remove('players');
@@ -425,21 +468,30 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     if (fog.key(e)) e.preventDefault();
     else leavePlayers();
   });
+  // The same Esc leaves the drawing mode, once nothing is in progress.
+  document.addEventListener('keydown', (e) => {
+    if (mode !== 'draw' || el.hidden || e.key !== 'Escape' || e.defaultPrevented || e.repeat || document.querySelector('dialog[open]')) return;
+    e.preventDefault();
+    if (!draw_.key(e)) stopDrawing();
+  });
   // Whichever tools the canvas works with now.
-  const active = () => (fogOn ? fog : tools);
+  const active = () => ({ places: tools, fog, draw: draw_ })[mode];
 
   const status = make('p', { className: 'map-status' });
   status.setAttribute('role', 'status');
-  el.replaceChildren(playerBar.el, toolbar, placeBar, fog.bar, relationBar, status, stage);
+  el.replaceChildren(playerBar.el, toolbar, placeBar, fog.bar, draw_.bar, relationBar, status, stage);
 
   function showTools() {
-    fogButton.setAttribute('aria-pressed', String(fogOn));
+    fogButton.setAttribute('aria-pressed', String(mode === 'fog'));
     playerButton.disabled = !mapId;
     playerBar.el.hidden = !players;
     if (players) playerBar.sync();
-    placeBar.hidden = fogOn;
-    fog.bar.hidden = !fogOn || !mapId;
-    fog.sync(mapId ? `${store.activeRole().id}|${store.activeRole().sceneId}|${mapId}|${activeLayerOf(store.activeRole(), mapId).id}` : '');
+    placeBar.hidden = mode !== 'places';
+    fog.bar.hidden = mode !== 'fog' || !mapId;
+    draw_.bar.hidden = mode !== 'draw' || !mapId;
+    const key = mapId ? `${store.activeRole().id}|${store.activeRole().sceneId}|${mapId}|${activeLayerOf(store.activeRole(), mapId).id}` : '';
+    fog.sync(key);
+    draw_.sync(key);
     for (const b of toolButtons) {
       b.setAttribute('aria-pressed', String(mapId !== null && b.dataset.tool === tools.tool));
       b.disabled = !mapId;
@@ -454,12 +506,14 @@ export function mountPlaces(el, store, { loading, search, changes }) {
       canvas.focus({ preventScroll: true });
     }
     status.textContent = mapId ? active().hint : '';
-    canvas.style.cursor = active().tool === (fogOn ? 'move' : 'select') ? 'grab' : 'crosshair';
+    canvas.style.cursor = active().tool === (mode === 'places' ? 'select' : 'move') ? 'grab' : 'crosshair';
   }
 
   function fit(board, size) {
     const corners = board.layers.flatMap((layer) => {
       const boxes = layer.places.map(({ shape }) => bounds(shape));
+      const drawn = drawingBounds(layer.drawing);
+      if (drawn) boxes.push(drawn);
       // A background sits at the origin at its own size.
       const image = layer.imageId && store.activeRole().images[layer.imageId];
       if (image) boxes.push({ x: 0, y: 0, w: image.width, h: image.height });
@@ -505,15 +559,21 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     const colors = MAP_PALETTE[document.documentElement.dataset.theme];
     if (fogMapId !== mapId) {
       fogs.clear();
+      drawings.clear();
       fogMapId = mapId;
     }
-    drawGround(ctx, board, view, colors, store.activeRole().images, imageOf, (place) => tools.shapeOf(place), (layer) => {
-      const ops = fogOf(store.activeRole(), mapId, layer.id)?.ops;
-      if (!ops) return;
-      const mask = fogs.mask(layer.id, ops, view, size, colors.fog, dpr);
-      ctx.globalAlpha = players ? 1 : FOG_ALPHA;
+    const lay = (mask, alpha) => {
+      ctx.globalAlpha = alpha;
       ctx.drawImage(mask.canvas, mask.x, mask.y, mask.width, mask.height);
       ctx.globalAlpha = 1;
+    };
+    drawGround(ctx, board, view, colors, store.activeRole().images, imageOf, {
+      shapeOf: (place) => tools.shapeOf(place),
+      drawingOver: (layer) => lay(drawings.mask(layer.id, layer.drawing.marks, view, size, '', dpr), layer.opacity),
+      fogOver: (layer) => {
+        const ops = fogOf(store.activeRole(), mapId, layer.id)?.ops;
+        if (ops) lay(fogs.mask(layer.id, ops, view, size, colors.fog, dpr), players ? 1 : FOG_ALPHA);
+      },
     });
     // Characters go over every layer's ground, so an upper background never covers them.
     const dragged = (item) => (moving?.id === item.id ? { ...item, x: moving.x, y: moving.y } : item);
@@ -665,7 +725,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
 
   canvas.addEventListener('contextmenu', (e) => {
     e.preventDefault();
-    const found = mapId && !fogOn && hit(localPoint(e));
+    const found = mapId && mode === 'places' && hit(localPoint(e));
     if (found?.node) characterMenu(found.node.id, e.clientX, e.clientY);
     else if (found?.group) showGroup(found.group.id);
   });
@@ -683,7 +743,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     canvas.setPointerCapture(e.pointerId);
     press = { pointerId: e.pointerId, start: point, last: point, moved: false, tool: false, context: contextKey() };
     // Characters lie over the places, so with the selection tool they are reached first.
-    if (!fogOn && tools.tool === 'select') press.found = hit(point);
+    if (mode === 'places' && tools.tool === 'select') press.found = hit(point);
     if (!press.found) press.tool = active().down(point);
   });
   canvas.addEventListener('pointermove', (e) => {
@@ -726,7 +786,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
       else showGroup(id);
       scheduleDraw();
     } else if (tool) active().up();
-    else if (!moved && fogOn) fog.click(start);
+    else if (!moved && mode !== 'places') active().click(start);
     else if (!moved && tools.tool === 'select') {
       showLinesOf(null);
       tools.click(start);
@@ -781,11 +841,12 @@ export function mountPlaces(el, store, { loading, search, changes }) {
       views.clear();
       images.clear();
       fogs.clear();
+      drawings.clear();
     }
     if (!role.maps.some((m) => m.id === mapId)) mapId = role.maps[0]?.id ?? null;
     select.replaceChildren(...role.maps.map((m) => make('option', { value: m.id, textContent: m.name })));
     select.value = mapId ?? '';
-    for (const control of [select, renameButton, deleteButton, layersButton, fogButton, hiddenButton, zoomIn, zoomOut, fitButton]) control.disabled = !mapId;
+    for (const control of [select, renameButton, deleteButton, layersButton, fogButton, drawButton, hiddenButton, zoomIn, zoomOut, fitButton]) control.disabled = !mapId;
     hint.hidden = mapId !== null;
     canvas.setAttribute('aria-label', mapId ? `Mapa físico «${current().name}»` : 'Sin mapas');
     // Ctrl+Z can change what is on screen while something is held: it is dropped, never put elsewhere.
@@ -807,7 +868,8 @@ export function mountPlaces(el, store, { loading, search, changes }) {
   render();
 
   // Whether a character of the list can be dragged here now.
-  const canDrop = () => mapId !== null && !el.hidden;
+  // Not while drawing: then the map takes only the drawing.
+  const canDrop = () => mapId !== null && !el.hidden && mode !== 'draw';
 
   // A character dragged from the list and released at a point of the window.
   function drop(id, clientX, clientY) {
@@ -891,7 +953,18 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     const view = { x: -area.x, y: -area.y, scale: 1 };
     const colors = MAP_PALETTE.light;
-    drawGround(ctx, board, view, colors, role.images, imageOf);
+    // The marks are painted apart, at the size of the image, and laid over their layer.
+    const sheet = document.createElement('canvas');
+    drawGround(ctx, board, view, colors, role.images, imageOf, {
+      drawingOver: (layer) => {
+        paintDrawing(sheet, layer.drawing.marks, { x: -area.x * ratio, y: -area.y * ratio, scale: ratio }, [out.width, out.height]);
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalAlpha = layer.opacity;
+        ctx.drawImage(sheet, 0, 0);
+        ctx.restore();
+      },
+    });
     const edges = boardEdges(role, board.nodes, { showAll: role.mapViews[mapId]?.showAll, always: role.mapViews[mapId]?.always });
     strokeEdges(ctx, edges, view, colors);
     ctx.font = NAME_FONT;
@@ -918,5 +991,5 @@ export function mountPlaces(el, store, { loading, search, changes }) {
   // The items of the list's menu that only make sense with the map on screen.
   const menuItems = (id, returnFocus) => (el.hidden ? [] : characterItems(id, returnFocus));
 
-  return { redraw: scheduleDraw, canDrop, drop, putIn, locate, nextMatch, menuItems, exportCanvas, exportName };
+  return { redraw: scheduleDraw, stopDrawing: () => stopDrawing({ focus: false }), canDrop, drop, putIn, locate, nextMatch, menuItems, exportCanvas, exportName };
 }

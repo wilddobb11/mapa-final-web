@@ -64,7 +64,7 @@ async function startup() {
 
 // Shows one panel of a tab list at a time. Only the selected tab
 // is in the Tab order; arrows, Home and End move between tabs.
-function wireTabs(tabs) {
+function wireTabs(tabs, onShow) {
   const show = (tab) => {
     for (const other of tabs) {
       const on = other === tab;
@@ -72,6 +72,7 @@ function wireTabs(tabs) {
       other.button.tabIndex = on ? 0 : -1;
       other.panel.hidden = !on;
     }
+    onShow?.(tab);
   };
   tabs.forEach((tab, i) => {
     tab.button.addEventListener('click', () => show(tab));
@@ -150,7 +151,7 @@ async function main() {
   const tab = (name) => ({ button: document.getElementById(`tab-${name}`), panel: document.getElementById(name) });
   wireTabs([tab('characters'), tab('matrix')]);
   const boards = [tab('map'), tab('places')];
-  wireTabs(boards);
+  wireTabs(boards, (shown) => shown.panel.id === 'map' && places.stopDrawing());
 
   // Deferred so the alert does not interrupt the event that caused it.
   const warn = (message) => setTimeout(() => window.alert(message), 0);
