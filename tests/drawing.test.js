@@ -3,7 +3,7 @@ import { createRole } from '../src/model/role.js';
 import { newScene, showScene } from '../src/model/timeline.js';
 import { addMap, contentOf } from '../src/model/maps.js';
 import { createStore } from '../src/model/store.js';
-import { drawingOf, addMark, eraseMarks, moveMark, removeMark, setFill, hitMark, markBounds, drawingBounds, isMark } from '../src/model/drawing.js';
+import { drawingOf, addMark, eraseMarks, moveMark, removeMark, setFill, hitMark, markBounds, drawingBounds, isMark, setTextMeasure } from '../src/model/drawing.js';
 
 const line = (points, extra) => ({ kind: 'stroke', color: '#808080', width: 8, points, ...extra });
 const box = (x, y, w, h, filled = false) => ({ kind: 'shape', color: '#808080', width: 4, filled, shape: { type: 'rect', x, y, w, h } });
@@ -114,6 +114,20 @@ describe('marks of a layer', () => {
     expect(hitMark(marks(), [500, 500], 2)).toBeNull();
     expect(drawingBounds({ marks: marks() })).toEqual({ x: -2, y: -2, w: 250, h: 104 });
     expect(drawingBounds({ marks: [] })).toBeNull();
+  });
+
+  it('reaches the whole of a text when its real width can be measured', () => {
+    const { run, marks } = setup();
+    const reset = setTextMeasure((text, size) => text.length * size);
+    try {
+      run((r, m, l) => addMark(r, m, l, { kind: 'text', color: '#000000', size: 40, x: 0, y: 0, text: 'WWWWWWWWWW' }));
+      expect(markBounds(marks()[0]).w).toBe(400);
+      expect(hitMark(marks(), [390, 0], 2)).toBe(marks()[0].id);
+      run((r, m, l) => eraseMarks(r, m, l, { r: 10, points: [[390, 0]] }));
+      expect(marks()[0].gaps).toHaveLength(1);
+    } finally {
+      reset();
+    }
   });
 
   it('belongs to the scene: editing one leaves the drawing of the others', () => {

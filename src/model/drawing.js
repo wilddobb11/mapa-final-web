@@ -9,7 +9,15 @@ import { bounds, contains, isCoordinate, isValidShape } from '../map/geometry.js
 export const MAX_TEXT = 200;
 const MAX_WIDTH = 1000;
 const MAX_POINTS = 2000;
-const TEXT_ASPECT = 0.6; // width of a letter over its size, near enough to pick and frame a text
+
+// How wide a text is, to pick and frame it. Without a screen it is a guess; the painter gives the real one.
+let textWidth = (text, size) => text.length * size * 0.6;
+// Returns a function that puts the previous one back.
+export function setTextMeasure(measure) {
+  const previous = textWidth;
+  textWidth = measure;
+  return () => (textWidth = previous);
+}
 
 const isSize = (n) => isCoordinate(n) && n > 0 && n <= MAX_WIDTH;
 const isColor = (c) => typeof c === 'string' && /^#[0-9a-f]{6}$/.test(c);
@@ -108,7 +116,7 @@ export function setFill(role, mapId, layerId, color) {
 
 // The box around the ink of a mark, without its offset.
 function localBounds(mark) {
-  if (mark.kind === 'text') return { x: mark.x, y: mark.y - mark.size / 2, w: mark.text.length * mark.size * TEXT_ASPECT, h: mark.size };
+  if (mark.kind === 'text') return { x: mark.x, y: mark.y - mark.size / 2, w: textWidth(mark.text, mark.size), h: mark.size };
   const half = mark.width / 2;
   const box = mark.kind === 'shape' ? bounds(mark.shape) : bounds({ type: 'polygon', points: mark.points });
   return { x: box.x - half, y: box.y - half, w: box.w + mark.width, h: box.h + mark.width };

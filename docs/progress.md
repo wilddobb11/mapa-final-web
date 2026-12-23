@@ -696,4 +696,5 @@ Switching scenes was measured without maps on screen (there is no screen yet).
 | One layer of 5000 marks | first paint 74-240 ms; panning about 10 ms a frame |
 | Changing scene with 3 drawn layers on screen | 30 ms close up, 65 ms (76 ms worst) with the whole map |
 
+**Checked afterwards at the user's question:** pixels of what is painted (eraser gap, shapes, dot, moving, zoom, painting only the new marks). Found and fixed, test first: the width of a text was guessed, so the eraser and picking missed the end of a wide one; the painter now measures it (575 tests).
 **Pending / notes:** nothing can be drawn yet (Phase 2). Measured in headless Chrome; the `.exe` and touch were not tried.

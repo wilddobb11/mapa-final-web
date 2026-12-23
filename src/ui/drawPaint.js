@@ -1,6 +1,6 @@
 // Paints the drawing of one layer on a canvas of its own, over a transparent ground. It has the signature
 // of `paintFog`, so both share one cache. The background color of a layer is not painted here.
-import { markBounds } from '../model/drawing.js';
+import { markBounds, setTextMeasure } from '../model/drawing.js';
 
 const paths = new WeakMap(); // mark, gap -> Path2D
 
@@ -13,6 +13,15 @@ function cached(key, build) {
   }
   return path;
 }
+
+const fontOf = (size) => `${size}px system-ui, sans-serif`;
+
+let ruler = null;
+setTextMeasure((text, size) => {
+  ruler ??= document.createElement('canvas').getContext('2d');
+  ruler.font = fontOf(size);
+  return ruler.measureText(text).width;
+});
 
 const trace = (path, points) => points.forEach(([x, y], i) => path[i ? 'lineTo' : 'moveTo'](x, y));
 
@@ -30,7 +39,7 @@ function paintInk(ctx, mark) {
   ctx.fillStyle = ctx.strokeStyle = mark.color;
   if (mark.kind === 'stroke') return paintLine(ctx, mark, mark.points, mark.width);
   if (mark.kind === 'text') {
-    ctx.font = `${mark.size}px system-ui, sans-serif`;
+    ctx.font = fontOf(mark.size);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     return ctx.fillText(mark.text, mark.x, mark.y);
@@ -49,10 +58,11 @@ function paintInk(ctx, mark) {
   ctx.stroke(path);
 }
 
-// The box of a mark on the map, generous for a text, whose true width is only estimated.
+// The box of a mark on the map, with room for the letters that reach outside it.
 function boxOf(mark) {
   const box = markBounds(mark);
-  return mark.kind === 'text' ? { x: box.x - mark.size, y: box.y - mark.size, w: box.w * 2 + 2 * mark.size, h: box.h + 2 * mark.size } : box;
+  const room = mark.kind === 'text' ? mark.size / 2 : 0;
+  return { x: box.x - room, y: box.y - room, w: box.w + 2 * room, h: box.h + 2 * room };
 }
 
 let spare = null; // where a mark with gaps is cut before it is used

@@ -138,3 +138,4 @@ Browser checks of each screen were one-off scripts run in headless Chrome with a
 - `npm test`: 44 files, 574 tests. New: the drawing model (7 rules also broken on purpose, all caught), drawings in the file and in the autosave.
 - `node bench/bench.js --only "drawings 100 x 150 scenes, 1000 marks per layer"`; headless Chrome, temporary profile: painting, changing scene, autosave write and restore; upgrade of an autosave written by the `fog` build.
 - Not tested: any drawing screen (none yet), the `.exe`.
+- Headless Chrome, afterwards: what is painted, pixel by pixel. A wide text was framed short; fixed (seen failing first), 575 tests.
