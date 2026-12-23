@@ -73,7 +73,10 @@ export async function applyToLater(store, target) {
   const plan = planApply(store.activeRole(), target);
   if (!plan.length) return window.alert('Las escenas siguientes ya están así.');
   const accepted = await decide(plan, question(store));
-  if (accepted?.length) store.commit((r) => applyChanges(r, target, accepted));
+  if (!accepted?.length) return;
+  store.commit((r) => applyChanges(r, target, accepted));
+  // Nothing was asked, so this is the only sign that something happened.
+  if (accepted.every((change) => !change.ask)) window.alert('Aplicado a las escenas siguientes.');
 }
 
 // Removes a place from the scene on screen, offering to remove it from the later ones too.

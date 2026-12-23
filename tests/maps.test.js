@@ -151,3 +151,30 @@ describe('background budget and active layer', () => {
     expect(activeLayerOf(role, map.id).id).toBe(layer.id);
   });
 });
+
+describe('edits that change nothing', () => {
+  it('add no undo step, and a color that is not one keeps the old', async () => {
+    const { createStore } = await import('../src/model/store.js');
+    const placement = await import('../src/model/placement.js');
+    const model = await import('../src/model/maps.js');
+    const role = createRole('r');
+    const ana = (await import('../src/model/role.js')).addCharacter(role, { name: 'Ana' }).id;
+    const mapId = model.addMap(role, 'Ciudad').id;
+    const layerId = model.contentOf(role, mapId).layers[0].id;
+    const shape = { type: 'pin', x: 1, y: 1 };
+    const place = model.addPlace(role, mapId, layerId, { name: 'Pozo', color: '#aa0000', shape });
+    placement.placeCharacter(role, ana, { mapId, layerId, x: 500, y: 500 });
+    const group = placement.createGroup(role, 'G', ana);
+    const store = createStore({ roles: [role], activeId: role.id });
+
+    store.commit((r) => model.renameMap(r, mapId, 'Ciudad'), { ifChanged: true });
+    store.commit((r) => model.renameLayer(r, mapId, layerId, 'Capa 1'), { ifChanged: true });
+    store.commit((r) => model.moveLayer(r, mapId, layerId, 0), { ifChanged: true });
+    store.commit((r) => model.setBackground(r, mapId, layerId, null), { ifChanged: true });
+    store.commit((r) => model.updatePlace(r, mapId, layerId, place.id, { name: 'Pozo', color: 'no', shape }), { ifChanged: true });
+    store.commit((r) => placement.moveGroup(r, group.id, { layerId, x: 500, y: 500 }), { ifChanged: true });
+    store.commit((r) => placement.renameGroup(r, group.id, 'G'), { ifChanged: true });
+    expect(store.canUndo()).toBe(false);
+    expect(model.contentOf(store.activeRole(), mapId).layers[0].places[0].color).toBe('#aa0000');
+  });
+});

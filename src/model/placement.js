@@ -51,6 +51,8 @@ export function placeCharacter(role, id, { mapId, layerId, x, y }) {
   checkCharacter(role, id);
   const layer = findLayer(role, mapId, layerId);
   const point = dropPoint(layer, othersOn(role, mapId, layerId, id), x, y);
+  const spot = currentScene(role).spots[id];
+  if (spot?.mapId === mapId && spot.layerId === layerId && spot.x === point.x && spot.y === point.y) return;
   const { spots, groups } = withoutCharacter(currentScene(role), id);
   set(role, { spots: { ...spots, [id]: { mapId, layerId, ...point } }, groups });
 }
@@ -129,6 +131,8 @@ export function removeFromGroup(role, groupId, characterId) {
 }
 
 function replaceGroup(role, groupId, patch) {
+  const old = findGroup(role, groupId);
+  if (Object.entries(patch).every(([key, value]) => old[key] === value)) return;
   set(role, { groups: role.groups.map((g) => (g.id === groupId ? { ...g, ...patch } : g)) });
 }
 

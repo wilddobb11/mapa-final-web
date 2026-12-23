@@ -53,7 +53,9 @@ export function contentOf(role, mapId) {
 // Replaces the content of a map in the scene on screen with what `change` returns over the old one.
 function edit(role, mapId, change) {
   const old = contentOf(role, mapId);
-  setContent(role, role.sceneId, mapId, { ...old, ...change(old), id: crypto.randomUUID() });
+  const patch = change(old);
+  if (Object.entries(patch).every(([key, value]) => JSON.stringify(value) === JSON.stringify(old[key]))) return;
+  setContent(role, role.sceneId, mapId, { ...old, ...patch, id: crypto.randomUUID() });
 }
 
 function editLayer(role, mapId, layerId, change) {
@@ -76,6 +78,7 @@ export function addMap(role, name) {
 export function renameMap(role, mapId, name) {
   const map = findMap(role, mapId);
   const renamed = { ...map, name: validName(name, 'del mapa') };
+  if (renamed.name === map.name) return;
   setMaps(role, role.maps.map((m) => (m === map ? renamed : m)));
 }
 
@@ -161,7 +164,8 @@ const findPlace = (layer, placeId) => findById(layer.places, placeId, 'El lugar 
 export function updatePlace(role, mapId, layerId, placeId, patch) {
   editLayer(role, mapId, layerId, (layer) => {
     const old = findPlace(layer, placeId);
-    const place = { id: placeId, ...validPlace({ ...old, ...patch }) };
+    const color = normalizeColor(patch.color) ?? old.color; // one that is not a color changes nothing
+    const place = { id: placeId, ...validPlace({ ...old, ...patch, color }) };
     return { places: layer.places.map((p) => (p === old ? place : p)) };
   });
 }

@@ -94,7 +94,8 @@ export function createStore(initial) {
       dirty.add(activeId);
       notify();
     },
-    commit(fn) {
+    // With `ifChanged`, an edit that records nothing adds no undo step and leaves nothing to save.
+    commit(fn, { ifChanged = false } = {}) {
       const role = activeRole();
       const { sceneId } = role;
       const journal = createJournal();
@@ -104,9 +105,11 @@ export function createStore(initial) {
         revert(role, journal.entries);
         throw error;
       }
-      history.record({ sceneId, entries: journal.entries });
-      bump(activeId);
-      dirty.add(activeId);
+      if (journal.entries.length || !ifChanged) {
+        history.record({ sceneId, entries: journal.entries });
+        bump(activeId);
+        dirty.add(activeId);
+      }
       notify();
     },
     undo() {

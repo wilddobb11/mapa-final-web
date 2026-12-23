@@ -36,7 +36,7 @@ const nameOf = (role, id) => role.characters.find((c) => c.id === id)?.name ?? '
 // Runs an edit that places a character; true when it was done.
 function commit(store, fn) {
   try {
-    store.commit(fn);
+    store.commit(fn, { ifChanged: true });
     return true;
   } catch (error) {
     if (!(error instanceof RoleError)) throw error;

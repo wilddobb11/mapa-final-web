@@ -67,12 +67,14 @@ function splitRole(role) {
 const keyOf = (roleId, id) => JSON.stringify([roleId, id]);
 
 // The role in memory from its records; null when a record is missing or has a broken shape.
-// Scenes with the same tableId or content id get the same object.
-function joinRole(record, sceneRecords, tableRecords, contentRecords, imageRecords) {
+// Scenes with the same tableId or content id get the same object. A background with no stored image is
+// left out of its layer, and `lost` says so: everything else still loads.
+function joinRole(record, sceneRecords, tableRecords, contentRecords, imageRecords, lost) {
   if (!isPlain(record) || !isStrings(record.sceneOrder) || record.sceneOrder.length === 0) return null;
   const { sceneOrder, ...role } = record;
   role.scenes = [];
   role.images = {};
+  const joined = new Map(); // content id -> content
   for (const id of sceneOrder) {
     const stored = sceneRecords.get(keyOf(role.id, id));
     const table = stored && tableRecords.get(keyOf(role.id, stored.tableId));
@@ -81,15 +83,23 @@ function joinRole(record, sceneRecords, tableRecords, contentRecords, imageRecor
     if (scene.maps) {
       const maps = {};
       for (const [mapId, contentId] of Object.entries(scene.maps)) {
-        const content = contentRecords.get(keyOf(role.id, contentId))?.content;
-        if (!isPlain(content) || !Array.isArray(content.layers)) return null;
-        for (const { imageId } of content.layers) {
-          if (!imageId) continue;
-          const image = imageRecords.get(keyOf(role.id, imageId))?.image;
-          if (!isPlain(image)) return null;
-          role.images[imageId] = image;
+        if (!joined.has(contentId)) {
+          const content = contentRecords.get(keyOf(role.id, contentId))?.content;
+          if (!isPlain(content) || !Array.isArray(content.layers)) return null;
+          const layers = content.layers.map((layer) => {
+            if (!layer.imageId) return layer;
+            const image = imageRecords.get(keyOf(role.id, layer.imageId))?.image;
+            if (!isPlain(image)) {
+              lost.value = true;
+              return { ...layer, imageId: null };
+            }
+            role.images[layer.imageId] = image;
+            return layer;
+          });
+          // Same id: the stored record stays as it is, and reads the same way next time.
+          joined.set(contentId, { ...content, layers });
         }
-        maps[mapId] = content;
+        maps[mapId] = joined.get(contentId);
       }
       scene.maps = maps;
     }
@@ -273,7 +283,8 @@ export async function openStorage({ name = 'friends' } = {}) {
         const tableRecords = new Map(tables.map((t) => [JSON.stringify([t.roleId, t.tableId]), t]));
         const contentRecords = new Map(contents.map((c) => [keyOf(c.roleId, c.id), c]));
         const imageRecords = new Map(images.map((i) => [keyOf(i.roleId, i.id), i]));
-        const roles = records.map((r) => joinRole(r, sceneRecords, tableRecords, contentRecords, imageRecords));
+        const lost = { value: false };
+        const roles = records.map((r) => joinRole(r, sceneRecords, tableRecords, contentRecords, imageRecords, lost));
         if (roles.some((r) => !r)) return { status: 'unreadable' };
         const byId = new Map(roles.map((r) => [r.id, r]));
         const ordered = meta.order.map((id) => byId.get(id));
@@ -283,7 +294,7 @@ export async function openStorage({ name = 'friends' } = {}) {
         if (ordered.length === 0) return { status: 'empty' };
         const activeId = byId.has(meta.active) ? meta.active : ordered[0].id;
         ordered.forEach(remember);
-        return { status: 'ok', roles: ordered, activeId, dirtyIds: meta.dirty.filter((id) => byId.has(id)) };
+        return { status: 'ok', roles: ordered, activeId, dirtyIds: meta.dirty.filter((id) => byId.has(id)), ...(lost.value && { lostImages: true }) };
       },
       { status: 'unreadable' },
     );

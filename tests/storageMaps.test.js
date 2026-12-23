@@ -112,3 +112,28 @@ describe('maps in the autosave', () => {
     expect(puts).toEqual({});
   });
 });
+
+describe('a background that is no longer stored', () => {
+  it('loads the list without it and says so, instead of refusing everything', async () => {
+    const name = freshName();
+    const storage = await open(name);
+    const { role, mapId } = mapRole();
+    await storage.save(state([role]));
+    await new Promise((resolve, reject) => {
+      const request = indexedDB.open(name);
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction('images', 'readwrite');
+        tx.objectStore('images').clear();
+        tx.oncomplete = () => resolve(db.close());
+      };
+    });
+    const loaded = await (await open(name)).load();
+    expect(loaded.status).toBe('ok');
+    expect(loaded.lostImages).toBe(true);
+    const [first, second] = loaded.roles[0].scenes;
+    expect(first.maps[mapId].layers[0].imageId).toBeNull();
+    expect(second.maps[mapId].layers[0].imageId).toBeNull();
+  });
+});

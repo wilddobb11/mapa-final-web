@@ -183,3 +183,21 @@ describe('exportArea', () => {
     expect(exportArea({ layers: [{ imageId: null, places: [] }], nodes: [], counters: [], groups: [] }, {})).toBeNull();
   });
 });
+
+describe('a full zone that holds a group', () => {
+  it('shows a counter for those that no longer fit', async () => {
+    const { createRole, addCharacter } = await import('../src/model/role.js');
+    const { addMap, contentOf, addPlace } = await import('../src/model/maps.js');
+    const { placeCharacter, createGroup } = await import('../src/model/placement.js');
+    const role = createRole('r');
+    const [a, b, c, d, e] = ['A', 'B', 'C', 'D', 'E'].map((name) => addCharacter(role, { name }).id);
+    const mapId = addMap(role, 'Ciudad').id;
+    const layerId = contentOf(role, mapId).layers[0].id;
+    addPlace(role, mapId, layerId, { name: 'Sala', color: '#000000', shape: { type: 'rect', x: 0, y: 0, w: 100, h: 100 } });
+    for (const id of [a, b]) placeCharacter(role, id, { mapId, layerId, x: 10, y: 10 });
+    createGroup(role, 'G', a);
+    for (const id of [c, d, e]) placeCharacter(role, id, { mapId, layerId, x: 10, y: 10 });
+    const board = buildBoard(role, mapId);
+    expect(board.counters.map((x) => x.ids.length)).toEqual([4]);
+  });
+});

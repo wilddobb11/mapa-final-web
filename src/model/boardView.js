@@ -90,8 +90,12 @@ export function buildBoard(role, mapId) {
     const drawn = [...loose];
     for (const [place, entries] of zones) {
       // A zone too small for any cell (pins included) keeps free positions, never a counter.
-      const cells = entries.length > 1 ? capacity(layer.places, place) : 0;
-      if (cells === 0 || entries.length <= cells) {
+      // A group standing in the zone takes one of its cells.
+      const taken = scene.groups.filter(
+        (g) => g.mapId === mapId && g.layerId === layer.id && g.members.some((id) => !hidden.has(id)) && placeAt(layer.places, [g.x, g.y]) === place,
+      ).length;
+      const cells = entries.length + taken > 1 ? capacity(layer.places, place) : 0;
+      if (cells === 0 || entries.length + taken <= cells) {
         drawn.push(...entries);
         continue;
       }

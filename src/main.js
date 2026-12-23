@@ -21,6 +21,7 @@ import { createLoading, withLoading } from './ui/loading.js';
 
 const MESSAGES = {
   kept: 'No se han podido recuperar los datos del autoguardado. Se ha guardado una copia sin modificar en el navegador.',
+  lostImages: 'No se ha encontrado alguno de los fondos de mapa guardados. Todo lo demás se ha cargado; vuelve a poner el fondo en «Capas».',
   unavailable: 'El autoguardado no está disponible en este navegador. Usa «Guardar» para no perder tus cambios.',
   failed: 'No se ha podido autoguardar. Usa «Guardar» para no perder tus cambios.',
   conflict:
@@ -38,7 +39,7 @@ async function startup() {
     return { storage: null, initial: readLegacy(), alreadyStored: false, notice: 'unavailable' };
   }
   const loaded = await storage.load();
-  if (loaded.status === 'ok') return { storage, initial: loaded, alreadyStored: true, notice: null };
+  if (loaded.status === 'ok') return { storage, initial: loaded, alreadyStored: true, notice: loaded.lostImages ? 'lostImages' : null };
 
   if (loaded.status === 'empty') {
     const legacy = readLegacy();

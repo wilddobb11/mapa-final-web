@@ -95,4 +95,5 @@ Browser checks of each screen were one-off scripts run in headless Chrome with a
 - `npm run bench` and `npm run bench:browser`: no step failed. Edit, undo, pan, load and map generation at dense 1000 and sparse 5000 match the figures recorded at the optimization plan.
 - Switching scenes with 100 characters, 150 scenes and 3 maps: about 18 ms on both tabs, with and without "Ver cambios" and all relation lines.
 - After the final review: 496 tests; a headless check of the interrupted drag, the name focus and the held arrow (the drag one seen failing without its fix); earlier checks rerun; no page errors.
+- Minor findings fixed later: 500 tests; headless check of the shape message, the hidden layer, the apply message and the lines after deleting the selected character; earlier checks rerun; no page errors.
 - Not tested: touch, a screen reader, the `.exe`, a real map image.

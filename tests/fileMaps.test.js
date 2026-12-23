@@ -129,3 +129,16 @@ describe('WebP backgrounds', () => {
     expect(serializeRole(parseRole(data))).toEqual(data);
   });
 });
+
+describe('ids that name things every object has', () => {
+  it('are refused', async () => {
+    const { createRole } = await import('../src/model/role.js');
+    const { addMap } = await import('../src/model/maps.js');
+    const { serializeRole, parseRole } = await import('../src/model/fileFormat.js');
+    const role = createRole('r');
+    addMap(role, 'Ciudad');
+    const data = JSON.parse(JSON.stringify(serializeRole(role)));
+    data.contenidos[0].capas[0].id = 'constructor';
+    expect(() => parseRole(data)).toThrow(/no es válido/);
+  });
+});

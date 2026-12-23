@@ -207,7 +207,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
 
   function run(fn) {
     try {
-      store.commit(fn);
+      store.commit(fn, { ifChanged: true });
     } catch (error) {
       if (!(error instanceof RoleError)) throw error;
       window.alert(error.message);
@@ -261,10 +261,13 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     center: () => [stage.clientWidth / 2, stage.clientHeight / 2],
     redraw: () => scheduleDraw(),
     onChange: () => showTools(),
+    shown: () => layerShown(),
   });
+  // Whether the layer being worked on is on screen.
+  const layerShown = () => viewOf().layers?.[activeLayerOf(store.activeRole(), mapId).id] !== 'hidden';
   const toolButtons = tools.buttons.map(({ name, label, use }) => {
     const b = button(label, () => {
-      if (name !== 'select' && buildBoard(store.activeRole(), mapId).layers.every((l) => l.id !== activeLayerOf(store.activeRole(), mapId).id)) {
+      if (name !== 'select' && !layerShown()) {
         return window.alert('La capa de trabajo está oculta. Muéstrala en «Capas» o elige otra.');
       }
       use();
@@ -653,6 +656,8 @@ export function mountPlaces(el, store, { loading, search, changes }) {
       tools.cancel();
     }
     tools.sync(mapId ? `${role.id}|${role.sceneId}|${mapId}|${activeLayerOf(role, mapId).id}` : '');
+    if (mapId && !layerShown()) tools.hide();
+    if (selectedId && !role.characters.some((c) => c.id === selectedId)) selectedId = null;
     showTools();
     showRelationBar();
     scheduleDraw();

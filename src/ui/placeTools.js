@@ -20,7 +20,7 @@ const rectFrom = ([ax, ay], [bx, by]) => ({ type: 'rect', x: Math.min(ax, bx), y
 const circleFrom = ([x, y], [bx, by]) => ({ type: 'circle', x, y, r: Math.hypot(bx - x, by - y) });
 const fromDrag = { rect: rectFrom, circle: circleFrom };
 
-export function createPlaceTools({ store, mapId, view, center, redraw, onChange }) {
+export function createPlaceTools({ store, mapId, view, center, redraw, onChange, shown }) {
   let tool = 'select';
   let draft = null; // points of the shape being drawn
   let cursor = null; // where the keyboard points
@@ -47,7 +47,7 @@ export function createPlaceTools({ store, mapId, view, center, redraw, onChange 
 
   function commit(fn) {
     try {
-      store.commit(fn);
+      store.commit(fn, { ifChanged: true });
       return true;
     } catch (error) {
       if (!(error instanceof RoleError)) throw error;
@@ -128,6 +128,18 @@ export function createPlaceTools({ store, mapId, view, center, redraw, onChange 
       notice = '';
     },
 
+    // The working layer was hidden: nothing is drawn or selected on it.
+    hide() {
+      if (tool === 'select' && !selectedId) return;
+      tool = 'select';
+      draft = null;
+      drag = null;
+      nudge = null;
+      cursor = null;
+      selectedId = null;
+      notice = '';
+    },
+
     select(id) {
       tool = 'select';
       selectedId = id;
@@ -191,7 +203,7 @@ export function createPlaceTools({ store, mapId, view, center, redraw, onChange 
 
     // A click that did not pan: selects the innermost place there.
     click(screen) {
-      selectedId = placeAt(layer().places, toWorld(screen))?.id ?? null;
+      selectedId = shown() ? (placeAt(layer().places, toWorld(screen))?.id ?? null) : null;
       handle = null;
       changed();
     },
@@ -217,6 +229,8 @@ export function createPlaceTools({ store, mapId, view, center, redraw, onChange 
         else if (tool === 'polygon') polygonPoint(cursor, true);
         else if (draft) finish(fromDrag[tool](draft[0], cursor));
         else draft = [cursor];
+        // finish and polygonPoint report themselves, with their message if the shape was refused.
+        if (!arrow && (tool === 'pin' || tool === 'polygon' || !draft)) return true;
         changed();
         return true;
       }

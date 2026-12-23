@@ -10,7 +10,8 @@ const HIDDEN_STATES = ['faded', 'hidden'];
 
 const isObject = (x) => typeof x === 'object' && x !== null && !Array.isArray(x);
 const isIndex = (x, length) => Number.isInteger(x) && x >= 0 && x < length;
-const isId = (x) => typeof x === 'string' && ID.test(x);
+// Nor names every object already has, such as `constructor`.
+const isId = (x) => typeof x === 'string' && ID.test(x) && !(x in {});
 const isName = (x) => typeof x === 'string' && x.trim() !== '';
 
 // What the file holds for the whole role, and a function giving the map fields of each scene.

@@ -38,7 +38,7 @@ export function openLayers(store, { mapId, opener, loading }) {
 
   function run(fn) {
     try {
-      store.commit(fn);
+      store.commit(fn, { ifChanged: true });
     } catch (error) {
       if (!(error instanceof RoleError)) throw error;
       window.alert(error.message);

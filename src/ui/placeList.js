@@ -60,7 +60,7 @@ export function confirmRemovePlace(store, mapId, layerId, place) {
 export async function editPlace(store, mapId, layerId, place) {
   const fields = await askPlace('Editar lugar', place);
   if (!fields || (fields.name.trim() === place.name && fields.color === place.color)) return;
-  store.commit((r) => updatePlace(r, mapId, layerId, place.id, fields));
+  store.commit((r) => updatePlace(r, mapId, layerId, place.id, fields), { ifChanged: true });
 }
 
 // The places of the map in the scene on screen, layer by layer. `onSelect` shows one on the map.
