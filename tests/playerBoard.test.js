@@ -3,7 +3,8 @@ import { createRole, addCharacter, setStatus, setRelation } from '../src/model/r
 import { placeCharacter, createGroup, addToGroup, setSecret } from '../src/model/placement.js';
 import { addMap, contentOf, addLayer, addPlace, updatePlace, setMapView } from '../src/model/maps.js';
 import { addFog, coverAll } from '../src/model/fog.js';
-import { buildBoard, boardEdges } from '../src/model/boardView.js';
+import { buildBoard, boardEdges, exportArea } from '../src/model/boardView.js';
+import { addMark, setFill } from '../src/model/drawing.js';
 import { DEAD_ID } from '../src/model/timeline.js';
 
 const rect = (x, y, w = 100, h = 100) => ({ type: 'rect', x, y, w, h });
@@ -114,5 +115,46 @@ describe('what players see of a board', () => {
     expect(boardEdges(role, players(role, mapId).nodes, { showAll: true })).toHaveLength(1);
     setSecret(role, b, true);
     expect(boardEdges(role, players(role, mapId).nodes, { showAll: true })).toEqual([]);
+  });
+});
+
+describe('drawings on a board', () => {
+  const wall = { kind: 'stroke', color: '#ff0000', width: 10, points: [[1000, 1000], [1200, 1000]] };
+
+  it('layers carry their drawing', () => {
+    const { role, mapId, lower, upper } = setup();
+    addMark(role, mapId, lower.id, wall);
+    setFill(role, mapId, lower.id, '#00ff00');
+    const [first, second] = buildBoard(role, mapId).layers;
+    expect(first.drawing.fill).toBe('#00ff00');
+    expect(first.drawing.marks).toHaveLength(1);
+    expect(second).not.toHaveProperty('drawing');
+    expect(second.id).toBe(upper.id);
+  });
+
+  it('players get the drawing of visible layers only', () => {
+    const { role, mapId, lower, upper } = setup();
+    addMark(role, mapId, lower.id, wall);
+    addMark(role, mapId, upper.id, wall);
+    setMapView(role, mapId, { layers: { [upper.id]: 'hidden' } });
+    const { layers } = players(role, mapId);
+    expect(layers.map((l) => l.id)).toEqual([lower.id]);
+    expect(layers[0].drawing.marks).toHaveLength(1);
+  });
+
+  it('the export area includes the drawing', () => {
+    const { role, mapId, lower } = setup();
+    addMark(role, mapId, lower.id, wall);
+    const area = exportArea(buildBoard(role, mapId), []);
+    expect(area.x + area.width).toBeGreaterThanOrEqual(1205);
+    expect(area.y + area.height).toBeGreaterThanOrEqual(1005);
+  });
+
+  it('a board with only a drawing is not empty', () => {
+    const role = createRole('R');
+    const mapId = addMap(role, 'M').id;
+    expect(exportArea(buildBoard(role, mapId), [])).toBeNull();
+    addMark(role, mapId, contentOf(role, mapId).layers[0].id, wall);
+    expect(exportArea(buildBoard(role, mapId), [])).not.toBeNull();
   });
 });

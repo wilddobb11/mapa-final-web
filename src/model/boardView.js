@@ -4,6 +4,7 @@ import { statusesOf, isDead } from './statusView.js';
 import { bounds, placeAt, placeCells } from '../map/geometry.js';
 import { pairEdges } from './edges.js';
 import { isCovered } from './fog.js';
+import { drawingBounds } from './drawing.js';
 import { isSecret } from './placement.js';
 
 const FADED_OPACITY = 0.35;
@@ -52,6 +53,8 @@ export function exportArea(board, images) {
   for (const layer of board.layers) {
     const image = layer.imageId && images[layer.imageId];
     if (image) boxes.push({ x: 0, y: 0, w: image.width, h: image.height });
+    const drawn = drawingBounds(layer.drawing);
+    if (drawn) boxes.push(drawn);
     for (const { shape, half } of layer.places) {
       const box = bounds(shape);
       boxes.push(box);
@@ -81,7 +84,7 @@ export function buildBoard(role, mapId, { players = false } = {}) {
   const states = role.mapViews[mapId]?.layers ?? {};
   const layers = (content?.layers ?? [])
     .filter((layer) => states[layer.id] !== 'hidden')
-    .map(({ id, name, imageId, places }) => ({ id, name, imageId, places, opacity: states[id] === 'faded' ? FADED_OPACITY : 1 }));
+    .map(({ id, name, imageId, places, drawing }) => ({ id, name, imageId, places, ...(drawing && { drawing }), opacity: states[id] === 'faded' ? FADED_OPACITY : 1 }));
   const hidden = new Set(role.mapViews[mapId]?.hidden ?? []);
   const scene = currentScene(role);
   const byLayer = new Map(layers.map((layer) => [layer.id, { layer, zones: new Map(), loose: [], unseen: new Map() }]));
