@@ -58,7 +58,7 @@ function filePicker(accept, onFile) {
   return input;
 }
 
-export function mountTopbar(el, store, { onExport, unsaved, themeButton, loading, onAutosaveChange, onChangeViewsChange }) {
+export function mountTopbar(el, store, { onExport, unsaved, themeButton, loading, onSaved, onAutosaveChange, onChangeViewsChange }) {
   async function save() {
     const role = store.activeRole();
     const name = window.prompt('Nombre del archivo:', role.name);
@@ -68,6 +68,7 @@ export function mountTopbar(el, store, { onExport, unsaved, themeButton, loading
         const blob = new Blob([JSON.stringify(serializeRole(role))], { type: 'application/json' });
         downloadBlob(blob, `${sanitizeFileName(name, 'json')}.json`);
         store.markSaved(role.id);
+        onSaved();
       });
     } catch (error) {
       console.error(error);

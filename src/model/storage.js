@@ -382,17 +382,28 @@ export async function openStorage({ name = 'friends' } = {}) {
         const drawingRecords = new Map(drawings.map((x) => [keyOf(x.roleId, x.id), x]));
         const markRecords = new Map(marks.map((x) => [keyOf(x.roleId, x.id), x]));
         const lost = { value: false };
-        const roles = records.map((r) => joinRole(r, sceneRecords, tableRecords, contentRecords, imageRecords, fogRecords, strokeRecords, drawingRecords, markRecords, lost));
-        if (roles.some((r) => !r)) return { status: 'unreadable' };
+        const joined = records.map((r) => joinRole(r, sceneRecords, tableRecords, contentRecords, imageRecords, fogRecords, strokeRecords, drawingRecords, markRecords, lost));
+        // A damaged list is left out and named; only with none left is the whole thing unreadable.
+        const damaged = records.filter((_, i) => !joined[i]);
+        const roles = joined.filter(Boolean);
+        if (records.length && !roles.length) return { status: 'unreadable' };
         const byId = new Map(roles.map((r) => [r.id, r]));
-        const ordered = meta.order.map((id) => byId.get(id));
+        const skipped = new Set(damaged.map((r) => r.id));
+        const ordered = meta.order.filter((id) => !skipped.has(id)).map((id) => byId.get(id));
         if (ordered.some((r) => !r) || byId.size !== roles.length || ordered.length !== byId.size) {
           return { status: 'unreadable' };
         }
         if (ordered.length === 0) return { status: 'empty' };
         const activeId = byId.has(meta.active) ? meta.active : ordered[0].id;
         ordered.forEach(remember);
-        return { status: 'ok', roles: ordered, activeId, dirtyIds: meta.dirty.filter((id) => byId.has(id)), ...(lost.value && { lostImages: true }) };
+        return {
+          status: 'ok',
+          roles: ordered,
+          activeId,
+          dirtyIds: meta.dirty.filter((id) => byId.has(id)),
+          ...(lost.value && { lostImages: true }),
+          ...(damaged.length && { damaged: damaged.map((r) => (typeof r.name === 'string' ? r.name : '')) }),
+        };
       },
       { status: 'unreadable' },
     );

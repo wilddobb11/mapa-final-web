@@ -316,3 +316,42 @@ describe('createAutosave', () => {
     expect(orders[1].changedIds).toContain(late.id);
   });
 });
+
+describe('saveNow, after the list was saved to a file', () => {
+  it('writes the changes still waiting and that the list is saved', async () => {
+    const { a, store } = twoRoleStore();
+    const storage = fakeStorage();
+    const autosave = start(store, storage, { alreadyStored: true });
+    edit(store);
+    store.markSaved(a.id);
+    autosave.saveNow();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(storage.calls).toHaveLength(1);
+    expect(storage.calls[0].dirtyIds).toEqual([]);
+  });
+
+  it('writes the cleared mark even when everything else was already stored', async () => {
+    const { a, store } = twoRoleStore();
+    const storage = fakeStorage();
+    const autosave = start(store, storage, { alreadyStored: true });
+    edit(store);
+    await vi.advanceTimersByTimeAsync(MIN);
+    store.markSaved(a.id);
+    autosave.saveNow();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(storage.calls).toHaveLength(2);
+    expect(storage.calls[1]).toMatchObject({ dirtyIds: [], changedIds: [] });
+  });
+
+  it('writes nothing with autosave turned off', async () => {
+    const { a, store } = twoRoleStore();
+    const storage = fakeStorage();
+    intervalMs = 0;
+    const autosave = start(store, storage, { alreadyStored: true });
+    edit(store);
+    store.markSaved(a.id);
+    autosave.saveNow();
+    await vi.advanceTimersByTimeAsync(MIN);
+    expect(storage.save).not.toHaveBeenCalled();
+  });
+});

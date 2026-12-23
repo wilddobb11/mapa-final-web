@@ -165,6 +165,28 @@ describe('storage per scene', () => {
     expect((await records(name, 'tables')).every((t) => t.roleId === other.id)).toBe(true);
   });
 
+  it('loads the healthy lists when one is damaged, and names it', async () => {
+    const roles = ['Uno', 'Dos', 'Tres'].map(createRole);
+    const name = `damaged-${crypto.randomUUID()}`;
+    const first = await open(name);
+    await first.save({ roles, activeId: roles[1].id, dirtyIds: [roles[1].id, roles[2].id], changedIds: roles.map((r) => r.id) });
+    first.close();
+    const db = await raw(name);
+    await new Promise((resolve) => {
+      const tx = db.transaction('scenes', 'readwrite');
+      tx.objectStore('scenes').delete([roles[1].id, roles[1].scenes[0].id]);
+      tx.oncomplete = resolve;
+    });
+    db.close();
+    const storage = await open(name);
+    const loaded = await storage.load();
+    expect(loaded.status).toBe('ok');
+    expect(loaded.roles.map((r) => r.name)).toEqual(['Uno', 'Tres']);
+    expect(loaded.damaged).toEqual(['Dos']);
+    expect([loaded.activeId, loaded.dirtyIds]).toEqual([roles[0].id, [roles[2].id]]);
+    expect(await storage.backupUnreadable()).toBe('kept');
+  });
+
   it('a missing scene record makes load unreadable and the backup keeps scenes and tables', async () => {
     const { role } = timelineRole();
     const { name } = await saved(role);

@@ -1,6 +1,7 @@
 // Timed autosave. Every `getIntervalMs()` milliseconds it writes the roles that changed since the last
 // write (all of them on the first write when nothing was stored yet); with no changes it writes nothing.
 // Store notifications never trigger a write, and nothing is written when the page closes or is hidden.
+// The one exception is saveNow(), called after "Guardar", so that a restart never shows an older version.
 
 export function createAutosave(store, storage, { getIntervalMs, onProblem, alreadyStored = false, timers = globalThis }) {
   let timer = null;
@@ -11,7 +12,9 @@ export function createAutosave(store, storage, { getIntervalMs, onProblem, alrea
   // The revisions at one moment. Captured BEFORE a save starts, so edits made while it runs stay pending.
   function snapshot() {
     const { roles, activeId } = store.getState();
-    return { activeId, ids: roles.map((r) => r.id), revisions: new Map(roles.map((r) => [r.id, store.revisionOf(r.id)])) };
+    const ids = roles.map((r) => r.id);
+    const dirty = ids.filter((id) => store.isDirty(id)).join();
+    return { activeId, ids, dirty, revisions: new Map(roles.map((r) => [r.id, store.revisionOf(r.id)])) };
   }
   let written = alreadyStored ? snapshot() : null; // null: no roles were ever stored for this database
 
@@ -31,7 +34,7 @@ export function createAutosave(store, storage, { getIntervalMs, onProblem, alrea
       : [...now.ids];
     // A deleted or reordered role changes what is stored even when no remaining role changed.
     const sameList = written && written.ids.length === now.ids.length && written.ids.every((id, i) => id === now.ids[i]);
-    if (written && changedIds.length === 0 && sameList && written.activeId === now.activeId) return;
+    if (written && changedIds.length === 0 && sameList && written.activeId === now.activeId && written.dirty === now.dirty) return;
     const dirtyIds = roles.filter((r) => store.isDirty(r.id)).map((r) => r.id);
     let result;
     try {
@@ -68,6 +71,11 @@ export function createAutosave(store, storage, { getIntervalMs, onProblem, alrea
     timer = null;
   }
 
+  // Writes without waiting for the next tick; does nothing with autosave turned off.
+  function saveNow() {
+    if (getIntervalMs() > 0) inFlight = inFlight.then(write);
+  }
+
   schedule();
-  return { reschedule: schedule, stop };
+  return { reschedule: schedule, saveNow, stop };
 }

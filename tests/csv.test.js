@@ -239,3 +239,38 @@ describe('two properties with the same name', () => {
     expect(copy.characters.map((c) => c.properties.filter((p) => p.key === 'Alias').map((p) => p.value))).toEqual([['Sombra', 'Cuervo'], ['Oro']]);
   });
 });
+
+describe('line ends and separators', () => {
+  const rows = [['nombre', 'a'], ['Ana', '1'], ['Luis', '2']];
+
+  it('reads every kind of line end, with or without one at the end', () => {
+    for (const nl of ['\n', '\r\n', '\r']) {
+      const text = rows.map((r) => r.join(';')).join(nl);
+      expect(parseCsv(text), JSON.stringify(nl)).toEqual(rows);
+      expect(parseCsv(text + nl), JSON.stringify(nl)).toEqual(rows);
+    }
+  });
+
+  it('keeps a last row that has one cell or ends empty', () => {
+    expect(parseCsv('nombre\nAna')).toEqual([['nombre'], ['Ana']]);
+    expect(parseCsv('a,b\n1,')).toEqual([['a', 'b'], ['1', '']]);
+  });
+
+  it('takes the separator from the first line only', () => {
+    expect(parseCsv('a;b\r1,2,3,4;5')).toEqual([['a', 'b'], ['1,2,3,4', '5']]);
+  });
+});
+
+describe('a CSV written by the app, read back', () => {
+  it('gives the same names and properties, with nothing added for those that look like formulas', () => {
+    const role = createRole('R');
+    const names = ['-5', '=1+1', '@Juan', '+34', "'=ya", "'comillas'", 'Ana'];
+    for (const name of names) addCharacter(role, { name, color: '#336699', properties: [{ key: '+clave', value: '=valor' }] });
+    const csv = exportCharactersToCsv(role);
+    expect(importCharactersFromCsv(role, csv).added).toBe(0);
+    const other = createRole('S');
+    importCharactersFromCsv(other, csv);
+    expect(other.characters.map((c) => c.name)).toEqual(names);
+    expect(other.characters[0].properties).toEqual([{ key: '+clave', value: '=valor' }]);
+  });
+});

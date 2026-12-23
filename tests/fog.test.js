@@ -3,7 +3,7 @@ import { createRole } from '../src/model/role.js';
 import { newScene, duplicateScene, showScene } from '../src/model/timeline.js';
 import { addMap, contentOf, deleteMap } from '../src/model/maps.js';
 import { createStore } from '../src/model/store.js';
-import { addFog, applyFog, coverAll, revealAll, fogOf, isCovered, makeStroke, shapeFromPlace, fogShape, PIN_REVEAL } from '../src/model/fog.js';
+import { addFog, applyFog, coverAll, revealAll, fogOf, isCovered, nearSegment, makeStroke, shapeFromPlace, fogShape, PIN_REVEAL } from '../src/model/fog.js';
 
 const rect = (x, y, w, h) => ({ type: 'rect', x, y, w, h });
 
@@ -244,5 +244,13 @@ describe('fog that looks covered is covered', () => {
 
   it('turns a brush that ends where it began into one dab, which paints', () => {
     expect(makeStroke([[10, 10], [18, 10], [10, 10]], 150).points).toEqual([[10, 10]]);
+  });
+});
+
+describe('how far a point is from a stroke of fog', () => {
+  it('is measured to the nearest point of the segment, ends included', () => {
+    const near = (p) => nearSegment(p, [100, 100], [200, 200], 10);
+    for (const p of [[150, 150], [157, 143], [143, 157], [95, 95], [205, 205]]) expect(near(p), String(p)).toBe(true);
+    for (const p of [[160, 140], [140, 160], [90, 90], [210, 210], [250, 250]]) expect(near(p), String(p)).toBe(false);
   });
 });

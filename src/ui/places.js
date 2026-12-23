@@ -625,7 +625,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     const [x, y] = onScreen(view, at.x, at.y);
     ctx.globalAlpha = 1 - phase;
     ctx.beginPath();
-    ctx.arc(x, y, (at.r ?? (at.label ? GROUP_RADIUS : COUNTER_HEIGHT / 2)) * view.scale + 6 + phase * PULSE_SPREAD, 0, Math.PI * 2);
+    ctx.arc(x, y, (at.r ?? (at.label && !at.placeId ? GROUP_RADIUS : COUNTER_HEIGHT / 2)) * view.scale + 6 + phase * PULSE_SPREAD, 0, Math.PI * 2);
     ctx.strokeStyle = colors.selected;
     ctx.lineWidth = 3;
     ctx.stroke();
@@ -906,7 +906,8 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     views.set(mapId, centerOn(views.get(mapId) ?? fit(board, size), [target.x, target.y], size));
     pulse = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? null : { id, start: performance.now() };
     scheduleDraw();
-    if (target.label) showGroup(target.id, returnFocus);
+    // Counters carry a label too: only they belong to a place.
+    if (target.label && !target.placeId) showGroup(target.id, returnFocus);
     else if (target.ids) openOccupants(store, { title: target.name, ids: target.ids, mapId, centre: centreOf, returnFocus });
     return 'ok';
   }

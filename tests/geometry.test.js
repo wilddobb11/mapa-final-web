@@ -122,3 +122,11 @@ describe('huge polygons', () => {
     expect(bounds({ type: 'polygon', points })).toEqual({ x: 0, y: 0, w: 999, h: 199 });
   });
 });
+
+describe('a point inside a slanted polygon away from the origin', () => {
+  it('counts only what its sides enclose', () => {
+    const triangle = { type: 'polygon', points: [[100, 100], [300, 100], [200, 300]] };
+    for (const p of [[200, 200], [120, 110], [280, 110], [200, 290]]) expect(contains(triangle, p), String(p)).toBe(true);
+    for (const p of [[120, 200], [280, 200], [200, 90], [200, 310], [90, 110], [310, 110]]) expect(contains(triangle, p), String(p)).toBe(false);
+  });
+});

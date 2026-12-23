@@ -3,7 +3,7 @@ import { createRole, addCharacter } from '../src/model/role.js';
 import { newScene, showScene, currentScene } from '../src/model/timeline.js';
 import { addMap, contentOf, addLayer, renameLayer, deleteLayer, addPlace, updatePlace, removePlace, addImage, setBackground } from '../src/model/maps.js';
 import { placeCharacter } from '../src/model/placement.js';
-import { addMark, removeMark, setFill, drawingOf } from '../src/model/drawing.js';
+import { addMark, removeMark, setFill, drawingOf, moveMark } from '../src/model/drawing.js';
 import { createJournal, recordInto, revert } from '../src/model/journal.js';
 import { planApply, planPlaceDeletion, applyChanges, decide } from '../src/model/apply.js';
 
@@ -337,5 +337,104 @@ describe('drawings', () => {
     });
     expect(asked).toEqual(['a place', 'a drawing']);
     expect(accepted).toEqual([changes[0]]);
+  });
+});
+
+// What counts as a change, and where a change lands: found by breaking the code on purpose.
+describe('planApply and applyChanges, finer points', () => {
+  const stroke = (color = '#000000') => ({ kind: 'stroke', color, width: 4, points: [[0, 0], [50, 0]] });
+  // The three scenes, all with the same drawing of one line.
+  function drawnEverywhere() {
+    const s = setup();
+    addMark(s.role, s.mapId, s.layerId, stroke());
+    applyChanges(s.role, { mapId: s.mapId }, planApply(s.role, { mapId: s.mapId }));
+    s.mark = () => drawingOf(s.role, s.mapId, s.layerId).marks[0];
+    s.kinds = () => planApply(s.role, { mapId: s.mapId }).map((c) => `${c.element}:${c.kind}`);
+    return s;
+  }
+
+  it('sees a place that only moved', () => {
+    const s = setup();
+    applyChanges(s.role, { mapId: s.mapId }, planApply(s.role, { mapId: s.mapId }));
+    updatePlace(s.role, s.mapId, s.layerId, s.place.id, { shape: square(500) });
+    expect(planApply(s.role, { mapId: s.mapId }).map((c) => c.kind)).toEqual(['overwrite', 'overwrite']);
+  });
+
+  it('sees a mark that moved, and nothing once it is back', () => {
+    const s = drawnEverywhere();
+    const move = (dx, dy) => moveMark(s.role, s.mapId, s.layerId, s.mark().id, dx, dy);
+    for (const [dx, dy] of [[7, 0], [0, 7]]) {
+      move(dx, dy);
+      expect(s.kinds()).toEqual(['drawing:overwrite', 'drawing:overwrite']);
+      move(-dx, -dy);
+      expect(s.kinds()).toEqual([]);
+    }
+  });
+
+  it('sees another color, a shape in place of a line and another shape; an equal mark is no change', () => {
+    const s = drawnEverywhere();
+    const swap = (mark) => {
+      removeMark(s.role, s.mapId, s.layerId, s.mark().id);
+      addMark(s.role, s.mapId, s.layerId, mark);
+    };
+    const rect = (w) => ({ kind: 'shape', color: '#000000', width: 4, filled: false, shape: { type: 'rect', x: 0, y: 0, w, h: 9 } });
+    swap(stroke());
+    expect(s.kinds()).toEqual([]);
+    for (const other of [stroke('#ff0000'), rect(9)]) {
+      swap(other);
+      expect(s.kinds()).toEqual(['drawing:overwrite', 'drawing:overwrite']);
+    }
+    applyChanges(s.role, { mapId: s.mapId }, planApply(s.role, { mapId: s.mapId }));
+    swap(rect(20));
+    expect(s.kinds()).toEqual(['drawing:overwrite', 'drawing:overwrite']);
+  });
+
+  it('brings a deleted layer back between its neighbours', () => {
+    const s = setup();
+    addLayer(s.role, s.mapId, 'Media');
+    addLayer(s.role, s.mapId, 'Alta');
+    applyChanges(s.role, { mapId: s.mapId }, planApply(s.role, { mapId: s.mapId }));
+    const middle = contentOf(s.role, s.mapId).layers[1].id;
+    s.on(s.two, () => deleteLayer(s.role, s.mapId, middle));
+    applyChanges(s.role, { mapId: s.mapId }, planApply(s.role, { mapId: s.mapId }));
+    const names = s.on(s.two, () => contentOf(s.role, s.mapId).layers.map((l) => l.name));
+    expect(names).toEqual(contentOf(s.role, s.mapId).layers.map((l) => l.name));
+  });
+
+  it('renames only the layer that was renamed', () => {
+    const s = setup();
+    addLayer(s.role, s.mapId, 'Alta');
+    applyChanges(s.role, { mapId: s.mapId }, planApply(s.role, { mapId: s.mapId }));
+    renameLayer(s.role, s.mapId, s.layerId, 'Sótano');
+    applyChanges(s.role, { mapId: s.mapId }, planApply(s.role, { mapId: s.mapId }));
+    expect(s.on(s.two, () => contentOf(s.role, s.mapId).layers.map((l) => l.name))).toEqual(['Sótano', 'Alta']);
+  });
+
+  it('unplaces only the characters of a layer it removes', () => {
+    const s = setup();
+    const ana = addCharacter(s.role, { name: 'Ana', color: '#111111' }).id;
+    const top = addLayer(s.role, s.mapId, 'Alta').id;
+    applyChanges(s.role, { mapId: s.mapId }, planApply(s.role, { mapId: s.mapId }));
+    const extra = s.on(s.two, () => addLayer(s.role, s.mapId, 'Sobrante').id);
+    s.on(s.two, () => placeCharacter(s.role, ana, { mapId: s.mapId, layerId: top, x: 1, y: 1 }));
+    applyChanges(s.role, { mapId: s.mapId }, planApply(s.role, { mapId: s.mapId }));
+    s.on(s.two, () => {
+      expect(contentOf(s.role, s.mapId).layers.map((l) => l.id)).not.toContain(extra);
+      expect(s.role.spots[ana]).toBeDefined();
+    });
+  });
+
+  it('keeps "the rest" apart from drawings, and still asks about the places of a layer whose rename was refused', async () => {
+    const change = (element, kind, id) => ({ sceneId: 1, element, id, layerId: 'l', kind, ask: true, placed: 0 });
+    const run = async (changes, rest) => {
+      const asked = [];
+      await decide(changes, async (c) => {
+        asked.push(c.element);
+        return { choice: 'no', rest };
+      });
+      return asked;
+    };
+    expect(await run([change('place', 'overwrite', 'a'), change('drawing', 'overwrite', 'l'), change('layer', 'overwrite', 'l')], true)).toEqual(['place', 'drawing']);
+    expect(await run([change('layer', 'overwrite', 'l'), change('place', 'delete', 'b')], false)).toEqual(['layer', 'place']);
   });
 });

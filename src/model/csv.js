@@ -67,7 +67,7 @@ function planImport(role, text) {
   const rows = parseCsv(text);
   if (rows.length === 0) throw new CsvError('El archivo CSV está vacío.');
 
-  const header = rows[0].map((h) => h.trim());
+  const header = rows[0].map((h) => plain(h.trim()));
   const nameIndex = header.findIndex((h) => h.toLowerCase() === 'nombre');
   if (nameIndex === -1) throw new CsvError('El archivo CSV debe tener una columna "nombre".');
   const colorIndex = header.findIndex((h) => h.toLowerCase() === 'color');
@@ -78,7 +78,7 @@ function planImport(role, text) {
 
   for (const row of rows.slice(1)) {
     if (row.every((cell) => cell.trim() === '')) continue;
-    const name = (row[nameIndex] ?? '').trim();
+    const name = plain((row[nameIndex] ?? '').trim());
     if (!name) {
       skipped.push({ name: '', reason: 'Nombre vacío.' });
       continue;
@@ -95,7 +95,7 @@ function planImport(role, text) {
     const properties = [];
     header.forEach((h, i) => {
       if (!h || i === nameIndex || i === colorIndex) return;
-      const value = (row[i] ?? '').trim();
+      const value = plain((row[i] ?? '').trim());
       if (value) properties.push({ key: h, value });
     });
     planned.push({ name, color: normalizeColor(rawColor) ?? undefined, properties });
@@ -138,7 +138,9 @@ export function formatImportSummary({ added, skipped }) {
 }
 
 // A cell that starts with one of these is read as a formula by Excel and similar programs.
-const FORMULA_START = /^[=+\-@\t\r]/;
+// A cell that already looks escaped gets one apostrophe more, so that import gives it back as it was.
+const FORMULA_START = /^'*[=+\-@\t\r]/;
+const plain = (text) => (text.startsWith("'") && FORMULA_START.test(text) ? text.slice(1) : text);
 
 function csvCell(value) {
   let text = String(value);

@@ -94,3 +94,25 @@ describe('drawings in the file', () => {
     }
   });
 });
+
+describe('marks a file cannot have', () => {
+  it('refuses a mark that is no object and gaps that are no list of objects', () => {
+    const s = setup();
+    addMark(s.role, s.mapId, s.layerId, line([[0, 0], [50, 0]]));
+    const good = saved(s.role);
+    for (const spoil of [(f) => (f.figuras[0] = null), (f) => (f.figuras[0] = []), (f) => (f.figuras[0].huecos = {}), (f) => (f.figuras[0].huecos = [null])]) {
+      const file = structuredClone(good);
+      spoil(file);
+      expect(() => parseRole(file), spoil.toString()).toThrow('El trazo de dibujo 1 no es válido.');
+    }
+  });
+
+  it('keeps a mark moved in one direction only', () => {
+    for (const [dx, dy] of [[9, 0], [0, 9]]) {
+      const s = setup();
+      const id = addMark(s.role, s.mapId, s.layerId, line([[0, 0], [50, 0]]));
+      moveMark(s.role, s.mapId, s.layerId, id, dx, dy);
+      expect(clean(layersOf(parseRole(saved(s.role)), 0)[0].drawing).marks[0]).toMatchObject({ dx, dy });
+    }
+  });
+});

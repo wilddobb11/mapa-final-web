@@ -22,6 +22,9 @@ import { createLoading, withLoading } from './ui/loading.js';
 const MESSAGES = {
   kept: 'No se han podido recuperar los datos del autoguardado. Se ha guardado una copia sin modificar en el navegador.',
   lostImages: 'No se ha encontrado alguno de los fondos de mapa guardados. Todo lo demás se ha cargado; vuelve a poner el fondo en «Capas».',
+  damaged: (names) =>
+    `No se ha podido recuperar del autoguardado: ${names.map((n) => `«${n || 'sin nombre'}»`).join(', ')}. ` +
+    'Las demás listas se han cargado y se ha guardado una copia sin modificar en el navegador.',
   unavailable: 'El autoguardado no está disponible en este navegador. Usa «Guardar» para no perder tus cambios.',
   failed: 'No se ha podido autoguardar. Usa «Guardar» para no perder tus cambios.',
   conflict:
@@ -39,7 +42,12 @@ async function startup() {
     return { storage: null, initial: readLegacy(), alreadyStored: false, notice: 'unavailable' };
   }
   const loaded = await storage.load();
-  if (loaded.status === 'ok') return { storage, initial: loaded, alreadyStored: true, notice: loaded.lostImages ? 'lostImages' : null };
+  if (loaded.status === 'ok') {
+    if (!loaded.damaged) return { storage, initial: loaded, alreadyStored: true, notice: loaded.lostImages ? 'lostImages' : null };
+    // Copied aside before the next write removes what could not be read.
+    if ((await storage.backupUnreadable()) !== 'kept') return { storage: null, initial: loaded, alreadyStored: false, notice: 'unavailable' };
+    return { storage, initial: loaded, alreadyStored: false, notice: 'damaged' };
+  }
 
   if (loaded.status === 'empty') {
     const legacy = readLegacy();
@@ -96,6 +104,7 @@ async function main() {
     started = { storage: null, initial: readLegacy(), alreadyStored: false, notice: 'unavailable' }; // read-only
   }
   const { storage, alreadyStored, notice } = started;
+  const message = notice === 'damaged' ? MESSAGES.damaged(started.initial.damaged) : MESSAGES[notice];
   // First run (nothing stored at all) or blocked storage without old data: start with the example role.
   const example = !started.initial ? createExampleRole() : null;
   const store = createStore(example ? { roles: [example], activeId: example.id } : started.initial);
@@ -120,6 +129,7 @@ async function main() {
       places.redraw();
     }), // only called after the map is mounted
     loading,
+    onSaved: () => autosave?.saveNow(),
     onAutosaveChange: () => autosave?.reschedule(),
     onChangeViewsChange: () => changes.refresh(),
   });
@@ -156,7 +166,7 @@ async function main() {
   // Deferred so the alert does not interrupt the event that caused it.
   const warn = (message) => setTimeout(() => window.alert(message), 0);
 
-  if (notice) warn(MESSAGES[notice]);
+  if (notice) warn(message);
 
   // Timed autosave, created only after startup has loaded (or loaded nothing). It stays off without storage.
   if (storage) {

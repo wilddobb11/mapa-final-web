@@ -6,6 +6,7 @@ Local relationship map: per-role characters and relations shown as a node map. S
 npm install
 npm run dev     # development server
 npm test        # run tests
+npm run test:browser   # build and check the page in headless Chrome
 npm run build   # builds dist/index.html
 ```
 

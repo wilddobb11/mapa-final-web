@@ -165,3 +165,22 @@ Browser checks of each screen were one-off scripts run in headless Chrome with a
 - axe on the drawing bar, the text tool and a selection, both themes: no violations.
 - Independent review of the branch; its findings fixed (see `progress.md`); earlier browser checks rerun.
 - Not tested: the `.exe`, touch, a screen reader, a second screen.
+
+## Audit of code, tests and process (2026-12-23)
+
+Done by Claude and, separately, by an independent reviewer. Nothing approved was changed.
+
+- `npm test`: 45 files, 639 tests. New: `tests/random.test.js` (thousands of mixed edits; undo, file and autosave give the list back) and targeted tests for gaps found by breaking the code on purpose.
+- Breaking the logic on purpose, one operator at a time (1179 breaks in `src/model`, `src/map`, `src/layout`): the earlier tests noticed 988 (84%); with the new ones, 1046 (89%). The rest are mostly checks of damaged files and records, geometry details, and changes with no visible effect.
+- The random campaigns, run 50 times longer (`RANDOM_SCALE=50`): 800 campaigns, no failure.
+- New kept browser suite, `npm run test:browser` (`e2e/run.js`): 15 groups; passed five times in a row.
+- Coverage before the audit: about 45% of statements overall; `src/model` mostly 95-100% of lines, `src/ui` about 8% (the unit tests do not run the screens).
+- Reviewer: random operations, about 20,000 altered files, database upgrades from versions 2-4 rebuilt from current data, random clicking in Chrome.
+- Found and reproduced; fixed the same day with the user's authorization, each with a test seen failing first:
+  1. "Localizar" (and Enter in the search) does not open the list of a full zone (broken by `e0dacb3`).
+  2. "Guardar" then closing within the autosave minute: the app reopens with the older version and no notice. Autosaved before "Guardar": reopens marked "Sin guardar en archivo".
+  3. One damaged list in the autosave: none of the lists is shown (a copy is kept, with no way in the app to get it back).
+  4. CSV exported by the app and imported again duplicates names starting with `= + - @`.
+- Reported by the reviewer, not rechecked: fog applied to other scenes can make the file very large with hundreds of strokes; a background image that cannot be decoded gives no warning and breaks "Exportar PNG"; entering the same name adds an empty undo step; a small new map opens zoomed out, without names.
+- After the fixes: `npm test` 644 tests, `npm run test:browser` 18 groups, all passed. The sample files of `test-guide.md` were tried in headless Chrome.
+- Not tested: browsers other than Chrome, touch, a screen reader, a full disk, real databases of old versions.

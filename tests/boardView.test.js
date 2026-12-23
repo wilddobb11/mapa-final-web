@@ -236,3 +236,26 @@ describe('counts with hidden characters', () => {
     expect(board.groups.map((g) => g.label)).toEqual(['Guardias (2, 1 oculto)']);
   });
 });
+
+describe('names of places and groups standing in a zone', () => {
+  it('centres the room for a long place name on the place', () => {
+    const board = { layers: [{ imageId: null, places: [{ shape: { type: 'rect', x: 500, y: 100, w: 100, h: 50 }, half: 200 }] }], nodes: [], counters: [], groups: [] };
+    expect(exportArea(board, {})).toEqual({ x: 310, y: 60, width: 480, height: 130 });
+  });
+
+  // A room with two cells and two characters in it, plus a group of one wherever it is put.
+  const room = (groupX) => {
+    const { role, mapId, streets } = setup();
+    const place = addPlace(role, mapId, streets.id, { name: 'Celda', color: '#000000', shape: { type: 'rect', x: 0, y: 0, w: 110, h: 60 } });
+    const [a, b, c] = ['A', 'B', 'C'].map((name) => addCharacter(role, { name }).id);
+    for (const id of [a, b]) placeInto(role, id, { mapId, layerId: streets.id, placeId: place.id, x: 0, y: 0 });
+    placeCharacter(role, c, { mapId, layerId: streets.id, x: groupX, y: 30 });
+    createGroup(role, 'G', c);
+    return buildBoard(role, mapId);
+  };
+
+  it('counts the group as taking one of the cells, only when it stands there', () => {
+    expect(room(55).counters.map((x) => x.ids.length)).toEqual([2]);
+    expect(room(900).counters).toEqual([]);
+  });
+});

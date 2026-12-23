@@ -1,0 +1,508 @@
+// End-to-end checks of the built page in headless Chrome, each group on a temporary profile.
+// `npm run test:browser` builds and runs them. CHROME overrides where Chrome is.
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+import puppeteer from 'puppeteer-core';
+import { createRole, addCharacter } from '../src/model/role.js';
+import { addMap, addPlace, contentOf } from '../src/model/maps.js';
+import { placeInto } from '../src/model/placement.js';
+import { serializeRole } from '../src/model/fileFormat.js';
+
+const PAGE = pathToFileURL(fileURLToPath(new URL('../dist/index.html', import.meta.url))).href;
+const CHROME = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const wait = (ms = 150) => new Promise((r) => setTimeout(r, ms));
+
+const results = [];
+function expect(condition, what) {
+  if (!condition) throw new Error(what);
+}
+
+// A page on its own profile. `fresh` keeps the first-run tutorial.
+async function open({ width = 1366, height = 768, fresh = false } = {}) {
+  const dir = await mkdtemp(join(tmpdir(), 'friends-e2e-'));
+  const browser = await puppeteer.launch({ executablePath: CHROME, userDataDir: join(dir, 'profile') });
+  const page = await browser.newPage();
+  await page.setViewport({ width, height });
+  const errors = [];
+  const dialogs = [];
+  const answers = []; // replies to the next prompts; null cancels
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  page.on('dialog', async (d) => {
+    dialogs.push(d.message());
+    const answer = d.type() === 'prompt' && answers.length ? answers.shift() : d.defaultValue();
+    if (answer === null) await d.dismiss();
+    else await d.accept(d.type() === 'prompt' ? answer : undefined);
+  });
+  await page.evaluateOnNewDocument((fresh) => {
+    if (!fresh) localStorage.setItem('friends:tutorial-seen', '1');
+    // Autosave in seconds instead of minutes.
+    const interval = window.setInterval;
+    const timeout = window.setTimeout;
+    window.setInterval = (fn, ms, ...a) => interval(fn, ms >= 60000 ? ms / 40 : ms, ...a);
+    window.setTimeout = (fn, ms, ...a) => timeout(fn, ms >= 60000 ? ms / 40 : ms, ...a);
+    // Keeps what is downloaded, to read it back.
+    window.__downloads = [];
+    const make = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (blob) => {
+      window.__downloads.push(blob);
+      return make(blob);
+    };
+    // Keeps the texts drawn on any canvas, to know what was painted.
+    window.__drawn = new Set();
+    const fill = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...a) {
+      // Only the canvas of the physical maps: the hidden relation map draws too.
+      if (this.canvas.closest?.('#places')) window.__drawn.add(String(text));
+      return fill.call(this, text, ...a);
+    };
+  }, fresh);
+
+  const ready = () => page.waitForFunction(() => document.querySelector('#places canvas') && !document.querySelector('.loading-overlay'));
+  await page.goto(PAGE);
+  await ready();
+
+  // Presses the button with that text or accessible name inside the topmost open dialog, or `scope`.
+  const press = async (label, scope = 'body') => {
+    const done = await page.evaluate(
+      (label, scope) => {
+        const root = [...document.querySelectorAll('dialog[open]')].at(-1) ?? document.querySelector(scope);
+        const found = [...root.querySelectorAll('button')].find((b) => !b.closest('[hidden]') && !b.hidden && (b.getAttribute('aria-label') ?? b.textContent) === label);
+        found?.click();
+        return Boolean(found);
+      },
+      label,
+      scope,
+    );
+    expect(done, `no button "${label}" in ${scope}`);
+    await wait();
+  };
+
+  const s = {
+    page,
+    errors,
+    dialogs,
+    answers,
+    dir,
+    press,
+    ready,
+    $: (selector, fn, ...args) => page.$eval(selector, fn, ...args),
+    count: (selector) => page.$$eval(selector, (list) => list.length),
+    text: (selector) => page.$eval(selector, (e) => e.textContent),
+    names: () => page.$$eval('.character-list li .name', (list) => list.filter((e) => e.offsetParent).map((e) => e.textContent)),
+    tab: async (id) => {
+      await page.click(`#tab-${id}`);
+      // A canvas keeps its 300 px default until the first paint, which can come late on a busy machine.
+      if (id === 'places') await page.waitForFunction(() => document.querySelector('#places canvas').width !== 300);
+      await wait();
+    },
+    add: async (name) => {
+      await page.$eval('.add-row input', (i, v) => (i.value = v), name);
+      await press('Añadir personaje', '#characters');
+    },
+    undo: async () => press('Deshacer', '#topbar'),
+    download: async (label) => {
+      const before = await page.evaluate(() => window.__downloads.length);
+      await press(label, '#topbar');
+      await page.waitForFunction((n) => window.__downloads.length > n, {}, before);
+    },
+    lastText: () => page.evaluate(() => window.__downloads.at(-1).text()),
+    upload: async (extension, name, content) => {
+      const path = join(dir, name);
+      await writeFile(path, content);
+      const input = await page.$(`#topbar input[type=file][accept^="${extension}"]`);
+      await input.uploadFile(path);
+      await wait(400);
+      await ready();
+    },
+    // Clicks the element itself: the matrix rebuilds its cells on the next frame.
+    click: async (selector) => {
+      await page.$eval(selector, (e) => e.click());
+      await wait();
+    },
+    // Whether there is red at that point of the maps canvas, in CSS pixels.
+    redAt: ([x, y]) =>
+      page.$eval(
+        '#places canvas',
+        (c, x, y) => {
+          const k = c.width / c.clientWidth;
+          const d = c.getContext('2d').getImageData(Math.round(x * k) - 2, Math.round(y * k) - 2, 5, 5).data;
+          for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] < 80 && d[i + 2] < 80) return true;
+          return false;
+        },
+        x,
+        y,
+      ),
+    canvasBox: () => page.$eval('#places canvas', (c) => c.getBoundingClientRect().toJSON()),
+    // Red pixels on the maps canvas: the color these checks draw with.
+    ink: () =>
+      page.$eval('#places canvas', (c) => {
+        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        let n = 0;
+        for (let i = 0; i < d.length; i += 4) if (d[i] > 240 && d[i + 1] < 20 && d[i + 2] < 20 && d[i + 3] > 200) n++;
+        return n;
+      }),
+    drag: async (from, to) => {
+      const box = await s.canvasBox();
+      await page.mouse.move(box.x + from[0], box.y + from[1]);
+      await page.mouse.down();
+      await page.mouse.move(box.x + to[0], box.y + to[1], { steps: 6 });
+      await page.mouse.up();
+      await wait();
+    },
+    setColor: async (selector, value) => {
+      await page.$eval(selector, (i, v) => {
+        i.value = v;
+        i.dispatchEvent(new Event('change'));
+      }, value);
+      await wait();
+    },
+    async close() {
+      await browser.close();
+      await rm(dir, { recursive: true, force: true }).catch(() => {});
+    },
+  };
+  return s;
+}
+
+// One group of checks on one page; a failure is recorded and the next group goes on.
+async function group(name, options, fn) {
+  const s = await open(options);
+  const started = Date.now();
+  try {
+    await fn(s);
+    expect(!s.errors.length, `page errors: ${s.errors.join(' | ')}`);
+    results.push([true, name, Date.now() - started]);
+  } catch (error) {
+    results.push([false, `${name}: ${error.message}`, Date.now() - started]);
+  } finally {
+    await s.close();
+  }
+}
+
+await group('first run shows the tutorial and the example', { fresh: true }, async (s) => {
+  expect((await s.count('dialog[open]')) === 1, 'no tutorial on first run');
+  await s.page.keyboard.press('Escape');
+  await wait();
+  expect((await s.names()).length === 8, 'the example does not have 8 characters');
+  await s.page.reload();
+  await s.ready();
+  expect((await s.count('dialog[open]')) === 0, 'the tutorial came back');
+});
+
+await group('characters: add, undo, search, markup stays text', {}, async (s) => {
+  const hostile = '<img src=x onerror=alert(1)>';
+  await s.add(hostile);
+  expect((await s.names()).includes(hostile), 'the name is not shown as typed');
+  expect((await s.count('.character-list img')) === 0, 'a name became markup');
+  expect(!s.dialogs.length, 'a script ran');
+  await s.undo();
+  expect((await s.names()).length === 8, 'undo did not remove the character');
+  await s.add('   ');
+  expect((await s.names()).length === 8, 'an empty name was added');
+  await s.page.type('#search input', 'Lira');
+  await wait(400);
+  expect((await s.names()).join() === 'Lira', `search shows ${await s.names()}`);
+  await s.page.keyboard.press('Escape');
+  await wait(400);
+  expect((await s.names()).length === 8, 'Esc did not clear the search');
+});
+
+await group('matrix: set a relation, refuse a bad one, undo', {}, async (s) => {
+  await s.tab('matrix');
+  const cell = '#matrix .matrix-cell[data-from]';
+  const before = await s.text(cell);
+  await s.click(cell);
+  await s.$('.matrix-editor input[type=number]', (i) => (i.value = '11'));
+  await s.press('Guardar', '.matrix-editor');
+  expect((await s.text(cell)) === before, 'a value over 10 was saved');
+  await s.$('.matrix-editor input[type=number]', (i) => (i.value = '-9'));
+  await s.press('Guardar', '.matrix-editor');
+  expect((await s.text(cell)) === '-9', 'the value was not saved');
+  await s.undo();
+  expect((await s.text(cell)) === before, 'undo did not restore the value');
+});
+
+await group('lists: new, rename, delete', {}, async (s) => {
+  s.answers.push('Segunda');
+  await s.press('Nueva', '#topbar');
+  expect((await s.names()).length === 0, 'the new list is not empty');
+  s.answers.push('Otra');
+  await s.press('Renombrar', '#topbar');
+  expect((await s.$('#topbar select', (e) => e.selectedOptions[0].textContent)) === 'Otra', 'not renamed');
+  await s.press('Borrar', '#topbar');
+  expect((await s.count('#topbar select option')) === 1 && (await s.names()).length === 8, 'not deleted');
+});
+
+await group('files: save and load, CSV out and in', {}, async (s) => {
+  await s.download('Guardar');
+  const saved = await s.lastText();
+  const file = JSON.parse(saved);
+  expect(file.personajes.length === 8, 'the saved file lacks characters');
+  await s.upload('.json', 'copy.json', saved);
+  expect((await s.count('#topbar select option')) === 2, 'the file was not loaded as a new list');
+  await s.download('Guardar');
+  expect((await s.lastText()).length === saved.length, 'saving the loaded list gives something else');
+  await s.download('Exportar CSV');
+  const csv = await s.lastText();
+  s.answers.push('Vacía');
+  await s.press('Nueva', '#topbar');
+  await s.upload('.csv', 'in.csv', csv);
+  expect((await s.names()).length === 8, 'the CSV did not come back');
+});
+
+await group('hostile files are refused and add nothing', {}, async (s) => {
+  const bad = ['', 'not json', '{"formato":"matriz-relaciones"', '{}', '[]', '{"formato":"matriz-relaciones","version":99}', '{"formato":"matriz-relaciones","version":5,"nombre":"x","personajes":7}'];
+  for (const [i, content] of bad.entries()) {
+    const said = s.dialogs.length;
+    await s.upload('.json', `bad${i}.json`, content);
+    expect(s.dialogs.length > said, `no message for file ${i}`);
+  }
+  expect((await s.count('#topbar select option')) === 1, 'a bad file added a list');
+  const said = s.dialogs.length;
+  await s.upload('.csv', 'bad.csv', 'color\n#fff');
+  expect(s.dialogs.length > said && (await s.names()).length === 8, 'a CSV without "nombre" was accepted');
+});
+
+await group('autosave survives a reload', {}, async (s) => {
+  await s.add('Persistente');
+  await wait(2500);
+  await s.page.reload();
+  await s.ready();
+  expect((await s.names()).includes('Persistente'), 'the change was lost');
+});
+
+await group('scenes keep their own relations', {}, async (s) => {
+  await s.tab('matrix');
+  const cell = '#matrix .matrix-cell[data-from]';
+  const first = await s.text(cell);
+  await s.press('Escenas', '#timeline');
+  await s.press('Duplicar');
+  await s.press('Cerrar');
+  await s.click(cell);
+  await s.$('.matrix-editor input[type=number]', (i) => (i.value = '-10'));
+  await s.press('Guardar', '.matrix-editor');
+  await s.press('Escena anterior', '#timeline');
+  expect((await s.text(cell)) === first, 'the edit changed another scene');
+  await s.press('Escena siguiente', '#timeline');
+  expect((await s.text(cell)) === '-10', 'the edit was lost');
+});
+
+await group('theme is remembered and the relation map exports', {}, async (s) => {
+  const theme = () => s.page.evaluate(() => document.documentElement.dataset.theme);
+  const before = await theme();
+  await s.press(before === 'dark' ? 'Modo claro' : 'Modo oscuro', '#topbar');
+  expect((await theme()) !== before, 'the theme did not change');
+  await s.page.reload();
+  await s.ready();
+  expect((await theme()) !== before, 'the theme was forgotten');
+  await s.download('Exportar PNG');
+  expect((await s.page.evaluate(() => window.__downloads.at(-1).type)) === 'image/png', 'no PNG');
+});
+
+await group('maps: put a character in a place and take it off', {}, async (s) => {
+  await s.tab('places');
+  await s.add('Nuevo');
+  const menu = async () => {
+    const handle = (await s.page.$$('.character-list li .name')).at(-1);
+    await handle.evaluate((e) => e.scrollIntoView({ block: 'nearest' }));
+    await handle.click({ button: 'right' });
+    await wait();
+    return s.page.$$eval('.context-menu button', (b) => b.map((x) => x.textContent));
+  };
+  expect(!(await menu()).includes('Quitar del mapa'), 'a new character is already placed');
+  await s.press('Poner en…', '.context-menu');
+  await s.press('Aceptar');
+  expect((await menu()).includes('Quitar del mapa'), 'the character was not placed');
+  await s.press('Quitar del mapa', '.context-menu');
+  expect(!(await menu()).includes('Quitar del mapa'), 'the character is still placed');
+  await s.page.keyboard.press('Escape');
+});
+
+await group('maps: draw, erase, select, undo and export', {}, async (s) => {
+  await s.tab('places');
+  await s.press('Dibujar', '#places');
+  await s.setColor('.draw-bar input[type=color]', '#ff0000');
+  await s.press('Línea', '.draw-bar');
+  expect((await s.ink()) === 0, 'red on the map before drawing');
+  const gap = [170, 250];
+  const rest = [100, 250];
+  await s.drag([40, 250], [300, 250]);
+  expect((await s.redAt(gap)) && (await s.redAt(rest)), 'no line');
+  await s.press('Goma', '.draw-bar');
+  await s.drag([170, 230], [170, 270]);
+  expect(!(await s.redAt(gap)) && (await s.redAt(rest)), 'the eraser did not open a gap');
+  await s.undo();
+  expect(await s.redAt(gap), 'undo did not close the gap');
+  await s.press('Seleccionar', '.draw-bar');
+  await s.drag(rest, [100, 220]);
+  expect((await s.redAt([100, 220])) && !(await s.redAt(gap)), 'the mark did not move');
+  await s.page.keyboard.press('Delete');
+  await wait();
+  expect((await s.ink()) === 0, 'the mark was not deleted');
+  await s.undo();
+  await s.press('Texto', '.draw-bar');
+  s.answers.push(null);
+  const box = await s.canvasBox();
+  await s.page.mouse.click(box.x + 60, box.y + 100);
+  await wait();
+  const without = await s.ink();
+  s.answers.push('Rótulo');
+  await s.page.mouse.click(box.x + 60, box.y + 100);
+  await wait();
+  expect((await s.ink()) > without, 'no text');
+  await s.download('Exportar PNG');
+  const red = await s.page.evaluate(async () => {
+    const image = await createImageBitmap(window.__downloads.at(-1));
+    const g = new OffscreenCanvas(image.width, image.height).getContext('2d');
+    g.drawImage(image, 0, 0);
+    const d = g.getImageData(0, 0, image.width, image.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] > 240 && d[i + 1] < 20 && d[i + 2] < 20) n++;
+    return n;
+  });
+  expect(red > 500, 'the PNG has no drawing');
+  await s.press('Listo', '.draw-bar');
+  await wait(2500);
+  await s.page.reload();
+  await s.ready();
+  await s.tab('places');
+  expect((await s.ink()) > 500, 'the drawing was lost on reload');
+});
+
+await group('maps: players see nothing under fog or marked hidden', {}, async (s) => {
+  await s.tab('places');
+  const names = ['Lira', 'Sela', 'Morwen', 'Vex', 'Grum', 'Nyx', 'Tavi', 'Brom'];
+  const drawn = () => s.page.evaluate(() => [...window.__drawn]);
+  const enter = async () => {
+    await s.page.evaluate(() => window.__drawn.clear());
+    await s.press('Vista de jugadores', '#places');
+    await wait(300);
+  };
+  const leave = async () => {
+    await s.page.keyboard.press('Escape');
+    await wait(300);
+  };
+  await enter();
+  const shown = await drawn();
+  expect(shown.includes('Lira') && shown.includes('Taberna'), 'players see nothing without fog');
+  await leave();
+  await s.press('Niebla', '#places');
+  await s.press('Cubrir todo', '.fog-bar');
+  await enter();
+  const covered = await drawn();
+  const leaked = names.filter((n) => covered.includes(n));
+  expect(!leaked.length, `under fog the players still got ${leaked}`);
+  // Place names are painted and then covered: what counts is that only fog is left to see.
+  const colors = await s.$('#places canvas', (c) => new Set(new Uint32Array(c.getContext('2d').getImageData(0, 0, c.width, c.height).data.buffer)).size);
+  expect(colors === 1, `the covered map shows ${colors} colors`);
+  await leave();
+});
+
+await group('maps: a drawing and a place reach the later scenes', {}, async (s) => {
+  await s.tab('places');
+  await s.press('Dibujar', '#places');
+  await s.setColor('.draw-bar input[type=color]', '#ff0000');
+  await s.press('Línea', '.draw-bar');
+  await s.drag([40, 250], [300, 250]);
+  await s.press('Listo', '.draw-bar');
+  await s.press('Escena siguiente', '#timeline');
+  expect((await s.ink()) === 0, 'the drawing is in the next scene before applying');
+  await s.press('Escena anterior', '#timeline');
+  await s.press('Aplicar mapa a las siguientes', '#places');
+  while (await s.page.$('#apply-title')) await s.press('Sobrescribir');
+  await s.press('Escena siguiente', '#timeline');
+  expect((await s.ink()) > 500, 'applying did not take the drawing');
+});
+
+await group('a large list: import, matrix, search', {}, async (s) => {
+  s.answers.push('Grande');
+  await s.press('Nueva', '#topbar');
+  const started = Date.now();
+  await s.upload('.csv', 'large.csv', `nombre,Clase\n${Array.from({ length: 1000 }, (_, i) => `P${i},Guerrero`).join('\n')}`);
+  expect(Date.now() - started < 15000, 'importing 1000 characters took over 15 s');
+  expect((await s.text('#characters .counter')).includes('1000'), 'not all of them came in');
+  await s.tab('matrix');
+  expect((await s.count('#matrix .matrix-cell')) < 2000, 'the matrix draws every cell');
+  await s.page.type('#search input', 'P999');
+  await wait(600);
+  await s.tab('characters');
+  expect((await s.names()).join() === 'P999', `search shows ${(await s.names()).slice(0, 5)}`);
+});
+
+await group('a narrow screen has no sideways scroll', { width: 360, height: 700 }, async (s) => {
+  const wide = () => s.page.evaluate(() => document.documentElement.scrollWidth);
+  expect((await wide()) <= 360, `the page is ${await wide()} px wide`);
+  await s.tab('places');
+  await s.press('Dibujar', '#places');
+  expect((await wide()) <= 360, `drawing, the page is ${await wide()} px wide`);
+});
+
+await group('after "Guardar", a restart shows what was saved', {}, async (s) => {
+  await s.add('Dos');
+  await s.download('Guardar');
+  await wait(100);
+  await s.page.reload();
+  await s.ready();
+  expect((await s.names()).includes('Dos'), 'the change saved to the file is gone');
+  expect((await s.$('#unsaved', (e) => e.style.visibility)) === 'hidden', 'a saved list shows as unsaved');
+});
+
+await group('maps: "Localizar" opens the list of a full zone', {}, async (s) => {
+  const role = createRole('Zona');
+  const mapId = addMap(role, 'M').id;
+  const layerId = contentOf(role, mapId).layers[0].id;
+  const place = addPlace(role, mapId, layerId, { name: 'Celda', color: '#336699', shape: { type: 'rect', x: 0, y: 0, w: 110, h: 60 } });
+  for (const name of ['C0', 'C1', 'C2', 'C3', 'C4']) {
+    placeInto(role, addCharacter(role, { name, color: '#336699' }).id, { mapId, layerId, placeId: place.id, x: 0, y: 0 });
+  }
+  await s.upload('.json', 'zone.json', JSON.stringify(serializeRole(role)));
+  await s.tab('places');
+  const row = (await s.page.$$('.character-list li .name'))[0];
+  await row.click({ button: 'right' });
+  await wait();
+  await s.press('Localizar en el mapa', '.context-menu');
+  expect((await s.count('dialog[open]')) === 1, 'no list opened');
+});
+
+await group('a damaged list is named and the others still load', {}, async (s) => {
+  s.answers.push('Sana');
+  await s.press('Nueva', '#topbar');
+  await s.add('Sigue');
+  await wait(2500);
+  // Removes a scene of the first list, as a damaged database would.
+  await s.page.evaluate(
+    () =>
+      new Promise((done) => {
+        indexedDB.open('friends').onsuccess = (e) => {
+          const db = e.target.result;
+          const t = db.transaction(['roles', 'scenes'], 'readwrite');
+          t.objectStore('roles').getAll().onsuccess = (r) => {
+            const bad = r.target.result.find((role) => role.name === 'Ejemplo');
+            t.objectStore('scenes').delete([bad.id, bad.sceneOrder[0]]);
+          };
+          t.oncomplete = () => {
+            db.close();
+            done();
+          };
+        };
+      }),
+  );
+  await s.page.reload();
+  await s.ready();
+  await wait(500);
+  expect(s.dialogs.some((d) => d.includes('«Ejemplo»')), `not told: ${s.dialogs}`);
+  expect((await s.count('#topbar select option')) === 1 && (await s.names()).join() === 'Sigue', 'the healthy list is not there');
+  await wait(2500);
+  await s.page.reload();
+  await s.ready();
+  await wait(500);
+  expect(s.dialogs.filter((d) => d.includes('«Ejemplo»')).length === 1 && (await s.names()).join() === 'Sigue', 'told again after the next autosave');
+});
+
+for (const [ok, name, ms] of results) console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} (${ms} ms)`);
+const failed = results.filter(([ok]) => !ok).length;
+console.log(`${results.length - failed}/${results.length} groups passed`);
+process.exitCode = failed ? 1 : 0;

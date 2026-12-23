@@ -95,3 +95,5 @@ After an independent review of the design: deleting a layer leaves its character
 - The user approved Phase 2, left the two looks items for a future update, and Phase 3 (select, text, grid) was built.
 - The user approved Phase 3, asked for a list of the checks they are not doing (`docs/pending-checks.md`), and Phase 4 (drawings in "Aplicar") was built.
 - The user approved Phase 4 and its decision; Phase 5 (example, tutorial, README, independent review and its fixes) was done.
+- The user approved Phase 5 and asked for an audit, by Claude and the reviewer, of the code, the process and the tests, before their own checks (results in `docs/testing.md`).
+- The user asked to fix the four faults found, build the `.exe`, write a test guide with sample files and put it all in the zip on the desktop.

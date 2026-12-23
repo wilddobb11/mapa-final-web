@@ -257,3 +257,77 @@ describe('findings of the final review', () => {
     expect(isMark(marks()[0])).toBe(true);
   });
 });
+
+// Where exactly the ink is, away from the origin and with offsets: found by breaking the code on purpose.
+describe('geometry of the marks', () => {
+  const ring = { kind: 'shape', color: '#808080', width: 4, filled: false, shape: { type: 'circle', x: 100, y: 200, r: 50 } };
+  const marked = (mark) => {
+    const s = setup();
+    s.run((r, m, l) => addMark(r, m, l, mark));
+    return s;
+  };
+  const touched = (marks, at) => hitMark(marks, at, 2) !== null;
+  const rubbed = (mark, points, r = 5) => {
+    const s = marked(mark);
+    s.run((role, m, l) => eraseMarks(role, m, l, { r, points }));
+    return Boolean(s.marks()[0].gaps);
+  };
+
+  it('refuses a gap with a bad size or path, gaps that are no list, and an offset out of range', () => {
+    const good = { ...line([[0, 0], [10, 0]]), gaps: [{ r: 5, points: [[0, 0]] }] };
+    expect(isMark(good)).toBe(true);
+    for (const bad of [{ gaps: [{ r: 5, points: [] }] }, { gaps: [{ r: -1, points: [[0, 0]] }] }, { gaps: {} }, { dx: 1e9 }, { dy: 1e9 }]) {
+      expect(isMark({ ...good, ...bad }), JSON.stringify(bad)).toBe(false);
+    }
+  });
+
+  it('keeps an offset that has only one side', () => {
+    expect(marked({ ...line([[0, 0], [10, 0]]), dx: 5 }).marks()[0]).toMatchObject({ dx: 5, dy: 0 });
+  });
+
+  it('adds one move to the previous one, and frames the mark where it ends up', () => {
+    const s = marked(line([[100, 100], [200, 100]]));
+    for (let i = 0; i < 2; i++) s.run((r, m, l) => moveMark(r, m, l, s.marks()[0].id, 10, 20));
+    expect(s.marks()[0]).toMatchObject({ dx: 20, dy: 40 });
+    expect(markBounds(s.marks()[0])).toEqual({ x: 116, y: 136, w: 108, h: 8 });
+  });
+
+  it('picks a ring on its line only', () => {
+    const marks = marked(ring).marks();
+    for (const at of [[150, 200], [50, 200], [100, 250], [100, 150], [135.4, 235.4], [64.6, 164.6]]) expect(touched(marks, at), String(at)).toBe(true);
+    for (const at of [[100, 200], [120, 220], [160, 200], [145, 245]]) expect(touched(marks, at), String(at)).toBe(false);
+  });
+
+  it('picks a rectangle on each of its four sides only', () => {
+    const marks = marked(box(100, 200, 80, 40)).marks();
+    for (const at of [[140, 200], [180, 220], [140, 240], [100, 220]]) expect(touched(marks, at), String(at)).toBe(true);
+    for (const at of [[140, 220], [190, 220], [140, 250]]) expect(touched(marks, at), String(at)).toBe(false);
+  });
+
+  it('rubs ink the eraser only grazes, from above or below', () => {
+    const wall = line([[100, 300], [200, 300]]);
+    for (const y of [292, 308]) expect(rubbed(wall, [[130, y], [170, y]]), `y ${y}`).toBe(true);
+    for (const y of [285, 315]) expect(rubbed(wall, [[130, y], [170, y]]), `y ${y}`).toBe(false);
+  });
+
+  it('rubs ink met halfway along a long pass, on either side of the origin', () => {
+    const dot = (x, y) => line([[x, y], [x + 1, y]]);
+    expect(rubbed(dot(0, 0), [[-300, 0], [300, 0]])).toBe(true);
+    expect(rubbed(dot(0, 0), [[0, -300], [0, 300]])).toBe(true);
+    expect(rubbed(dot(400, 500), [[100, 200], [700, 800]])).toBe(true);
+    expect(rubbed(dot(400, 500), [[100, 800], [700, 200]])).toBe(true);
+  });
+
+  it('rubs a moved mark where it is now, not where it was', () => {
+    const moved = { ...line([[100, 100], [200, 100]]), dx: 300, dy: 200 };
+    expect(rubbed(moved, [[450, 300]])).toBe(true);
+    expect(rubbed(moved, [[150, 100]])).toBe(false);
+  });
+
+  it('takes a level or an upright drag as a line', () => {
+    const style = { color: '#808080', width: 8, filled: false };
+    expect(markFrom('line', [[0, 5], [10, 5]], style)).not.toBeNull();
+    expect(markFrom('line', [[5, 0], [5, 10]], style)).not.toBeNull();
+    expect(markFrom('line', [[5, 5], [5, 5]], style)).toBeNull();
+  });
+});
