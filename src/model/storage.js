@@ -1,17 +1,18 @@
 // Autosave in IndexedDB. Stores: `roles` (one record per role, without its scenes), `scenes` (key
 // [roleId, id]), `tables` (key [roleId, tableId], each relations table once), `contents` (key [roleId, id],
 // each map content once), `images` (key [roleId, id]), `fogs` (key [roleId, id], the ids of its actions),
-// `strokes` (key [roleId, id], one fog action each), `meta` (key 'state': role
+// `strokes` (key [roleId, id], one fog action each), `drawings` (key [roleId, id], a fill and the ids
+// of its marks), `marks` (key [roleId, id], one mark each), `meta` (key 'state': role
 // order, active role, unsaved ids, revision) and `backup` (raw copies of old or unreadable data).
 // Saving a changed role writes its record plus only the scenes and tables that differ from what was last
 // read or written, and only the map contents, images, fogs and actions not stored yet (none ever changes). Every failure resolves to a documented fallback; nothing here rejects.
 import { ensureTimeline, showScene, stampOf } from './timeline.js';
 
-const VERSION = 4;
+const VERSION = 5;
 const STATE_KEY = 'state';
-const DATA_STORES = ['roles', 'scenes', 'tables', 'contents', 'images', 'fogs', 'strokes', 'meta'];
+const DATA_STORES = ['roles', 'scenes', 'tables', 'contents', 'images', 'fogs', 'strokes', 'drawings', 'marks', 'meta'];
 // Stores of things that never change under an id, besides `roles`, `scenes` and `tables`.
-const FIXED = ['contents', 'images', 'fogs', 'strokes'];
+const FIXED = ['contents', 'images', 'fogs', 'strokes', 'drawings', 'marks'];
 
 const isObject = (x) => typeof x === 'object' && x !== null;
 const isPlain = (x) => isObject(x) && !Array.isArray(x);
@@ -50,6 +51,18 @@ function splitRole(role) {
   const used = new Map();
   const fogs = new Map(); // fog id -> the ids of its actions
   const strokes = new Map();
+  const drawings = new Map(); // drawing id -> its fill and the ids of its marks
+  const marks = new Map();
+  // A layer as it is stored: its drawing by id.
+  const storedLayer = (layer) => {
+    if (!layer.drawing) return layer;
+    const { id, fill, marks: own } = layer.drawing;
+    if (!drawings.has(id)) {
+      drawings.set(id, { fill, marks: own.map((m) => m.id) });
+      for (const mark of own) marks.set(mark.id, mark);
+    }
+    return { ...layer, drawing: id };
+  };
   // The fog of a scene as ids.
   const fogIds = (fog) =>
     Object.fromEntries(
@@ -68,7 +81,7 @@ function splitRole(role) {
     );
   for (const scene of scenes) {
     for (const content of Object.values(scene.maps ?? {})) {
-      contents.set(content.id, content);
+      if (!contents.has(content.id)) contents.set(content.id, { ...content, layers: content.layers.map(storedLayer) });
       for (const layer of content.layers) if (layer.imageId) used.set(layer.imageId, images[layer.imageId]);
     }
   }
@@ -85,6 +98,8 @@ function splitRole(role) {
     images: used,
     fogs,
     strokes,
+    drawings,
+    marks,
   };
 }
 
@@ -93,7 +108,7 @@ const keyOf = (roleId, id) => JSON.stringify([roleId, id]);
 // The role in memory from its records; null when a record is missing or has a broken shape.
 // Scenes with the same tableId or content id get the same object. A background with no stored image is
 // left out of its layer, and `lost` says so: everything else still loads.
-function joinRole(record, sceneRecords, tableRecords, contentRecords, imageRecords, fogRecords, strokeRecords, lost) {
+function joinRole(record, sceneRecords, tableRecords, contentRecords, imageRecords, fogRecords, strokeRecords, drawingRecords, markRecords, lost) {
   if (!isPlain(record) || !isStrings(record.sceneOrder) || record.sceneOrder.length === 0) return null;
   const { sceneOrder, ...role } = record;
   role.scenes = [];
@@ -112,6 +127,20 @@ function joinRole(record, sceneRecords, tableRecords, contentRecords, imageRecor
     }
     return fogs.get(id);
   };
+  const drawings = new Map(); // drawing id -> drawing
+  const marks = new Map(); // mark id -> mark
+  const mark = (id) => {
+    if (!marks.has(id)) marks.set(id, markRecords.get(keyOf(role.id, id))?.mark);
+    return marks.get(id);
+  };
+  const drawing = (id) => {
+    if (!drawings.has(id)) {
+      const stored = drawingRecords.get(keyOf(role.id, id))?.drawing;
+      const own = stored?.marks?.map(mark);
+      drawings.set(id, own?.every(isPlain) ? { id, fill: stored.fill, marks: own } : null);
+    }
+    return drawings.get(id);
+  };
   for (const id of sceneOrder) {
     const stored = sceneRecords.get(keyOf(role.id, id));
     const table = stored && tableRecords.get(keyOf(role.id, stored.tableId));
@@ -123,7 +152,9 @@ function joinRole(record, sceneRecords, tableRecords, contentRecords, imageRecor
         if (!joined.has(contentId)) {
           const content = contentRecords.get(keyOf(role.id, contentId))?.content;
           if (!isPlain(content) || !Array.isArray(content.layers)) return null;
-          const layers = content.layers.map((layer) => {
+          const drawn = content.layers.map((layer) => (layer.drawing ? { ...layer, drawing: drawing(layer.drawing) } : layer));
+          if (drawn.some((layer) => layer.drawing === null)) return null;
+          const layers = drawn.map((layer) => {
             if (!layer.imageId) return layer;
             const image = imageRecords.get(keyOf(role.id, layer.imageId))?.image;
             if (!isPlain(image)) {
@@ -203,8 +234,12 @@ function openDatabase(name) {
           db.createObjectStore('contents', { keyPath: ['roleId', 'id'] });
           db.createObjectStore('images', { keyPath: ['roleId', 'id'] });
         }
-        db.createObjectStore('fogs', { keyPath: ['roleId', 'id'] });
-        db.createObjectStore('strokes', { keyPath: ['roleId', 'id'] });
+        if (event.oldVersion < 4) {
+          db.createObjectStore('fogs', { keyPath: ['roleId', 'id'] });
+          db.createObjectStore('strokes', { keyPath: ['roleId', 'id'] });
+        }
+        db.createObjectStore('drawings', { keyPath: ['roleId', 'id'] });
+        db.createObjectStore('marks', { keyPath: ['roleId', 'id'] });
         if (event.oldVersion === 1) upgradeFromVersion1(request.transaction);
       };
       request.onsuccess = () => done(request.result);
@@ -260,7 +295,7 @@ export async function openStorage({ name = 'friends' } = {}) {
 
   // Puts the records of `role` that differ from what is stored and deletes the ones it no longer has. Returns what will be stored once the transaction commits.
   function writeRole(tx, role) {
-    const { record, scenes, tables, contents, images, fogs, strokes } = splitRole(role);
+    const { record, scenes, tables, contents, images, fogs, strokes, drawings, marks } = splitRole(role);
     const scenesStore = tx.objectStore('scenes');
     const tablesStore = tx.objectStore('tables');
     let before = written.get(role.id);
@@ -272,7 +307,7 @@ export async function openStorage({ name = 'friends' } = {}) {
     }
     tx.objectStore('roles').put(record);
     const after = { scenes: new Map(), tables: new Map() };
-    for (const [name, field, items] of [['contents', 'content', contents], ['images', 'image', images], ['fogs', 'ops', fogs], ['strokes', 'op', strokes]]) {
+    for (const [name, field, items] of [['contents', 'content', contents], ['images', 'image', images], ['fogs', 'ops', fogs], ['strokes', 'op', strokes], ['drawings', 'drawing', drawings], ['marks', 'mark', marks]]) {
       after[name] = new Set(items.keys());
       const store = tx.objectStore(name);
       for (const [id, value] of items) if (!before[name].has(id)) store.put({ roleId: role.id, id, [field]: value });
@@ -312,6 +347,8 @@ export async function openStorage({ name = 'friends' } = {}) {
     let images;
     let fogs;
     let strokes;
+    let drawings;
+    let marks;
     let meta;
     const result = await run(
       db,
@@ -325,6 +362,8 @@ export async function openStorage({ name = 'friends' } = {}) {
         tx.objectStore('images').getAll().onsuccess = (e) => (images = e.target.result);
         tx.objectStore('fogs').getAll().onsuccess = (e) => (fogs = e.target.result);
         tx.objectStore('strokes').getAll().onsuccess = (e) => (strokes = e.target.result);
+        tx.objectStore('drawings').getAll().onsuccess = (e) => (drawings = e.target.result);
+        tx.objectStore('marks').getAll().onsuccess = (e) => (marks = e.target.result);
         tx.objectStore('meta').get(STATE_KEY).onsuccess = (e) => (meta = e.target.result);
       },
       () => {
@@ -340,8 +379,10 @@ export async function openStorage({ name = 'friends' } = {}) {
         const imageRecords = new Map(images.map((i) => [keyOf(i.roleId, i.id), i]));
         const fogRecords = new Map(fogs.map((x) => [keyOf(x.roleId, x.id), x]));
         const strokeRecords = new Map(strokes.map((x) => [keyOf(x.roleId, x.id), x]));
+        const drawingRecords = new Map(drawings.map((x) => [keyOf(x.roleId, x.id), x]));
+        const markRecords = new Map(marks.map((x) => [keyOf(x.roleId, x.id), x]));
         const lost = { value: false };
-        const roles = records.map((r) => joinRole(r, sceneRecords, tableRecords, contentRecords, imageRecords, fogRecords, strokeRecords, lost));
+        const roles = records.map((r) => joinRole(r, sceneRecords, tableRecords, contentRecords, imageRecords, fogRecords, strokeRecords, drawingRecords, markRecords, lost));
         if (roles.some((r) => !r)) return { status: 'unreadable' };
         const byId = new Map(roles.map((r) => [r.id, r]));
         const ordered = meta.order.map((id) => byId.get(id));
