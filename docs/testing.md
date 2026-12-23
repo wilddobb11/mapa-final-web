@@ -183,4 +183,5 @@ Done by Claude and, separately, by an independent reviewer. Nothing approved was
   4. CSV exported by the app and imported again duplicates names starting with `= + - @`.
 - Reported by the reviewer, not rechecked: fog applied to other scenes can make the file very large with hundreds of strokes; a background image that cannot be decoded gives no warning and breaks "Exportar PNG"; entering the same name adds an empty undo step; a small new map opens zoomed out, without names.
 - After the fixes: `npm test` 644 tests, `npm run test:browser` 18 groups, all passed. The sample files of `test-guide.md` were tried in headless Chrome.
+- The `.exe`: a copy built with a temporary data folder opened, autosaved and kept the change after a restart. Closing with unsaved changes and Windows shutdown were not tried.
 - Not tested: browsers other than Chrome, touch, a screen reader, a full disk, real databases of old versions.
