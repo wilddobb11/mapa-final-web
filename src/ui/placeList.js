@@ -90,7 +90,7 @@ export function openPlaceList(store, { mapId, opener, centre, onSelect }) {
             'div',
             { className: 'layer-actions' },
             ...(inside.length
-              ? [button(`Personajes (${inside.length})`, act(() => openOccupants(store, { title: place.name, ids: inside, mapId, centre, returnFocus: opener })), `Personajes en ${place.name}: ${inside.length}`)]
+              ? [button(`Personajes (${inside.length})`, act(() => openOccupants(store, { title: place.name, ids: inside, mapId, centre, returnFocus: opener })), `Personajes (${inside.length}) en ${place.name}`)]
               : []),
             button('Seleccionar', act(() => onSelect(layer.id, place.id)), `Seleccionar ${place.name}`),
             button('Editar', act(() => editPlace(store, mapId, layer.id, place)), `Editar ${place.name}`),

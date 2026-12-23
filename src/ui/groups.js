@@ -70,7 +70,7 @@ export function openGroup(store, { groupId, centre, returnFocus }) {
           'li',
           {},
           make('span', { textContent: nameOf(id) }),
-          make('div', { className: 'layer-actions' }, button('Sacar del grupo', () => run((r) => removeFromGroup(r, groupId, id)), `Sacar a ${nameOf(id)} del grupo`)),
+          make('div', { className: 'layer-actions' }, button('Sacar del grupo', () => run((r) => removeFromGroup(r, groupId, id)), `Sacar del grupo: ${nameOf(id)}`)),
         ),
       ),
     );

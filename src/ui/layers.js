@@ -104,7 +104,7 @@ export function openLayers(store, { mapId, opener, loading }) {
       if (name === null || !name.trim() || name.trim() === layer.name) return;
       run((r) => renameLayer(r, mapId, layer.id, name));
     });
-    const apply = button('Aplicar a las siguientes', key('apply'), () => applyToLater(store, { mapId, layerId: layer.id }), `Aplicar la capa ${layer.name} a las escenas siguientes`);
+    const apply = button('Aplicar a las siguientes', key('apply'), () => applyToLater(store, { mapId, layerId: layer.id }), `Aplicar a las siguientes: capa ${layer.name}`);
     const image = button(layer.imageId ? 'Cambiar fondo…' : 'Fondo…', key('image'), () => {
       imageFor = layer.id;
       input.click();

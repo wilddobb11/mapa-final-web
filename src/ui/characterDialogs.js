@@ -163,8 +163,8 @@ export function openOccupants(store, { title, ids, mapId, centre, returnFocus })
       make(
         'div',
         { className: 'layer-actions' },
-        button('Poner en…', act(() => openPutIn(store, { id, mapId, centre, returnFocus })), `Poner a ${name} en otro sitio`),
-        button('Quitar del mapa', act(() => removeFromMap(store, id)), `Quitar a ${name} del mapa`),
+        button('Poner en…', act(() => openPutIn(store, { id, mapId, centre, returnFocus })), `Poner en…: ${name}`),
+        button('Quitar del mapa', act(() => removeFromMap(store, id)), `Quitar del mapa: ${name}`),
       ),
     );
   });

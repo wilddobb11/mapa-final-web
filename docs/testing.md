@@ -86,3 +86,12 @@ Browser checks of each screen were one-off scripts run in headless Chrome with a
 - Headless Chrome, temporary profile, 30 scenes: nothing to do, add without asking, one undo, changed and deleted copies, cancel, mixed answers, "the rest" per kind, delete here and in the later scenes; earlier map checks rerun; no page errors.
 - Found and fixed there: a declaration order error left the page without its interface; unit tests do not load the built page.
 - Not tested: removing a layer from the screen with characters on it (model tested), many maps with backgrounds over many scenes, the `.exe`.
+
+## Maps, Phase 7 (2026-12-23)
+
+- `npm test`: 37 files, 492 tests. New: who moved on the maps, the export area, the map of the example.
+- Headless Chrome, temporary profile: the example's map; "Ver cambios" rings; "Exportar PNG" on both tabs and on an empty map; checks of earlier phases rerun; no page errors.
+- axe scan of the maps tab and its dialogs in both themes: four accessible names that did not contain their visible text were fixed. Left: the context menu is outside a landmark (moderate, as before).
+- `npm run bench`: run; no profile failed.
+- Switching scenes with 100 characters, 150 scenes and 3 maps: about 18 ms on both tabs, with and without "Ver cambios" and all relation lines.
+- Not tested: touch, a screen reader, the `.exe`, a real map image.
