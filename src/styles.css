@@ -263,3 +263,6 @@ fieldset.options-row { margin: 1rem 0 0; border: 1px solid var(--border); border
 .map-toolbar button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .map-status { margin: 0; padding: 0 0.5rem; color: var(--muted); }
 .map-status:not(:empty) { padding: 0.25rem 0.5rem; }
+.character-list .swatch { touch-action: none; }
+.drag-ghost { position: fixed; z-index: 600; padding: 0.25rem 0.6rem; border: 1px solid var(--control-border); border-radius: 6px; background: var(--surface); pointer-events: none; }
+body.dragging { user-select: none; cursor: grabbing; }

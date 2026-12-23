@@ -3,7 +3,7 @@
 import { RoleError } from './role.js';
 import { currentScene, setBoard, withoutCharacter } from './timeline.js';
 import { contentOf } from './maps.js';
-import { CELL, MAX_COORDINATE, isCoordinate, placeAt, placeCells } from '../map/geometry.js';
+import { CELL, MAX_COORDINATE, bounds, isCoordinate, placeAt, placeCells } from '../map/geometry.js';
 
 // Closer than this, a cell counts as taken.
 const TAKEN_DISTANCE = CELL * 0.8;
@@ -53,6 +53,18 @@ export function placeCharacter(role, id, { mapId, layerId, x, y }) {
   const point = dropPoint(layer, othersOn(role, mapId, layerId, id), x, y);
   const { spots, groups } = withoutCharacter(currentScene(role), id);
   set(role, { spots: { ...spots, [id]: { mapId, layerId, ...point } }, groups });
+}
+
+// Places a character inside a chosen place; without one, at x, y.
+export function placeInto(role, id, { mapId, layerId, placeId, x, y }) {
+  if (!placeId) return placeCharacter(role, id, { mapId, layerId, x, y });
+  const { places } = findLayer(role, mapId, layerId);
+  const place = places.find((p) => p.id === placeId);
+  if (!place) throw new RoleError('El lugar no existe.');
+  const box = bounds(place.shape);
+  // A point that belongs to this place and not to a smaller one inside it.
+  const [cx, cy] = placeCells(places, place)[0] ?? [box.x + box.w / 2, box.y + box.h / 2];
+  placeCharacter(role, id, { mapId, layerId, x: cx, y: cy });
 }
 
 export function unplaceCharacter(role, id) {

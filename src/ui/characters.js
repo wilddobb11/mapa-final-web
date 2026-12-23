@@ -2,6 +2,10 @@ import { RoleError, addCharacter, updateCharacter, removeCharacter, normalizeCol
 import { statusesOf, isDead, nameWithStatuses } from '../model/statusView.js';
 import { statusBadges, openStatusDialog } from './statuses.js';
 import { openContextMenu } from './contextMenu.js';
+import { locationOf } from '../model/placement.js';
+import { removeFromMap } from './characterDialogs.js';
+
+const DRAG_SLOP = 6; // pixels before a press on a row becomes a drag
 
 const LOCATE_PROBLEMS = {
   hidden: 'Ese personaje está oculto: marca su casilla y pulsa «Generar mapa».',
@@ -15,7 +19,8 @@ function make(tag, props = {}, ...children) {
   return node;
 }
 
-export function mountCharacters(el, store, { search, changes, onLocate }) {
+// `maps` puts characters on physical maps: { canDrop(), drop(id, x, y), putIn(id, returnFocus) }.
+export function mountCharacters(el, store, { search, changes, onLocate, maps }) {
   let selectedId = null;
   let lastRoleId = store.getState().activeId;
   let message = '';
@@ -74,6 +79,44 @@ export function mountCharacters(el, store, { search, changes, onLocate }) {
 
   let closeMenu = () => {};
 
+  // Dragging a row onto a physical map. By touch only the color dot drags, so the list still scrolls.
+  function dragFrom(row, swatch, id) {
+    row.addEventListener('pointerdown', (down) => {
+      if (down.button !== 0 || down.target.matches('input') || !maps.canDrop()) return;
+      if (down.pointerType === 'touch' && down.target !== swatch) return;
+      let ghost = null;
+      const move = (e) => {
+        if (e.pointerId !== down.pointerId) return;
+        if (!ghost) {
+          if (Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < DRAG_SLOP) return;
+          const name = store.activeRole().characters.find((c) => c.id === id)?.name;
+          ghost = make('div', { className: 'drag-ghost', textContent: name });
+          document.body.append(ghost);
+          document.body.classList.add('dragging');
+        }
+        ghost.style.left = `${e.clientX + 12}px`;
+        ghost.style.top = `${e.clientY + 12}px`;
+      };
+      const end = (e) => {
+        if (e.pointerId !== down.pointerId) return;
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', end);
+        window.removeEventListener('pointercancel', end);
+        if (!ghost) return;
+        ghost.remove();
+        document.body.classList.remove('dragging');
+        // A drag is not a click on the row: the one the browser may send is swallowed.
+        const swallow = (click) => click.stopPropagation();
+        window.addEventListener('click', swallow, true);
+        setTimeout(() => window.removeEventListener('click', swallow, true));
+        if (e.type === 'pointerup') maps.drop(id, e.clientX, e.clientY);
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', end);
+      window.addEventListener('pointercancel', end);
+    });
+  }
+
   // Rows are reused while the list of ids is unchanged, so focus and in-flight clicks survive edits.
   let rowRefs = new Map();
   function buildRow(c) {
@@ -96,13 +139,18 @@ export function mountCharacters(el, store, { search, changes, onLocate }) {
       closeMenu();
       const box = row.getBoundingClientRect();
       const fromPointer = e.clientX !== 0 || e.clientY !== 0;
+      const role = store.activeRole();
+      const items = [{ label: 'Localizar en el mapa', run: () => locate(c.id) }];
+      if (role.maps.length) items.push({ label: 'Poner en…', run: () => maps.putIn(c.id, nameSpan) });
+      if (locationOf(role, c.id)) items.push({ label: 'Quitar del mapa', run: () => removeFromMap(store, c.id) });
       closeMenu = openContextMenu({
         x: fromPointer ? e.clientX : box.left,
         y: fromPointer ? e.clientY : box.bottom,
-        items: [{ label: 'Localizar en el mapa', run: () => locate(c.id) }],
+        items,
         returnFocus: nameSpan,
       });
     });
+    dragFrom(row, swatch, c.id);
     rowRefs.set(c.id, { row, check, swatch, nameSpan, badges });
     return row;
   }
@@ -189,6 +237,14 @@ export function mountCharacters(el, store, { search, changes, onLocate }) {
     return { nodes: [make('h3', { textContent: 'Estados en esta escena' }), options, edit], sync };
   }
 
+  // Where the character stands on the physical maps in this scene; nothing while there are no maps.
+  function locationText(role, id) {
+    if (!role.maps.length) return '';
+    const at = locationOf(role, id);
+    const map = at && role.maps.find((m) => m.id === at.mapId);
+    return `Ubicación: ${at ? (at.place ? `${at.place.name} (${map.name})` : map.name) : 'sin colocar'}`;
+  }
+
   let editorKey = null;
   let editorRefs = null;
   function renderEditor(character) {
@@ -200,8 +256,9 @@ export function mountCharacters(el, store, { search, changes, onLocate }) {
     const key = `${character.id}:${character.properties.length}`;
     if (key === editorKey) {
       // Same structure: sync values in place so focus is never lost.
-      const { name, color, props, statuses } = editorRefs;
+      const { name, color, props, statuses, location } = editorRefs;
       statuses.sync(character);
+      location.textContent = locationText(store.activeRole(), character.id);
       if (name.value !== character.name && (forceSync || document.activeElement !== name)) name.value = character.name;
       color.value = normalizeColor(character.color) ?? '#888888';
       character.properties.forEach((p, i) => {
@@ -234,10 +291,12 @@ export function mountCharacters(el, store, { search, changes, onLocate }) {
     const rows = character.properties.map((_, i) => propertyRow(character, i));
     const statuses = statusSection();
     statuses.sync(character);
-    editorRefs = { name, color, statuses, props: rows.map((r) => r.refs) };
+    const location = make('p', { className: 'hint', textContent: locationText(store.activeRole(), character.id) });
+    editorRefs = { name, color, statuses, location, props: rows.map((r) => r.refs) };
     editor.replaceChildren(
       make('h2', { textContent: 'Editar personaje' }),
       make('div', { className: 'edit-row' }, name, color),
+      location,
       ...statuses.nodes,
       make('h3', { textContent: 'Propiedades' }),
       ...rows.map((r) => r.node),

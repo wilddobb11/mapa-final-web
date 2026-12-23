@@ -32,6 +32,13 @@ export function openContextMenu({ x, y, items, returnFocus }) {
     menu.append(item);
   }
   menu.addEventListener('keydown', (e) => {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (step) {
+      e.preventDefault();
+      const all = [...menu.children];
+      all[(all.indexOf(document.activeElement) + step + all.length) % all.length].focus();
+      return;
+    }
     if (e.key !== 'Escape' && e.key !== 'Tab') return;
     e.preventDefault();
     close(true);

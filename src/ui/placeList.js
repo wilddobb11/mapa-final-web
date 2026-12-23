@@ -1,6 +1,8 @@
 // Dialogs about places: the name and color of one, and the list of those on a map.
 import { activeLayerOf, contentOf, removePlace, updatePlace } from '../model/maps.js';
 import { parentOf } from '../map/geometry.js';
+import { zoneOccupants } from '../model/placement.js';
+import { openOccupants } from './characterDialogs.js';
 
 function make(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -61,15 +63,17 @@ export async function editPlace(store, mapId, layerId, place) {
 }
 
 // The places of the map in the scene on screen, layer by layer. `onSelect` shows one on the map.
-export function openPlaceList(store, { mapId, opener, onSelect }) {
+export function openPlaceList(store, { mapId, opener, centre, onSelect }) {
   if (document.querySelector('dialog[open]')) return;
   const list = make('ul', { className: 'layer-list' });
   const close = button('Cerrar', () => dialog.close());
 
   function render() {
     const { layers } = contentOf(store.activeRole(), mapId);
-    const rows = [...layers].reverse().flatMap((layer) =>
-      layer.places.map((place) => {
+    const rows = [...layers].reverse().flatMap((layer) => {
+      const occupants = zoneOccupants(store.activeRole(), mapId, layer.id);
+      return layer.places.map((place) => {
+        const inside = occupants.get(place.id) ?? [];
         const parent = parentOf(layer.places, place);
         const where = parent ? `, en ${parent.name}` : '';
         // Editing opens its own dialog, so this one closes first.
@@ -84,6 +88,9 @@ export function openPlaceList(store, { mapId, opener, onSelect }) {
           make(
             'div',
             { className: 'layer-actions' },
+            ...(inside.length
+              ? [button(`Personajes (${inside.length})`, act(() => openOccupants(store, { title: place.name, ids: inside, mapId, centre, returnFocus: opener })), `Personajes en ${place.name}: ${inside.length}`)]
+              : []),
             button('Seleccionar', act(() => onSelect(layer.id, place.id)), `Seleccionar ${place.name}`),
             button('Editar', act(() => editPlace(store, mapId, layer.id, place)), `Editar ${place.name}`),
             button('Borrar', () => {
@@ -93,8 +100,8 @@ export function openPlaceList(store, { mapId, opener, onSelect }) {
             }, `Borrar ${place.name}`),
           ),
         );
-      }),
-    );
+      });
+    });
     list.replaceChildren(...(rows.length ? rows : [make('li', { textContent: `No hay lugares. La capa de trabajo es «${activeLayerOf(store.activeRole(), mapId).name}».` })]));
   }
 

@@ -7,6 +7,10 @@ import { openPlaceList } from './placeList.js';
 import { buildBoard } from '../model/boardView.js';
 import { RoleError } from '../model/role.js';
 import { openLayers } from './layers.js';
+import { openContextMenu } from './contextMenu.js';
+import { openHidden, openOccupants, openPutIn, removeFromMap, reveal } from './characterDialogs.js';
+import { placeCharacter } from '../model/placement.js';
+import { drawLabel } from './map.js';
 import { MAP_PALETTE } from './theme.js';
 
 const FIT_MARGIN = 60;
@@ -17,6 +21,9 @@ const START_VIEW = { x: 40, y: 40, scale: 1 };
 const PIN_DOT = 6; // pixels
 const PLACE_ALPHA = 0.25;
 const NAME_FONT = '13px system-ui, sans-serif';
+const DEAD_FILL = '#808080';
+const MIN_HIT_RADIUS = 10; // pixels
+const COUNTER_HEIGHT = 26;
 
 function make(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -69,12 +76,49 @@ function drawPlace(ctx, place, view, colors, opacity) {
   ctx.globalAlpha = 1;
 }
 
+function drawNode(ctx, node, view, colors) {
+  const [x, y] = onScreen(view, node.x, node.y);
+  const r = node.r * view.scale;
+  ctx.globalAlpha = node.opacity;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = node.dead ? DEAD_FILL : node.color;
+  ctx.fill();
+  ctx.strokeStyle = colors.outline;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  drawLabel(ctx, node, x, y + r + 11, 1, colors);
+  ctx.globalAlpha = 1;
+}
+
+// "Sala (5)", in place of the circles that do not fit.
+function counterBox(ctx, counter, view) {
+  const text = `${counter.name} (${counter.ids.length})`;
+  const [x, y] = onScreen(view, counter.x, counter.y);
+  const width = ctx.measureText(text).width + 16;
+  return { text, x, y, left: x - width / 2, top: y - COUNTER_HEIGHT / 2, width };
+}
+
+function drawCounter(ctx, counter, view, colors) {
+  const box = counterBox(ctx, counter, view);
+  ctx.globalAlpha = counter.opacity;
+  ctx.fillStyle = colors.labelBg;
+  ctx.fillRect(box.left, box.top, box.width, COUNTER_HEIGHT);
+  ctx.strokeStyle = colors.selected;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(box.left, box.top, box.width, COUNTER_HEIGHT);
+  ctx.fillStyle = colors.text;
+  ctx.fillText(box.text, box.x, box.y);
+  ctx.globalAlpha = 1;
+}
+
 export function mountPlaces(el, store, { loading }) {
   let roleId = store.getState().activeId;
   let mapId = null;
   const views = new Map(); // mapId -> view transform; a map without one is fitted on the next draw
   let press = null;
   let frame = 0;
+  let moving = null; // the character being dragged on the map: { id, x, y }
   const images = new Map(); // imageId -> Image, decoded once
 
   // The decoded image, or null while it loads; images never change under an id.
@@ -128,6 +172,7 @@ export function mountPlaces(el, store, { loading }) {
   });
   deleteButton.className = 'danger';
   const layersButton = button('Capas', () => openLayers(store, { mapId, opener: layersButton, loading }));
+  const hiddenButton = button('Ocultar personajes', () => openHidden(store, { mapId, returnFocus: hiddenButton }));
   const zoomIn = button('+', () => zoomBy(1.25), 'Acercar');
   const zoomOut = button('−', () => zoomBy(0.8), 'Alejar');
   const fitButton = button('Ajustar', () => {
@@ -135,7 +180,7 @@ export function mountPlaces(el, store, { loading }) {
     scheduleDraw();
   });
 
-  const toolbar = make('div', { className: 'map-toolbar' }, select, addButton, renameButton, deleteButton, layersButton, zoomIn, zoomOut, fitButton);
+  const toolbar = make('div', { className: 'map-toolbar' }, select, addButton, renameButton, deleteButton, layersButton, hiddenButton, zoomIn, zoomOut, fitButton);
   const canvas = make('canvas', { className: 'map-canvas' });
   canvas.setAttribute('role', 'application');
   canvas.tabIndex = 0;
@@ -165,6 +210,7 @@ export function mountPlaces(el, store, { loading }) {
     openPlaceList(store, {
       mapId,
       opener: listButton,
+      centre: centreOf,
       onSelect: (layerId, placeId) => {
         store.setMapView(mapId, { activeLayerId: layerId });
         tools.select(placeId);
@@ -205,6 +251,15 @@ export function mountPlaces(el, store, { loading }) {
     return view.scale > FIT_MAX_SCALE ? zoomAt(view, [size[0] / 2, size[1] / 2], FIT_MAX_SCALE / view.scale) : view;
   }
 
+  // Where a character goes when no place is chosen.
+  function centreOf(id) {
+    const size = [stage.clientWidth || 800, stage.clientHeight || 600];
+    const view = views.get(id) ?? fit(buildBoard(store.activeRole(), id), size);
+    return [(size[0] / 2 - view.x) / view.scale, (size[1] / 2 - view.y) / view.scale];
+  }
+
+  const putIn = (id, returnFocus = canvas) => openPutIn(store, { id, mapId, centre: centreOf, returnFocus });
+
   function draw() {
     frame = 0;
     const size = [stage.clientWidth, stage.clientHeight];
@@ -239,6 +294,9 @@ export function mountPlaces(el, store, { loading }) {
       }
       for (const place of layer.places) drawPlace(ctx, { ...place, shape: tools.shapeOf(place) }, view, colors, layer.opacity);
     }
+    // Characters go over every layer's ground, so an upper background never covers them.
+    for (const node of board.nodes) drawNode(ctx, moving?.id === node.id ? { ...node, x: moving.x, y: moving.y } : node, view, colors);
+    for (const counter of board.counters) drawCounter(ctx, counter, view, colors);
     tools.draw(ctx, colors);
   }
 
@@ -262,6 +320,45 @@ export function mountPlaces(el, store, { loading }) {
     return [e.clientX - box.left, e.clientY - box.top];
   };
 
+  // The character or counter under a point of the canvas, topmost first.
+  function hit([px, py]) {
+    const view = views.get(mapId) ?? START_VIEW;
+    const board = buildBoard(store.activeRole(), mapId);
+    const ctx = canvas.getContext('2d');
+    ctx.font = NAME_FONT;
+    const counter = board.counters.findLast((c) => {
+      const box = counterBox(ctx, c, view);
+      return px >= box.left && px <= box.left + box.width && py >= box.top && py <= box.top + COUNTER_HEIGHT;
+    });
+    if (counter) return { counter };
+    const node = board.nodes.findLast((n) => {
+      const [x, y] = onScreen(view, n.x, n.y);
+      return Math.hypot(x - px, y - py) <= Math.max(MIN_HIT_RADIUS, n.r * view.scale);
+    });
+    return node ? { node } : null;
+  }
+
+  const toWorld = ([x, y]) => {
+    const view = views.get(mapId) ?? START_VIEW;
+    return [(x - view.x) / view.scale, (y - view.y) / view.scale];
+  };
+
+  canvas.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    const found = mapId && hit(localPoint(e));
+    if (!found?.node) return;
+    const { id } = found.node;
+    openContextMenu({
+      x: e.clientX,
+      y: e.clientY,
+      items: [
+        { label: 'Poner en…', run: () => putIn(id) },
+        { label: 'Quitar del mapa', run: () => removeFromMap(store, id) },
+      ],
+      returnFocus: canvas,
+    });
+  });
+
   // Working on an empty map fixes its view, so what is being drawn never jumps under the pointer.
   function keepView() {
     if (views.get(mapId) === START_VIEW) views.set(mapId, { ...START_VIEW });
@@ -274,7 +371,9 @@ export function mountPlaces(el, store, { loading }) {
     const point = localPoint(e);
     canvas.setPointerCapture(e.pointerId);
     press = { pointerId: e.pointerId, start: point, last: point, moved: false, tool: false };
-    press.tool = tools.down(point);
+    // Characters lie over the places, so with the selection tool they are reached first.
+    if (tools.tool === 'select') press.found = hit(point);
+    if (!press.found) press.tool = tools.down(point);
   });
   canvas.addEventListener('pointermove', (e) => {
     if (!press || e.pointerId !== press.pointerId) return;
@@ -285,19 +384,31 @@ export function mountPlaces(el, store, { loading }) {
     }
     const [dx, dy] = [point[0] - press.last[0], point[1] - press.last[1]];
     press.last = point;
-    if (press.tool) tools.move(point);
+    if (press.found?.node) {
+      const [x, y] = toWorld(point);
+      moving = { id: press.found.node.id, x, y };
+      scheduleDraw();
+    } else if (press.tool) tools.move(point);
     else moveView((view) => panBy(view, dx, dy));
   });
   canvas.addEventListener('pointerup', (e) => {
     if (!press || e.pointerId !== press.pointerId) return;
-    const { tool, moved, start } = press;
+    const { tool, found, moved, start } = press;
     press = null;
-    if (tool) tools.up();
+    if (found?.counter) {
+      if (!moved) openOccupants(store, { title: found.counter.name, ids: found.counter.ids, mapId, centre: centreOf, returnFocus: canvas });
+    } else if (found?.node) {
+      const to = moving;
+      moving = null;
+      if (to) run((r) => placeCharacter(r, to.id, { mapId, layerId: found.node.layerId, x: to.x, y: to.y }));
+      scheduleDraw();
+    } else if (tool) tools.up();
     else if (!moved && tools.tool === 'select') tools.click(start);
   });
   function cancelPress(e) {
     if (!press || e.pointerId !== press.pointerId) return;
     press = null;
+    moving = null;
     tools.cancel();
   }
   canvas.addEventListener('pointercancel', cancelPress);
@@ -330,7 +441,7 @@ export function mountPlaces(el, store, { loading }) {
     if (!role.maps.some((m) => m.id === mapId)) mapId = role.maps[0]?.id ?? null;
     select.replaceChildren(...role.maps.map((m) => make('option', { value: m.id, textContent: m.name })));
     select.value = mapId ?? '';
-    for (const control of [select, renameButton, deleteButton, layersButton, zoomIn, zoomOut, fitButton]) control.disabled = !mapId;
+    for (const control of [select, renameButton, deleteButton, layersButton, hiddenButton, zoomIn, zoomOut, fitButton]) control.disabled = !mapId;
     hint.hidden = mapId !== null;
     canvas.setAttribute('aria-label', mapId ? `Mapa físico «${current().name}»` : 'Sin mapas');
     tools.sync(mapId ? `${role.id}|${role.sceneId}|${mapId}|${activeLayerOf(role, mapId).id}` : '');
@@ -342,5 +453,19 @@ export function mountPlaces(el, store, { loading }) {
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(scheduleDraw).observe(stage);
   render();
 
-  return { redraw: scheduleDraw };
+  // Whether a character of the list can be dragged here now.
+  const canDrop = () => mapId !== null && !el.hidden;
+
+  // A character dragged from the list and released at a point of the window.
+  function drop(id, clientX, clientY) {
+    if (!canDrop() || document.elementFromPoint(clientX, clientY) !== canvas) return;
+    keepView();
+    const layer = activeLayerOf(store.activeRole(), mapId);
+    const box = canvas.getBoundingClientRect();
+    const [x, y] = toWorld([clientX - box.left, clientY - box.top]);
+    run((r) => placeCharacter(r, id, { mapId, layerId: layer.id, x, y }));
+    reveal(store, mapId, layer.id, id);
+  }
+
+  return { redraw: scheduleDraw, canDrop, drop, putIn };
 }

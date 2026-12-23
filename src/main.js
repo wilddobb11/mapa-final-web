@@ -122,6 +122,12 @@ async function main() {
   mountCharacters(document.getElementById('characters'), store, {
     search,
     changes,
+    // The maps tab is mounted below; these are only called from user actions.
+    maps: {
+      canDrop: () => places.canDrop(),
+      drop: (id, x, y) => places.drop(id, x, y),
+      putIn: (id, returnFocus) => places.putIn(id, returnFocus),
+    },
     onLocate: (id) => {
       showBoard(boards[0]);
       return map.locate(id);

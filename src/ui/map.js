@@ -237,7 +237,7 @@ function labelParts(ctx, node, scale) {
 }
 
 // Centered at x; each symbol is underlined in the color of its status.
-function drawLabel(ctx, node, x, y, scale, colors) {
+export function drawLabel(ctx, node, x, y, scale, colors) {
   ctx.lineWidth = 3 * scale;
   ctx.lineJoin = 'round';
   ctx.strokeStyle = colors.halo;
