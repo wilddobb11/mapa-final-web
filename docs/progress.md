@@ -572,7 +572,7 @@ Switching scenes was measured without maps on screen (there is no screen yet).
 - A zone with no cell of its own (very small) takes free positions and never shows a counter (Task 10).
 - Deferred minors: nearly flat polygons are accepted (Task 9); members taken out of a group stack on one point (Task 13); edits that change nothing add an undo step; an invalid color in `updatePlace` turns gray; hostile files with huge point lists give a generic error, and ids such as `constructor` are accepted; one missing stored image makes the autosave unreadable (a copy is kept).
 
-## Maps, Phase 2: "Mapas" tab, maps, layers, backgrounds — 2026-12-23 — approved by user: no
+## Maps, Phase 2: "Mapas" tab, maps, layers, backgrounds — 2026-12-23 — approved by user: yes (2026-12-23)
 
 **Built:** `src/model/boardView.js`, `src/ui/{places,layers,imageImport}.js`, tabs "Relaciones" / "Mapas" in `index.html` and `src/main.js`, `src/styles.css`; `activeLayerOf` and the background budget in `src/model/maps.js`; WebP accepted in `src/model/fileMaps.js`; tests `boardView`, `imageImport`.
 **How:** maps are created, renamed and deleted from the tab; "Capas" shows the layers from top to bottom (show, fade, hide, active, add, rename, move, delete, set or remove the background). Changed with the user after Phase 1: a background is stored as PNG or WebP (0.9), whichever is smaller, and those in use by a list add up to at most 300 MB.
