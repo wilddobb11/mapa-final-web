@@ -1,0 +1,149 @@
+import { describe, it, expect } from 'vitest';
+import { createRole } from '../src/model/role.js';
+import { newScene, showScene } from '../src/model/timeline.js';
+import { addMap, contentOf } from '../src/model/maps.js';
+import { createStore } from '../src/model/store.js';
+import { drawingOf, addMark, eraseMarks, moveMark, removeMark, setFill, hitMark, markBounds, drawingBounds, isMark } from '../src/model/drawing.js';
+
+const line = (points, extra) => ({ kind: 'stroke', color: '#808080', width: 8, points, ...extra });
+const box = (x, y, w, h, filled = false) => ({ kind: 'shape', color: '#808080', width: 4, filled, shape: { type: 'rect', x, y, w, h } });
+
+function setup() {
+  const store = createStore();
+  let mapId;
+  store.commit((r) => (mapId = addMap(r, 'M').id));
+  const layerId = contentOf(store.activeRole(), mapId).layers[0].id;
+  const run = (fn) => store.commit((r) => fn(r, mapId, layerId), { ifChanged: true });
+  const marks = () => drawingOf(store.activeRole(), mapId, layerId)?.marks;
+  // A store with no history of its own, to count undo steps.
+  const fresh = () => createStore({ roles: [store.activeRole()], activeId: store.activeRole().id });
+  return { store, mapId, layerId, run, marks, fresh };
+}
+
+describe('marks of a layer', () => {
+  it('adds a mark and undoes it', () => {
+    const { store, mapId, layerId, run, marks } = setup();
+    expect(drawingOf(store.activeRole(), mapId, layerId)).toBeNull();
+    run((r, m, l) => addMark(r, m, l, line([[0, 0], [100, 0]])));
+    expect(marks()).toHaveLength(1);
+    store.undo();
+    expect(drawingOf(store.activeRole(), mapId, layerId)).toBeNull();
+  });
+
+  it('keeps a stroke of one point, the dot of a press that does not move', () => {
+    const { run, marks } = setup();
+    run((r, m, l) => addMark(r, m, l, line([[5, 5]])));
+    expect(marks()[0].points).toEqual([[5, 5]]);
+  });
+
+  it('records nothing when the eraser passes over nothing, also inside an empty outline', () => {
+    const s = setup();
+    s.run((r, m, l) => addMark(r, m, l, box(0, 0, 200, 200)));
+    const before = s.marks();
+    const quiet = s.fresh();
+    quiet.commit((r) => eraseMarks(r, s.mapId, s.layerId, { r: 10, points: [[500, 500], [600, 500]] }), { ifChanged: true });
+    quiet.commit((r) => eraseMarks(r, s.mapId, s.layerId, { r: 10, points: [[100, 100]] }), { ifChanged: true });
+    expect(quiet.canUndo()).toBe(false);
+    expect(s.marks()).toBe(before);
+  });
+
+  it('gives a gap only to the marks the eraser touches, with the part of its path near each', () => {
+    const { run, marks } = setup();
+    run((r, m, l) => addMark(r, m, l, line([[0, 0], [100, 0]])));
+    run((r, m, l) => addMark(r, m, l, line([[0, 500], [100, 500]])));
+    const untouched = marks()[1];
+    run((r, m, l) => eraseMarks(r, m, l, { r: 10, points: [[50, -50], [50, 0], [50, 50], [50, 200], [300, 200]] }));
+    expect(marks()[1]).toBe(untouched);
+    const [gap] = marks()[0].gaps;
+    expect(gap.r).toBe(10);
+    expect(gap.points).not.toContainEqual([300, 200]);
+    expect(hitMark(marks(), [50, 0], 2)).toBeNull();
+    expect(hitMark(marks(), [10, 0], 2)).toBe(marks()[0].id);
+  });
+
+  it('does not erase what is drawn afterwards', () => {
+    const { run, marks } = setup();
+    run((r, m, l) => addMark(r, m, l, line([[0, 0], [100, 0]])));
+    run((r, m, l) => eraseMarks(r, m, l, { r: 10, points: [[50, 0]] }));
+    run((r, m, l) => addMark(r, m, l, line([[50, -20], [50, 20]])));
+    expect(marks()[1].gaps).toBeUndefined();
+    expect(hitMark(marks(), [50, 0], 2)).toBe(marks()[1].id);
+  });
+
+  it('moves a mark with its gaps', () => {
+    const { run, marks } = setup();
+    run((r, m, l) => addMark(r, m, l, line([[0, 0], [100, 0]])));
+    run((r, m, l) => eraseMarks(r, m, l, { r: 10, points: [[50, 0]] }));
+    const old = marks()[0];
+    run((r, m, l) => moveMark(r, m, l, old.id, 0, 300));
+    const moved = marks()[0];
+    expect(moved.id).not.toBe(old.id);
+    expect(moved.gaps).toBe(old.gaps);
+    expect(hitMark(marks(), [50, 300], 2)).toBeNull();
+    expect(hitMark(marks(), [10, 300], 2)).toBe(moved.id);
+    expect(markBounds(moved)).toEqual({ x: -4, y: 296, w: 108, h: 8 });
+  });
+
+  it('leaves an empty list, not no drawing, when the last mark is removed', () => {
+    const { run, marks } = setup();
+    run((r, m, l) => addMark(r, m, l, line([[0, 0]])));
+    run((r, m, l) => removeMark(r, m, l, marks()[0].id));
+    expect(marks()).toEqual([]);
+  });
+
+  it('keeps a background color with no marks, and no step when it does not change', () => {
+    const s = setup();
+    const quiet = s.fresh();
+    quiet.commit((r) => setFill(r, s.mapId, s.layerId, null), { ifChanged: true });
+    expect(quiet.canUndo()).toBe(false);
+    s.run((r, m, l) => setFill(r, m, l, '#0A0'));
+    expect(drawingOf(s.store.activeRole(), s.mapId, s.layerId)).toMatchObject({ fill: '#00aa00', marks: [] });
+    const again = s.fresh();
+    again.commit((r) => setFill(r, s.mapId, s.layerId, '#00aa00'), { ifChanged: true });
+    expect(again.canUndo()).toBe(false);
+  });
+
+  it('picks the topmost mark, filled shapes by their inside and outlines by their line', () => {
+    const { run, marks } = setup();
+    run((r, m, l) => addMark(r, m, l, box(0, 0, 100, 100, true)));
+    run((r, m, l) => addMark(r, m, l, box(20, 20, 60, 60)));
+    run((r, m, l) => addMark(r, m, l, { kind: 'text', color: '#000000', size: 20, x: 200, y: 50, text: 'Hola' }));
+    expect(hitMark(marks(), [50, 50], 2)).toBe(marks()[0].id);
+    expect(hitMark(marks(), [20, 50], 2)).toBe(marks()[1].id);
+    expect(hitMark(marks(), [220, 55], 2)).toBe(marks()[2].id);
+    expect(hitMark(marks(), [500, 500], 2)).toBeNull();
+    expect(drawingBounds({ marks: marks() })).toEqual({ x: -2, y: -2, w: 250, h: 104 });
+    expect(drawingBounds({ marks: [] })).toBeNull();
+  });
+
+  it('belongs to the scene: editing one leaves the drawing of the others', () => {
+    const role = createRole('R');
+    const mapId = addMap(role, 'M').id;
+    const layerId = contentOf(role, mapId).layers[0].id;
+    addMark(role, mapId, layerId, line([[0, 0]]));
+    const first = role.sceneId;
+    const drawing = drawingOf(role, mapId, layerId);
+    newScene(role);
+    expect(drawingOf(role, mapId, layerId)).toBe(drawing);
+    addMark(role, mapId, layerId, line([[9, 9]]));
+    showScene(role, first);
+    expect(drawingOf(role, mapId, layerId)).toBe(drawing);
+    expect(drawing.marks).toHaveLength(1);
+  });
+
+  it('refuses marks that are not valid', () => {
+    const { run } = setup();
+    const bad = [
+      { kind: 'star', color: '#000000' },
+      line([[0, 0]], { color: 'red' }),
+      line([[0, 0]], { width: 0 }),
+      line([[1e12, 0]]),
+      line([]),
+      box(0, 0, 0, 10),
+      { kind: 'text', color: '#000000', size: 20, x: 0, y: 0, text: '   ' },
+      { kind: 'text', color: '#000000', size: 20, x: 0, y: 0, text: 'a'.repeat(201) },
+    ];
+    for (const mark of bad) expect(() => run((r, m, l) => addMark(r, m, l, mark))).toThrow();
+    expect(isMark(line([[0, 0]]))).toBe(true);
+  });
+});

@@ -53,7 +53,7 @@ export function revealAll(role, mapId, layerId) {
   if (opsOf(role, mapId, layerId).length) setFog(role, currentScene(role), mapId, layerId, []);
 }
 
-function nearSegment([px, py], [ax, ay], [bx, by], r) {
+export function nearSegment([px, py], [ax, ay], [bx, by], r) {
   const [dx, dy] = [bx - ax, by - ay];
   const length = dx * dx + dy * dy;
   const t = length ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / length)) : 0;

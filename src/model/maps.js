@@ -65,6 +65,14 @@ function editLayer(role, mapId, layerId, change) {
   });
 }
 
+// Puts a changed layer in the scene on screen, without comparing what is in it: for drawings, which are
+// only replaced when they change and may be long.
+export function putLayer(role, mapId, layer) {
+  const old = contentOf(role, mapId);
+  const layers = old.layers.map((l) => (l.id === layer.id ? layer : l));
+  setContent(role, role.sceneId, mapId, { ...old, layers, id: crypto.randomUUID() });
+}
+
 const newLayer = (name) => ({ id: crypto.randomUUID(), name, imageId: null, places: [] });
 
 export function addMap(role, name) {
