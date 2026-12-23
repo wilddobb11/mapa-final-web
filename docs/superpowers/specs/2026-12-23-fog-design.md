@@ -1,6 +1,6 @@
 # Fog of war and player view: design (delivery 3, first part)
 
-Brainstormed with the user on 2026-12-23 and checked by an independent reviewer. **Not approved yet.** It details the fog and player view of `2026-12-17-maps-timeline-design.md` and builds on `2026-12-22-maps-design.md`; where they differ, this one wins. Drawing tools, the other part of delivery 3, get their own design afterwards.
+Brainstormed with the user on 2026-12-23 and checked by an independent reviewer. **Approved by the user on 2026-12-23.** It details the fog and player view of `2026-12-17-maps-timeline-design.md` and builds on `2026-12-22-maps-design.md`; where they differ, this one wins. Drawing tools, the other part of delivery 3, get their own design afterwards.
 
 Items marked **(call)** were filled in by the designer, not asked for.
 

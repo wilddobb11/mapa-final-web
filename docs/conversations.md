@@ -79,3 +79,4 @@ After an independent review of the design: deleting a layer leaves its character
 - The user asked to fix the minor findings, and then for a review of all the code and documents by a subagent. Done; the points that would change approved behavior are waiting for the user's decision.
 - The user authorized two lines of `CLAUDE.md` and approved all eight pending changes; they were made. For the shutdown the user chose a warning only, and asked for the `.exe`.
 - Branch `maps` uploaded to GitHub. Delivery 3 brainstormed: fog and player view first, drawing later; design written on branch `fog`.
+- The user approved the fog design and asked for the documents to be checked again.

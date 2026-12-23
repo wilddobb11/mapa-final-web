@@ -23,7 +23,7 @@ Browser checks of each screen were one-off scripts run in headless Chrome with a
 | 2026-12-21/22 | Search, locate, accessibility | 323 to 334 | Browser checks up to 2500 characters; accessibility audit; independent review. |
 | 2026-12-22 | Timeline, phases 1-4 | 371 to 391 | Campaign measurements; database upgrade from the previous build; browser checks per phase. |
 | 2026-12-22 | Timeline, phase 5 and deep review | 405 | Final review and stress tests (below); checks by hand by the user, approved. |
-| 2026-12-22/23 | Physical maps, phases 1-7, reviews and audit | 447 to 501 | Sections below; phases 1-5 approved by the user. |
+| 2026-12-22/23 | Physical maps, phases 1-7, reviews and audit | 447 to 504 | Sections below; phases 1-5 approved by the user. |
 
 ## Final stress tests, 2026-12-22
 
@@ -98,5 +98,5 @@ Browser checks of each screen were one-off scripts run in headless Chrome with a
 ## Not tested
 
 - A real screen reader, Windows high contrast, 200 % text-only zoom.
-- The `.exe` with the timeline: rebuilt on 2026-12-22, not run.
+- The `.exe` with the timeline and the maps: rebuilt on 2026-12-23, not run.
 - Touch on a real device.

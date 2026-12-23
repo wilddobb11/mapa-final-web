@@ -26,7 +26,7 @@
 | Criterion | Gap | Effort |
 | --- | --- | --- |
 | 2.1.1, 2.5.7 | Moving a node needs dragging; no keyboard or one-click way | Medium: move the selected node with arrow keys and buttons |
-| 2.1.1, 2.5.7 | Panning the map needs dragging ("Localizar", Enter in the search and "Ajustar" cover most cases) | Small: arrow keys and buttons |
+| 2.1.1, 2.5.7 | Panning the relation map needs dragging ("Localizar", Enter in the search and "Ajustar" cover most cases) | Small: arrow keys and buttons |
 | 1.1.1 | No text version of the drawn layout (who is near whom) | Large, little value: matrix and search give the relations |
 | Usability | The matrix is one Tab stop per cell (870 with 30 characters) | Medium: arrow-key grid with one Tab stop |
 | 1.3.1 | Matrix headers are not exposed as a table (each cell names both characters) | Medium, with the grid above |
