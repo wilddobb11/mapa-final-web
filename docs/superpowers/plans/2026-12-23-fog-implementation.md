@@ -46,7 +46,7 @@
 
 **Interfaces (produces):**
 - Scene fields `fog` = `{ [mapId]: { [layerId]: Fog } }` and `secrets` = `{ [characterId]: { self?: true, statuses?: string[] } }`, never mutated; aliases `role.fog`, `role.secrets`. `makeScene(name, label, tableId, relations, statuses, maps, spots, groups, fog = {}, secrets = {})`.
-- `Fog = { id, ops: Op[] }`; `Op = { id, cover: boolean, shape } | { id, cover: false, like: Op[] }` ("uncover whatever `like` leaves uncovered"). Shapes: `rect`, `circle`, `polygon` as places; `{ type: 'stroke', r, points }`; `{ type: 'all' }`.
+- `Fog = { id, ops: Op[] }`; `Op = { id, cover: boolean, shape, except?: shape[] }`; a reveal does not touch what its `except` shapes hold. Shapes: `rect`, `circle`, `polygon` as places; `{ type: 'stroke', r, points }`; `{ type: 'all' }`.
 - `fogOf(role, mapId, layerId): Fog | null`
 - `addFog(role, mapId, layerId, cover, shape)`; `coverAll(role, mapId, layerId)` (the list becomes one `all` cover); `revealAll(role, mapId, layerId)` (removes the entry). A reveal on a layer with no fog, and any call that changes nothing, records nothing.
 - `isCovered(ops, [x, y]): boolean`
@@ -62,7 +62,7 @@
   - `deleting a map drops its fog and undo brings it back`.
   - `revealing an uncovered layer records nothing` (`store.commit` with `ifChanged`: `canUndo()` false).
 - [ ] **Step 2:** `npm test -- fog` -> fails (module missing).
-- [ ] **Step 3:** Implement. `setBoard` and the `board` journal entry also hold `fog` and `secrets`; `ensureTimeline` defaults both to `{}`; `insertCopy` passes them; `showBoard` sets the aliases; `deleteMap` drops the map's fog. `isCovered` walks `ops` from last to first: a shape op containing the point returns its `cover`; a `like` op returns false when `!isCovered(like, point)`, else continues; default false.
+- [ ] **Step 3:** Implement. `setBoard` and the `board` journal entry also hold `fog` and `secrets`; `ensureTimeline` defaults both to `{}`; `insertCopy` passes them; `showBoard` sets the aliases; `deleteMap` drops the map's fog. `isCovered` walks `ops` from last to first: a shape op containing the point returns its `cover`; unless one of its `except` shapes contains it; default false.
 - [ ] **Step 4:** `npm test` -> all pass.
 - [ ] **Step 5:** Commit `feat: fog of a layer per scene`.
 
@@ -70,7 +70,7 @@
 
 **Files:** Modify `src/model/fog.js`, `tests/fog.test.js`.
 
-**Interfaces:** `applyFog(role, { mapId, layerId }): number` of scenes changed; without `layerId`, every layer of the map. For each later scene: skip layers with no fog here, layers the scene lacks and layers uncovered there; else append `{ cover: false, like: hereOps }` (replacing a previous `like` that is last in the list). Scenes that shared a `Fog` object share the result.
+**Interfaces:** `applyFog(role, { mapId, layerId }): number` of scenes changed; without `layerId`, every layer of the map. For each later scene that has fog on the layer, append the reveals made here (with the later covers as `except`), skipping those already there with nothing covered since. Scenes that shared a `Fog` object share the result. What was never covered here is not spread. (Changed while building: the first form, a nested reference to the fog here, doubled in size when applied scene after scene.)
 
 - [ ] **Step 1: Failing tests:** `adds what is uncovered here` (both reveals visible there); `never covers again` (here reveals A then covers it; there had A revealed: stays); `a layer with no fog here is left alone there`; `applying twice adds one op`; `one undo step for all scenes`; `scenes that shared fog still share it`.
 - [ ] **Step 2:** fail. **Step 3:** implement. **Step 4:** `npm test` pass. **Step 5:** commit `feat: apply fog to the following scenes`.
@@ -81,10 +81,10 @@
 
 **Interfaces:**
 - Place: optional `secret: true`. Character and status marks: `setSecret(role, characterId, on, statusId?)` in `placement.js`; `isSecret(role, characterId, statusId?)`. `withoutCharacter` also returns `secrets`.
-- File: `version: 4`; top level `trazos` (each op once; a `like` op lists indexes of earlier ops) and `nieblas` (lists of op indexes); each scene `niebla: { mapIndex: { layerId: nieblaIndex } }` and `secretos: { characterIndex: { propio, estados: [statusIndex] } }`; places `oculto: true`.
+- File: `version: 4`; top level `trazos` (each op once, with `salvo` for its exceptions) and `nieblas` (lists of op indexes); each scene `niebla: { mapIndex: { layerId: nieblaIndex } }` and `secretos: { characterIndex: { propio, estados: [statusIndex] } }`; places `oculto: true`.
 - `serializeFog(role, characterIndex, statusIndex)` / `parseFog(role, data, characterIds, statusIds, fail)`, shaped like `serializeMaps` / `parseMaps`.
 
-- [ ] **Step 1: Failing tests:** `round trip keeps fog, like ops and marks`; `an op shared by many scenes is written once`; `versions 2 and 3 load with no fog and no marks`; `a hostile file is refused` (bad shape, coordinate beyond `MAX_COORDINATE`, stroke over 2000 points, `like` pointing forward or to itself, `like` nested deeper than 100, index out of range); `fog of a layer the scene lacks is dropped`; `saves after deleting a status that was marked`; in apply tests: `a mark alone is not a conflict` and `an added or overwritten place takes the mark`; in maps tests: `updatePlace keeps the mark`.
+- [ ] **Step 1: Failing tests:** `round trip keeps fog, exceptions and marks`; `an op shared by many scenes is written once`; `versions 2 and 3 load with no fog and no marks`; `a hostile file is refused` (bad shape, coordinate beyond `MAX_COORDINATE`, stroke over 2000 points, index out of range); `fog of a layer the scene lacks is dropped`; `saves after deleting a status that was marked`; in apply tests: `a mark alone is not a conflict` and `an added or overwritten place takes the mark`; in maps tests: `updatePlace keeps the mark`.
 - [ ] **Step 2:** fail.
 - [ ] **Step 3:** Implement. In `parseTimeline` maps are parsed for `version >= 3` (today `=== VERSION`) and fog for 4. `samePlace` ignores `secret`; `validPlace` keeps it (only when true).
 - [ ] **Step 4:** `npm test` pass. **Step 5:** commit `feat: file format 4 with fog and hidden marks`.
@@ -94,8 +94,8 @@
 **Files:** Modify `src/model/storage.js`, `bench/generate.js`, `bench/bench.js`; create `tests/storageFog.test.js`, `src/ui/fogPaint.js`.
 
 **Interfaces:**
-- Database version 4: stores `fogs` (`[roleId, id]`, `{ ops: opId[] }`) and `strokes` (`[roleId, id]`, one op; a `like` op lists op ids). Scene records hold `fog` as ids.
-- `paintFog(ctx, ops, view, size, color)`: paints the covered area of a canvas of `size` CSS pixels; `Path2D` per op in world units, cached in a `WeakMap`; a `like` op is painted on its own canvas and combined with `destination-in`; ops outside the view are skipped.
+- Database version 4: stores `fogs` (`[roleId, id]`, `{ ops: opId[] }`) and `strokes` (`[roleId, id]`, one op). Scene records hold `fog` as ids.
+- `paintFog(ctx, ops, view, size, color)`: paints the covered area of a canvas of `size` CSS pixels; `Path2D` per op in world units, cached in a `WeakMap`; an op with `except` is painted on its own canvas, the exceptions cut out, before it is used; ops outside the view are skipped.
 - `createFogCampaign(scenes, strokesPerLayer)` in `bench/generate.js`, on top of `createMapCampaign`.
 
 - [ ] **Step 1: Failing tests** in `tests/storageFog.test.js`: `fog and marks come back after save and load`; `an unchanged op is not written again`; `a version 3 database loads and saves` (create it with `indexedDB.open(name, 3)` and the version 3 stores); `deleted fog leaves no records`; `a missing op record makes the data unreadable and a copy is kept`.

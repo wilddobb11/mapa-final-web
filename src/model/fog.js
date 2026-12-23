@@ -54,13 +54,11 @@ function inShape(shape, point) {
   return shape.points.some((a, i) => nearSegment(point, a, shape.points[i + 1] ?? a, shape.r));
 }
 
-// The last action on a point decides. A `like` action uncovers what its own list leaves uncovered.
+// The last action on a point decides.
 export function isCovered(ops, point) {
   for (let i = ops.length - 1; i >= 0; i--) {
-    const op = ops[i];
-    if (op.like) {
-      if (!isCovered(op.like, point)) return false;
-    } else if (inShape(op.shape, point)) return op.cover;
+    const { shape, except, cover } = ops[i];
+    if (inShape(shape, point) && !except?.some((other) => inShape(other, point))) return cover;
   }
   return false;
 }
@@ -83,31 +81,44 @@ export function makeStroke(points, r) {
   return { type: 'stroke', r, points: kept.map(([x, y]) => [x, y]) };
 }
 
-// Whether applying again would add nothing.
-const sameOps = (a, b) => a.length === b.length && a.every((op, i) => op === b[i]);
+// What a list of actions has actively revealed, as reveal actions. One covered again in part keeps those
+// shapes as exceptions. What was simply never covered is not part of it, so applying a small patch of fog
+// never uncovers the rest of a layer elsewhere.
+function revealed(ops) {
+  const reveals = [];
+  const covered = []; // covered after the action being looked at
+  for (let i = ops.length - 1; i >= 0; i--) {
+    const op = ops[i];
+    if (!op.cover) {
+      reveals.push(covered.length ? { id: crypto.randomUUID(), cover: false, shape: op.shape, except: [...(op.except ?? []), ...covered] } : op);
+    } else if (op.shape.type === 'all') break;
+    else covered.push(op.shape);
+  }
+  return reveals.reverse();
+}
 
-// Adds what is uncovered here to the later scenes; nothing is ever covered. A layer with no fog here is
-// left as it is there. Without `layerId`, every layer of the map. Returns how many scenes changed.
+const revealKey = (op) => JSON.stringify([op.shape, op.except ?? []]);
+
+// Adds what was revealed here to the later scenes; nothing is ever covered. A layer with no fog here or
+// there is left alone. Without `layerId`, every layer of the map. Returns how many scenes changed.
 export function applyFog(role, { mapId, layerId }) {
   const source = currentScene(role);
   const layerIds = layerId ? [layerId] : contentOf(role, mapId).layers.map((l) => l.id);
+  const reveals = new Map(layerIds.map((id) => [id, revealed(source.fog[mapId]?.[id]?.ops ?? [])]));
   const made = new Map(); // fog there + layer -> fog after, so scenes that shared one still do
   let changed = 0;
   for (const scene of role.scenes.slice(role.scenes.indexOf(source) + 1)) {
     let layers = null;
     for (const id of layerIds) {
-      const here = source.fog[mapId]?.[id];
       const there = scene.fog[mapId]?.[id];
-      if (!here || !there || here === there || !scene.maps[mapId]?.layers.some((l) => l.id === id)) continue;
+      if (!there || !reveals.get(id).length || !scene.maps[mapId]?.layers.some((l) => l.id === id)) continue;
       const key = `${there.id}|${id}`;
       if (!made.has(key)) {
-        // An earlier apply from a scene whose actions these continue is replaced, not piled up.
-        const last = there.ops.at(-1);
-        const older = last.like && last.like.every((op, i) => op === here.ops[i]);
-        const ops = older ? there.ops.slice(0, -1) : there.ops;
-        const next =
-          older && sameOps(last.like, here.ops) ? there : { id: crypto.randomUUID(), ops: [...ops, { id: crypto.randomUUID(), cover: false, like: here.ops }] };
-        made.set(key, next);
+        // Already revealed there, with nothing covered since: adding it again would change nothing.
+        const lastCover = there.ops.findLastIndex((op) => op.cover);
+        const known = new Set(there.ops.slice(lastCover + 1).map(revealKey));
+        const added = reveals.get(id).filter((op) => !known.has(revealKey(op)));
+        made.set(key, added.length ? { id: crypto.randomUUID(), ops: [...there.ops, ...added] } : there);
       }
       if (made.get(key) !== there) (layers ??= { ...scene.fog[mapId] })[id] = made.get(key);
     }

@@ -151,6 +151,27 @@ describe('applying fog to the following scenes', () => {
     expect(inScene(role, 2, mapId, layerId, [5, 5])).toBe(true);
   });
 
+  it('does not spread what was never covered here', () => {
+    const { role, mapId, layerId } = covering();
+    revealAll(role, mapId, layerId);
+    addFog(role, mapId, layerId, true, rect(0, 0, 10, 10));
+    expect(applyFog(role, { mapId })).toBe(0);
+    expect(inScene(role, 1, mapId, layerId, [500, 500])).toBe(true);
+  });
+
+  it('stays small when applied scene after scene', () => {
+    const { role, mapId, layerId } = covering();
+    for (let i = 3; i < 30; i++) newScene(role);
+    showScene(role, role.scenes[0].id);
+    for (let i = 0; i < 29; i++) {
+      showScene(role, role.scenes[i].id);
+      reveal(role, mapId, layerId, i * 20);
+      applyFog(role, { mapId, layerId });
+    }
+    expect(role.scenes[29].fog[mapId][layerId].ops.length).toBe(30); // the cover and each reveal once
+    expect(inScene(role, 29, mapId, layerId, [5, 5])).toBe(false);
+  });
+
   it('leaves the later scenes alone for a layer with no fog here', () => {
     const { role, mapId, layerId } = covering();
     revealAll(role, mapId, layerId);
@@ -167,7 +188,7 @@ describe('applying fog to the following scenes', () => {
     expect(role.scenes[1].fog[mapId][layerId]).toBe(once);
     reveal(role, mapId, layerId, 100);
     applyFog(role, { mapId, layerId });
-    expect(role.scenes[1].fog[mapId][layerId].ops.length).toBe(once.ops.length);
+    expect(role.scenes[1].fog[mapId][layerId].ops.length).toBe(once.ops.length + 1);
     expect(inScene(role, 1, mapId, layerId, [105, 5])).toBe(false);
   });
 
