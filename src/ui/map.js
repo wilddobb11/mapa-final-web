@@ -231,6 +231,8 @@ export function drawLabel(ctx, node, x, y, scale, colors) {
   let left = x - width / 2;
   texts.forEach((text, i) => {
     const center = left + widths[i] / 2;
+    const alpha = ctx.globalAlpha;
+    if (i > 0 && node.statuses[i - 1].secret) ctx.globalAlpha = alpha * 0.4; // hidden from players
     ctx.strokeText(text, center, y);
     ctx.fillStyle = colors.text;
     ctx.fillText(text, center, y);
@@ -238,6 +240,7 @@ export function drawLabel(ctx, node, x, y, scale, colors) {
       ctx.fillStyle = node.statuses[i - 1].color;
       ctx.fillRect(left, y + 8 * scale, widths[i], 2 * scale);
     }
+    ctx.globalAlpha = alpha;
     left += widths[i] + SYMBOL_GAP * scale;
   });
 }

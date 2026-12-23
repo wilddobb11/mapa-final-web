@@ -268,3 +268,4 @@ fieldset.options-row { margin: 1rem 0 0; border: 1px solid var(--border); border
 body.dragging { user-select: none; cursor: grabbing; }
 .selected-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .relation-bar { padding-block: 0; }
+.secret-status { padding-left: 1.75rem; color: var(--muted); }

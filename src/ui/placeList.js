@@ -30,22 +30,24 @@ function openDialog(title, ...children) {
 }
 
 // Asks the name and color of a place; resolves to them, or to null when cancelled.
-export function askPlace(title, { name = '', color = '#a0522d' } = {}) {
+export function askPlace(title, { name = '', color = '#a0522d', secret = false } = {}) {
   return new Promise((resolve) => {
     const nameInput = make('input', { type: 'text', value: name, maxLength: 100, required: true });
     const colorInput = make('input', { type: 'color', value: color });
+    const secretInput = make('input', { type: 'checkbox', checked: secret });
     let result = null;
     const form = make(
       'form',
       {},
       make('div', { className: 'options-row' }, make('label', {}, 'Nombre ', nameInput), make('label', {}, 'Color ', colorInput)),
+      make('label', { className: 'check-row' }, secretInput, 'Oculto para jugadores'),
       make('div', { className: 'tutorial-actions' }, button('Cancelar', () => dialog.close()), make('button', { type: 'submit', textContent: 'Aceptar' })),
     );
     const dialog = openDialog(title, form);
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       if (!nameInput.value.trim()) return nameInput.focus();
-      result = { name: nameInput.value, color: colorInput.value };
+      result = { name: nameInput.value, color: colorInput.value, secret: secretInput.checked };
       dialog.close();
     });
     dialog.addEventListener('close', () => resolve(result));
@@ -59,7 +61,7 @@ export function confirmRemovePlace(store, mapId, layerId, place) {
 
 export async function editPlace(store, mapId, layerId, place) {
   const fields = await askPlace('Editar lugar', place);
-  if (!fields || (fields.name.trim() === place.name && fields.color === place.color)) return;
+  if (!fields || (fields.name.trim() === place.name && fields.color === place.color && fields.secret === Boolean(place.secret))) return;
   store.commit((r) => updatePlace(r, mapId, layerId, place.id, fields), { ifChanged: true });
 }
 

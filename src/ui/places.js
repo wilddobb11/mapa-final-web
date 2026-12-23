@@ -36,6 +36,7 @@ const EDGE_LABEL_FONT = '12px system-ui, sans-serif';
 const PULSE_MS = 700;
 const PULSE_SPREAD = 40; // pixels the ring of a located character travels
 const FOG_ALPHA = 0.55; // for the master, who sees what is under it
+const SECRET_ALPHA = 0.5; // what is hidden from players, on the master's map
 
 function make(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -70,8 +71,9 @@ function tracePlace(ctx, shape, view) {
   }
 }
 
-function drawPlace(ctx, place, view, colors, opacity) {
+function drawPlace(ctx, place, view, colors, layerOpacity) {
   const { shape } = place;
+  const opacity = place.secret ? layerOpacity * SECRET_ALPHA : layerOpacity;
   tracePlace(ctx, shape, view);
   ctx.fillStyle = place.color;
   ctx.globalAlpha = opacity * (shape.type === 'pin' ? 1 : PLACE_ALPHA);
@@ -92,7 +94,8 @@ function drawPlace(ctx, place, view, colors, opacity) {
 function drawNode(ctx, node, view, colors, match) {
   const [x, y] = onScreen(view, node.x, node.y);
   const r = node.r * view.scale;
-  ctx.globalAlpha = match === false ? node.opacity * DIM_ALPHA : node.opacity;
+  const opacity = node.secret ? node.opacity * SECRET_ALPHA : node.opacity;
+  ctx.globalAlpha = match === false ? opacity * DIM_ALPHA : opacity;
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fillStyle = node.dead ? DEAD_FILL : node.color;

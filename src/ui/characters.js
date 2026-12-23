@@ -1,5 +1,6 @@
 import { RoleError, addCharacter, updateCharacter, removeCharacter, normalizeColor, setStatus } from '../model/role.js';
 import { statusesOf, isDead, nameWithStatuses } from '../model/statusView.js';
+import { isSecret, setSecret } from '../model/placement.js';
 import { statusBadges, openStatusDialog } from './statuses.js';
 import { openContextMenu } from './contextMenu.js';
 import { locationOf } from '../model/placement.js';
@@ -222,22 +223,36 @@ export function mountCharacters(el, store, { search, changes, onLocate, maps }) 
     edit.addEventListener('click', () => openStatusDialog(store, edit));
     let defs = null;
     let checks = [];
+    // "Oculto para jugadores", of the character and of each status it has.
+    const hidden = make('input', { type: 'checkbox' });
+    const own = make('label', { className: 'check-row' }, hidden, 'Oculto para jugadores');
+    let characterId = null;
+    hidden.addEventListener('change', () => run((r) => setSecret(r, characterId, hidden.checked)));
     const sync = (character) => {
       const role = store.activeRole();
+      characterId = character.id;
+      hidden.checked = isSecret(role, character.id);
       if (role.statusDefs !== defs) {
         defs = role.statusDefs;
         checks = defs.map((def) => {
           const check = make('input', { type: 'checkbox' });
           check.addEventListener('change', () => run((r) => setStatus(r, character.id, def.id, check.checked)));
-          return { def, check };
+          const secret = make('input', { type: 'checkbox' });
+          secret.setAttribute('aria-label', `Oculto para jugadores: ${def.name}`);
+          secret.addEventListener('change', () => run((r) => setSecret(r, character.id, secret.checked, def.id)));
+          return { def, check, secret, secretLabel: make('label', { className: 'check-row secret-status' }, secret, 'Oculto') };
         });
         options.replaceChildren(
-          ...checks.map(({ def, check }) => make('label', { className: 'check-row' }, check, statusBadges([def]), ` ${def.name}`)),
+          ...checks.flatMap(({ def, check, secretLabel }) => [make('label', { className: 'check-row' }, check, statusBadges([def]), ` ${def.name}`), secretLabel]),
         );
       }
-      for (const { def, check } of checks) check.checked = role.statuses[character.id]?.includes(def.id) ?? false;
+      for (const { def, check, secret, secretLabel } of checks) {
+        check.checked = role.statuses[character.id]?.includes(def.id) ?? false;
+        secret.checked = isSecret(role, character.id, def.id);
+        secretLabel.hidden = !check.checked;
+      }
     };
-    return { nodes: [make('h3', { textContent: 'Estados en esta escena' }), options, edit], sync };
+    return { nodes: [own, make('h3', { textContent: 'Estados en esta escena' }), options, edit], sync };
   }
 
   // Where the character stands on the physical maps in this scene; nothing while there are no maps.
