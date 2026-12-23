@@ -112,7 +112,8 @@ export function setPosition(role, id, xy) {
 function writeRelation(role, fromId, toId, v, t) {
   const key = `${fromId}|${toId}`;
   const old = role.relations[key];
-  if ((old?.v ?? 0) !== v || (old?.t ?? '') !== t) ownTable(role);
+  if ((old?.v ?? 0) === v && (old?.t ?? '') === t) return;
+  ownTable(role);
   note({ k: 'rel', key, prev: role.relations[key] });
   touch(role.relations);
   if (v === 0 && t === '') delete role.relations[key];

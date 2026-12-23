@@ -127,10 +127,10 @@ export function mountTopbar(el, store, { onExport, unsaved, themeButton, loading
       if (name === null || !name.trim()) return;
       store.renameRole(role.id, name.trim());
     }),
-    button('Borrar', () => {
+    Object.assign(button('Borrar', () => {
       const role = store.activeRole();
       if (window.confirm(`¿Borrar la lista "${role.name}" y todos sus personajes?`)) store.deleteRole(role.id);
-    }),
+    }), { className: 'danger' }),
     button('Tutorial', startTutorial),
     undoButton,
     button('Guardar', save),

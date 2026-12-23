@@ -13,7 +13,7 @@ function make(tag, props = {}, ...children) {
 }
 
 function button(label, onClick, title) {
-  const b = make('button', { type: 'button', textContent: label });
+  const b = make('button', { type: 'button', textContent: label, className: label === 'Borrar' ? 'danger' : '' });
   if (title) b.setAttribute('aria-label', title);
   b.addEventListener('click', onClick);
   return b;

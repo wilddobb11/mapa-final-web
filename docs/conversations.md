@@ -77,3 +77,4 @@ After an independent review of the design: deleting a layer leaves its character
 - The user deferred testing Phase 6 and asked for Phase 7 (changes, export, example, docs), to try both together.
 - Phase 7 built and reviewed. The user asked never to use the Fable model (no usage credits).
 - The user asked to fix the minor findings, and then for a review of all the code and documents by a subagent. Done; the points that would change approved behavior are waiting for the user's decision.
+- The user authorized two lines of `CLAUDE.md` and approved all eight pending changes; they were made.

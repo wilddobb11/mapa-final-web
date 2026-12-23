@@ -38,4 +38,4 @@ Same method on the scene bar, the scene list, the status section and dialog, "Ve
 
 ## Maps screens, 2026-12-23
 
-Same method (axe on the maps tab and its dialogs, both themes): four accessible names that did not contain their visible text were fixed, and later every "Capas" button was given the name of its layer and the focus was kept after deleting a character, a property or a place. Left: the context menu is outside a landmark, as before; the map cannot be panned by keyboard (waiting for the user's decision). Not tested: a real screen reader, touch.
+Same method (axe on the maps tab and its dialogs, both themes): four accessible names that did not contain their visible text were fixed, and later every "Capas" button was given the name of its layer and the focus was kept after deleting a character, a property or a place. The arrows pan a map when nothing is selected. Left: the context menu is outside a landmark, as before. Not tested: a real screen reader, touch.

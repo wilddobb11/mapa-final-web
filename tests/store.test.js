@@ -481,3 +481,16 @@ describe('maps in the store', () => {
     expect(store.canUndo()).toBe(false);
   });
 });
+
+describe('saving a matrix cell without changing it', () => {
+  it('adds no undo step', async () => {
+    const { createRole, addCharacter, setRelation } = await import('../src/model/role.js');
+    const role = createRole('r');
+    const [a, b] = ['Ana', 'Beto'].map((name) => addCharacter(role, { name }).id);
+    setRelation(role, a, b, { value: 4, type: 'amigos' });
+    const store = createStore({ roles: [role], activeId: role.id });
+    store.commit((r) => setRelation(r, a, b, { value: 4, type: 'amigos' }), { ifChanged: true });
+    store.commit((r) => setRelation(r, b, a, { value: 0, type: '' }), { ifChanged: true });
+    expect([store.canUndo(), store.isDirty()]).toEqual([false, false]);
+  });
+});

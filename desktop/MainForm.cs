@@ -19,6 +19,7 @@ sealed class MainForm : Form
     bool loaded;
     bool checkingClose;
     bool closeConfirmed;
+    bool unsaved; // what the page last said it has
 
     public MainForm()
     {
@@ -77,6 +78,11 @@ sealed class MainForm : Form
             webView.Focus();
         };
 
+        core.WebMessageReceived += (_, args) =>
+        {
+            if (args.Source.StartsWith(Origin)) unsaved = args.TryGetWebMessageAsString() == "unsaved";
+        };
+
         // Posted: a message box must not run inside the event handler.
         core.ProcessFailed += (_, args) => BeginInvoke(() => Recover(args.ProcessFailedKind));
 
@@ -114,8 +120,8 @@ sealed class MainForm : Form
     protected override async void OnFormClosing(FormClosingEventArgs e)
     {
         base.OnFormClosing(e);
-        // On shutdown the window must not hold Windows back. Changes since the last autosave are lost.
-        if (closeConfirmed || !loaded || e.CloseReason == CloseReason.WindowsShutDown) return;
+        // A Windows shutdown is only held back when there is something to lose.
+        if (closeConfirmed || !loaded || (e.CloseReason == CloseReason.WindowsShutDown && !unsaved)) return;
 
         e.Cancel = true;
         if (checkingClose) return; // one question at a time

@@ -54,7 +54,7 @@ describe('characters on a map', () => {
     const { role, mapId, room, ids } = crowd(5);
     const board = buildBoard(role, mapId);
     expect(board.nodes).toEqual([]);
-    expect(board.counters).toEqual([{ placeId: room.id, layerId: expect.any(String), name: 'Sala', x: 150, y: 150, ids, opacity: 1 }]);
+    expect(board.counters).toEqual([{ placeId: room.id, layerId: expect.any(String), name: 'Sala', label: 'Sala (5)', x: 150, y: 150, ids, opacity: 1 }]);
   });
 
   it('leaves out hidden characters and layers, but not those unchecked in the list', () => {
@@ -151,7 +151,7 @@ describe('groups on a map', () => {
     addToGroup(role, group.id, c);
     setMapView(role, mapId, { hidden: [c] });
     const board = buildBoard(role, mapId);
-    expect(board.groups).toEqual([{ id: group.id, name: 'Guardias', x: 0, y: 0, layerId: streets.id, opacity: 1, ids: [a, b], label: 'Guardias (2)' }]);
+    expect(board.groups).toEqual([{ id: group.id, name: 'Guardias', x: 0, y: 0, layerId: streets.id, opacity: 1, ids: [a, b], label: 'Guardias (2, 1 oculto)' }]);
     expect(board.nodes.map((n) => n.name)).toEqual(['D']);
     setMapView(role, mapId, { hidden: [a, b, c] });
     expect(buildBoard(role, mapId).groups).toEqual([]);
@@ -212,5 +212,27 @@ describe('exportArea with long names', () => {
     };
     const area = exportArea(board, {});
     expect([area.x, area.width]).toEqual([-340, 680]);
+  });
+});
+
+describe('counts with hidden characters', () => {
+  it('say how many are hidden, on the group and on the counter', async () => {
+    const { createRole, addCharacter } = await import('../src/model/role.js');
+    const { addMap, contentOf, addPlace, setMapView } = await import('../src/model/maps.js');
+    const { placeCharacter, createGroup, addToGroup } = await import('../src/model/placement.js');
+    const role = createRole('r');
+    const ids = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'].map((name) => addCharacter(role, { name }).id);
+    const mapId = addMap(role, 'Ciudad').id;
+    const layerId = contentOf(role, mapId).layers[0].id;
+    addPlace(role, mapId, layerId, { name: 'Sala', color: '#000000', shape: { type: 'rect', x: 0, y: 0, w: 100, h: 100 } });
+    for (const id of ids.slice(0, 6)) placeCharacter(role, id, { mapId, layerId, x: 10, y: 10 });
+    for (const id of ids.slice(6)) placeCharacter(role, id, { mapId, layerId, x: 900, y: 900 });
+    const group = createGroup(role, 'Guardias', ids[6]);
+    addToGroup(role, group.id, ids[7]);
+    addToGroup(role, group.id, ids[8]);
+    setMapView(role, mapId, { hidden: [ids[0], ids[6]] });
+    const board = buildBoard(role, mapId);
+    expect(board.counters.map((c) => c.label)).toEqual(['Sala (5, 1 oculto)']);
+    expect(board.groups.map((g) => g.label)).toEqual(['Guardias (2, 1 oculto)']);
   });
 });

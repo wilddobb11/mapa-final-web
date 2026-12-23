@@ -10,7 +10,7 @@ function make(tag, props = {}, ...children) {
 }
 
 function button(label, onClick) {
-  const b = make('button', { type: 'button', textContent: label });
+  const b = make('button', { type: 'button', textContent: label, className: label === 'Borrar' ? 'danger' : '' });
   b.addEventListener('click', onClick);
   return b;
 }

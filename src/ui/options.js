@@ -3,7 +3,7 @@ import { AUTOSAVE_CHOICES, getAutosaveMinutes, setAutosaveMinutes, getChangeView
 
 const LABELS = { 0: 'Desactivado', 1: '1 minuto', 60: '1 hora' };
 const labelOf = (minutes) => LABELS[minutes] ?? `${minutes} minutos`;
-const CHANGE_LABELS = { matrix: 'Matriz', map: 'Mapa', list: 'Lista de personajes', places: 'Mapas físicos' };
+const CHANGE_LABELS = { matrix: 'Matriz', map: 'Relaciones', list: 'Lista de personajes', places: 'Mapas' };
 
 function make(tag, props = {}, ...children) {
   const node = document.createElement(tag);

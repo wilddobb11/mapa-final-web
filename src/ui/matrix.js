@@ -215,7 +215,7 @@ export function mountMatrix(el, store, { changes }) {
       if (!open) return;
       const { fromId: a, toId: b } = open;
       try {
-        store.commit((r) => setRelation(r, a, b, { value: val, type: typ }, mutual.checked));
+        store.commit((r) => setRelation(r, a, b, { value: val, type: typ }, mutual.checked), { ifChanged: true });
         status.textContent = '';
         closeEditor();
       } catch (error) {

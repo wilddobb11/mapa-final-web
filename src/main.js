@@ -168,6 +168,15 @@ async function main() {
 
   if (!tutorialSeen()) startTutorial();
 
+  // Inside the .exe the window is told whether there is anything to lose, so that a Windows shutdown
+  // only waits for an answer when there is. `window.chrome.webview` exists nowhere else.
+  const host = window.chrome?.webview;
+  if (host) {
+    const report = () => host.postMessage(store.isDirty() ? 'unsaved' : 'saved');
+    store.subscribe(report);
+    report();
+  }
+
   window.addEventListener('beforeunload', (e) => {
     if (!store.isDirty()) return;
     e.preventDefault();

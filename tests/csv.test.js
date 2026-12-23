@@ -225,3 +225,17 @@ describe('exportCharactersToCsv', () => {
     expect(copy.characters.map((c) => [c.name, c.color, c.properties])).toEqual(role.characters.map((c) => [c.name, c.color, c.properties]));
   });
 });
+
+describe('two properties with the same name', () => {
+  it('both survive an export and an import', async () => {
+    const { createRole, addCharacter } = await import('../src/model/role.js');
+    const { exportCharactersToCsv, importCharactersFromCsv } = await import('../src/model/csv.js');
+    const properties = [{ key: 'Alias', value: 'Sombra' }, { key: 'Clase', value: 'Espía' }, { key: 'Alias', value: 'Cuervo' }];
+    const role = createRole('r');
+    addCharacter(role, { name: 'Nyx', properties });
+    addCharacter(role, { name: 'Vex', properties: [{ key: 'Alias', value: 'Oro' }] });
+    const copy = createRole('copia');
+    importCharactersFromCsv(copy, exportCharactersToCsv(role));
+    expect(copy.characters.map((c) => c.properties.filter((p) => p.key === 'Alias').map((p) => p.value))).toEqual([['Sombra', 'Cuervo'], ['Oro']]);
+  });
+});

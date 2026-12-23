@@ -17,6 +17,8 @@ import { MAP_PALETTE } from './theme.js';
 
 const FIT_MARGIN = 60;
 const CLICK_SLOP = 4; // pixels a press may move and still count as a click
+const PAN_STEP = 40; // pixels per arrow press; five times that with Shift
+const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const TOUCH_SLOP = 10;
 const FIT_MAX_SCALE = 1.5;
 const START_VIEW = { x: 40, y: 40, scale: 1 };
@@ -107,7 +109,7 @@ function drawNode(ctx, node, view, colors, match) {
 
 // "Sala (5)", in place of the circles that do not fit.
 function counterBox(ctx, counter, view) {
-  const text = `${counter.name} (${counter.ids.length})`;
+  const text = counter.label;
   const [x, y] = onScreen(view, counter.x, counter.y);
   const width = ctx.measureText(text).width + 16;
   return { text, x, y, left: x - width / 2, top: y - COUNTER_HEIGHT / 2, width };
@@ -291,6 +293,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
   );
   const editButton = button('Editar lugar', () => tools.edit());
   const removeButton = button('Borrar lugar', () => tools.remove());
+  removeButton.className = 'danger';
   // The button hides with the place it deletes; the focus stays on the map.
   removeButton.addEventListener('click', () => (awaitingRemoval = true));
   const placeBar = make('div', { className: 'map-toolbar' }, ...toolButtons, listButton, editButton, removeButton);
@@ -356,6 +359,9 @@ export function mountPlaces(el, store, { loading, search, changes }) {
       if (image) boxes.push({ x: 0, y: 0, w: image.width, h: image.height });
       return boxes.flatMap(({ x, y, w, h }) => [[x, y], [x + w, y + h]]);
     });
+    for (const { x, y } of [...board.nodes, ...board.groups, ...board.counters]) {
+      corners.push([x - GROUP_RADIUS, y - GROUP_RADIUS], [x + GROUP_RADIUS, y + GROUP_RADIUS]);
+    }
     if (corners.length === 0) return START_VIEW;
     const view = fitView(Object.fromEntries(corners.map((c, i) => [i, c])), size, FIT_MARGIN);
     return view.scale > FIT_MAX_SCALE ? zoomAt(view, [size[0] / 2, size[1] / 2], FIT_MAX_SCALE / view.scale) : view;
@@ -618,8 +624,14 @@ export function mountPlaces(el, store, { loading, search, changes }) {
   canvas.addEventListener('keydown', (e) => {
     if (!mapId || e.ctrlKey || e.metaKey || e.altKey) return;
     keepView();
-    if (tools.key(e)) e.preventDefault();
-    else if (e.key === 'Escape' && selectedId) showLinesOf(null);
+    if (tools.key(e)) return e.preventDefault();
+    // Nothing for the arrows to move: they move the view, as dragging the background does.
+    const arrow = ARROWS[e.key];
+    if (arrow) {
+      e.preventDefault();
+      const step = PAN_STEP * (e.shiftKey ? 5 : 1);
+      moveView((view) => panBy(view, -arrow[0] * step, -arrow[1] * step));
+    } else if (e.key === 'Escape' && selectedId) showLinesOf(null);
   });
 
   canvas.addEventListener('keyup', (e) => {

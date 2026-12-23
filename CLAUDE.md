@@ -15,10 +15,10 @@ The first plan (phases 0-8) and the optimization plan (`docs/superpowers/plans/2
 The timeline and statuses plan (design `docs/superpowers/specs/2026-12-22-timeline-design.md`, plan `docs/superpowers/plans/2026-12-22-timeline-implementation.md`) is complete too (approved 2026-12-22). The physical maps plan (design `docs/superpowers/specs/2026-12-22-maps-design.md`, plan `docs/superpowers/plans/2026-12-22-maps-implementation.md`, branch `maps`) is built: phases 1-5 approved, phases 6 and 7 waiting for the user's review. Drawing and fog (delivery 3) are not planned yet. Do not change approved behavior without the user's authorization. Any other expansion starts as new work: agree it with the user, then give it its own design and plan under `docs/superpowers/`.
 
 - Commands: `npm test`, `npm run build` (browser version), `npm run build:exe` (needs .NET 10 SDK, output in `release/`), `npm run bench` (Node timings and memory of the model and layout on generated large roles, run one profile at a time, see `bench/bench.js`), `npm run bench:browser` (the same in headless Chrome on the built page, temporary profile, see `bench/browser/README.md`).
-- Backup: private GitHub repository `wilddobb11/friends`, branch `master`. Push only when the user asks.
+- Backup: private GitHub repository `wilddobb11/friends`, branch `master`; work in progress may be on its own branch there too (now `maps`). Push only when the user asks.
 - Commit after the user approves the work. Reply to the user in Spanish.
 - The user's real lists are not in the repository: they live in the app (`%LOCALAPPDATA%\friends` for the exe, browser storage for `index.html`). Never delete that data; tests must not touch it without restoring it.
-- `.superpowers/` holds local, git-ignored task reports from the first plan.
+- `.superpowers/` holds local, git-ignored working files of the plans (task reports, progress ledgers, review diffs).
 
 ## Working rules
 

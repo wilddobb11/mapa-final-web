@@ -69,6 +69,9 @@ export function exportArea(board, images) {
   return { x, y, width, height };
 }
 
+// "Sala (5)", or "Sala (5, 2 ocultos)" when the map hides some of those there.
+const countLabel = (name, shown, hidden) => `${name} (${shown}${hidden ? `, ${hidden} oculto${hidden === 1 ? '' : 's'}` : ''})`;
+
 export function buildBoard(role, mapId) {
   const content = currentScene(role).maps[mapId];
   const states = role.mapViews[mapId]?.layers ?? {};
@@ -77,13 +80,17 @@ export function buildBoard(role, mapId) {
     .map(({ id, name, imageId, places }) => ({ id, name, imageId, places, opacity: states[id] === 'faded' ? FADED_OPACITY : 1 }));
   const hidden = new Set(role.mapViews[mapId]?.hidden ?? []);
   const scene = currentScene(role);
-  const byLayer = new Map(layers.map((layer) => [layer.id, { layer, zones: new Map(), loose: [] }]));
+  const byLayer = new Map(layers.map((layer) => [layer.id, { layer, zones: new Map(), loose: [], unseen: new Map() }]));
   for (const character of role.characters) {
     const spot = scene.spots[character.id];
-    if (!spot || spot.mapId !== mapId || hidden.has(character.id)) continue;
+    if (!spot || spot.mapId !== mapId) continue;
     const on = byLayer.get(spot.layerId);
     if (!on) continue;
     const place = placeAt(on.layer.places, [spot.x, spot.y]);
+    if (hidden.has(character.id)) {
+      if (place) on.unseen.set(place, (on.unseen.get(place) ?? 0) + 1);
+      continue;
+    }
     const entry = { character, spot };
     if (!place) on.loose.push(entry);
     else if (on.zones.has(place)) on.zones.get(place).push(entry);
@@ -92,7 +99,7 @@ export function buildBoard(role, mapId) {
 
   const nodes = [];
   const counters = [];
-  for (const { layer, zones, loose } of byLayer.values()) {
+  for (const { layer, zones, loose, unseen } of byLayer.values()) {
     const drawn = [...loose];
     for (const [place, entries] of zones) {
       // A zone too small for any cell (pins included) keeps free positions, never a counter.
@@ -107,7 +114,8 @@ export function buildBoard(role, mapId) {
       }
       const { x, y, w, h } = bounds(place.shape);
       const ids = entries.map((e) => e.character.id);
-      counters.push({ placeId: place.id, layerId: layer.id, name: place.name, x: x + w / 2, y: y + h / 2, ids, opacity: layer.opacity });
+      const label = countLabel(place.name, ids.length, unseen.get(place) ?? 0);
+      counters.push({ placeId: place.id, layerId: layer.id, name: place.name, label, x: x + w / 2, y: y + h / 2, ids, opacity: layer.opacity });
     }
     for (const { character, spot } of drawn) {
       const name = character.name.length > MAX_LABEL ? `${character.name.slice(0, MAX_LABEL - 1)}…` : character.name;
@@ -121,10 +129,11 @@ export function buildBoard(role, mapId) {
   const groups = [];
   for (const group of scene.groups) {
     const on = group.mapId === mapId && byLayer.get(group.layerId);
-    const ids = on ? group.members.filter((id) => known.has(id) && !hidden.has(id)) : [];
+    const members = on ? group.members.filter((id) => known.has(id)) : [];
+    const ids = members.filter((id) => !hidden.has(id));
     if (!ids.length) continue;
     const { id, name, x, y, layerId } = group;
-    groups.push({ id, name, x, y, layerId, opacity: on.layer.opacity, ids, label: `${name} (${ids.length})` });
+    groups.push({ id, name, x, y, layerId, opacity: on.layer.opacity, ids, label: countLabel(name, ids.length, members.length - ids.length) });
   }
   return { layers, nodes, counters, groups, edges: [] };
 }

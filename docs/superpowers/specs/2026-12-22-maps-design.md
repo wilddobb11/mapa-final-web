@@ -117,3 +117,8 @@ Stop after each one for the user's review and log it in `docs/progress.md`.
 ## Left to the builder
 
 In-memory and database layout, field names (Spanish, like the existing ones), geometry helpers, look of controls and highlights, the list of a full zone or group.
+
+## Changes after the design (approved by the user, 2026-12-23)
+
+- With nothing selected, the arrows move the view.
+- Group circles and zone counters also say how many of theirs the map hides.

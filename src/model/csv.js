@@ -147,13 +147,22 @@ function csvCell(value) {
 }
 
 // The role's characters as CSV text, in the format importCharactersFromCsv reads: columns
-// nombre, color and one per property key. Semicolons: Excel on Spanish Windows splits on them.
+// nombre, color and one per property key, repeated as many times as a character repeats it. Semicolons:
+// Excel on Spanish Windows splits on them.
 export function exportCharactersToCsv(role) {
-  const keys = [];
-  for (const c of role.characters) for (const { key } of c.properties) if (!keys.includes(key)) keys.push(key);
-  const rows = [['nombre', 'color', ...keys]];
-  for (const c of role.characters) {
-    rows.push([c.name, c.color ?? '', ...keys.map((k) => c.properties.find((p) => p.key === k)?.value ?? '')]);
+  const valuesOf = (c) => {
+    const values = new Map();
+    for (const { key, value } of c.properties) values.set(key, [...(values.get(key) ?? []), value]);
+    return values;
+  };
+  const characters = role.characters.map((c) => ({ c, values: valuesOf(c) }));
+  const columns = new Map(); // key -> how many columns it needs
+  for (const { values } of characters) for (const [key, list] of values) columns.set(key, Math.max(columns.get(key) ?? 0, list.length));
+  const header = [...columns].flatMap(([key, count]) => Array(count).fill(key));
+  const rows = [['nombre', 'color', ...header]];
+  for (const { c, values } of characters) {
+    const cells = [...columns].flatMap(([key, count]) => Array.from({ length: count }, (_, i) => values.get(key)?.[i] ?? ''));
+    rows.push([c.name, c.color ?? '', ...cells]);
   }
   return rows.map((row) => row.map(csvCell).join(';')).join('\r\n') + '\r\n';
 }
