@@ -17,6 +17,7 @@ export function createStore(initial) {
     activeId = roles[0].id;
   }
   let history = createHistory();
+  let ownSteps = null; // while undo is restricted, how many of the history's steps were made since then
   const listeners = new Set();
   // Per-role change counters, read by the timed autosave to find what changed since the last write.
   const revisions = new Map(roles.map((r) => [r.id, 0]));
@@ -26,8 +27,10 @@ export function createStore(initial) {
 
   const notify = () => listeners.forEach((listener) => listener());
   const activeRole = () => roles.find((r) => r.id === activeId);
+  const canUndo = () => history.canUndo() && ownSteps !== 0;
   const resetHistory = () => {
     history = createHistory();
+    if (ownSteps !== null) ownSteps = 0;
   };
 
   const addAsActive = (role) => {
@@ -107,14 +110,16 @@ export function createStore(initial) {
       }
       if (journal.entries.length || !ifChanged) {
         history.record({ sceneId, entries: journal.entries });
+        if (ownSteps !== null) ownSteps++;
         bump(activeId);
         dirty.add(activeId);
       }
       notify();
     },
     undo() {
+      if (!canUndo()) return false;
       const step = history.undo();
-      if (!step) return false;
+      if (ownSteps !== null) ownSteps--;
       const role = activeRole();
       // Undo goes back to the scene the edit was made in. If the step is that scene's deletion, it only
       // exists again after reverting.
@@ -127,7 +132,12 @@ export function createStore(initial) {
       notify();
       return true;
     },
-    canUndo: () => history.canUndo(),
+    canUndo,
+    // For the player view: while on, "undo" reaches only what is done from now on.
+    restrictUndo(on) {
+      ownSteps = on ? 0 : null;
+      notify();
+    },
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

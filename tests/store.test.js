@@ -494,3 +494,43 @@ describe('saving a matrix cell without changing it', () => {
     expect([store.canUndo(), store.isDirty()]).toEqual([false, false]);
   });
 });
+
+describe('undo restricted to what is done from now on', () => {
+  const rename = (store, name) => store.commit((r) => addCharacter(r, { name }));
+  const names = (store) => store.activeRole().characters.map((c) => c.name);
+
+  it('stops where the restriction began and gives the history back when lifted', () => {
+    const store = createStore();
+    rename(store, 'antes');
+    store.restrictUndo(true);
+    expect([store.canUndo(), store.undo()]).toEqual([false, false]);
+    rename(store, 'después');
+    expect(store.canUndo()).toBe(true);
+    store.undo();
+    expect([store.canUndo(), store.undo()]).toEqual([false, false]);
+    expect(names(store)).toEqual(['antes']);
+    store.restrictUndo(false);
+    store.undo();
+    expect(names(store)).toEqual([]);
+  });
+
+  it('never reaches an earlier step, however many were made meanwhile', () => {
+    const store = createStore();
+    rename(store, 'antes');
+    store.restrictUndo(true);
+    for (let i = 0; i < 70; i++) rename(store, `n${i}`);
+    for (let i = 0; i < 100; i++) store.undo();
+    expect(names(store)).toContain('antes');
+    expect(store.canUndo()).toBe(false);
+  });
+
+  it('stays on when the list changes', () => {
+    const store = createStore();
+    const first = store.activeRole().id;
+    store.restrictUndo(true);
+    rename(store, 'a');
+    store.addRole('Otra');
+    store.setActive(first);
+    expect(store.canUndo()).toBe(false);
+  });
+});
