@@ -624,7 +624,7 @@ Switching scenes was measured without maps on screen (there is no screen yet).
 **Then approved by the user and changed:** "Ajustar" on a map counts characters, groups and counters; saving a matrix cell unchanged adds no undo step; the CSV export keeps repeated properties (one column each); the arrows pan a map when nothing is selected; group circles and zone counters say how many are hidden ("Guardias (2, 1 oculto)"); on a Windows shutdown the `.exe` shows a warning when there are changes not saved to a file, without asking or holding the shutdown back (the page tells it; the user's choice); Opciones says "Relaciones" and "Mapas" like the tabs; every "Borrar" button is red.
 **`.exe` rebuilt on 2026-12-23 at the user's request** (includes maps; not run). **Not tried:** a real Windows shutdown with it.
 
-## Fog, Phase 1: model, file v4, autosave, measurement — 2026-12-23 — approved by user: no
+## Fog, Phase 1: model, file v4, autosave, measurement — 2026-12-23 — approved by user: yes (2026-12-23, including that only revealed areas spread)
 
 **Built:** `src/model/fog.js` (fog per layer and scene, apply to later scenes), `src/model/fileFog.js`, `src/ui/fogPaint.js` (painting and its cache), `setSecret` / `isSecret` in `src/model/placement.js`; `src/model/{timeline,journal,maps,role,fileFormat,fileMaps,storage}.js`, `bench/{generate,bench}.js`; tests `fog`, `fileFog`, `storageFog`. No screen yet.
 **How:** fog is the list of what was done; file format version 4 writes each action once; database version 4 adds `fogs` and `strokes`. A build from before cannot open either.
@@ -641,4 +641,12 @@ Switching scenes was measured without maps on screen (there is no screen yet).
 | Same, 5000 strokes | first paint 170-340 ms; panning about 6 ms a frame |
 
 **Pending / notes:** zooming repaints (27-36 ms at 1000 strokes); switching scenes with fog on screen is measured in Phase 2.
+
+## Fog, Phase 2: fog on the master's screen — 2026-12-23 — approved by user: no
+
+**Built:** `src/ui/fogTools.js` (the fog bar), `fogShape` in `src/model/fog.js`, fog drawn in `src/ui/places.js`, a fog color per theme.
+**How:** "Niebla" swaps the place and relation bars for the fog bar: "Destapar" / "Cubrir", "Mover", "Pincel", "Rectángulo", "Polígono", "Lugar", brush size, "Cubrir todo", "Destapar todo" and the two apply buttons. The master sees the fog as a shade; characters are not dragged while the bar is up. "Exportar PNG" has no fog.
+**Differs from the plan:** a "Mover" tool was added, or there would be no way to drag the map with a tool on; the "Niebla" button sits in the tools bar, because in the top one it pushed the toolbar to a second line; the apply buttons read "Aplicar niebla de la capa" / "del mapa".
+**Checks:** `npm test` -> 40 files, 541 tests passed; `npm run build` OK (179 kB). Headless Chrome: see `testing.md`.
+**Pending / notes:** not tried by touch or with a screen reader; no player view yet (Phase 3).
 

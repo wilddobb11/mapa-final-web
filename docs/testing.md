@@ -106,3 +106,9 @@ Browser checks of each screen were one-off scripts run in headless Chrome with a
 - `npm test`: 40 files, 538 tests. New: fog model and applying it, fog and marks in the file and the autosave.
 - Headless Chrome, temporary profile: autosave upgrade from the `maps` build; measurements in `progress.md`.
 - Not tested: any fog screen (none yet), the `.exe`.
+
+## Fog, Phase 2 (2026-12-23)
+
+- `npm test`: 40 files, 541 tests. New: the shape each fog tool makes.
+- Headless Chrome, temporary profile: every fog tool by mouse and by keyboard; cover and reveal; undo; a duplicated scene keeps the fog; applying to 30 scenes and one undo; upper layer over lower, hidden layer; characters stay put; light and dark; 320, 360 and 768 px high; earlier map checks rerun; no page errors. Switching scene with fog on screen: 35 ms for two frames.
+- Not tested: touch, a screen reader, axe on the fog bar (Phase 4), the `.exe`.

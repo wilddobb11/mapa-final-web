@@ -81,3 +81,4 @@ After an independent review of the design: deleting a layer leaves its character
 - Branch `maps` uploaded to GitHub. Delivery 3 brainstormed: fog and player view first, drawing later; design written on branch `fog`.
 - The user approved the fog design and asked for the documents to be checked again.
 - The user approved the fog plan; Phase 1 (no screen) built.
+- The user approved Phase 1 and its decision; Phase 2 (fog on the maps tab) built.

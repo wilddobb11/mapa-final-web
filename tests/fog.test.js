@@ -3,7 +3,7 @@ import { createRole } from '../src/model/role.js';
 import { newScene, duplicateScene, showScene } from '../src/model/timeline.js';
 import { addMap, contentOf, deleteMap } from '../src/model/maps.js';
 import { createStore } from '../src/model/store.js';
-import { addFog, applyFog, coverAll, revealAll, fogOf, isCovered, makeStroke, shapeFromPlace, PIN_REVEAL } from '../src/model/fog.js';
+import { addFog, applyFog, coverAll, revealAll, fogOf, isCovered, makeStroke, shapeFromPlace, fogShape, PIN_REVEAL } from '../src/model/fog.js';
 
 const rect = (x, y, w, h) => ({ type: 'rect', x, y, w, h });
 
@@ -209,5 +209,26 @@ describe('applying fog to the following scenes', () => {
     expect(scenes[1].fog[mapId][layerId]).toBe(scenes[2].fog[mapId][layerId]);
     store.undo();
     for (const i of [1, 2]) expect(inScene(store.activeRole(), i, mapId, layerId, [5, 5])).toBe(true);
+  });
+});
+
+describe('the shape a fog tool makes', () => {
+  const places = [{ shape: rect(0, 0, 100, 100) }, { shape: { type: 'pin', x: 10, y: 10 } }];
+
+  it('takes two corners for a rectangle and three points for a polygon', () => {
+    expect(fogShape('rect', [[10, 20], [0, 0]])).toEqual(rect(0, 0, 10, 20));
+    expect(fogShape('rect', [[5, 5], [5, 5]])).toBeNull();
+    expect(fogShape('polygon', [[0, 0], [100, 0]])).toBeNull();
+    expect(fogShape('polygon', [[0, 0], [100, 0], [0, 100]]).type).toBe('polygon');
+  });
+
+  it('makes a stroke of the brush size', () => {
+    expect(fogShape('brush', [[0, 0], [50, 0]], 25)).toEqual({ type: 'stroke', r: 25, points: [[0, 0], [50, 0]] });
+  });
+
+  it('takes the innermost place under a point, or nothing', () => {
+    expect(fogShape('place', [[10, 10]], 0, places)).toEqual({ type: 'circle', x: 10, y: 10, r: PIN_REVEAL });
+    expect(fogShape('place', [[90, 90]], 0, places)).toEqual(rect(0, 0, 100, 100));
+    expect(fogShape('place', [[500, 500]], 0, places)).toBeNull();
   });
 });

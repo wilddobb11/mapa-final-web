@@ -3,7 +3,7 @@
 // scenes share them safely. No entry means uncovered.
 import { currentScene, setBoard } from './timeline.js';
 import { contentOf } from './maps.js';
-import { contains, isCoordinate, isValidShape } from '../map/geometry.js';
+import { contains, isCoordinate, isValidShape, placeAt } from '../map/geometry.js';
 import { RoleError } from './role.js';
 
 export const PIN_REVEAL = 100; // map units around a pin
@@ -140,4 +140,21 @@ export function applyFog(role, { mapId, layerId }) {
     changed++;
   }
   return changed;
+}
+
+// The shape a tool makes from the points given to it, or null if they make none. `r` is the brush radius
+// and `places` those of the working layer.
+export function fogShape(tool, points, r, places) {
+  if (tool === 'brush') return makeStroke(points, r);
+  if (tool === 'place') {
+    const place = placeAt(places, points[0]);
+    return place ? shapeFromPlace(place.shape) : null;
+  }
+  let shape;
+  if (tool === 'rect') {
+    const [ax, ay] = points[0];
+    const [bx, by] = points.at(-1);
+    shape = { type: 'rect', x: Math.min(ax, bx), y: Math.min(ay, by), w: Math.abs(bx - ax), h: Math.abs(by - ay) };
+  } else shape = { type: 'polygon', points };
+  return isFogShape(shape) ? shape : null;
 }

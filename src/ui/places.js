@@ -3,6 +3,9 @@ import { centerOn, fitView, panBy, zoomAt } from '../map/viewport.js';
 import { bounds } from '../map/geometry.js';
 import { addMap, renameMap, deleteMap, activeLayerOf } from '../model/maps.js';
 import { createPlaceTools } from './placeTools.js';
+import { createFogTools } from './fogTools.js';
+import { createFogCache } from './fogPaint.js';
+import { fogOf } from '../model/fog.js';
 import { openPlaceList } from './placeList.js';
 import { GROUP_RADIUS, boardEdges, buildBoard, exportArea, matchSequence } from '../model/boardView.js';
 import { openGroup } from './groups.js';
@@ -32,6 +35,7 @@ const DIM_ALPHA = 0.12;
 const EDGE_LABEL_FONT = '12px system-ui, sans-serif';
 const PULSE_MS = 700;
 const PULSE_SPREAD = 40; // pixels the ring of a located character travels
+const FOG_ALPHA = 0.55; // for the master, who sees what is under it
 
 function make(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -158,8 +162,9 @@ function drawChanged(ctx, at, radius, view, colors) {
   ctx.setLineDash([]);
 }
 
-// Draws the ground of a board: each layer's background and places. `shapeOf` follows a place being dragged.
-function drawGround(ctx, board, view, colors, images, imageOf, shapeOf = (place) => place.shape) {
+// Draws the ground of a board: each layer's background and places. `shapeOf` follows a place being dragged,
+// and `fogOver` draws a layer's fog over it and everything under it.
+function drawGround(ctx, board, view, colors, images, imageOf, shapeOf = (place) => place.shape, fogOver) {
   ctx.font = NAME_FONT;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -172,6 +177,7 @@ function drawGround(ctx, board, view, colors, images, imageOf, shapeOf = (place)
       ctx.globalAlpha = 1;
     }
     for (const place of layer.places) drawPlace(ctx, { ...place, shape: shapeOf(place) }, view, colors, layer.opacity);
+    fogOver?.(layer);
   }
 }
 
@@ -187,6 +193,9 @@ export function mountPlaces(el, store, { loading, search, changes }) {
   let lastMatchId = null; // where Enter in the search box got to
   let pulse = null; // { id, start } while a located character is being pointed out
   const images = new Map(); // imageId -> Image, decoded once
+  const fogs = createFogCache();
+  let fogMapId = null; // the map whose fog is cached
+  let fogOn = false; // the fog bar is up, instead of the place and relation bars
 
   // The decoded image, or null while it loads; images never change under an id.
   function imageOf(id) {
@@ -316,7 +325,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
 
   function showRelationBar() {
     const character = store.activeRole().characters.find((c) => c.id === selectedId);
-    relationBar.hidden = !mapId;
+    relationBar.hidden = !mapId || fogOn;
     allCheck.checked = Boolean(mapId && viewOf().showAll);
     selectedBar.hidden = !character;
     selectedName.textContent = character?.name ?? '';
@@ -329,11 +338,40 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     scheduleDraw();
   }
 
+  const fog = createFogTools({
+    store,
+    mapId: () => mapId,
+    view: () => views.get(mapId) ?? START_VIEW,
+    center: () => [stage.clientWidth / 2, stage.clientHeight / 2],
+    redraw: () => scheduleDraw(),
+    onChange: () => showTools(),
+    shown: () => layerShown(),
+    focusMap: () => canvas.focus({ preventScroll: true }),
+  });
+  const fogButton = button('Niebla', () => {
+    fogOn = !fogOn;
+    fog.reset();
+    tools.hide();
+    selectedId = null;
+    placeFogButton();
+    fogButton.focus();
+    render();
+  });
+  // It stays at hand in whichever of the two bars is up.
+  const placeFogButton = () => (fogOn ? fog.bar.prepend(fogButton) : placeBar.append(fogButton));
+  placeFogButton();
+  // Whichever tools the canvas works with now.
+  const active = () => (fogOn ? fog : tools);
+
   const status = make('p', { className: 'map-status' });
   status.setAttribute('role', 'status');
-  el.replaceChildren(toolbar, placeBar, relationBar, status, stage);
+  el.replaceChildren(toolbar, placeBar, fog.bar, relationBar, status, stage);
 
   function showTools() {
+    fogButton.setAttribute('aria-pressed', String(fogOn));
+    placeBar.hidden = fogOn;
+    fog.bar.hidden = !fogOn || !mapId;
+    fog.sync(mapId ? `${store.activeRole().id}|${store.activeRole().sceneId}|${mapId}|${activeLayerOf(store.activeRole(), mapId).id}` : '');
     for (const b of toolButtons) {
       b.setAttribute('aria-pressed', String(mapId !== null && b.dataset.tool === tools.tool));
       b.disabled = !mapId;
@@ -347,8 +385,8 @@ export function mountPlaces(el, store, { loading, search, changes }) {
       awaitingRemoval = false;
       canvas.focus({ preventScroll: true });
     }
-    status.textContent = mapId ? tools.hint : '';
-    canvas.style.cursor = tools.tool === 'select' ? 'grab' : 'crosshair';
+    status.textContent = mapId ? active().hint : '';
+    canvas.style.cursor = active().tool === (fogOn ? 'move' : 'select') ? 'grab' : 'crosshair';
   }
 
   function fit(board, size) {
@@ -397,7 +435,18 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     if (!views.has(mapId) || views.get(mapId) === START_VIEW) views.set(mapId, fit(board, size));
     const view = views.get(mapId);
     const colors = MAP_PALETTE[document.documentElement.dataset.theme];
-    drawGround(ctx, board, view, colors, store.activeRole().images, imageOf, (place) => tools.shapeOf(place));
+    if (fogMapId !== mapId) {
+      fogs.clear();
+      fogMapId = mapId;
+    }
+    drawGround(ctx, board, view, colors, store.activeRole().images, imageOf, (place) => tools.shapeOf(place), (layer) => {
+      const ops = fogOf(store.activeRole(), mapId, layer.id)?.ops;
+      if (!ops) return;
+      const mask = fogs.mask(layer.id, ops, view, size, colors.fog, dpr);
+      ctx.globalAlpha = FOG_ALPHA;
+      ctx.drawImage(mask.canvas, mask.x, mask.y, mask.width, mask.height);
+      ctx.globalAlpha = 1;
+    });
     // Characters go over every layer's ground, so an upper background never covers them.
     const dragged = (item) => (moving?.id === item.id ? { ...item, x: moving.x, y: moving.y } : item);
     const nodes = board.nodes.map(dragged);
@@ -428,7 +477,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
       for (const edge of edges) drawEdgeLabel(ctx, edge, selected, view, colors);
       ctx.font = NAME_FONT;
     }
-    tools.draw(ctx, colors);
+    active().draw(ctx, colors);
     drawPulse(ctx, board, view, colors);
   }
 
@@ -547,7 +596,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
 
   canvas.addEventListener('contextmenu', (e) => {
     e.preventDefault();
-    const found = mapId && hit(localPoint(e));
+    const found = mapId && !fogOn && hit(localPoint(e));
     if (found?.node) characterMenu(found.node.id, e.clientX, e.clientY);
     else if (found?.group) showGroup(found.group.id);
   });
@@ -565,8 +614,8 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     canvas.setPointerCapture(e.pointerId);
     press = { pointerId: e.pointerId, start: point, last: point, moved: false, tool: false, context: contextKey() };
     // Characters lie over the places, so with the selection tool they are reached first.
-    if (tools.tool === 'select') press.found = hit(point);
-    if (!press.found) press.tool = tools.down(point);
+    if (!fogOn && tools.tool === 'select') press.found = hit(point);
+    if (!press.found) press.tool = active().down(point);
   });
   canvas.addEventListener('pointermove', (e) => {
     if (!press || e.pointerId !== press.pointerId) return;
@@ -582,7 +631,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
       const [x, y] = toWorld(point);
       moving = { id: held.id, x, y };
       scheduleDraw();
-    } else if (press.tool) tools.move(point);
+    } else if (press.tool) active().move(point);
     else moveView((view) => panBy(view, dx, dy));
   });
   canvas.addEventListener('pointerup', (e) => {
@@ -607,7 +656,8 @@ export function mountPlaces(el, store, { loading, search, changes }) {
       if (to) run((r) => moveGroup(r, id, { layerId, x: to.x, y: to.y }));
       else showGroup(id);
       scheduleDraw();
-    } else if (tool) tools.up();
+    } else if (tool) active().up();
+    else if (!moved && fogOn) fog.click(start);
     else if (!moved && tools.tool === 'select') {
       showLinesOf(null);
       tools.click(start);
@@ -617,14 +667,14 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     if (!press || e.pointerId !== press.pointerId) return;
     press = null;
     moving = null;
-    tools.cancel();
+    active().cancel();
   }
   canvas.addEventListener('pointercancel', cancelPress);
   canvas.addEventListener('lostpointercapture', cancelPress);
   canvas.addEventListener('keydown', (e) => {
     if (!mapId || e.ctrlKey || e.metaKey || e.altKey) return;
     keepView();
-    if (tools.key(e)) return e.preventDefault();
+    if (active().key(e)) return e.preventDefault();
     // Nothing for the arrows to move: they move the view, as dragging the background does.
     const arrow = ARROWS[e.key];
     if (arrow) {
@@ -661,18 +711,19 @@ export function mountPlaces(el, store, { loading, search, changes }) {
       selectedId = null;
       views.clear();
       images.clear();
+      fogs.clear();
     }
     if (!role.maps.some((m) => m.id === mapId)) mapId = role.maps[0]?.id ?? null;
     select.replaceChildren(...role.maps.map((m) => make('option', { value: m.id, textContent: m.name })));
     select.value = mapId ?? '';
-    for (const control of [select, renameButton, deleteButton, layersButton, hiddenButton, zoomIn, zoomOut, fitButton]) control.disabled = !mapId;
+    for (const control of [select, renameButton, deleteButton, layersButton, fogButton, hiddenButton, zoomIn, zoomOut, fitButton]) control.disabled = !mapId;
     hint.hidden = mapId !== null;
     canvas.setAttribute('aria-label', mapId ? `Mapa físico «${current().name}»` : 'Sin mapas');
     // Ctrl+Z can change what is on screen while something is held: it is dropped, never put elsewhere.
     if (press && press.context !== contextKey()) {
       press = null;
       moving = null;
-      tools.cancel();
+      active().cancel();
     }
     tools.sync(mapId ? `${role.id}|${role.sceneId}|${mapId}|${activeLayerOf(role, mapId).id}` : '');
     if (mapId && !layerShown()) tools.hide();

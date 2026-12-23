@@ -14,6 +14,7 @@ export const MAP_PALETTE = {
     change: '#b45309',
     labelBg: '#ffffff',
     labelBorder: '#cccccc',
+    fog: '#3a3a40',
   },
   dark: {
     positive: '#60a5fa',
@@ -25,6 +26,7 @@ export const MAP_PALETTE = {
     selected: '#ffffff',
     change: '#fbbf24',
     labelBg: '#2c2c31',
+    fog: '#6a6a72',
     labelBorder: '#55555c',
   },
 };
