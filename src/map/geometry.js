@@ -6,6 +6,7 @@ export const CELL = 50;
 export const MAX_COORDINATE = 1e6; // beyond any real map; keeps a broken file from hanging the page
 const MAX_CELLS = 10000;
 const MAX_SCANNED = 100000; // a thin shape can cover millions of squares and hold almost no cell
+const MIN_POLYGON_AREA = 1; // below this a polygon is a line
 
 export const isCoordinate = (n) => Number.isFinite(n) && Math.abs(n) <= MAX_COORDINATE;
 const isSize = (n) => isCoordinate(n) && n > 0;
@@ -26,7 +27,7 @@ export function isValidShape(shape) {
         Array.isArray(shape.points) &&
         shape.points.length >= 3 &&
         shape.points.every((p) => Array.isArray(p) && p.length === 2 && p.every(isCoordinate)) &&
-        polygonArea(shape.points) > 0
+        polygonArea(shape.points) >= MIN_POLYGON_AREA
       );
     case 'rect':
       return isCoordinate(shape.x) && isCoordinate(shape.y) && isSize(shape.w) && isSize(shape.h);
@@ -122,4 +123,39 @@ export function zoneCells(shape) {
 // The cells of a zone that belong to it: not to a place inside it, on a pin, or beyond the map limit.
 export function placeCells(places, place) {
   return zoneCells(place.shape).filter((cell) => cell.every(isCoordinate) && placeAt(places, cell) === place);
+}
+
+export function moveShape(shape, dx, dy) {
+  if (shape.type === 'polygon') return { ...shape, points: shape.points.map(([x, y]) => [x + dx, y + dy]) };
+  return { ...shape, x: shape.x + dx, y: shape.y + dy };
+}
+
+// The points that reshape: corners of a rectangle, the radius of a circle, vertices of a polygon.
+export function handles(shape) {
+  if (shape.type === 'polygon') return shape.points;
+  if (shape.type === 'circle') return [[shape.x + shape.r, shape.y]];
+  if (shape.type !== 'rect') return [];
+  const { x, y, w, h } = shape;
+  return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+}
+
+// The shape with handle `index` dragged to a point; the same shape when that would not be a valid one.
+export function resizeShape(shape, index, [px, py]) {
+  let next;
+  if (shape.type === 'polygon') {
+    next = { ...shape, points: shape.points.map((p, i) => (i === index ? [px, py] : p)) };
+  } else if (shape.type === 'circle') {
+    next = { ...shape, r: Math.hypot(px - shape.x, py - shape.y) };
+  } else if (shape.type === 'rect') {
+    const [ox, oy] = handles(shape)[(index + 2) % 4]; // the opposite corner stays
+    next = { type: 'rect', x: Math.min(px, ox), y: Math.min(py, oy), w: Math.abs(px - ox), h: Math.abs(py - oy) };
+  }
+  return next && isValidShape(next) ? next : shape;
+}
+
+// The smallest place that holds the centre of this one and is bigger than it.
+export function parentOf(places, place) {
+  const { x, y, w, h } = bounds(place.shape);
+  const bigger = places.filter((p) => p !== place && area(p.shape) > area(place.shape));
+  return placeAt(bigger, [x + w / 2, y + h / 2]);
 }

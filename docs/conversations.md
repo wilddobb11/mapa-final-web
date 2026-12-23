@@ -69,3 +69,4 @@ After an independent review of the design: deleting a layer leaves its character
 ## Session 5 — 2026-12-22 to 2026-12-23: maps, Phases 1 and 2
 
 - The user approved Phase 1 and chose, for the file size limit, WebP (or PNG if smaller) plus a 300 MB total per list.
+- The user approved Phase 2; Phase 3 (places) built on 2026-12-23.

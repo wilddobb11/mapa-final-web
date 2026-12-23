@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PIN_RADIUS, CELL, isValidShape, contains, area, bounds, placeAt, zoneCells, placeCells } from '../src/map/geometry.js';
+import { PIN_RADIUS, CELL, isValidShape, contains, area, bounds, placeAt, zoneCells, placeCells, moveShape, handles, resizeShape, parentOf } from '../src/map/geometry.js';
 
 const rect = { type: 'rect', x: 0, y: 0, w: 200, h: 100 };
 const L = { type: 'polygon', points: [[0, 0], [200, 0], [200, 50], [50, 50], [50, 200], [0, 200]] };
@@ -76,5 +76,42 @@ describe('limits', () => {
     const inner = { id: 'i', shape: { type: 'rect', x: 0, y: 0, w: 50, h: 50 } };
     expect(placeCells([outer, inner], outer)).toHaveLength(7);
     expect(placeCells([outer, inner], inner)).toEqual([[25, 25]]);
+  });
+});
+
+describe('editing shapes', () => {
+  it('moves every kind of shape', () => {
+    expect(moveShape(rect, 5, -5)).toEqual({ type: 'rect', x: 5, y: -5, w: 200, h: 100 });
+    expect(moveShape(pin, 1, 2)).toEqual({ type: 'pin', x: 501, y: 502 });
+    expect(moveShape({ type: 'polygon', points: [[0, 0], [10, 0], [0, 10]] }, 1, 1).points).toEqual([[1, 1], [11, 1], [1, 11]]);
+  });
+
+  it('gives a handle per corner, vertex or radius', () => {
+    expect(handles(rect)).toEqual([[0, 0], [200, 0], [200, 100], [0, 100]]);
+    expect(handles({ type: 'circle', x: 1, y: 1, r: 5 })).toEqual([[6, 1]]);
+    expect(handles(L)).toHaveLength(6);
+    expect(handles(pin)).toEqual([]);
+  });
+
+  it('reshapes from a handle, keeping the shape when the result is not one', () => {
+    expect(resizeShape(rect, 2, [50, 60])).toEqual({ type: 'rect', x: 0, y: 0, w: 50, h: 60 });
+    expect(resizeShape(rect, 0, [300, 300])).toEqual({ type: 'rect', x: 200, y: 100, w: 100, h: 200 });
+    expect(resizeShape({ type: 'circle', x: 0, y: 0, r: 5 }, 0, [3, 4])).toEqual({ type: 'circle', x: 0, y: 0, r: 5 });
+    expect(resizeShape(L, 0, [-10, -10]).points[0]).toEqual([-10, -10]);
+    expect(resizeShape(rect, 2, [0, 50])).toBe(rect);
+  });
+
+  it('refuses a polygon that is practically a line', () => {
+    expect(isValidShape({ type: 'polygon', points: [[10.1, 20.7], [110.4, 120.99999], [11, 21.6]] })).toBe(false);
+  });
+
+  it('finds the place a place is inside', () => {
+    const outer = { id: 'o', shape: { type: 'rect', x: 0, y: 0, w: 1000, h: 1000 } };
+    const middle = { id: 'm', shape: rect };
+    const dot = { id: 'd', shape: { type: 'pin', x: 10, y: 10 } };
+    const all = [outer, middle, dot];
+    expect(parentOf(all, dot).id).toBe('m');
+    expect(parentOf(all, middle).id).toBe('o');
+    expect(parentOf(all, outer)).toBeNull();
   });
 });

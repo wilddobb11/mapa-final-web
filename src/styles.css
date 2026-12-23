@@ -150,6 +150,12 @@ html { scroll-padding-bottom: 8rem; }
   #board { height: auto; min-height: 0; }
 }
 
+/* On a narrow screen the two bars of the maps tab must not squeeze the map. */
+@media (max-width: 899.98px) {
+  #board:has(> #places:not([hidden])) { height: auto; }
+  #places .map-stage { flex: none; height: max(320px, 55vh); }
+}
+
 #search { flex: none; margin-bottom: 0.5rem; }
 #search input { width: 100%; }
 .search-count { margin: 0.25rem 0 0; }
@@ -254,3 +260,6 @@ fieldset.options-row { margin: 1rem 0 0; border: 1px solid var(--border); border
 .layer-list { list-style: none; margin: 0 0 1rem; padding: 0; }
 .layer-list li { padding: 0.5rem 0; border-bottom: 1px solid var(--border); }
 .layer-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.25rem; }
+.map-toolbar button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.map-status { margin: 0; padding: 0 0.5rem; color: var(--muted); }
+.map-status:not(:empty) { padding: 0.25rem 0.5rem; }

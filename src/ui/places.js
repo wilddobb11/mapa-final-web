@@ -1,13 +1,17 @@
 // The "Mapas" tab: the physical maps of the role, drawn for the scene on screen.
 import { fitView, panBy, zoomAt } from '../map/viewport.js';
 import { bounds } from '../map/geometry.js';
-import { addMap, renameMap, deleteMap } from '../model/maps.js';
+import { addMap, renameMap, deleteMap, activeLayerOf } from '../model/maps.js';
+import { createPlaceTools } from './placeTools.js';
+import { openPlaceList } from './placeList.js';
 import { buildBoard } from '../model/boardView.js';
 import { RoleError } from '../model/role.js';
 import { openLayers } from './layers.js';
 import { MAP_PALETTE } from './theme.js';
 
 const FIT_MARGIN = 60;
+const CLICK_SLOP = 4; // pixels a press may move and still count as a click
+const TOUCH_SLOP = 10;
 const FIT_MAX_SCALE = 1.5;
 const START_VIEW = { x: 40, y: 40, scale: 1 };
 const PIN_DOT = 6; // pixels
@@ -133,10 +137,60 @@ export function mountPlaces(el, store, { loading }) {
 
   const toolbar = make('div', { className: 'map-toolbar' }, select, addButton, renameButton, deleteButton, layersButton, zoomIn, zoomOut, fitButton);
   const canvas = make('canvas', { className: 'map-canvas' });
-  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('role', 'application');
+  canvas.tabIndex = 0;
   const hint = make('p', { className: 'map-message', textContent: 'Crea un mapa para empezar.' });
   const stage = make('div', { className: 'map-stage' }, canvas, hint);
-  el.replaceChildren(toolbar, stage);
+
+  const tools = createPlaceTools({
+    store,
+    mapId: () => mapId,
+    view: () => views.get(mapId) ?? START_VIEW,
+    center: () => [stage.clientWidth / 2, stage.clientHeight / 2],
+    redraw: () => scheduleDraw(),
+    onChange: () => showTools(),
+  });
+  const toolButtons = tools.buttons.map(({ name, label, use }) => {
+    const b = button(label, () => {
+      if (name !== 'select' && buildBoard(store.activeRole(), mapId).layers.every((l) => l.id !== activeLayerOf(store.activeRole(), mapId).id)) {
+        return window.alert('La capa de trabajo está oculta. Muéstrala en «Capas» o elige otra.');
+      }
+      use();
+      canvas.focus();
+    });
+    b.dataset.tool = name;
+    return b;
+  });
+  const listButton = button('Lugares', () =>
+    openPlaceList(store, {
+      mapId,
+      opener: listButton,
+      onSelect: (layerId, placeId) => {
+        store.setMapView(mapId, { activeLayerId: layerId });
+        tools.select(placeId);
+        canvas.focus();
+      },
+    }),
+  );
+  const editButton = button('Editar lugar', () => tools.edit());
+  const removeButton = button('Borrar lugar', () => tools.remove());
+  const placeBar = make('div', { className: 'map-toolbar' }, ...toolButtons, listButton, editButton, removeButton);
+  const status = make('p', { className: 'map-status' });
+  status.setAttribute('role', 'status');
+  el.replaceChildren(toolbar, placeBar, status, stage);
+
+  function showTools() {
+    for (const b of toolButtons) {
+      b.setAttribute('aria-pressed', String(mapId !== null && b.dataset.tool === tools.tool));
+      b.disabled = !mapId;
+    }
+    listButton.disabled = !mapId;
+    const place = tools.selected();
+    editButton.hidden = !place;
+    removeButton.hidden = !place;
+    status.textContent = mapId ? tools.hint : '';
+    canvas.style.cursor = tools.tool === 'select' ? 'grab' : 'crosshair';
+  }
 
   function fit(board, size) {
     const corners = board.layers.flatMap((layer) => {
@@ -183,8 +237,9 @@ export function mountPlaces(el, store, { loading }) {
         ctx.drawImage(image, view.x, view.y, w * view.scale, h * view.scale);
         ctx.globalAlpha = 1;
       }
-      for (const place of layer.places) drawPlace(ctx, place, view, colors, layer.opacity);
+      for (const place of layer.places) drawPlace(ctx, { ...place, shape: tools.shapeOf(place) }, view, colors, layer.opacity);
     }
+    tools.draw(ctx, colors);
   }
 
   function scheduleDraw() {
@@ -207,24 +262,52 @@ export function mountPlaces(el, store, { loading }) {
     return [e.clientX - box.left, e.clientY - box.top];
   };
 
+  // Working on an empty map fixes its view, so what is being drawn never jumps under the pointer.
+  function keepView() {
+    if (views.get(mapId) === START_VIEW) views.set(mapId, { ...START_VIEW });
+  }
+
   canvas.addEventListener('pointerdown', (e) => {
-    if (press || e.button !== 0) return;
-    press = { pointerId: e.pointerId, last: localPoint(e) };
+    if (press || e.button !== 0 || !mapId) return;
+    keepView();
+    canvas.focus({ preventScroll: true });
+    const point = localPoint(e);
     canvas.setPointerCapture(e.pointerId);
+    press = { pointerId: e.pointerId, start: point, last: point, moved: false, tool: false };
+    press.tool = tools.down(point);
   });
   canvas.addEventListener('pointermove', (e) => {
     if (!press || e.pointerId !== press.pointerId) return;
     const point = localPoint(e);
+    if (!press.moved) {
+      if (Math.hypot(point[0] - press.start[0], point[1] - press.start[1]) < (e.pointerType === 'touch' ? TOUCH_SLOP : CLICK_SLOP)) return;
+      press.moved = true;
+    }
     const [dx, dy] = [point[0] - press.last[0], point[1] - press.last[1]];
     press.last = point;
-    moveView((view) => panBy(view, dx, dy));
+    if (press.tool) tools.move(point);
+    else moveView((view) => panBy(view, dx, dy));
   });
-  const release = (e) => {
-    if (press && e.pointerId === press.pointerId) press = null;
-  };
-  canvas.addEventListener('pointerup', release);
-  canvas.addEventListener('pointercancel', release);
-  canvas.addEventListener('lostpointercapture', release);
+  canvas.addEventListener('pointerup', (e) => {
+    if (!press || e.pointerId !== press.pointerId) return;
+    const { tool, moved, start } = press;
+    press = null;
+    if (tool) tools.up();
+    else if (!moved && tools.tool === 'select') tools.click(start);
+  });
+  function cancelPress(e) {
+    if (!press || e.pointerId !== press.pointerId) return;
+    press = null;
+    tools.cancel();
+  }
+  canvas.addEventListener('pointercancel', cancelPress);
+  canvas.addEventListener('lostpointercapture', cancelPress);
+  canvas.addEventListener('keydown', (e) => {
+    if (!mapId || e.ctrlKey || e.metaKey || e.altKey) return;
+    keepView();
+    if (tools.key(e)) e.preventDefault();
+  });
+
   canvas.addEventListener(
     'wheel',
     (e) => {
@@ -250,6 +333,8 @@ export function mountPlaces(el, store, { loading }) {
     for (const control of [select, renameButton, deleteButton, layersButton, zoomIn, zoomOut, fitButton]) control.disabled = !mapId;
     hint.hidden = mapId !== null;
     canvas.setAttribute('aria-label', mapId ? `Mapa físico «${current().name}»` : 'Sin mapas');
+    tools.sync(mapId ? `${role.id}|${role.sceneId}|${mapId}|${activeLayerOf(role, mapId).id}` : '');
+    showTools();
     scheduleDraw();
   }
 

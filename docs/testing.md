@@ -56,3 +56,14 @@ Browser checks of each screen were one-off scripts run in headless Chrome with a
 - Independent review with random tests through the store and fake-indexeddb (150 runs): undo, failed saves, reload and file round trip matched.
 - Measurements with large backgrounds: see the Phase 1 entry in `progress.md`.
 - Not tested: a map screen (none yet), the `.exe`, a list above the file size limit.
+
+## Maps, Phase 2 (2026-12-23)
+
+- `npm test`: 36 files, 456 tests. Headless Chrome: maps and layers, PNG backgrounds, a JPEG and a truncated PNG refused, both tabs, 320 px.
+- Not tested: a real map image, the `.exe`.
+
+## Maps, Phase 3 (2026-12-23)
+
+- `npm test`: 36 files, 461 tests. New: moving, reshaping and nesting of places.
+- Headless Chrome, temporary profile: the four tools by mouse; rectangle and polygon by keyboard; select, move, reshape, undo, delete; list and rename; places kept per scene; 320 px and 360x700; no page errors.
+- Not tested: touch on a real device, a screen reader, the `.exe`.
