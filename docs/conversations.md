@@ -48,3 +48,18 @@ What the user asked for and decided in each working session, written from the se
 - Deep review of documents and final stress tests requested and done; the standards review and the CSP and CSV entry marked as approved; contradictions between documents removed.
 
 **Outcome:** Phase 5 approved; the timeline and statuses plan is closed. `master` pushed and the `.exe` rebuilt.
+
+## Session 4 — 2026-12-22: physical maps (delivery 2), design
+
+**Asked:** read the documents and brainstorm delivery 2.
+
+**Decided**
+- "Aplicar a las escenas siguientes" moves from delivery 3 to delivery 2, so a map change can reach the scenes that already exist. Each scene still owns its map.
+- "Aplicar" runs only on request and can apply a place, a layer or a whole map.
+- Search and "Localizar" also work on physical maps.
+- Background images: up to 20 MB, reduced to 4096 px per side.
+- Each scene keeps its own version of each map, sharing data until edited; images are stored once. The autosave change for images is authorized; its interval does not change.
+
+**Outcome:** design written (`superpowers/specs/2026-12-22-maps-design.md`), approved by the user after an independent review.
+
+After an independent review of the design: deleting a layer leaves its characters and groups unplaced; the list checkbox affects only the relation map; grouped or collapsed characters have no relation lines.

@@ -2,7 +2,7 @@
 
 Date: 2026-12-17, **revised with the user on 2026-12-22 (deliveries 2 and 3 are still a draft)**. Builds on `docs/superpowers/specs/2026-12-15-friends-design.md`; the optimization and the search/locate projects it follows are complete. The implementation plan is not written yet: write it under `docs/superpowers/plans/` and agree it with the user before any code.
 
-**Delivery 1 (timeline and statuses) is designed in `2026-12-22-timeline-design.md` (approved; plan `docs/superpowers/plans/2026-12-22-timeline-implementation.md`); where the two differ, that one wins.** This document remains the base for deliveries 2 and 3.
+**Delivery 1 (timeline and statuses) is designed in `2026-12-22-timeline-design.md` (approved; plan `docs/superpowers/plans/2026-12-22-timeline-implementation.md`); where the two differ, that one wins.** Delivery 2 (maps) is detailed in `2026-12-22-maps-design.md`, which wins where they differ. This document remains the base for delivery 3.
 
 **Do not change already implemented, approved behavior without the user's authorization** (2026-12-22): the plan must list what existing behavior and files it modifies.
 
@@ -36,6 +36,8 @@ Two additions to each role:
 - Characters not placed on any map are not shown on any map. They are simply not important at that moment.
 - Each map has its own hidden-characters control. It is a view setting and does not depend on the timeline.
 - Each map can be exported to PNG (minor priority).
+- **Search and "Localizar" also work on physical maps** (user, 2026-12-22): the search highlights characters there, and "Localizar" switches to the map and layer where the character is and centres on it.
+- A background PNG may be up to 20 MB and is reduced automatically to 4096 px per side (user, 2026-12-22).
 - **Relations on a map** (colored as on the relation map, characters of visible layers only):
   - Clicking a character offers **Ver relaciones** (only its lines) and **Iniciar grupo**.
   - Checkbox **"Ver todas las relaciones"**: every line.
@@ -54,7 +56,9 @@ Two additions to each role:
 - **Each scene is a complete, independent page.** Editing changes only the scene on screen: nothing carries over to other scenes.
 - Scenes can be added, **duplicated**, renamed, deleted and **moved**. A new scene starts as a copy of the current one. Moving or deleting a scene leaves every other scene untouched (the master's responsibility, like moving a page in a book).
 - What belongs to a scene: the map itself (layers, backgrounds, drawings, markers), character positions (map, layer and point, or unplaced), relations (value and type), groups, statuses and fog.
-- **Map changes only** (drawings, backgrounds, markers, layers) have an option **"Aplicar a las escenas siguientes"** (2026-12-22). Nothing else carries over. It touches only the element applied and is undoable; for each later scene where that element is already different, the app **asks** whether to overwrite or keep it (**my call:** the question offers "do the same for the rest").
+- **Map changes only** (drawings, backgrounds, markers, layers) have an option **"Aplicar a las escenas siguientes"** (2026-12-22). Nothing else carries over. It touches only the element applied and is undoable; for each later scene where that element is already different, the app **asks** whether to overwrite or keep it (**my call:** the question offers "do the same for the rest"). **It ships in delivery 2** (user, 2026-12-22; it was in delivery 3): without it, a place added after several scenes exist would have to be drawn again in each one. In delivery 2 it covers backgrounds, markers and layers; delivery 3 extends it to drawings.
+  - It runs **only on request** (a button on what was changed), never on its own or as a mode (user, 2026-12-22).
+  - It can apply **one place, a whole layer (background and places) or a whole map** (user, 2026-12-22).
 - Characters (name, color, properties) are common to all scenes; adding or deleting one applies to the whole role.
 - Navigation: a **slider**, a **scene list** and **previous / next buttons**, all three available.
 - Existing roles: their current matrix becomes scene 1. New roles start blank (no characters, one empty scene) with the tutorial.
@@ -103,6 +107,8 @@ Geometry helpers (point in polygon, area, containing place, grid inside a zone) 
 
 Version 2 of `matriz-relaciones`, defined in the delivery 1 plan (scenes, sparse relation tables, statuses; version 1 still loads). Deliveries 2 and 3 add maps, layers, markers, groups, drawings and fog; backgrounds are stored inside the file, which stays one `.json` per role. Version 2 is already what delivery 1 writes: whether deliveries 2 and 3 need a new version number is to be decided when they are designed.
 
+**my call (2026-12-22):** delivery 2 writes a new version number. The delivery 1 build accepts version 2 and ignores fields it does not know, so it would open a file with maps and drop them on the next save. Versions 1 and 2 keep loading.
+
 ## Code structure
 
 Follows the current split: pure logic in `src/model`, `src/layout`, `src/map`, unit-tested; a thin DOM layer in `src/ui`.
@@ -136,7 +142,7 @@ Names may change in the plan; keep the split.
 
 The plan must follow the existing execution protocol (stop after each phase for the user's review, log in `docs/progress.md`).
 
-**Agreed (2026-12-22):** three deliveries, each with its own plan: (1) timeline and statuses; (2) maps with layers, PNG backgrounds, markers, characters, relations and groups; (3) drawing tools, fog of war, player view and "Aplicar a las escenas siguientes". Delivery 1 is built first; deliveries 2 and 3 start in a new chat.
+**Agreed (2026-12-22):** three deliveries, each with its own plan: (1) timeline and statuses; (2) maps with layers, PNG backgrounds, markers, characters, relations, groups and "Aplicar a las escenas siguientes" (moved here from delivery 3 on 2026-12-22); (3) drawing tools, fog of war and player view. Delivery 1 is built first; deliveries 2 and 3 start in a new chat.
 
 ## Decisions
 
@@ -144,7 +150,7 @@ From the user: the Goals and Non-goals above (2026-12-17 and 2026-12-22). The mi
 
 **my call** (to confirm with the user): data model, file format v2 details, code structure, characters outside any zone keep a free position.
 
-**Proposed, not yet confirmed:** background images up to 20 MB, reduced automatically to 4096 px per side (there is no official standard); tabs "Relaciones" and "Mapas" (the user accepted the delivery proposal with these names).
+**Proposed, not yet confirmed:** tabs "Relaciones" and "Mapas" (the user accepted the delivery proposal with these names).
 
 ## Open questions
 
