@@ -4,7 +4,7 @@ import { bounds } from '../map/geometry.js';
 import { addMap, renameMap, deleteMap, activeLayerOf } from '../model/maps.js';
 import { createPlaceTools } from './placeTools.js';
 import { openPlaceList } from './placeList.js';
-import { boardEdges, buildBoard, matchSequence } from '../model/boardView.js';
+import { GROUP_RADIUS, boardEdges, buildBoard, exportArea, matchSequence } from '../model/boardView.js';
 import { openGroup } from './groups.js';
 import { applyToLater } from './applyDialog.js';
 import { RoleError } from '../model/role.js';
@@ -12,7 +12,7 @@ import { openLayers } from './layers.js';
 import { openContextMenu } from './contextMenu.js';
 import { openHidden, openOccupants, openPutIn, removeFromMap, reveal } from './characterDialogs.js';
 import { addToGroup, createGroup, locationOf, moveGroup, placeCharacter } from '../model/placement.js';
-import { drawEdgeLabel, drawLabel, edgeMatches, nextMatchNode, strokeEdges } from './map.js';
+import { EXPORT_MAX_AREA, EXPORT_MAX_SIDE, drawEdgeLabel, drawLabel, edgeMatches, nextMatchNode, strokeEdges } from './map.js';
 import { MAP_PALETTE } from './theme.js';
 
 const FIT_MARGIN = 60;
@@ -27,7 +27,6 @@ const DEAD_FILL = '#808080';
 const MIN_HIT_RADIUS = 10; // pixels
 const COUNTER_HEIGHT = 26;
 const DIM_ALPHA = 0.12;
-const GROUP_RADIUS = 26; // world units
 const EDGE_LABEL_FONT = '12px system-ui, sans-serif';
 const PULSE_MS = 700;
 const PULSE_SPREAD = 40; // pixels the ring of a located character travels
@@ -145,7 +144,36 @@ function drawGroup(ctx, group, view, colors, match) {
   ctx.globalAlpha = 1;
 }
 
-export function mountPlaces(el, store, { loading, search }) {
+// A dashed ring around what moved or changed status since the scene before.
+function drawChanged(ctx, at, radius, view, colors) {
+  const [x, y] = onScreen(view, at.x, at.y);
+  ctx.beginPath();
+  ctx.arc(x, y, Math.max(radius * view.scale + 7, 9), 0, Math.PI * 2);
+  ctx.strokeStyle = colors.change;
+  ctx.lineWidth = 3;
+  ctx.setLineDash([5, 3]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+// Draws the ground of a board: each layer's background and places. `shapeOf` follows a place being dragged.
+function drawGround(ctx, board, view, colors, images, imageOf, shapeOf = (place) => place.shape) {
+  ctx.font = NAME_FONT;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const layer of board.layers) {
+    const image = layer.imageId && imageOf(layer.imageId);
+    if (image) {
+      const { width, height } = images[layer.imageId];
+      ctx.globalAlpha = layer.opacity;
+      ctx.drawImage(image, view.x, view.y, width * view.scale, height * view.scale);
+      ctx.globalAlpha = 1;
+    }
+    for (const place of layer.places) drawPlace(ctx, { ...place, shape: shapeOf(place) }, view, colors, layer.opacity);
+  }
+}
+
+export function mountPlaces(el, store, { loading, search, changes }) {
   let roleId = store.getState().activeId;
   let mapId = null;
   const views = new Map(); // mapId -> view transform; a map without one is fitted on the next draw
@@ -351,19 +379,7 @@ export function mountPlaces(el, store, { loading, search }) {
     if (!views.has(mapId) || views.get(mapId) === START_VIEW) views.set(mapId, fit(board, size));
     const view = views.get(mapId);
     const colors = MAP_PALETTE[document.documentElement.dataset.theme];
-    ctx.font = NAME_FONT;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    for (const layer of board.layers) {
-      const image = layer.imageId && imageOf(layer.imageId);
-      if (image) {
-        const { width: w, height: h } = store.activeRole().images[layer.imageId];
-        ctx.globalAlpha = layer.opacity;
-        ctx.drawImage(image, view.x, view.y, w * view.scale, h * view.scale);
-        ctx.globalAlpha = 1;
-      }
-      for (const place of layer.places) drawPlace(ctx, { ...place, shape: tools.shapeOf(place) }, view, colors, layer.opacity);
-    }
+    drawGround(ctx, board, view, colors, store.activeRole().images, imageOf, (place) => tools.shapeOf(place));
     // Characters go over every layer's ground, so an upper background never covers them.
     const dragged = (item) => (moving?.id === item.id ? { ...item, x: moving.x, y: moving.y } : item);
     const nodes = board.nodes.map(dragged);
@@ -381,6 +397,13 @@ export function mountPlaces(el, store, { loading, search }) {
     for (const group of board.groups) drawGroup(ctx, dragged(group), view, colors, lit(group.ids));
     for (const node of nodes) drawNode(ctx, node, view, colors, lit([node.id]));
     for (const counter of board.counters) drawCounter(ctx, counter, view, colors, lit(counter.ids));
+    const differs = changes.of('places');
+    if (differs) {
+      const did = (id) => differs.moved.has(id) || differs.characters.has(id);
+      for (const node of nodes) if (did(node.id)) drawChanged(ctx, node, node.r, view, colors);
+      for (const group of board.groups) if (group.ids.some(did)) drawChanged(ctx, dragged(group), GROUP_RADIUS, view, colors);
+      for (const counter of board.counters) if (counter.ids.some(did)) drawChanged(ctx, counter, COUNTER_HEIGHT, view, colors);
+    }
     const selected = nodes.find((n) => n.id === selectedId);
     if (selected) {
       ctx.font = EDGE_LABEL_FONT;
@@ -676,8 +699,47 @@ export function mountPlaces(el, store, { loading, search }) {
     scheduleDraw();
   });
 
+  // The whole map on screen as an image: visible layers, places and characters, with the lines the view
+  // asks for. Null when the map is empty. Searching, selecting and "Ver cambios" do not show in it.
+  async function exportCanvas() {
+    if (!mapId) return null;
+    const role = store.activeRole();
+    const board = buildBoard(role, mapId);
+    // Backgrounds not drawn yet are decoded first.
+    for (const { imageId } of board.layers) {
+      if (!imageId || imageOf(imageId)) continue;
+      await images.get(imageId).decode();
+    }
+    const out = document.createElement('canvas');
+    let ctx = out.getContext('2d');
+    ctx.font = NAME_FONT;
+    const withName = (item, name) => ({ ...item, half: Math.max(item.r ?? GROUP_RADIUS, ctx.measureText(name).width / 2) });
+    const area = exportArea({ ...board, nodes: board.nodes.map((n) => withName(n, n.name)), groups: board.groups.map((g) => withName(g, g.label)) }, role.images);
+    if (!area) return null;
+    const ratio = Math.min(2, EXPORT_MAX_SIDE / Math.max(area.width, area.height), Math.sqrt(EXPORT_MAX_AREA / (area.width * area.height)));
+    out.width = Math.floor(area.width * ratio);
+    out.height = Math.floor(area.height * ratio);
+    ctx = out.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    const view = { x: -area.x, y: -area.y, scale: 1 };
+    const colors = MAP_PALETTE.light;
+    drawGround(ctx, board, view, colors, role.images, imageOf);
+    const edges = boardEdges(role, board.nodes, { showAll: role.mapViews[mapId]?.showAll, always: role.mapViews[mapId]?.always });
+    strokeEdges(ctx, edges, view, colors);
+    ctx.font = NAME_FONT;
+    for (const group of board.groups) drawGroup(ctx, group, view, colors);
+    for (const node of board.nodes) drawNode(ctx, node, view, colors);
+    for (const counter of board.counters) drawCounter(ctx, counter, view, colors);
+    return out;
+  }
+
+  changes.subscribe(scheduleDraw);
+  const exportName = () => `${store.activeRole().name} - ${current()?.name ?? ''}`;
+
   // The items of the list's menu that only make sense with the map on screen.
   const menuItems = (id, returnFocus) => (el.hidden ? [] : characterItems(id, returnFocus));
 
-  return { redraw: scheduleDraw, canDrop, drop, putIn, locate, nextMatch, menuItems };
+  return { redraw: scheduleDraw, canDrop, drop, putIn, locate, nextMatch, menuItems, exportCanvas, exportName };
 }

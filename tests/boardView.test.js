@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { createRole, addCharacter, updateCharacter, setStatus, setRelation } from '../src/model/role.js';
 import { placeCharacter, placeInto, locationOf, createGroup, addToGroup, removeFromGroup } from '../src/model/placement.js';
 import { addMap, contentOf, addLayer, addPlace, setMapView } from '../src/model/maps.js';
-import { buildBoard, boardEdges, matchSequence } from '../src/model/boardView.js';
+import { buildBoard, boardEdges, exportArea, matchSequence } from '../src/model/boardView.js';
 
 function setup() {
   const role = createRole('R');
@@ -165,5 +165,21 @@ describe('groups on a map', () => {
     removeFromGroup(role, group.id, b);
     removeFromGroup(role, group.id, c);
     expect(Math.hypot(role.spots[b].x - role.spots[c].x, role.spots[b].y - role.spots[c].y)).toBeGreaterThanOrEqual(40);
+  });
+});
+
+describe('exportArea', () => {
+  it('covers backgrounds, places and characters, with a margin', () => {
+    const board = {
+      layers: [{ imageId: 'i', places: [{ shape: { type: 'rect', x: 500, y: 100, w: 100, h: 50 } }] }],
+      nodes: [{ x: -100, y: 0, r: 20 }],
+      counters: [],
+      groups: [{ x: 0, y: 900 }],
+    };
+    expect(exportArea(board, { i: { width: 400, height: 300 } })).toEqual({ x: -160, y: -60, width: 800, height: 1046 });
+  });
+
+  it('is nothing for an empty map', () => {
+    expect(exportArea({ layers: [{ imageId: null, places: [] }], nodes: [], counters: [], groups: [] }, {})).toBeNull();
   });
 });

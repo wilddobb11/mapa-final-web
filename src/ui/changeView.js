@@ -16,7 +16,7 @@ export function createChangeView(store, getViews = getChangeViews) {
       notify();
     },
     refresh: notify, // the choice of views changed
-    // The changes a view must highlight, or null. `view` is 'matrix', 'map' or 'list'.
+    // The changes a view must highlight, or null. `view` is 'matrix', 'map', 'list' or 'places'.
     of(view) {
       if (!on || !getViews()[view]) return null;
       const role = store.activeRole();

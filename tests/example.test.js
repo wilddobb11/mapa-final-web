@@ -82,3 +82,18 @@ describe('the scenes of the example', () => {
     expect(Object.values(role.statuses).flat()).toContain(DEAD_ID);
   });
 });
+
+describe('the map of the example', () => {
+  const role = createExampleRole();
+  const [map] = role.maps;
+  const [first, second] = role.scenes;
+
+  it('has places and characters standing on them, some of whom move in the second scene', () => {
+    expect(role.maps).toHaveLength(1);
+    expect(first.maps[map.id].layers[0].places.length).toBeGreaterThanOrEqual(2);
+    const placed = Object.keys(first.spots);
+    expect(placed.length).toBeGreaterThanOrEqual(2);
+    expect(placed.some((id) => second.spots[id]?.x !== first.spots[id].x || second.spots[id]?.y !== first.spots[id].y)).toBe(true);
+    expect(second.maps[map.id]).toBe(first.maps[map.id]);
+  });
+});

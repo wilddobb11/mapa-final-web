@@ -1,5 +1,7 @@
 import { createRole, addCharacter, setRelation, setStatus, saveStatusDef } from '../model/role.js';
 import { newScene, renameScene, showScene, DEAD_ID } from '../model/timeline.js';
+import { addMap, addPlace, contentOf } from '../model/maps.js';
+import { placeInto } from '../model/placement.js';
 import { layoutIfUnplaced } from '../layout/force.js';
 
 // name, color, class, race, trait. Lira, Brom, Sela and Tavi are one party, the other four the rival one.
@@ -35,7 +37,15 @@ const RELATIONS = [
   ['Nyx', 'Tavi', 3, 'enamorada', false],
 ];
 
-// What happens after the first scene: relations that change, and who ends up hurt or dead.
+// The places of the example map, and who stands where in the first scene.
+const PLACES = [
+  ['Taberna', '#a0522d', { type: 'rect', x: 0, y: 0, w: 320, h: 220 }],
+  ['Plaza', '#5a7a9a', { type: 'circle', x: 520, y: 130, r: 130 }],
+  ['Camino', '#6b8e23', { type: 'polygon', points: [[40, 300], [640, 300], [700, 420], [0, 420]] }],
+];
+const START = { Taberna: ['Lira', 'Sela', 'Brom', 'Tavi'], Plaza: ['Morwen', 'Vex', 'Grum', 'Nyx'] };
+
+// What happens after the first scene: relations that change, who ends up hurt or dead, and who moves.
 const LATER_SCENES = [
   {
     name: 'La pelea en la taberna',
@@ -46,6 +56,7 @@ const LATER_SCENES = [
     ],
     hurt: ['Grum'],
     dead: [],
+    moves: { Taberna: ['Grum', 'Vex'] },
   },
   {
     name: 'La emboscada',
@@ -57,6 +68,7 @@ const LATER_SCENES = [
     ],
     hurt: ['Grum', 'Brom'],
     dead: ['Vex'],
+    moves: { Camino: ['Lira', 'Brom', 'Sela', 'Tavi', 'Vex', 'Grum'] },
   },
 ];
 
@@ -77,11 +89,22 @@ export function createExampleRole() {
   layoutIfUnplaced(role);
 
   renameScene(role, role.sceneId, { name: 'El encuentro', label: 'Día 1, tarde' });
+  // Made before the other scenes, which are copies and so start from it.
+  const mapId = addMap(role, 'Posada del Cruce').id;
+  const layerId = contentOf(role, mapId).layers[0].id;
+  const places = new Map(PLACES.map(([name, color, shape]) => [name, addPlace(role, mapId, layerId, { name, color, shape }).id]));
+  const move = (moves) => {
+    for (const [place, names] of Object.entries(moves)) {
+      for (const name of names) placeInto(role, ids.get(name), { mapId, layerId, placeId: places.get(place) });
+    }
+  };
+  move(START);
   const first = role.sceneId;
   const hurt = saveStatusDef(role, { name: 'Herido', color: '#e6261f', symbol: '🩹' }).id;
   for (const scene of LATER_SCENES) {
     renameScene(role, newScene(role).id, scene);
     scene.relations.forEach(relate);
+    move(scene.moves);
     for (const name of scene.hurt) setStatus(role, ids.get(name), hurt, true);
     for (const name of scene.dead) setStatus(role, ids.get(name), DEAD_ID, true);
   }

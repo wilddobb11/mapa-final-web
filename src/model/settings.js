@@ -34,7 +34,7 @@ export function setAutosaveMinutes(minutes, storage) {
   return AUTOSAVE_CHOICES.includes(minutes) && writeSettings({ autosaveMinutes: minutes }, storage);
 }
 
-const CHANGE_VIEWS = ['matrix', 'map', 'list'];
+const CHANGE_VIEWS = ['matrix', 'map', 'list', 'places']; // 'places': the physical maps
 
 export function getChangeViews(storage) {
   const saved = readSettings(storage).changeViews;

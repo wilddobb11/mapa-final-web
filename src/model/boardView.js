@@ -6,6 +6,9 @@ import { pairEdges } from './edges.js';
 
 const FADED_OPACITY = 0.35;
 const NODE_RADIUS = 20; // world units, as on the relation map
+export const GROUP_RADIUS = 26;
+const LABEL_HEIGHT = 20; // the name under a circle
+const EXPORT_MARGIN = 40;
 const MAX_LABEL = 100;
 
 // Cells of a place; kept while its layer's list of places is the same one (it is replaced on any change).
@@ -37,6 +40,27 @@ export function boardEdges(role, nodes, { selectedId = null, showAll = false, al
   if (!selectedId && showAll) return edges;
   const wanted = new Set(selectedId ? [selectedId] : always);
   return edges.filter((e) => wanted.has(e.a.id) || wanted.has(e.b.id));
+}
+
+// The rectangle an image of the whole board needs, margin included; null when there is nothing on it.
+// `images` gives the size of each background; a node or group may carry `half`, half the width of its name.
+export function exportArea(board, images) {
+  const boxes = [];
+  for (const layer of board.layers) {
+    const image = layer.imageId && images[layer.imageId];
+    if (image) boxes.push({ x: 0, y: 0, w: image.width, h: image.height });
+    for (const { shape } of layer.places) boxes.push(bounds(shape));
+  }
+  const circle = ({ x, y, r, half = r }) => boxes.push({ x: x - half, y: y - r, w: half * 2, h: r * 2 + LABEL_HEIGHT });
+  board.nodes.forEach(circle);
+  board.groups.forEach((g) => circle({ r: GROUP_RADIUS, ...g }));
+  board.counters.forEach(({ x, y }) => circle({ x, y, r: NODE_RADIUS }));
+  if (!boxes.length) return null;
+  const x = Math.min(...boxes.map((b) => b.x)) - EXPORT_MARGIN;
+  const y = Math.min(...boxes.map((b) => b.y)) - EXPORT_MARGIN;
+  const width = Math.max(...boxes.map((b) => b.x + b.w)) + EXPORT_MARGIN - x;
+  const height = Math.max(...boxes.map((b) => b.y + b.h)) + EXPORT_MARGIN - y;
+  return { x, y, width, height };
 }
 
 export function buildBoard(role, mapId) {

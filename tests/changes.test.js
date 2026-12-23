@@ -3,6 +3,8 @@ import { createRole, addCharacter, setRelation, setStatus, updateCharacter } fro
 import { newScene, showScene, moveScene, DEAD_ID } from '../src/model/timeline.js';
 import { sceneChanges } from '../src/model/changes.js';
 import { createStore } from '../src/model/store.js';
+import { addMap, contentOf, addLayer } from '../src/model/maps.js';
+import { placeCharacter, unplaceCharacter, createGroup, addToGroup, moveGroup } from '../src/model/placement.js';
 import { changedPairs, unlinedChanges } from '../src/ui/map.js';
 import { createChangeView } from '../src/ui/changeView.js';
 import { getChangeViews, setChangeView, setAutosaveMinutes, getAutosaveMinutes } from '../src/model/settings.js';
@@ -73,10 +75,10 @@ function memoryStorage() {
 describe('"Ver cambios" settings', () => {
   it('highlights every view until one is switched off, keeping other settings', () => {
     const storage = memoryStorage();
-    expect(getChangeViews(storage)).toEqual({ matrix: true, map: true, list: true });
+    expect(getChangeViews(storage)).toEqual({ matrix: true, map: true, list: true, places: true });
     setAutosaveMinutes(5, storage);
     expect(setChangeView('map', false, storage)).toBe(true);
-    expect(getChangeViews(storage)).toEqual({ matrix: true, map: false, list: true });
+    expect(getChangeViews(storage)).toEqual({ matrix: true, map: false, list: true, places: true });
     expect(getAutosaveMinutes(storage)).toBe(5);
     expect(setChangeView('other', false, storage)).toBe(false);
   });
@@ -87,7 +89,7 @@ describe('createChangeView', () => {
     const { role, a, b } = setup();
     newScene(role);
     const store = createStore({ roles: [role], activeId: role.id });
-    const views = { matrix: true, map: false, list: true };
+    const views = { matrix: true, map: false, list: true, places: true };
     const changes = createChangeView(store, () => views);
     let calls = 0;
     changes.subscribe(() => calls++);
@@ -109,5 +111,43 @@ describe('unlinedChanges', () => {
     const pairs = changedPairs({ relations: new Set(['a|b', 'c|a']), removed: new Set(['b|c']) });
     const edges = [{ a: { id: 'a' }, b: { id: 'c' } }];
     expect(unlinedChanges(relations, pairs, edges)).toEqual({ bare: [['a', 'b']], gone: [['b', 'c']] });
+  });
+});
+
+describe('who moved on the physical maps', () => {
+  function placed() {
+    const { role, a, b, c } = setup();
+    const mapId = addMap(role, 'Ciudad').id;
+    const layerId = contentOf(role, mapId).layers[0].id;
+    for (const [i, id] of [a, b, c].entries()) placeCharacter(role, id, { mapId, layerId, x: i * 200, y: 0 });
+    return { role, a, b, c, mapId, layerId };
+  }
+
+  it('is nobody on the first scene or on an untouched copy', () => {
+    const { role } = placed();
+    expect([...sceneChanges(role).moved]).toEqual([]);
+    newScene(role);
+    expect([...sceneChanges(role).moved]).toEqual([]);
+  });
+
+  it('counts a new position, a new layer and leaving the map', () => {
+    const { role, a, b, c, mapId, layerId } = placed();
+    newScene(role);
+    const cellar = addLayer(role, mapId, 'Sótano');
+    placeCharacter(role, a, { mapId, layerId, x: 900, y: 0 });
+    placeCharacter(role, b, { mapId, layerId: cellar.id, x: 200, y: 0 });
+    unplaceCharacter(role, c);
+    expect([...sceneChanges(role).moved].sort()).toEqual([a, b, c].sort());
+  });
+
+  it('counts joining a group and being moved with it', () => {
+    const { role, a, b, layerId } = placed();
+    const group = createGroup(role, 'G', a);
+    newScene(role);
+    addToGroup(role, group.id, b);
+    expect([...sceneChanges(role).moved]).toEqual([b]);
+    newScene(role);
+    moveGroup(role, group.id, { layerId, x: 700, y: 700 });
+    expect([...sceneChanges(role).moved].sort()).toEqual([a, b].sort());
   });
 });

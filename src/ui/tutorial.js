@@ -1,4 +1,4 @@
-// Eight-step tutorial in a modal dialog. Button and tab names must match the rest of the UI.
+// Nine-step tutorial in a modal dialog. Button and tab names must match the rest of the UI.
 const SEEN_KEY = 'friends:tutorial-seen';
 
 function make(tag, props = {}, ...children) {
@@ -86,10 +86,18 @@ const STEPS = [
     ],
   },
   {
+    title: 'Mapas',
+    body: () => [
+      p('La pestaña «Mapas» dibuja dónde está cada uno. «Nuevo mapa» crea un mapa, «Capas» sus plantas y su imagen de fondo (PNG), y con «Rectángulo», «Círculo», «Polígono» o «Chincheta» marcas lugares.'),
+      p('Arrastra personajes desde la lista, o haz clic derecho y elige «Poner en…». Puedes agruparlos con «Iniciar grupo» y ver sus líneas con «Ver relaciones».'),
+      p('Cada escena tiene su propio mapa y sus posiciones. «Aplicar … a las siguientes» copia lo dibujado hacia adelante, preguntando si algo es distinto.'),
+    ],
+  },
+  {
     title: 'Guardar, cargar y exportar',
     body: () => [
       p('El navegador autoguarda tu trabajo, pero la copia segura es el archivo: «Guardar» descarga la lista activa en un .json.'),
-      p('«Cargar» abre un .json y lo añade como una lista nueva. «Exportar PNG» crea una imagen del mapa.'),
+      p('«Cargar» abre un .json y lo añade como una lista nueva. «Exportar PNG» crea una imagen del mapa que estás viendo.'),
       p('El aviso «Sin guardar en archivo» indica que la lista tiene cambios que no están en ningún .json.'),
     ],
   },

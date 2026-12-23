@@ -20,9 +20,9 @@ export function downloadBlob(blob, fileName) {
 
 // Asks for a file name and downloads the canvas as a PNG. `canvas` is null when no map is drawn;
 // its size and background are the caller's.
-export function exportPng(canvas, suggestedName) {
+export function exportPng(canvas, suggestedName, nothing = 'No hay mapa que exportar. Pulsa «Generar mapa» primero.') {
   if (!canvas) {
-    window.alert('No hay mapa que exportar. Pulsa «Generar mapa» primero.');
+    window.alert(nothing);
     return;
   }
   const name = window.prompt('Nombre del archivo PNG:', suggestedName);

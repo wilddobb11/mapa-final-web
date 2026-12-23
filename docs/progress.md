@@ -600,7 +600,7 @@ Switching scenes was measured without maps on screen (there is no screen yet).
 **Checks:** `npm test` -> 36 files, 472 tests passed; `npm run build` OK (152 kB). Headless Chrome: see `testing.md`.
 **Pending / notes:** at approval the user asked to rename groups: added as "Renombrar" in the group dialog. On a 768 px high screen the three bars leave the map about 280 px.
 
-## Maps, Phase 6: apply to the following scenes — 2026-12-23 — approved by user: no
+## Maps, Phase 6: apply to the following scenes — 2026-12-23 — approved by user: no (the user will try it together with Phase 7)
 
 **Built:** `src/model/apply.js` (`planApply`, `planPlaceDeletion`, `applyChanges`, `decide`), `src/ui/applyDialog.js`; buttons in the third bar of the maps tab (map and selected place) and in "Capas" (each layer); deleting a place offers the later scenes too.
 **How:** only the scenes after the one on screen; what is missing is added without asking; a different, deleted or extra element is asked about, one at a time, with "Hacer lo mismo con las demás" for that kind; "Cancelar" changes nothing; one apply is one undo step; characters never move.

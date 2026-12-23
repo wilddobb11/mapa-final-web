@@ -101,7 +101,17 @@ async function main() {
   const changes = createChangeView(store);
   let autosave = null; // created after startup; the Opciones dialog may change the interval before (or without) it
   mountTopbar(document.getElementById('topbar'), store, {
-    onExport: () => exportPng(map.exportCanvas(), store.activeRole().name),
+    // "Exportar PNG" exports the tab on screen.
+    onExport: async () => {
+      if (document.getElementById('places').hidden) return exportPng(map.exportCanvas(), store.activeRole().name);
+      try {
+        const image = await places.exportCanvas();
+        exportPng(image, places.exportName(), 'No hay nada que exportar en este mapa.');
+      } catch (error) {
+        console.warn(error);
+        window.alert('No se ha podido crear la imagen PNG.');
+      }
+    },
     unsaved: document.getElementById('unsaved'),
     themeButton: createThemeButton(() => {
       map.redraw();
@@ -133,7 +143,7 @@ async function main() {
   });
   mountMatrix(document.getElementById('matrix'), store, { changes });
   const map = mountMap(document.getElementById('map'), store, { loading, search, changes });
-  const places = mountPlaces(document.getElementById('places'), store, { loading, search });
+  const places = mountPlaces(document.getElementById('places'), store, { loading, search, changes });
   mountTimeline(document.getElementById('timeline'), store, { changes });
 
   const tab = (name) => ({ button: document.getElementById(`tab-${name}`), panel: document.getElementById(name) });
