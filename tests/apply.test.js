@@ -1,0 +1,197 @@
+import { describe, it, expect } from 'vitest';
+import { createRole, addCharacter } from '../src/model/role.js';
+import { newScene, showScene, currentScene } from '../src/model/timeline.js';
+import { addMap, contentOf, addLayer, renameLayer, deleteLayer, addPlace, updatePlace, removePlace, addImage, setBackground } from '../src/model/maps.js';
+import { placeCharacter } from '../src/model/placement.js';
+import { createJournal, recordInto, revert } from '../src/model/journal.js';
+import { planApply, planPlaceDeletion, applyChanges, decide } from '../src/model/apply.js';
+
+const square = (x) => ({ type: 'rect', x, y: 0, w: 100, h: 100 });
+
+// Three scenes with one map; the first one is shown.
+function setup() {
+  const role = createRole('R');
+  const mapId = addMap(role, 'Ciudad').id;
+  const layerId = contentOf(role, mapId).layers[0].id;
+  const place = addPlace(role, mapId, layerId, { name: 'Pozo', color: '#000000', shape: square(0) });
+  newScene(role);
+  newScene(role);
+  const [one, two, three] = role.scenes.map((s) => s.id);
+  showScene(role, one);
+  const on = (sceneId, fn) => {
+    showScene(role, sceneId);
+    const result = fn();
+    showScene(role, one);
+    return result;
+  };
+  const places = (sceneId) => role.scenes.find((s) => s.id === sceneId).maps[mapId].layers.find((l) => l.id === layerId).places;
+  return { role, mapId, layerId, place, one, two, three, on, places };
+}
+
+const brief = (plan) => plan.map((c) => [c.sceneId, c.element, c.kind, c.ask, c.name]);
+
+describe('planApply', () => {
+  it('has nothing to do when the later scenes are already the same', () => {
+    const { role, mapId } = setup();
+    expect(planApply(role, { mapId })).toEqual([]);
+  });
+
+  it('adds what a later scene lacks without asking, and looks only forward', () => {
+    const { role, mapId, layerId, two, three } = setup();
+    const bridge = addPlace(role, mapId, layerId, { name: 'Puente', color: '#000000', shape: square(200) });
+    expect(brief(planApply(role, { mapId, layerId, placeId: bridge.id }))).toEqual([
+      [two, 'place', 'add', false, 'Puente'],
+      [three, 'place', 'add', false, 'Puente'],
+    ]);
+    showScene(role, three);
+    expect(planApply(role, { mapId })).toEqual([]);
+  });
+
+  it('asks before overwriting a different version or recovering a deleted one', () => {
+    const { role, mapId, layerId, place, two, three, on } = setup();
+    on(two, () => updatePlace(role, mapId, layerId, place.id, { name: 'Pozo seco' }));
+    on(three, () => removePlace(role, mapId, layerId, place.id));
+    expect(brief(planApply(role, { mapId, layerId, placeId: place.id }))).toEqual([
+      [two, 'place', 'overwrite', true, 'Pozo'],
+      [three, 'place', 'restore', true, 'Pozo'],
+    ]);
+  });
+
+  it('asks about what only a later scene has, but not when one place is applied', () => {
+    const { role, mapId, layerId, place, two, on } = setup();
+    on(two, () => addPlace(role, mapId, layerId, { name: 'Noria', color: '#000000', shape: square(300) }));
+    expect(planApply(role, { mapId, layerId, placeId: place.id })).toEqual([]);
+    expect(brief(planApply(role, { mapId, layerId }))).toEqual([[two, 'place', 'delete', true, 'Noria']]);
+  });
+
+  it('treats a layer that differs by name or background as a different version', () => {
+    const { role, mapId, layerId, two, three, on } = setup();
+    on(two, () => renameLayer(role, mapId, layerId, 'Calles'));
+    on(three, () => setBackground(role, mapId, layerId, addImage(role, { dataUrl: 'data:image/png;base64,AA==', width: 1, height: 1 })));
+    expect(brief(planApply(role, { mapId, layerId }))).toEqual([
+      [two, 'layer', 'overwrite', true, 'Capa 1'],
+      [three, 'layer', 'overwrite', true, 'Capa 1'],
+    ]);
+  });
+
+  it('creates the missing layer of a place, asking first if it was deleted there', () => {
+    const { role, mapId, two, three, on } = setup();
+    const cellar = addLayer(role, mapId, 'Sótano');
+    const jail = addPlace(role, mapId, cellar.id, { name: 'Celda', color: '#000000', shape: square(0) });
+    const target = { mapId, layerId: cellar.id, placeId: jail.id };
+    expect(brief(planApply(role, target))).toEqual([
+      [two, 'layer', 'add', false, 'Sótano'],
+      [two, 'place', 'add', false, 'Celda'],
+      [three, 'layer', 'add', false, 'Sótano'],
+      [three, 'place', 'add', false, 'Celda'],
+    ]);
+    applyChanges(role, target, planApply(role, target));
+    on(two, () => deleteLayer(role, mapId, cellar.id));
+    expect(brief(planApply(role, target))[0]).toEqual([two, 'layer', 'restore', true, 'Sótano']);
+  });
+});
+
+describe('applyChanges', () => {
+  it('writes only the changes it is given, never moving characters, as one undo step', () => {
+    const { role, mapId, layerId, place, two, three, on, places } = setup();
+    const ana = addCharacter(role, { name: 'Ana' }).id;
+    on(two, () => {
+      placeCharacter(role, ana, { mapId, layerId, x: 500, y: 500 });
+      updatePlace(role, mapId, layerId, place.id, { name: 'Pozo seco' });
+    });
+    addPlace(role, mapId, layerId, { name: 'Puente', color: '#000000', shape: square(200) });
+    const spots = role.scenes[1].spots;
+    const before = role.scenes.map((s) => s.maps);
+    const journal = createJournal();
+    recordInto(journal, () => applyChanges(role, { mapId }, planApply(role, { mapId }).filter((c) => !c.ask)));
+    expect(places(two).map((p) => p.name)).toEqual(['Pozo seco', 'Puente']);
+    expect(places(three).map((p) => p.name)).toEqual(['Pozo', 'Puente']);
+    expect(role.scenes[1].spots).toBe(spots);
+    revert(role, journal.entries);
+    expect(role.scenes.map((s) => s.maps)).toEqual(before);
+  });
+
+  it('removing a layer there leaves those on it unplaced, and the change says how many', () => {
+    const { role, mapId, layerId, two, on } = setup();
+    const ana = addCharacter(role, { name: 'Ana' }).id;
+    const attic = on(two, () => {
+      const layer = addLayer(role, mapId, 'Desván');
+      placeCharacter(role, ana, { mapId, layerId: layer.id, x: 0, y: 0 });
+      return layer;
+    });
+    const plan = planApply(role, { mapId });
+    expect(plan).toEqual([{ sceneId: two, element: 'layer', id: attic.id, layerId: attic.id, name: 'Desván', kind: 'delete', ask: true, placed: 1 }]);
+    applyChanges(role, { mapId }, plan);
+    expect(role.scenes[1].spots).toEqual({});
+    expect(role.scenes[1].maps[mapId].layers.map((l) => l.id)).toEqual([layerId]);
+    expect(role.scenes[1].maps[mapId].deleted).toContain(attic.id);
+  });
+
+  it('recovers a deleted place and forgets the deletion', () => {
+    const { role, mapId, layerId, place, two, on, places } = setup();
+    on(two, () => removePlace(role, mapId, layerId, place.id));
+    applyChanges(role, { mapId }, planApply(role, { mapId }));
+    expect(places(two)).toEqual(places(role.sceneId));
+    expect(role.scenes[1].maps[mapId].deleted).not.toContain(place.id);
+  });
+
+  it('never leaves a map without layers', () => {
+    const { role, mapId, layerId, two, on } = setup();
+    addLayer(role, mapId, 'Sótano');
+    on(two, () => {
+      addLayer(role, mapId, 'Otra');
+    });
+    deleteLayer(role, mapId, layerId);
+    on(two, () => deleteLayer(role, mapId, layerId));
+    const plan = planApply(role, { mapId });
+    applyChanges(role, { mapId }, plan.filter((c) => c.kind === 'delete'));
+    expect(currentScene(role).maps[mapId].layers).toHaveLength(1);
+    expect(role.scenes[1].maps[mapId].layers.map((l) => l.name)).toEqual(['Otra']);
+  });
+});
+
+describe('planPlaceDeletion', () => {
+  it('deletes identical copies without asking and asks about changed ones', () => {
+    const { role, mapId, layerId, place, two, three, on, places } = setup();
+    on(three, () => updatePlace(role, mapId, layerId, place.id, { name: 'Pozo seco' }));
+    const target = { mapId, layerId, placeId: place.id };
+    const plan = planPlaceDeletion(role, target);
+    expect(brief(plan)).toEqual([
+      [two, 'place', 'delete', false, 'Pozo'],
+      [three, 'place', 'delete', true, 'Pozo seco'],
+    ]);
+    removePlace(role, mapId, layerId, place.id);
+    applyChanges(role, target, plan.slice(0, 1));
+    expect(places(two)).toEqual([]);
+    expect(places(three)).toHaveLength(1);
+  });
+});
+
+describe('decide', () => {
+  const change = (kind, sceneId, ask = true, extra = {}) => ({ sceneId, element: 'place', id: 'p', layerId: 'l', kind, ask, ...extra });
+  const changes = [change('add', 1, false), change('overwrite', 2), change('delete', 3), change('overwrite', 4), change('delete', 5)];
+
+  it('keeps what needs no question and what is accepted; "the rest" covers only its kind', async () => {
+    const asked = [];
+    const answer = (c) => {
+      asked.push(c.sceneId);
+      return c.kind === 'overwrite' ? { choice: 'yes', rest: true } : { choice: 'no', rest: false };
+    };
+    expect((await decide(changes, answer)).map((c) => c.sceneId)).toEqual([1, 2, 4]);
+    expect(asked).toEqual([2, 3, 5]);
+  });
+
+  it('gives nothing when cancelled', async () => {
+    expect(await decide(changes, () => ({ choice: 'cancel' }))).toBeNull();
+  });
+
+  it('does not ask about a place whose layer was not recovered', async () => {
+    const asked = [];
+    const both = [change('restore', 1, true, { element: 'layer', id: 'l' }), change('restore', 1)];
+    await decide(both, (c) => {
+      asked.push(c.element);
+      return { choice: 'no' };
+    });
+    expect(asked).toEqual(['layer']);
+  });
+});
