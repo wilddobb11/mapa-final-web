@@ -579,7 +579,7 @@ Switching scenes was measured without maps on screen (there is no screen yet).
 **Checks:** `npm test` -> 36 files, 456 tests passed; `npm run build` OK (121 kB). Headless Chrome, temporary profile: create, rename, delete, undo, both tabs, 320 px; a JPEG and a truncated PNG are refused with a message; no page errors. With synthetic 2048 px images: flat map 0.26 MB PNG -> 0.05 MB stored; textured 5.33 MB -> 1.88 MB (both as text in the file).
 **Pending / notes:** not tried with a real map image, nor in the `.exe`; search and "Localizar" still work on the relation map only and bring its tab forward (Task 11); "Exportar PNG" still exports the relation map on both tabs (Task 17); places drawn from a loaded file show, but cannot be created until Phase 3.
 
-## Maps, Phase 3: places — 2026-12-23 — approved by user: no
+## Maps, Phase 3: places — 2026-12-23 — approved by user: yes (2026-12-23)
 
 **Built:** `src/ui/placeTools.js`, `src/ui/placeList.js`; `moveShape`, `handles`, `resizeShape`, `parentOf` in `src/map/geometry.js`; second toolbar and status line in `src/ui/places.js`.
 **How:** "Polígono", "Rectángulo", "Círculo" and "Chincheta" draw on the active layer and ask name and color; a selected place is moved and reshaped by mouse or keyboard; "Lugares" lists them with the place they are in. Polygons practically flat are now refused (deferred minor of Phase 1).
