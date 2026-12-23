@@ -90,7 +90,8 @@ export function makeStroke(points, r) {
     const step = (kept.length - 1) / (MAX_STROKE_POINTS - 1);
     kept = Array.from({ length: MAX_STROKE_POINTS }, (_, i) => kept[Math.round(i * step)]);
   }
-  return { type: 'stroke', r, points: kept.map(([x, y]) => [x, y]) };
+  // Whole map units: a map unit is one pixel of a background, and decimals only swell the files.
+  return { type: 'stroke', r, points: kept.map(([x, y]) => [Math.round(x), Math.round(y)]) };
 }
 
 // What a list of actions has actively revealed, as reveal actions. One covered again in part keeps those

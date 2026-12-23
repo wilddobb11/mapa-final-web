@@ -103,7 +103,8 @@ describe('fog shapes', () => {
     expect(shapeFromPlace({ type: 'pin', x: 5, y: 6 })).toEqual({ type: 'circle', x: 5, y: 6, r: PIN_REVEAL });
   });
 
-  it('thins a stroke and caps its points', () => {
+  it('thins a stroke, rounds it to whole units and caps its points', () => {
+    expect(makeStroke([[0.4, 0.6], [100.5, 0]], 20).points).toEqual([[0, 1], [101, 0]]);
     expect(makeStroke([[0, 0], [1, 0], [2, 0], [10, 0], [11, 0]], 20).points).toEqual([[0, 0], [10, 0], [11, 0]]);
     const long = Array.from({ length: 5000 }, (_, i) => [i * 100, 0]);
     const { points } = makeStroke(long, 20);

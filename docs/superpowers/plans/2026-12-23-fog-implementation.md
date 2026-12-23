@@ -23,7 +23,7 @@
 
 | Phase | Name | Tasks | Status |
 | --- | --- | --- | --- |
-| 1 | Model, file, autosave, measurement | 1-4 | ☐ |
+| 1 | Model, file, autosave, measurement | 1-4 | ◐ built, waiting for the user's review |
 | 2 | Fog on the master's screen | 5-6 | ☐ |
 | 3 | Hidden marks and player view | 7-9 | ☐ |
 | 4 | Docs and final review | 10 | ☐ |
@@ -96,7 +96,8 @@
 **Interfaces:**
 - Database version 4: stores `fogs` (`[roleId, id]`, `{ ops: opId[] }`) and `strokes` (`[roleId, id]`, one op). Scene records hold `fog` as ids.
 - `paintFog(ctx, ops, view, size, color)`: paints the covered area of a canvas of `size` CSS pixels; `Path2D` per op in world units, cached in a `WeakMap`; an op with `except` is painted on its own canvas, the exceptions cut out, before it is used; ops outside the view are skipped.
-- `createFogCampaign(scenes, strokesPerLayer)` in `bench/generate.js`, on top of `createMapCampaign`.
+- `createFogCache().mask(key, ops, view, size, color, dpr)`: the painted fog with a 256 px margin, reused while panning; new actions are painted over it. The screen uses this.
+- `createFogCampaign(n, scenes, { strokes })` in `bench/generate.js`, on top of `createMapCampaign`.
 
 - [ ] **Step 1: Failing tests** in `tests/storageFog.test.js`: `fog and marks come back after save and load`; `an unchanged op is not written again`; `a version 3 database loads and saves` (create it with `indexedDB.open(name, 3)` and the version 3 stores); `deleted fog leaves no records`; `a missing op record makes the data unreadable and a copy is kept`.
 - [ ] **Step 2:** fail.

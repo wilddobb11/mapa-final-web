@@ -1,3 +1,4 @@
+import { addFog, coverAll, makeStroke } from '../src/model/fog.js';
 import { createRole, setRelation } from '../src/model/role.js';
 import { newScene, showScene } from '../src/model/timeline.js';
 import { addMap, addLayer, addImage, setBackground, addPlace, updatePlace, contentOf } from '../src/model/maps.js';
@@ -116,5 +117,34 @@ export function createMapCampaign(n, scenes, { maps = 3, layers = 3, places = 30
     updatePlace(role, mapId, layer.id, layer.places[s % layer.places.length].id, { name: `Lugar cambiado ${s}` });
     move(role.scenes[s]);
   }
+  return role;
+}
+
+// The map campaign with fog: every layer covered from the start and explored with brush strokes, a few
+// more in each scene, up to `strokes` per layer in the last one.
+export function createFogCampaign(n, scenes, { strokes = 1000, seed = 1, ...options } = {}) {
+  const role = createMapCampaign(n, scenes, { seed, ...options });
+  const rand = mulberry32(seed + 1);
+  const stroke = () => {
+    let x = rand() * 4000;
+    let y = rand() * 4000;
+    const points = Array.from({ length: 30 }, () => [(x += rand() * 60 - 25), (y += rand() * 60 - 30)]);
+    return makeStroke(points, 60);
+  };
+  let before = null;
+  role.scenes.forEach((scene, s) => {
+    showScene(role, scene.id);
+    if (before) scene.fog = before;
+    showScene(role, scene.id);
+    for (const map of role.maps) {
+      for (const layer of contentOf(role, map.id).layers) {
+        if (s === 0) coverAll(role, map.id, layer.id);
+        const add = Math.round((strokes * (s + 1)) / scenes) - Math.round((strokes * s) / scenes);
+        for (let i = 0; i < add; i++) addFog(role, map.id, layer.id, false, stroke());
+      }
+    }
+    before = scene.fog;
+  });
+  showScene(role, role.scenes[0].id);
   return role;
 }

@@ -80,3 +80,4 @@ After an independent review of the design: deleting a layer leaves its character
 - The user authorized two lines of `CLAUDE.md` and approved all eight pending changes; they were made. For the shutdown the user chose a warning only, and asked for the `.exe`.
 - Branch `maps` uploaded to GitHub. Delivery 3 brainstormed: fog and player view first, drawing later; design written on branch `fog`.
 - The user approved the fog design and asked for the documents to be checked again.
+- The user approved the fog plan; Phase 1 (no screen) built.

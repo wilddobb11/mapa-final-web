@@ -100,3 +100,9 @@ Browser checks of each screen were one-off scripts run in headless Chrome with a
 - A real screen reader, Windows high contrast, 200 % text-only zoom.
 - The `.exe` with the timeline and the maps: rebuilt on 2026-12-23, not run.
 - Touch on a real device.
+
+## Fog, Phase 1 (2026-12-23)
+
+- `npm test`: 40 files, 538 tests. New: fog model and applying it, fog and marks in the file and the autosave.
+- Headless Chrome, temporary profile: autosave upgrade from the `maps` build; measurements in `progress.md`.
+- Not tested: any fog screen (none yet), the `.exe`.

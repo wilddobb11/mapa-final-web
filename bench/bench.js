@@ -7,7 +7,7 @@ import { removeCharacter, setRelation } from '../src/model/role.js';
 import { duplicateScene, showScene } from '../src/model/timeline.js';
 import { buildLinks, computeLayout } from '../src/layout/force.js';
 import { serializeRole, parseRoleFile } from '../src/model/fileFormat.js';
-import { createCampaign, createDenseRole, createMapCampaign, createSparseRole, mulberry32 } from './generate.js';
+import { createCampaign, createDenseRole, createFogCampaign, createMapCampaign, createSparseRole, mulberry32 } from './generate.js';
 
 const PROFILES = [
   { name: 'dense 200', make: () => createDenseRole(200) },
@@ -25,6 +25,7 @@ const PROFILES = [
     maps: true,
     make: () => createMapCampaign(100, 150, { imageBytes: size * 1024 * 1024 }),
   })),
+  { name: 'fog 100 x 150 scenes, 1000 strokes per layer', maps: true, make: () => createFogCampaign(100, 150) },
 ];
 const COMMITS = 60;
 const SAMPLE = 20;

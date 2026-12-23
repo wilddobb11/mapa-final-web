@@ -623,3 +623,22 @@ Switching scenes was measured without maps on screen (there is no screen yet).
 **Note:** commits of Phases 6 and 7 and of these fixes are on branch `maps` before approval, so that each step can be checked and undone; nothing of them is pushed.
 **Then approved by the user and changed:** "Ajustar" on a map counts characters, groups and counters; saving a matrix cell unchanged adds no undo step; the CSV export keeps repeated properties (one column each); the arrows pan a map when nothing is selected; group circles and zone counters say how many are hidden ("Guardias (2, 1 oculto)"); on a Windows shutdown the `.exe` shows a warning when there are changes not saved to a file, without asking or holding the shutdown back (the page tells it; the user's choice); Opciones says "Relaciones" and "Mapas" like the tabs; every "Borrar" button is red.
 **`.exe` rebuilt on 2026-12-23 at the user's request** (includes maps; not run). **Not tried:** a real Windows shutdown with it.
+
+## Fog, Phase 1: model, file v4, autosave, measurement — 2026-12-23 — approved by user: no
+
+**Built:** `src/model/fog.js` (fog per layer and scene, apply to later scenes), `src/model/fileFog.js`, `src/ui/fogPaint.js` (painting and its cache), `setSecret` / `isSecret` in `src/model/placement.js`; `src/model/{timeline,journal,maps,role,fileFormat,fileMaps,storage}.js`, `bench/{generate,bench}.js`; tests `fog`, `fileFog`, `storageFog`. No screen yet.
+**How:** fog is the list of what was done; file format version 4 writes each action once; database version 4 adds `fogs` and `strokes`. A build from before cannot open either.
+**Changed from the plan:** applying appends the reveals made here instead of nesting the whole fog (nesting doubled when applied scene after scene); only what was actively revealed spreads, never what was simply not covered; stroke points are rounded to whole map units; the painted fog is cached because repainting while panning missed 16 ms.
+**Checks:** `npm test` -> 40 files, 538 tests passed; `npm run build` OK (169 kB). Headless Chrome, temporary profile: an autosave written by the `maps` build opens, saves and reloads in this one.
+**Measurements** (100 characters, 150 scenes, 3 maps of 3 layers, 1000 strokes of 30 points per layer: a heavy case):
+
+| | |
+| --- | --- |
+| `.json` file (1.5 MB without fog) | 7.6 MB; prepared in 139 ms, loaded in 123 ms (Node) |
+| First autosave / after one stroke / restore | 1.0 s / 48 ms / 0.45 s (Chrome) |
+| Switch scene (model) | under 1 ms |
+| Fog of one layer, 1000 strokes, 1366 x 768 | first paint 27-36 ms; panning 2-10 ms a frame; one more stroke 1-10 ms |
+| Same, 5000 strokes | first paint 170-340 ms; panning about 6 ms a frame |
+
+**Pending / notes:** zooming repaints (27-36 ms at 1000 strokes); switching scenes with fog on screen is measured in Phase 2.
+
