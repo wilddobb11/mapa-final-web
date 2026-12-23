@@ -16,7 +16,7 @@
 | [Progress log](progress.md) | What was built, phase by phase, and its approval. Read it first. |
 | [Testing record](testing.md) | The tests carried out, their results and what has not been tested. |
 | [pending-checks.md](pending-checks.md) | What the user still has to check by hand |
-| [test-guide.md](test-guide.md) | Steps for the user to try the app, with sample files in `samples/` |
+| [test-guide.md](test-guide.md) | Steps for the user to try the app, in Spanish (asked by the user), with sample files in `samples/` |
 | [Conversation summary](conversations.md) | What was asked and decided in each working session. |
 | [Accessibility audit](accessibility-audit.md) | WCAG 2.2 AA review. |
 

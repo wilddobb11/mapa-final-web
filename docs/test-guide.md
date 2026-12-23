@@ -1,58 +1,58 @@
-# Test guide for "Mapa de relaciones"
+# Guía de pruebas de «Mapa de relaciones»
 
-Button names are written as they appear in the app, in Spanish. Tick each line as you go and note what you saw when something differs.
+Marca cada línea al probarla y anota lo que viste cuando algo sea distinto.
 
-## Before you start
+## Antes de empezar
 
-The new `.exe` uses the same data as the old one and upgrades it. After that, an older `.exe` cannot open it.
+El nuevo `.exe` usa los mismos datos que el anterior y los actualiza. Después, un `.exe` antiguo ya no puede abrirlos.
 
-1. Open the new `.exe` and check that your lists are there.
-2. Choose each of your lists and press **Guardar**. Keep those `.json` files somewhere safe.
-3. Do the tests with the sample files, not with your own lists.
+1. Abre el nuevo `.exe` y comprueba que están tus listas.
+2. Elige cada una de tus listas y pulsa **Guardar**. Conserva esos archivos `.json` en un lugar seguro.
+3. Haz las pruebas con los archivos de ejemplo, no con tus listas.
 
-Sample files: `prueba-mapa.json` (load with **Cargar**) and `prueba-personajes.csv` (load with **Importar CSV**).
+Archivos de ejemplo: `prueba-mapa.json` (se abre con **Cargar**) y `prueba-personajes.csv` (se abre con **Importar CSV**).
 
-## 1. The four faults just fixed
+## 1. Los cuatro fallos recién corregidos
 
-- [ ] **Localizar in a full zone.** **Cargar** `prueba-mapa.json`, open the tab **Mapas**, right click "Guardia 2" in the list, **Localizar en el mapa**. Expected: a window lists the five guards.
-- [ ] **Guardar and close.** Add a character, press **Guardar**, close the app at once, open it again. Expected: the character is there and "Sin guardar en archivo" does not show. (Autosave must be on in **Opciones**.)
-- [ ] **CSV twice.** Press **Nueva**, then **Importar CSV** with `prueba-personajes.csv`. Expected: 5 characters, named Íñigo Peña, -5, =Sombra, @Corvus and Marta. Press **Exportar CSV**, then import the file you just exported. Expected: 0 added.
-- A damaged autosave cannot be reproduced by hand; it was checked in the browser only.
+- [ ] **Localizar en una zona llena.** **Cargar** `prueba-mapa.json`, abre la pestaña **Mapas**, clic derecho en «Guardia 2» en la lista, **Localizar en el mapa**. Esperado: una ventana muestra los cinco guardias.
+- [ ] **Guardar y cerrar.** Añade un personaje, pulsa **Guardar**, cierra la aplicación enseguida y ábrela de nuevo. Esperado: el personaje sigue ahí y no aparece «Sin guardar en archivo». (El autoguardado debe estar activado en **Opciones**.)
+- [ ] **CSV dos veces.** Pulsa **Nueva** y luego **Importar CSV** con `prueba-personajes.csv`. Esperado: 5 personajes, llamados Íñigo Peña, -5, =Sombra, @Corvus y Marta. Pulsa **Exportar CSV** e importa el archivo que acabas de exportar. Esperado: 0 añadidos.
+- Un autoguardado dañado no se puede provocar a mano; se comprobó solo en el navegador.
 
-## 2. The `.exe`
+## 2. El `.exe`
 
-- [ ] It opens, shows your lists, and **Guardar** and **Cargar** work.
-- [ ] Right click on a character locates it.
-- [ ] With unsaved changes, closing the window asks first.
-- [ ] With unsaved changes, shutting Windows down warns. Do it only with your work saved elsewhere.
+- [ ] Se abre, muestra tus listas, y **Guardar** y **Cargar** funcionan.
+- [ ] El clic derecho en un personaje permite localizarlo.
+- [ ] Con cambios sin guardar, al cerrar la ventana pregunta antes.
+- [ ] Con cambios sin guardar, al apagar Windows avisa. Hazlo solo con tu trabajo guardado en otro sitio.
 
-## 3. Maps and scenes (sample list "Prueba", tab **Mapas**)
+## 3. Mapas y escenas (lista de ejemplo «Prueba», pestaña **Mapas**)
 
-- [ ] Drag a character from one place to another; **Deshacer** puts it back.
-- [ ] **◀ ▶** change scene. In "La alarma" one guard is marked dead.
-- [ ] **Ver cambios** rings those who changed since the scene before.
-- [ ] In the first scene move a place, then **Aplicar mapa a las siguientes**. Expected: it asks before overwriting, and one **Deshacer** reverts it all.
-- [ ] Delete a place and accept deleting it in the later scenes too.
-- [ ] **Exportar PNG** on both tabs: the image shows what the screen shows.
+- [ ] Arrastra un personaje de un lugar a otro; **Deshacer** lo devuelve.
+- [ ] **◀ ▶** cambian de escena. En «La alarma» un guardia aparece muerto.
+- [ ] **Ver cambios** rodea a quienes cambiaron respecto a la escena anterior.
+- [ ] En la primera escena mueve un lugar y pulsa **Aplicar mapa a las siguientes**. Esperado: pregunta antes de sobrescribir, y un solo **Deshacer** lo revierte todo.
+- [ ] Borra un lugar y acepta borrarlo también en las escenas siguientes.
+- [ ] **Exportar PNG** en las dos pestañas: la imagen muestra lo que se ve en pantalla.
 
-## 4. Fog and player view
+## 4. Niebla y vista de jugadores
 
-- [ ] **Niebla**: cover and reveal with each tool.
-- [ ] **Vista de jugadores**. Expected: no "Espía secreta", no "Pasadizo secreto", nothing under the fog. **Salir** returns.
-- [ ] In the second scene ("La alarma") the fog covers "Celda". Expected: players see neither it nor its guards, and still see "Patio", Ana and Bruno.
+- [ ] **Niebla**: cubre y destapa con cada herramienta.
+- [ ] **Vista de jugadores**. Esperado: no aparece «Espía secreta» ni «Pasadizo secreto», ni nada bajo la niebla. **Salir** vuelve.
+- [ ] En la segunda escena («La alarma») la niebla cubre la «Celda». Esperado: los jugadores no ven ni la celda ni sus guardias, y siguen viendo el «Patio», a Ana y a Bruno.
 
-## 5. Drawing (**Dibujar**)
+## 5. Dibujo (**Dibujar**)
 
-- [ ] Brush, line, rectangle, circle, polygon and eraser; color, width and fill.
-- [ ] A very long brush stroke without lifting stays after release.
-- [ ] **Seleccionar** moves and deletes a mark; **Texto**; **Cuadrícula**.
-- [ ] A background color, and **Sin fondo** to see the layer below. On a layer with none, pressing **Sin fondo** gives it the color in the box (the way to get white).
-- [ ] The drawing shows in the player view, hides under fog and appears in the PNG.
-- [ ] With much drawn, moving the map and changing scene stay fluid.
-- [ ] Put a real map picture as background in **Capas**.
+- [ ] Pincel, línea, rectángulo, círculo, polígono y goma; color, grosor y relleno.
+- [ ] Un trazo de pincel muy largo, sin soltar, se queda al soltar.
+- [ ] **Seleccionar** mueve y borra un trazo; **Texto**; **Cuadrícula**.
+- [ ] Un color de fondo, y **Sin fondo** para ver la capa de abajo. En una capa sin fondo, pulsar **Sin fondo** le pone el color de la casilla (así se consigue el blanco).
+- [ ] El dibujo se ve en la vista de jugadores, se oculta bajo la niebla y sale en el PNG.
+- [ ] Con mucho dibujado, mover el mapa y cambiar de escena sigue fluido.
+- [ ] Pon como fondo una imagen de un mapa real en **Capas**.
 
-## 6. Other devices (if you have them)
+## 6. Otros dispositivos (si los tienes)
 
-- [ ] Touch: maps, fog and drawing.
-- [ ] Player view on a second screen.
-- [ ] A screen reader, Windows high contrast, text zoom at 200 %.
+- [ ] Pantalla táctil: mapas, niebla y dibujo.
+- [ ] Vista de jugadores en una segunda pantalla.
+- [ ] Un lector de pantalla, el contraste alto de Windows y el texto ampliado al 200 %.
