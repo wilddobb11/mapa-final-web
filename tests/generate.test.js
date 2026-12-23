@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { createDenseRole, createSparseRole, createCampaign } from '../bench/generate.js';
+import { createDenseRole, createSparseRole, createCampaign, createMapCampaign } from '../bench/generate.js';
+import { serializeRole, parseRole } from '../src/model/fileFormat.js';
 
 const keysOf = (role) => Object.keys(role.relations);
 
@@ -64,5 +65,19 @@ describe('createCampaign', () => {
   it('relates every pair when perCharacter covers everyone else', () => {
     const role = createCampaign(10, 9, 2);
     expect(Object.keys(role.scenes[0].relations)).toHaveLength(90);
+  });
+});
+
+describe('map campaign generator', () => {
+  it('places everyone on maps with images, changing something every scene', () => {
+    const role = createMapCampaign(20, 4, { imageBytes: 3000 });
+    expect(role.maps).toHaveLength(3);
+    expect(role.scenes).toHaveLength(4);
+    expect(Object.keys(role.images)).toHaveLength(9);
+    for (const scene of role.scenes) expect(Object.keys(scene.spots)).toHaveLength(20);
+    const places = Object.values(role.scenes[0].maps).flatMap((c) => c.layers.flatMap((l) => l.places));
+    expect(places).toHaveLength(90);
+    expect(new Set(role.scenes.map((s) => s.maps[role.maps[0].id].id)).size).toBe(4);
+    expect(serializeRole(parseRole(serializeRole(role)))).toEqual(serializeRole(role));
   });
 });

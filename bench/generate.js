@@ -1,5 +1,6 @@
 import { createRole, setRelation } from '../src/model/role.js';
-import { newScene } from '../src/model/timeline.js';
+import { newScene, showScene } from '../src/model/timeline.js';
+import { addMap, addLayer, addImage, setBackground, addPlace, updatePlace, contentOf } from '../src/model/maps.js';
 
 const COLORS = ['#e76f51', '#f4a261', '#e9c46a', '#2a9d8f', '#4a90d9', '#9b72cf', '#d66ba0', '#6a994e'];
 
@@ -74,6 +75,46 @@ export function createCampaign(n, perCharacter, scenes, seed = 1) {
     const b = (a + 1) % n;
     const value = role.relations[`${ids[a]}|${ids[b]}`]?.v === 5 ? 6 : 5;
     setRelation(role, ids[a], ids[b], { value, type: '' });
+  }
+  return role;
+}
+
+// A campaign with physical maps: every character placed in every scene (moving each time) and one place
+// changed per scene, so no two scenes share that map. `imageBytes` is the size of each layer background.
+export function createMapCampaign(n, scenes, { maps = 3, layers = 3, places = 30, imageBytes = 0, perCharacter = 20, seed = 1 } = {}) {
+  const role = createSparseRole(n, Math.min(perCharacter, n - 1), seed);
+  const rand = mulberry32(seed);
+  const spot = () => Math.floor(rand() * 4000);
+  for (let m = 0; m < maps; m++) {
+    const mapId = addMap(role, `Mapa ${m + 1}`).id;
+    for (let l = 1; l < layers; l++) addLayer(role, mapId, `Capa ${l + 1}`);
+    contentOf(role, mapId).layers.forEach((layer, l) => {
+      if (imageBytes) {
+        const dataUrl = `data:image/png;base64,${'A'.repeat(Math.ceil(imageBytes / 3) * 4)}`;
+        setBackground(role, mapId, layer.id, addImage(role, { dataUrl, width: 4096, height: 4096 }));
+      }
+      for (let p = l; p < places; p += layers) {
+        addPlace(role, mapId, layer.id, { name: `Lugar ${p}`, color: '#aa0000', shape: { type: 'rect', x: spot(), y: spot(), w: 200, h: 200 } });
+      }
+    });
+  }
+  const move = (scene) => {
+    scene.spots = Object.fromEntries(
+      role.characters.map((c, i) => {
+        const mapId = role.maps[i % maps].id;
+        const { layers: list } = scene.maps[mapId];
+        return [c.id, { mapId, layerId: list[i % list.length].id, x: spot(), y: spot() }];
+      }),
+    );
+    showScene(role, scene.id);
+  };
+  move(role.scenes[0]);
+  for (let s = 1; s < scenes; s++) {
+    newScene(role);
+    const mapId = role.maps[0].id;
+    const layer = contentOf(role, mapId).layers[0];
+    updatePlace(role, mapId, layer.id, layer.places[s % layer.places.length].id, { name: `Lugar cambiado ${s}` });
+    move(role.scenes[s]);
   }
   return role;
 }

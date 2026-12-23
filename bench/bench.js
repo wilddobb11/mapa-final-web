@@ -7,7 +7,7 @@ import { removeCharacter, setRelation } from '../src/model/role.js';
 import { duplicateScene, showScene } from '../src/model/timeline.js';
 import { buildLinks, computeLayout } from '../src/layout/force.js';
 import { serializeRole, parseRoleFile } from '../src/model/fileFormat.js';
-import { createCampaign, createDenseRole, createSparseRole, mulberry32 } from './generate.js';
+import { createCampaign, createDenseRole, createMapCampaign, createSparseRole, mulberry32 } from './generate.js';
 
 const PROFILES = [
   { name: 'dense 200', make: () => createDenseRole(200) },
@@ -20,6 +20,11 @@ const PROFILES = [
   { name: 'campaign 100 x 20, 150 scenes', campaign: true, make: () => createCampaign(100, 20, 150) },
   { name: 'campaign 300 x 20, 150 scenes', campaign: true, make: () => createCampaign(300, 20, 150) },
   { name: 'campaign 1000 x 20, 150 scenes', campaign: true, make: () => createCampaign(1000, 20, 150) },
+  ...[0, 2, 10].map((size) => ({
+    name: `maps 100 x 150 scenes, 9 images of ${size} MB`,
+    maps: true,
+    make: () => createMapCampaign(100, 150, { imageBytes: size * 1024 * 1024 }),
+  })),
 ];
 const COMMITS = 60;
 const SAMPLE = 20;
@@ -124,7 +129,27 @@ function runCampaign(profile) {
   measure('remove a character', () => ms(timed(() => removeCharacter(role, role.characters[5].id)).time));
 }
 
+// Physical maps: what it takes to hold, save, load and switch. The autosave is timed in the browser.
+function runMaps(profile) {
+  const before = heap();
+  const role = profile.make();
+  emit('heap held by the role', mb(heap() - before));
+  let text;
+  measure('save file (serialize + JSON)', () => {
+    const { result, time } = timed(() => JSON.stringify(serializeRole(role)));
+    text = result;
+    return `${ms(time)}, ${mb(text.length)}`;
+  });
+  measure('load file (parse)', () => ms(timed(() => parseRoleFile(text)).time));
+  measure('switch scene (avg of 20, model only)', () => {
+    let total = 0;
+    for (let i = 0; i < SAMPLE; i++) total += timed(() => showScene(role, role.scenes[i * 7].id)).time;
+    return ms(total / SAMPLE);
+  });
+}
+
 function runProfile(profile) {
+  if (profile.maps) return runMaps(profile);
   if (profile.campaign) return runCampaign(profile);
   let role;
   measure('generate', () => {
