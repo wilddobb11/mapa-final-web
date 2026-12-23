@@ -77,5 +77,5 @@ Browser checks of each screen were one-off scripts run in headless Chrome with a
 ## Maps, Phase 5 (2026-12-23)
 
 - `npm test`: 36 files, 472 tests. New: which lines a map draws, groups on the board, spacing of members taken out.
-- Headless Chrome, temporary profile: "Ver relaciones", "Mostrar siempre", "Ver todas"; start a group, add by dropping and from its list, take out, move, undo; list menu per tab; search and Enter on a member; earlier map checks rerun; no page errors.
+- Headless Chrome, temporary profile: "Ver relaciones", "Mostrar siempre", "Ver todas"; start a group, add by dropping and from its list, take out, move, undo; list menu per tab; search and Enter on a member; renaming a group and undoing it; earlier map checks rerun; no page errors.
 - Not tested: touch, a screen reader, the `.exe`, many lines at once on a large cast.

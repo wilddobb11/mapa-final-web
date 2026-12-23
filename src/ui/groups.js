@@ -1,5 +1,5 @@
-// The dialog of a group on a map: who is in it, taking them out, adding others and moving it.
-import { addToGroup, removeFromGroup } from '../model/placement.js';
+// The dialog of a group on a map: who is in it, taking them out, adding others, renaming and moving it.
+import { addToGroup, removeFromGroup, renameGroup } from '../model/placement.js';
 import { RoleError } from '../model/role.js';
 import { openPutIn, reveal } from './characterDialogs.js';
 
@@ -44,6 +44,13 @@ export function openGroup(store, { groupId, centre, returnFocus }) {
     reveal(store, group.mapId, group.layerId, id);
     others.focus();
   });
+  const rename = button('Renombrar', () => {
+    const group = find();
+    if (!group) return;
+    const name = window.prompt('Nuevo nombre del grupo:', group.name);
+    if (name === null || !name.trim() || name.trim() === group.name) return;
+    run((r) => renameGroup(r, groupId, name));
+  });
   const move = button('Mover grupo…', () => {
     dialog.close();
     openPutIn(store, { groupId, centre, returnFocus });
@@ -79,7 +86,7 @@ export function openGroup(store, { groupId, centre, returnFocus }) {
     title,
     list,
     make('div', { className: 'options-row' }, others, add),
-    make('div', { className: 'tutorial-actions' }, move, close),
+    make('div', { className: 'tutorial-actions' }, rename, move, close),
   );
   dialog.setAttribute('aria-labelledby', title.id);
   const unsubscribe = store.subscribe(render);

@@ -593,9 +593,9 @@ Switching scenes was measured without maps on screen (there is no screen yet).
 **Checks:** `npm test` -> 36 files, 467 tests passed; `npm run build` OK (145 kB). Headless Chrome: see `testing.md`.
 **Pending / notes:** by touch only the color dot of a row drags; characters on a pin stack on one point; relations and groups are Phase 5.
 
-## Maps, Phase 5: relations and groups — 2026-12-23 — approved by user: no
+## Maps, Phase 5: relations and groups — 2026-12-23 — approved by user: yes (2026-12-23)
 
 **Built:** `boardEdges` and groups in `src/model/boardView.js`; `src/model/edges.js` (line pairing moved out of `src/ui/map.js`, same behavior); `src/ui/groups.js`; relation bar, lines and group circles in `src/ui/places.js`; "Mover grupo…" in `src/ui/characterDialogs.js`; `pointIn` and spacing in `src/model/placement.js`.
 **How:** no lines by default; a click on a character offers "Ver relaciones" and "Iniciar grupo"; "Ver todas las relaciones" and "Mostrar siempre sus relaciones" are saved with the list. A group is a circle with name and count: drop a character on it to add it, drag it to move everyone, press it to see, take out, add or move. On the maps tab the list's right-click menu offers the same. Grouped and counted characters have no lines.
 **Checks:** `npm test` -> 36 files, 472 tests passed; `npm run build` OK (152 kB). Headless Chrome: see `testing.md`.
-**Pending / notes:** groups cannot be renamed from the screen (the plan did not ask for it); on a 768 px high screen the three bars leave the map about 280 px.
+**Pending / notes:** at approval the user asked to rename groups: added as "Renombrar" in the group dialog. On a 768 px high screen the three bars leave the map about 280 px.
