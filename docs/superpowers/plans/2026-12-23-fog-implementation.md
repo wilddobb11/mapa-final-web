@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans (or superpowers:subagent-driven-development) to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+**Closed plan.** The step boxes below were not ticked while working; the phase table and `docs/progress.md` are the record of what was done.
+
 **Goal:** Fog of war per layer and scene, "Oculto para jugadores" marks and a player view that is safe to show.
 
 **Architecture:** Fog is the list of what was done to a layer (cover or reveal a shape). Like map contents, a layer's fog is never mutated, only replaced, and each action is immutable and written once in the file and in the autosave. The player view is the same canvas built from a filtered board, with the fog opaque.

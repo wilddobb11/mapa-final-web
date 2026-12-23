@@ -2,7 +2,7 @@
 
 What has been built, phase by phase, and how. Read this first to know the current state of the project. First plan: `docs/superpowers/plans/2026-12-15-friends-implementation.md`; later plans are beside it.
 
-**Current state (2026-12-23):** Complete and approved: the first plan (Phases 0-8), the optimization plan, the search, locate and accessibility plan, and timeline and statuses (delivery 1 of 3). Physical maps (delivery 2, plan `docs/superpowers/plans/2026-12-22-maps-implementation.md`, branch `maps`): Phases 1-5 approved, Phases 6 and 7 built and waiting for the user's review. The `.exe` was rebuilt on 2026-12-23 and includes maps (not tried by running it). **Next:** fog of war and player view (first part of delivery 3; design approved on 2026-12-23, branch `fog`), then drawing tools, then missions. Not started: phone layout.
+**Current state (2026-12-23):** Complete and approved: the first plan (Phases 0-8), the optimization plan, the search, locate and accessibility plan, timeline and statuses (delivery 1 of 3), and fog of war with the player view (first part of delivery 3, branch `fog`, on top of `maps`). Physical maps (delivery 2, branch `maps`): Phases 1-5 approved, Phases 6 and 7 built and waiting for the user's review. The `.exe` was rebuilt on 2026-12-23 with the maps, before the fog (not tried by running it). **Next:** design of the drawing tools (second part of delivery 3), then missions. Not started: phone layout.
 
 ## Entry template
 
@@ -674,7 +674,7 @@ Switching scenes was measured without maps on screen (there is no screen yet).
 ## Fog, decisions on the open points — 2026-12-23
 
 **Done:** the player bar gives a layer back its "Atenuada"; the fog of a deleted layer is saved with its scene (`src/model/fileFog.js`).
-**Still open:** "Exportar PNG". The user asked for it to be exactly as the view is configured; today it differs only in leaving out the fog and the "Ver relaciones" lines (and it covers the whole map, in light colors). Waiting for the answer about the fog.
+**Open at that moment (closed below):** "Exportar PNG". The user asked for it to be exactly as the view is configured; today it differs only in leaving out the fog and the "Ver relaciones" lines (and it covers the whole map, in light colors). Waiting for the answer about the fog.
 **Checks:** `npm test` -> 41 files, 555 tests passed; `npm run build` OK; headless Chrome: a faded layer stays faded after hiding and showing it in the player view.
 
 

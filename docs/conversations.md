@@ -66,7 +66,7 @@ After an independent review of the design: deleting a layer leaves its character
 
 **Plan and start:** the user chose inline implementation with one extra review after Phase 1 and the final one. Phase 1 (no screen) was built, measured and reviewed.
 
-## Session 5 — 2026-12-22 to 2026-12-23: maps, Phases 1 and 2
+## Session 5 — 2026-12-22 to 2026-12-23: maps, and fog with the player view
 
 - The user approved Phase 1 and chose, for the file size limit, WebP (or PNG if smaller) plus a 300 MB total per list.
 - The user approved Phase 2; Phase 3 (places) built on 2026-12-23.
@@ -87,3 +87,4 @@ After an independent review of the design: deleting a layer leaves its character
 - The user approved Phase 4: fog and player view are complete. Three points stay open.
 - The user decided the three open points: keep "Atenuada", keep the fog of a deleted layer, export as the view is configured (fog in it still to be confirmed).
 - The user closed the export point (leave it, a screenshot is enough) and left the fog of a deleted map as it is for now.
+- The user asked to upload `fog` and open a pull request without changing `master`, to check all documents for consistency, and to start the drawing tools.
