@@ -47,4 +47,4 @@ What the user asked for and decided in each working session, written from the se
 - Minor findings of the final review: browsing in a second tab stopping the autosave is kept (it avoids write conflicts); the narrow screen caption is left for now; the empty undo step was fixed; no extra guard when saving a file.
 - Deep review of documents and final stress tests requested and done; the standards review and the CSP and CSV entry marked as approved; contradictions between documents removed.
 
-**Outcome:** Phase 5 approved; the timeline and statuses plan is closed. The `.exe` is not rebuilt yet.
+**Outcome:** Phase 5 approved; the timeline and statuses plan is closed. `master` pushed and the `.exe` rebuilt.

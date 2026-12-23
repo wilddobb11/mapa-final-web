@@ -47,5 +47,5 @@ Browser checks of each screen were one-off scripts run in headless Chrome with a
 ## Not tested
 
 - A real screen reader, Windows high contrast, 200 % text-only zoom.
-- The `.exe` with the timeline (it has not been rebuilt since search and locate).
+- The `.exe` with the timeline: rebuilt on 2026-12-22, not run.
 - Touch on a real device.
