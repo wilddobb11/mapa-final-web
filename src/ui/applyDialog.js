@@ -43,6 +43,7 @@ const YES = { overwrite: 'Sobrescribir', restore: 'Recuperar', delete: 'Borrar' 
 function sentence(store, change, deletingPlace) {
   const scene = store.activeRole().scenes.find((s) => s.id === change.sceneId);
   const layer = change.element === 'layer';
+  if (change.element === 'drawing') return `En «${scene.name}», el dibujo de la capa «${change.name}» ${WHAT[change.kind]}.`;
   let what = WHAT[change.kind];
   if (layer) what = what.replace('distinto', 'distinta').replace('borrado', 'borrada');
   if (deletingPlace) what = 'es distinto del que borras';

@@ -15,6 +15,7 @@
 | --- | --- |
 | [Progress log](progress.md) | What was built, phase by phase, and its approval. Read it first. |
 | [Testing record](testing.md) | The tests carried out, their results and what has not been tested. |
+| [pending-checks.md](pending-checks.md) | What the user still has to check by hand |
 | [Conversation summary](conversations.md) | What was asked and decided in each working session. |
 | [Accessibility audit](accessibility-audit.md) | WCAG 2.2 AA review. |
 
@@ -28,5 +29,5 @@
 | Timeline and statuses | [design](superpowers/specs/2026-12-22-timeline-design.md) | [plan](superpowers/plans/2026-12-22-timeline-implementation.md) | Closed |
 | Physical maps | [design](superpowers/specs/2026-12-22-maps-design.md) | [plan](superpowers/plans/2026-12-22-maps-implementation.md) | Phases 6 and 7 waiting for approval |
 | Fog and player view (delivery 3, first) | [design](superpowers/specs/2026-12-23-fog-design.md) | [plan](superpowers/plans/2026-12-23-fog-implementation.md) | Complete (branch `fog`) |
-| Drawing tools (delivery 3, second) | [design](superpowers/specs/2026-12-23-drawing-design.md) | [plan](superpowers/plans/2026-12-23-drawing-implementation.md) | Phase 3 of 5 built, waiting for review (branch `draw`) |
+| Drawing tools (delivery 3, second) | [design](superpowers/specs/2026-12-23-drawing-design.md) | [plan](superpowers/plans/2026-12-23-drawing-implementation.md) | Phase 4 of 5 built, waiting for review (branch `draw`) |
 | Missions | [draft](superpowers/specs/2026-12-19-missions-design.md) | none yet | To be reviewed |

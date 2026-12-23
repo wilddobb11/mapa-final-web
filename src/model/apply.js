@@ -13,6 +13,22 @@ const sameShape = (a, b) => Object.keys(a).length === Object.keys(b).length && O
 const samePlace = (a, b) => a.name === b.name && a.color === b.color && sameShape(a.shape, b.shape);
 const sameLayer = (a, b) => a.name === b.name && a.imageId === b.imageId;
 
+// Marks and drawings are compared by what they show, never by id. No offset is an offset of 0.
+const sameMark = (a, b) => {
+  if (a === b) return true;
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  keys.delete('id');
+  const value = (mark, key) => (key === 'shape' ? mark.shape : JSON.stringify(mark[key] ?? (key === 'dx' || key === 'dy' ? 0 : null)));
+  return [...keys].every((k) => (k === 'shape' ? a.shape && b.shape && sameShape(a.shape, b.shape) : value(a, k) === value(b, k)));
+};
+// Nothing to see: never drawn, or cleared.
+const blank = (drawing) => !drawing || (drawing.fill === null && !drawing.marks.length);
+const sameDrawing = (a, b) => {
+  if (blank(a) || blank(b)) return blank(a) && blank(b);
+  if (a.id === b.id) return true;
+  return a.fill === b.fill && a.marks.length === b.marks.length && a.marks.every((mark, i) => sameMark(mark, b.marks[i]));
+};
+
 // `target` is { mapId } for the whole map, with layerId for one layer, with placeId too for one place.
 export function planApply(role, { mapId, layerId, placeId }) {
   const source = currentScene(role).maps[mapId];
@@ -34,6 +50,10 @@ export function planApply(role, { mapId, layerId, placeId }) {
         continue;
       }
       if (!placeId && !sameLayer(layer, there)) change('layer', layer, layer.id, 'overwrite');
+      // One change for the whole drawing. A scene that never had one gets it unasked; a cleared one is asked about.
+      if (!placeId && !sameDrawing(layer.drawing, there.drawing)) {
+        change('drawing', layer, layer.id, !there.drawing ? 'add' : blank(layer.drawing) ? 'delete' : 'overwrite');
+      }
       for (const place of places) {
         const old = there.places.find((p) => p.id === place.id);
         if (!old) missing('place', place, layer.id);
@@ -76,7 +96,11 @@ function changed(content, source, changes, onlyPlace) {
   const editPlaces = (layerId, edit) => (layers = layers.map((l) => (l.id === layerId ? { ...l, places: edit(l.places) } : l)));
   for (const { element, id, layerId, kind } of changes) {
     const layer = source.layers.find((l) => l.id === layerId);
-    if (element === 'layer') {
+    if (element === 'drawing') {
+      // Removing one leaves it cleared, so that a later apply asks before drawing again.
+      const drawing = layer.drawing ?? { id: crypto.randomUUID(), fill: null, marks: [] };
+      layers = layers.map((l) => (l.id === id ? { ...l, drawing } : l));
+    } else if (element === 'layer') {
       if (kind === 'delete') {
         if (layers.length === 1) continue; // a map always has a layer
         layers = layers.filter((l) => l.id !== id);
@@ -131,12 +155,14 @@ export async function decide(changes, answer) {
   for (const change of changes) {
     const at = `${change.sceneId}|${change.layerId}`;
     if (change.element === 'place' && refused.has(at)) continue;
-    let choice = !change.ask ? 'yes' : change.placed ? undefined : forKind.get(change.kind);
+    // "The rest" said of places and layers never decides about drawings, nor the other way round.
+    const kind = change.element === 'drawing' ? `drawing:${change.kind}` : change.kind;
+    let choice = !change.ask ? 'yes' : change.placed ? undefined : forKind.get(kind);
     if (!choice) {
       const given = await answer(change);
       if (given.choice === 'cancel') return null;
       choice = given.choice;
-      if (given.rest) forKind.set(change.kind, choice);
+      if (given.rest) forKind.set(kind, choice);
     }
     if (choice === 'yes') accepted.push(change);
     else if (change.element === 'layer' && change.kind === 'restore') refused.add(at);

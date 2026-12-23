@@ -3,6 +3,7 @@ import { createRole, addCharacter } from '../src/model/role.js';
 import { newScene, showScene, currentScene } from '../src/model/timeline.js';
 import { addMap, contentOf, addLayer, renameLayer, deleteLayer, addPlace, updatePlace, removePlace, addImage, setBackground } from '../src/model/maps.js';
 import { placeCharacter } from '../src/model/placement.js';
+import { addMark, removeMark, setFill, drawingOf } from '../src/model/drawing.js';
 import { createJournal, recordInto, revert } from '../src/model/journal.js';
 import { planApply, planPlaceDeletion, applyChanges, decide } from '../src/model/apply.js';
 
@@ -227,5 +228,114 @@ describe('what is hidden from players', () => {
     applyChanges(role, { mapId }, planApply(role, { mapId }));
     const there = role.scenes[1].maps[mapId].layers[0].places;
     expect(there.map((p) => [p.id, p.secret])).toEqual([[place.id, true], [hidden.id, true]]);
+  });
+});
+
+describe('drawings', () => {
+  const wall = (x = 0) => ({ kind: 'stroke', color: '#000000', width: 4, points: [[x, 0], [x + 50, 0]] });
+  const drawn = () => {
+    const base = setup();
+    const { role, mapId, layerId, on } = base;
+    const draw = (sceneId, mark = wall()) => on(sceneId, () => addMark(role, mapId, layerId, mark));
+    const drawing = (sceneId) => on(sceneId, () => drawingOf(role, mapId, layerId));
+    const changes = (target = { mapId, layerId }) => brief(planApply(role, target));
+    const apply = (target = { mapId, layerId }) => applyChanges(role, target, planApply(role, target));
+    return { ...base, draw, drawing, changes, apply };
+  };
+
+  it('gives a scene without a drawing the one on screen, unasked', () => {
+    const { one, two, three, draw, drawing, changes, apply } = drawn();
+    draw(one);
+    expect(changes()).toEqual([
+      [two, 'drawing', 'add', false, 'Capa 1'],
+      [three, 'drawing', 'add', false, 'Capa 1'],
+    ]);
+    apply();
+    expect(drawing(two).marks).toHaveLength(1);
+    expect(drawing(three).marks).toHaveLength(1);
+    expect(changes()).toEqual([]);
+  });
+
+  it('asks once about a different drawing, and about a cleared one', () => {
+    const { role, mapId, layerId, one, two, three, draw, on, changes } = drawn();
+    draw(one);
+    draw(two, wall(500));
+    draw(two, wall(900));
+    const id = draw(three);
+    on(three, () => removeMark(role, mapId, layerId, id));
+    expect(changes()).toEqual([
+      [two, 'drawing', 'overwrite', true, 'Capa 1'],
+      [three, 'drawing', 'overwrite', true, 'Capa 1'],
+    ]);
+  });
+
+  it('asks about a drawing only a later scene has, and removing it counts as cleared', () => {
+    const { one, two, three, draw, drawing, changes, apply } = drawn();
+    draw(two);
+    expect(changes()).toEqual([[two, 'drawing', 'delete', true, 'Capa 1']]);
+    apply();
+    expect(drawing(two).marks).toEqual([]);
+    expect(changes()).toEqual([]);
+    draw(one);
+    expect(changes()).toEqual([
+      [two, 'drawing', 'overwrite', true, 'Capa 1'],
+      [three, 'drawing', 'add', false, 'Capa 1'],
+    ]);
+  });
+
+  it('sees no change between equal drawings made apart, nor between none and an empty one', () => {
+    const { role, mapId, layerId, one, two, three, draw, on, changes } = drawn();
+    draw(one);
+    draw(two);
+    draw(three);
+    expect(changes()).toEqual([]);
+    const empty = drawn();
+    empty.on(empty.two, () => empty.draw(empty.two));
+    empty.on(empty.two, () => removeMark(empty.role, empty.mapId, empty.layerId, drawingOf(empty.role, empty.mapId, empty.layerId).marks[0].id));
+    expect(empty.changes()).toEqual([]);
+    on(two, () => setFill(role, mapId, layerId, '#00ff00'));
+    expect(changes()).toEqual([[two, 'drawing', 'overwrite', true, 'Capa 1']]);
+  });
+
+  it('leaves drawings alone when one place is applied', () => {
+    const { mapId, layerId, place, one, draw, changes } = drawn();
+    draw(one);
+    expect(changes({ mapId, layerId, placeId: place.id })).toEqual([]);
+  });
+
+  it('brings the drawing along with a layer the scene lacks', () => {
+    const { role, mapId, two, on, apply } = drawn();
+    const upper = addLayer(role, mapId, 'Muros');
+    addMark(role, mapId, upper.id, wall());
+    apply({ mapId });
+    expect(on(two, () => drawingOf(role, mapId, upper.id)).marks).toHaveLength(1);
+  });
+
+  it('is one undo step, and scenes that shared a content still share it', () => {
+    const { role, mapId, one, two, three, draw, drawing, apply } = drawn();
+    draw(one);
+    const content = (id) => role.scenes.find((s) => s.id === id).maps[mapId];
+    const shared = content(two) === content(three);
+    const journal = createJournal();
+    recordInto(journal, () => apply());
+    expect(content(two) === content(three)).toBe(shared);
+    revert(role, journal.entries);
+    expect(drawing(two)).toBeNull();
+    expect(drawing(three)).toBeNull();
+  });
+
+  it('keeps "do the same with the rest" about places away from drawings', async () => {
+    const changes = [
+      { sceneId: 'a', element: 'place', layerId: 'l', kind: 'delete', ask: true, placed: 0 },
+      { sceneId: 'a', element: 'drawing', layerId: 'l', kind: 'delete', ask: true, placed: 0 },
+      { sceneId: 'b', element: 'drawing', layerId: 'l', kind: 'delete', ask: true, placed: 0 },
+    ];
+    const asked = [];
+    const accepted = await decide(changes, (change) => {
+      asked.push(`${change.sceneId} ${change.element}`);
+      return { choice: change.element === 'place' ? 'yes' : 'no', rest: true };
+    });
+    expect(asked).toEqual(['a place', 'a drawing']);
+    expect(accepted).toEqual([changes[0]]);
   });
 });

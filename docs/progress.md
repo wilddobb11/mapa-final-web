@@ -2,7 +2,7 @@
 
 What has been built, phase by phase, and how. Read this first to know the current state of the project. First plan: `docs/superpowers/plans/2026-12-15-friends-implementation.md`; later plans are beside it.
 
-**Current state (2026-12-23):** Complete and approved: the first plan (Phases 0-8), the optimization plan, the search, locate and accessibility plan, timeline and statuses (delivery 1 of 3), and fog of war with the player view (first part of delivery 3, branch `fog`, on top of `maps`). Physical maps (delivery 2, branch `maps`): Phases 1-5 approved, Phases 6 and 7 built and waiting for the user's review. The `.exe` was rebuilt on 2026-12-23 with the maps, before the fog (not tried by running it). **Next:** the drawing tools (second part of delivery 3; design and plan approved; Phase 3 of 5 built and waiting for review, branch `draw`), then missions. Not started: phone layout.
+**Current state (2026-12-23):** Complete and approved: the first plan (Phases 0-8), the optimization plan, the search, locate and accessibility plan, timeline and statuses (delivery 1 of 3), and fog of war with the player view (first part of delivery 3, branch `fog`, on top of `maps`). Physical maps (delivery 2, branch `maps`): Phases 1-5 approved, Phases 6 and 7 built and waiting for the user's review. The `.exe` was rebuilt on 2026-12-23 with the maps, before the fog (not tried by running it). **Next:** the drawing tools (second part of delivery 3; design and plan approved; Phase 4 of 5 built and waiting for review, branch `draw`), then missions. Not started: phone layout.
 
 ## Entry template
 
@@ -707,7 +707,7 @@ Switching scenes was measured without maps on screen (there is no screen yet).
 **Seen, not changed (for the user to decide):** (1) with a place selected, the place bar now takes a second row at 1366 px and the map moves down about 50 px; one earlier check clicked a fixed point and needed it moved. (2) Since before this delivery: at 1366 px wide and under about 450 px high the map has no height, in places, fog and drawing alike.
 **Not tried:** the `.exe`, touch, a real screen.
 
-## Drawing, Phase 3: select, text, grid — 2026-12-23 — approved by user: no
+## Drawing, Phase 3: select, text, grid — 2026-12-23 — approved by user: yes (2026-12-23)
 
 **Built:** in `src/ui/drawTools.js`: "Seleccionar" (drag or arrows to move, "Borrar" or Supr to delete), "Texto" (16 / 28 / 48 in the width chooser), "Cuadrícula" (every 50 map units, while drawing only, not drawn when its lines would be closer than 6 px); `moveMark` returns the new id; `src/ui/places.js`.
 **Checks:** `npm test` -> 44 files, 584 tests passed; `npm run build` OK (205 kB). Headless Chrome, temporary profile: picking (not on an erased part), moving and deleting by mouse and keyboard, one undo per move, text placed, blank, cancelled and too long, grid absent from PNG and player view.
@@ -718,3 +718,10 @@ Switching scenes was measured without maps on screen (there is no screen yet).
 
 1. With a place selected, the place bar takes a second row at 1366 px wide and the map moves down about 50 px.
 2. At 1366 px wide and under about 450 px high the map has no height (older than the drawing tools).
+
+## Drawing, Phase 4: drawings in "Aplicar" — 2026-12-23 — approved by user: no
+
+**Built:** `src/model/apply.js` (one change per layer drawing: added unasked, asked if different, cleared or only there), `src/ui/applyDialog.js` (its sentence); tests in `tests/apply.test.js` (seen failing first).
+**Call, for the user to confirm:** "Hacer lo mismo con las demás" said of places or layers does not decide about drawings, nor the other way round. Removing a drawing by applying leaves it cleared, so a later apply asks before drawing there again.
+**Checks:** `npm test` -> 44 files, 592 tests passed; `npm run build` OK (206 kB). Headless Chrome, temporary profile, 30 scenes: added unasked, the question, keep, overwrite, one undo, the layer button with "the rest"; switching scene 35 ms.
+**Not tried:** the `.exe`, a real screen. What the user has not tried is listed in [pending-checks.md](pending-checks.md).

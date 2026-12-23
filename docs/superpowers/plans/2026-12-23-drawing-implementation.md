@@ -33,8 +33,8 @@
 | --- | --- | --- | --- |
 | 1 | Model, file, autosave, painting, measurement | 1-4 | ✅ approved 2026-12-23 |
 | 2 | Drawing mode | 5-6 | ✅ approved 2026-12-23 |
-| 3 | Select, text, grid | 7-8 | ◐ built, waiting for the user's review |
-| 4 | Apply to later scenes | 9 | ☐ pending |
+| 3 | Select, text, grid | 7-8 | ✅ approved 2026-12-23 |
+| 4 | Apply to later scenes | 9 | ◐ built, waiting for the user's review |
 | 5 | Docs and final review | 10 | ☐ pending |
 
 At the end of each phase: write its entry in `docs/progress.md` ("approved by user: no"), update `docs/testing.md` and `docs/conversations.md`, then stop and report in Spanish.

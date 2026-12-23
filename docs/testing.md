@@ -152,3 +152,9 @@ Browser checks of each screen were one-off scripts run in headless Chrome with a
 - `npm test`: 44 files, 584 tests. `npm run build` OK.
 - Headless Chrome, temporary profile: "Seleccionar", "Texto" and "Cuadrícula" by mouse and keyboard; PNG and player view without the grid.
 - Not tested: the `.exe`, touch.
+
+## Drawing, Phase 4 (2026-12-23)
+
+- `npm test`: 44 files, 592 tests. New: drawings in "Aplicar a las siguientes".
+- Headless Chrome, temporary profile, 30 scenes: applying the map and a layer with drawings; questions, one undo.
+- What the user still has to check: [pending-checks.md](pending-checks.md).
