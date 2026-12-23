@@ -1,14 +1,17 @@
 // Autosave in IndexedDB. Stores: `roles` (one record per role, without its scenes), `scenes` (key
 // [roleId, id]), `tables` (key [roleId, tableId], each relations table once), `contents` (key [roleId, id],
-// each map content once), `images` (key [roleId, id]), `meta` (key 'state': role
+// each map content once), `images` (key [roleId, id]), `fogs` (key [roleId, id], the ids of its actions),
+// `strokes` (key [roleId, id], one fog action each), `meta` (key 'state': role
 // order, active role, unsaved ids, revision) and `backup` (raw copies of old or unreadable data).
 // Saving a changed role writes its record plus only the scenes and tables that differ from what was last
-// read or written, and only the map contents and images not stored yet (neither ever changes). Every failure resolves to a documented fallback; nothing here rejects.
+// read or written, and only the map contents, images, fogs and actions not stored yet (none ever changes). Every failure resolves to a documented fallback; nothing here rejects.
 import { ensureTimeline, showScene, stampOf } from './timeline.js';
 
-const VERSION = 3;
+const VERSION = 4;
 const STATE_KEY = 'state';
-const DATA_STORES = ['roles', 'scenes', 'tables', 'contents', 'images', 'meta'];
+const DATA_STORES = ['roles', 'scenes', 'tables', 'contents', 'images', 'fogs', 'strokes', 'meta'];
+// Stores of things that never change under an id, besides `roles`, `scenes` and `tables`.
+const FIXED = ['contents', 'images', 'fogs', 'strokes'];
 
 const isObject = (x) => typeof x === 'object' && x !== null;
 const isPlain = (x) => isObject(x) && !Array.isArray(x);
@@ -39,12 +42,30 @@ export function isStoredRole(x) {
 
 const revisionOf = (meta) => (Number.isInteger(meta?.revision) ? meta.revision : 0);
 
-// The stored form of a role: the role record, and its scenes, tables, map contents and images apart.
+// The stored form of a role: the role record, and its scenes, tables, map contents, images and fog apart.
 function splitRole(role) {
-  const { relations, statuses, scenes, spots, groups, images = {}, ...record } = role;
+  const { relations, statuses, scenes, spots, groups, fog, secrets, images = {}, ...record } = role;
   record.sceneOrder = scenes.map((s) => s.id);
   const contents = new Map();
   const used = new Map();
+  const fogs = new Map(); // fog id -> the ids of its actions
+  const strokes = new Map();
+  // The fog of a scene as ids.
+  const fogIds = (fog) =>
+    Object.fromEntries(
+      Object.entries(fog).map(([mapId, layers]) => [
+        mapId,
+        Object.fromEntries(
+          Object.entries(layers).map(([layerId, { id, ops }]) => {
+            if (!fogs.has(id)) {
+              fogs.set(id, ops.map((op) => op.id));
+              for (const op of ops) strokes.set(op.id, op);
+            }
+            return [layerId, id];
+          }),
+        ),
+      ]),
+    );
   for (const scene of scenes) {
     for (const content of Object.values(scene.maps ?? {})) {
       contents.set(content.id, content);
@@ -53,14 +74,17 @@ function splitRole(role) {
   }
   return {
     record,
-    scenes: scenes.map(({ relations: table, maps = {}, ...scene }) => ({
+    scenes: scenes.map(({ relations: table, maps = {}, fog = {}, ...scene }) => ({
       roleId: role.id,
       ...scene,
+      fog: fogIds(fog),
       maps: Object.fromEntries(Object.entries(maps).map(([mapId, content]) => [mapId, content.id])),
     })),
     tables: new Map(scenes.map((s) => [s.tableId, s.relations])),
     contents,
     images: used,
+    fogs,
+    strokes,
   };
 }
 
@@ -69,12 +93,25 @@ const keyOf = (roleId, id) => JSON.stringify([roleId, id]);
 // The role in memory from its records; null when a record is missing or has a broken shape.
 // Scenes with the same tableId or content id get the same object. A background with no stored image is
 // left out of its layer, and `lost` says so: everything else still loads.
-function joinRole(record, sceneRecords, tableRecords, contentRecords, imageRecords, lost) {
+function joinRole(record, sceneRecords, tableRecords, contentRecords, imageRecords, fogRecords, strokeRecords, lost) {
   if (!isPlain(record) || !isStrings(record.sceneOrder) || record.sceneOrder.length === 0) return null;
   const { sceneOrder, ...role } = record;
   role.scenes = [];
   role.images = {};
   const joined = new Map(); // content id -> content
+  const fogs = new Map(); // fog id -> fog
+  const actions = new Map(); // action id -> action
+  const action = (id) => {
+    if (!actions.has(id)) actions.set(id, strokeRecords.get(keyOf(role.id, id))?.op);
+    return actions.get(id);
+  };
+  const fog = (id) => {
+    if (!fogs.has(id)) {
+      const ops = fogRecords.get(keyOf(role.id, id))?.ops?.map(action);
+      fogs.set(id, ops?.every(isPlain) ? { id, ops } : null);
+    }
+    return fogs.get(id);
+  };
   for (const id of sceneOrder) {
     const stored = sceneRecords.get(keyOf(role.id, id));
     const table = stored && tableRecords.get(keyOf(role.id, stored.tableId));
@@ -102,6 +139,16 @@ function joinRole(record, sceneRecords, tableRecords, contentRecords, imageRecor
         maps[mapId] = joined.get(contentId);
       }
       scene.maps = maps;
+    }
+    if (scene.fog) {
+      const joinedFog = {};
+      for (const [mapId, layers] of Object.entries(scene.fog)) {
+        joinedFog[mapId] = {};
+        for (const [layerId, fogId] of Object.entries(layers)) {
+          if (!(joinedFog[mapId][layerId] = fog(fogId))) return null;
+        }
+      }
+      scene.fog = joinedFog;
     }
     role.scenes.push({ ...scene, relations: table.relations });
   }
@@ -152,8 +199,12 @@ function openDatabase(name) {
           db.createObjectStore('scenes', { keyPath: ['roleId', 'id'] });
           db.createObjectStore('tables', { keyPath: ['roleId', 'tableId'] });
         }
-        db.createObjectStore('contents', { keyPath: ['roleId', 'id'] });
-        db.createObjectStore('images', { keyPath: ['roleId', 'id'] });
+        if (event.oldVersion < 3) {
+          db.createObjectStore('contents', { keyPath: ['roleId', 'id'] });
+          db.createObjectStore('images', { keyPath: ['roleId', 'id'] });
+        }
+        db.createObjectStore('fogs', { keyPath: ['roleId', 'id'] });
+        db.createObjectStore('strokes', { keyPath: ['roleId', 'id'] });
         if (event.oldVersion === 1) upgradeFromVersion1(request.transaction);
       };
       request.onsuccess = () => done(request.result);
@@ -201,7 +252,7 @@ export async function openStorage({ name = 'friends' } = {}) {
 
   // The revision this tab last read or wrote.
   let known = 0;
-  // Per role, what its records hold: { scenes: id -> JSON, tables: id -> [table, stamp], contents, images: ids }.
+  // Per role, what its records hold: { scenes: id -> JSON, tables: id -> [table, stamp], and ids of the rest }.
   let written = new Map();
 
   const sceneKey = (scene) => JSON.stringify(scene);
@@ -209,20 +260,20 @@ export async function openStorage({ name = 'friends' } = {}) {
 
   // Puts the records of `role` that differ from what is stored and deletes the ones it no longer has. Returns what will be stored once the transaction commits.
   function writeRole(tx, role) {
-    const { record, scenes, tables, contents, images } = splitRole(role);
+    const { record, scenes, tables, contents, images, fogs, strokes } = splitRole(role);
     const scenesStore = tx.objectStore('scenes');
     const tablesStore = tx.objectStore('tables');
     let before = written.get(role.id);
     if (!before) {
       scenesStore.delete(recordsOf(role.id));
       tablesStore.delete(recordsOf(role.id));
-      tx.objectStore('contents').delete(recordsOf(role.id));
-      tx.objectStore('images').delete(recordsOf(role.id));
-      before = { scenes: new Map(), tables: new Map(), contents: new Set(), images: new Set() };
+      for (const name of FIXED) tx.objectStore(name).delete(recordsOf(role.id));
+      before = { scenes: new Map(), tables: new Map(), ...Object.fromEntries(FIXED.map((name) => [name, new Set()])) };
     }
     tx.objectStore('roles').put(record);
-    const after = { scenes: new Map(), tables: new Map(), contents: new Set(contents.keys()), images: new Set(images.keys()) };
-    for (const [name, field, items] of [['contents', 'content', contents], ['images', 'image', images]]) {
+    const after = { scenes: new Map(), tables: new Map() };
+    for (const [name, field, items] of [['contents', 'content', contents], ['images', 'image', images], ['fogs', 'ops', fogs], ['strokes', 'op', strokes]]) {
+      after[name] = new Set(items.keys());
       const store = tx.objectStore(name);
       for (const [id, value] of items) if (!before[name].has(id)) store.put({ roleId: role.id, id, [field]: value });
       for (const id of before[name]) if (!items.has(id)) store.delete([role.id, id]);
@@ -244,10 +295,10 @@ export async function openStorage({ name = 'friends' } = {}) {
   }
 
   function remember(role) {
-    const { scenes, tables, contents, images } = splitRole(role);
+    const split = splitRole(role);
+    const { scenes, tables } = split;
     written.set(role.id, {
-      contents: new Set(contents.keys()),
-      images: new Set(images.keys()),
+      ...Object.fromEntries(FIXED.map((name) => [name, new Set(split[name].keys())])),
       scenes: new Map(scenes.map((s) => [s.id, sceneKey(s)])),
       tables: new Map([...tables].map(([id, table]) => [id, [table, stampOf(table)]])),
     });
@@ -259,6 +310,8 @@ export async function openStorage({ name = 'friends' } = {}) {
     let tables;
     let contents;
     let images;
+    let fogs;
+    let strokes;
     let meta;
     const result = await run(
       db,
@@ -270,6 +323,8 @@ export async function openStorage({ name = 'friends' } = {}) {
         tx.objectStore('tables').getAll().onsuccess = (e) => (tables = e.target.result);
         tx.objectStore('contents').getAll().onsuccess = (e) => (contents = e.target.result);
         tx.objectStore('images').getAll().onsuccess = (e) => (images = e.target.result);
+        tx.objectStore('fogs').getAll().onsuccess = (e) => (fogs = e.target.result);
+        tx.objectStore('strokes').getAll().onsuccess = (e) => (strokes = e.target.result);
         tx.objectStore('meta').get(STATE_KEY).onsuccess = (e) => (meta = e.target.result);
       },
       () => {
@@ -283,8 +338,10 @@ export async function openStorage({ name = 'friends' } = {}) {
         const tableRecords = new Map(tables.map((t) => [JSON.stringify([t.roleId, t.tableId]), t]));
         const contentRecords = new Map(contents.map((c) => [keyOf(c.roleId, c.id), c]));
         const imageRecords = new Map(images.map((i) => [keyOf(i.roleId, i.id), i]));
+        const fogRecords = new Map(fogs.map((x) => [keyOf(x.roleId, x.id), x]));
+        const strokeRecords = new Map(strokes.map((x) => [keyOf(x.roleId, x.id), x]));
         const lost = { value: false };
-        const roles = records.map((r) => joinRole(r, sceneRecords, tableRecords, contentRecords, imageRecords, lost));
+        const roles = records.map((r) => joinRole(r, sceneRecords, tableRecords, contentRecords, imageRecords, fogRecords, strokeRecords, lost));
         if (roles.some((r) => !r)) return { status: 'unreadable' };
         const byId = new Map(roles.map((r) => [r.id, r]));
         const ordered = meta.order.map((id) => byId.get(id));
@@ -322,8 +379,7 @@ export async function openStorage({ name = 'friends' } = {}) {
               rolesStore.delete(key);
               tx.objectStore('scenes').delete(recordsOf(key));
               tx.objectStore('tables').delete(recordsOf(key));
-              tx.objectStore('contents').delete(recordsOf(key));
-              tx.objectStore('images').delete(recordsOf(key));
+              for (const name of FIXED) tx.objectStore(name).delete(recordsOf(key));
               stored.set(key, null);
             }
             const changed = new Set(changedIds);
@@ -356,7 +412,7 @@ export async function openStorage({ name = 'friends' } = {}) {
       [...DATA_STORES, 'backup'],
       'readwrite',
       (tx) => {
-        for (const name of ['roles', 'scenes', 'tables', 'contents', 'images']) {
+        for (const name of DATA_STORES.filter((n) => n !== 'meta')) {
           tx.objectStore(name).getAll().onsuccess = (e) => (copy[name] = e.target.result);
         }
         tx.objectStore('meta').get(STATE_KEY).onsuccess = (e) => (copy.meta = e.target.result);
