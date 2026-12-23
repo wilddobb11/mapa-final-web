@@ -120,8 +120,8 @@ export function createFogTools({ store, mapId, view, center, redraw, onChange, s
   size.value = '60';
   size.setAttribute('aria-label', 'Tamaño del pincel');
 
-  const whole = (label, fn) =>
-    button(label, () => {
+  const whole = (label, fn) => {
+    const b = button(label, () => {
       if (!ready()) return;
       drop();
       const id = mapId();
@@ -129,6 +129,9 @@ export function createFogTools({ store, mapId, view, center, redraw, onChange, s
       commit((r) => fn(r, id, layerId));
       changed();
     });
+    b.className = 'fog-whole';
+    return b;
+  };
   const apply = (label, oneLayer) => {
     const b = button(label, () => {
       const id = mapId();
@@ -137,6 +140,7 @@ export function createFogTools({ store, mapId, view, center, redraw, onChange, s
       commit((r) => (count = applyFog(r, target)));
       changed(count ? 'Niebla aplicada a las escenas siguientes.' : 'No había nada que destapar en las siguientes.');
     });
+    b.className = 'fog-apply'; // not offered in the player view
     b.title = `${label} a las siguientes`;
     b.setAttribute('aria-label', b.title);
     return b;

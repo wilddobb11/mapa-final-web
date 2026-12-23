@@ -5,6 +5,7 @@ import { addMap, renameMap, deleteMap, activeLayerOf } from '../model/maps.js';
 import { createPlaceTools } from './placeTools.js';
 import { createFogTools } from './fogTools.js';
 import { createFogCache } from './fogPaint.js';
+import { createPlayerBar } from './playerView.js';
 import { fogOf } from '../model/fog.js';
 import { openPlaceList } from './placeList.js';
 import { GROUP_RADIUS, boardEdges, buildBoard, exportArea, matchSequence } from '../model/boardView.js';
@@ -199,6 +200,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
   const fogs = createFogCache();
   let fogMapId = null; // the map whose fog is cached
   let fogOn = false; // the fog bar is up, instead of the place and relation bars
+  let players = false; // the player view is up; never saved
 
   // The decoded image, or null while it loads; images never change under an id.
   function imageOf(id) {
@@ -349,6 +351,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     redraw: () => scheduleDraw(),
     onChange: () => showTools(),
     shown: () => layerShown(),
+    players: () => players,
     focusMap: () => canvas.focus({ preventScroll: true }),
   });
   const fogButton = button('Niebla', () => {
@@ -360,18 +363,80 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     fogButton.focus();
     render();
   });
-  // It stays at hand in whichever of the two bars is up.
-  const placeFogButton = () => (fogOn ? fog.bar.prepend(fogButton) : placeBar.append(fogButton));
+  const playerButton = button('Vista de jugadores', () => enterPlayers());
+  // Both stay at hand in whichever bar is up; in the top one they would push it to a second line.
+  const placeFogButton = () => {
+    if (fogOn) fog.bar.prepend(fogButton, playerButton);
+    else {
+      placeBar.append(fogButton);
+      relationBar.append(playerButton);
+    }
+  };
   placeFogButton();
+  const playerBar = createPlayerBar(store, {
+    mapId: () => mapId,
+    showMap: (id) => {
+      mapId = id;
+      render();
+    },
+    zoom: (factor) => zoomBy(factor),
+    fit: () => {
+      views.delete(mapId);
+      scheduleDraw();
+    },
+    redraw: () => scheduleDraw(),
+    leave: () => leavePlayers(),
+  });
+
+  let fogBefore = false;
+  function enterPlayers() {
+    if (!mapId || document.querySelector('dialog[open]')) return;
+    players = true; // before anything draws
+    fogBefore = fogOn;
+    fogOn = true;
+    press = null;
+    moving = null;
+    pulse = null;
+    selectedId = null;
+    lastMatchId = null;
+    fog.reset();
+    tools.hide();
+    playerBar.reset();
+    placeFogButton();
+    document.body.classList.add('players');
+    store.restrictUndo(true); // draws the bars again
+    // Now, not on the next frame: nothing unfiltered is ever painted in this view.
+    cancelAnimationFrame(frame);
+    draw();
+    playerBar.exit.focus();
+  }
+
+  function leavePlayers() {
+    players = false;
+    fogOn = fogBefore;
+    fog.reset();
+    placeFogButton();
+    document.body.classList.remove('players');
+    store.restrictUndo(false);
+    render();
+    playerButton.focus();
+  }
+  document.addEventListener('keydown', (e) => {
+    // An Esc nothing else used, such as cancelling a shape, leaves the view.
+    if (players && e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')) leavePlayers();
+  });
   // Whichever tools the canvas works with now.
   const active = () => (fogOn ? fog : tools);
 
   const status = make('p', { className: 'map-status' });
   status.setAttribute('role', 'status');
-  el.replaceChildren(toolbar, placeBar, fog.bar, relationBar, status, stage);
+  el.replaceChildren(playerBar.el, toolbar, placeBar, fog.bar, relationBar, status, stage);
 
   function showTools() {
     fogButton.setAttribute('aria-pressed', String(fogOn));
+    playerButton.disabled = !mapId;
+    playerBar.el.hidden = !players;
+    if (players) playerBar.sync();
     placeBar.hidden = fogOn;
     fog.bar.hidden = !fogOn || !mapId;
     fog.sync(mapId ? `${store.activeRole().id}|${store.activeRole().sceneId}|${mapId}|${activeLayerOf(store.activeRole(), mapId).id}` : '');
@@ -433,7 +498,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     ctx.clearRect(0, 0, width, height);
     if (!mapId) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const board = buildBoard(store.activeRole(), mapId);
+    const board = buildBoard(store.activeRole(), mapId, { players });
     // A map fitted while it was empty is fitted again once it has something, unless the user moved it.
     if (!views.has(mapId) || views.get(mapId) === START_VIEW) views.set(mapId, fit(board, size));
     const view = views.get(mapId);
@@ -446,7 +511,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
       const ops = fogOf(store.activeRole(), mapId, layer.id)?.ops;
       if (!ops) return;
       const mask = fogs.mask(layer.id, ops, view, size, colors.fog, dpr);
-      ctx.globalAlpha = FOG_ALPHA;
+      ctx.globalAlpha = players ? 1 : FOG_ALPHA;
       ctx.drawImage(mask.canvas, mask.x, mask.y, mask.width, mask.height);
       ctx.globalAlpha = 1;
     });
@@ -454,8 +519,9 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     const dragged = (item) => (moving?.id === item.id ? { ...item, x: moving.x, y: moving.y } : item);
     const nodes = board.nodes.map(dragged);
     const { showAll, always } = viewOf();
-    const edges = boardEdges(store.activeRole(), nodes, { selectedId, showAll, always });
-    const matches = search.ids();
+    // Players see lines only if asked, and never those of a character picked with "Ver relaciones".
+    const edges = players && !playerBar.relations ? [] : boardEdges(store.activeRole(), nodes, { selectedId, showAll, always });
+    const matches = players ? null : search.ids();
     // A line is as faint as the fainter of its two ends, and fainter still when a search passes it by.
     const faint = (e) => Math.min(e.a.opacity, e.b.opacity) * (matches && !edgeMatches(e, search.relations()) ? DIM_ALPHA : 1);
     for (const opacity of new Set(edges.map(faint))) {
@@ -467,7 +533,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     for (const group of board.groups) drawGroup(ctx, dragged(group), view, colors, lit(group.ids));
     for (const node of nodes) drawNode(ctx, node, view, colors, lit([node.id]));
     for (const counter of board.counters) drawCounter(ctx, counter, view, colors, lit(counter.ids));
-    const differs = changes.of('places');
+    const differs = players ? null : changes.of('places');
     if (differs) {
       const did = (id) => differs.moved.has(id) || differs.characters.has(id);
       for (const node of nodes) if (did(node.id)) drawChanged(ctx, node, node.r, view, colors);
