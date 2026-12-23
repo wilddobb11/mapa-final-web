@@ -1,8 +1,10 @@
 // What a physical map shows in the scene on screen.
-import { currentScene } from './timeline.js';
+import { currentScene, DEAD_ID } from './timeline.js';
 import { statusesOf, isDead } from './statusView.js';
 import { bounds, placeAt, placeCells } from '../map/geometry.js';
 import { pairEdges } from './edges.js';
+import { isCovered } from './fog.js';
+import { isSecret } from './placement.js';
 
 const FADED_OPACITY = 0.35;
 const NODE_RADIUS = 20; // world units, as on the relation map
@@ -72,7 +74,9 @@ export function exportArea(board, images) {
 // "Sala (5)", or "Sala (5, 2 ocultos)" when the map hides some of those there.
 const countLabel = (name, shown, hidden) => `${name} (${shown}${hidden ? `, ${hidden} oculto${hidden === 1 ? '' : 's'}` : ''})`;
 
-export function buildBoard(role, mapId) {
+// With `players`, only what they may see: nothing under fog or marked "Oculto para jugadores". Else all
+// of it, with `secret` on what is marked.
+export function buildBoard(role, mapId, { players = false } = {}) {
   const content = currentScene(role).maps[mapId];
   const states = role.mapViews[mapId]?.layers ?? {};
   const layers = (content?.layers ?? [])
@@ -81,6 +85,9 @@ export function buildBoard(role, mapId) {
   const hidden = new Set(role.mapViews[mapId]?.hidden ?? []);
   const scene = currentScene(role);
   const byLayer = new Map(layers.map((layer) => [layer.id, { layer, zones: new Map(), loose: [], unseen: new Map() }]));
+  // The fog of a layer hides what is on it and under it.
+  const covered = (layerId, point) => layers.slice(layers.findIndex((l) => l.id === layerId)).some((l) => isCovered(role.fog[mapId]?.[l.id]?.ops ?? [], point));
+  const seen = (id, layerId, { x, y }) => !players || (!isSecret(role, id) && !covered(layerId, [x, y]));
   for (const character of role.characters) {
     const spot = scene.spots[character.id];
     if (!spot || spot.mapId !== mapId) continue;
@@ -101,6 +108,7 @@ export function buildBoard(role, mapId) {
   const counters = [];
   for (const { layer, zones, loose, unseen } of byLayer.values()) {
     const drawn = [...loose];
+    const visible = ({ character, spot }) => seen(character.id, layer.id, spot);
     for (const [place, entries] of zones) {
       // A zone too small for any cell (pins included) keeps free positions, never a counter.
       // A group standing in the zone takes one of its cells.
@@ -113,15 +121,25 @@ export function buildBoard(role, mapId) {
         continue;
       }
       const { x, y, w, h } = bounds(place.shape);
-      const ids = entries.map((e) => e.character.id);
-      const label = countLabel(place.name, ids.length, unseen.get(place) ?? 0);
-      counters.push({ placeId: place.id, layerId: layer.id, name: place.name, label, x: x + w / 2, y: y + h / 2, ids, opacity: layer.opacity });
+      const centre = { x: x + w / 2, y: y + h / 2 };
+      const ids = (players ? entries.filter(visible) : entries).map((e) => e.character.id);
+      if (players && (!ids.length || covered(layer.id, [centre.x, centre.y]))) continue;
+      // Players get no name of a hidden place, and never hear of those they do not see.
+      const name = players && place.secret ? '' : place.name;
+      const label = players ? `${name} (${ids.length})`.trim() : countLabel(name, ids.length, unseen.get(place) ?? 0);
+      counters.push({ placeId: place.id, layerId: layer.id, name, label, ...centre, ids, opacity: layer.opacity });
     }
-    for (const { character, spot } of drawn) {
+    for (const { character, spot } of players ? drawn.filter(visible) : drawn) {
       const name = character.name.length > MAX_LABEL ? `${character.name.slice(0, MAX_LABEL - 1)}…` : character.name;
       const node = { id: character.id, name, color: character.color, x: spot.x, y: spot.y, r: NODE_RADIUS, layerId: layer.id, opacity: layer.opacity };
-      const statuses = statusesOf(role, character.id);
-      if (statuses.length) Object.assign(node, { statuses, dead: isDead(role, character.id) });
+      if (!players && isSecret(role, character.id)) node.secret = true;
+      let statuses = statusesOf(role, character.id);
+      let dead = isDead(role, character.id);
+      if (players) {
+        statuses = statuses.filter((s) => !isSecret(role, character.id, s.id));
+        dead &&= !isSecret(role, character.id, DEAD_ID);
+      } else statuses = statuses.map((s) => (isSecret(role, character.id, s.id) ? { ...s, secret: true } : s));
+      if (statuses.length) Object.assign(node, { statuses, dead });
       nodes.push(node);
     }
   }
@@ -130,10 +148,12 @@ export function buildBoard(role, mapId) {
   for (const group of scene.groups) {
     const on = group.mapId === mapId && byLayer.get(group.layerId);
     const members = on ? group.members.filter((id) => known.has(id)) : [];
-    const ids = members.filter((id) => !hidden.has(id));
-    if (!ids.length) continue;
     const { id, name, x, y, layerId } = group;
-    groups.push({ id, name, x, y, layerId, opacity: on.layer.opacity, ids, label: countLabel(name, ids.length, members.length - ids.length) });
+    const ids = members.filter((m) => !hidden.has(m) && seen(m, layerId, group));
+    if (!ids.length) continue;
+    const label = countLabel(name, ids.length, players ? 0 : members.length - ids.length);
+    groups.push({ id, name, x, y, layerId, opacity: on.layer.opacity, ids, label });
   }
-  return { layers, nodes, counters, groups, edges: [] };
+  const drawnLayers = players ? layers.map((l) => ({ ...l, places: l.places.filter((p) => !p.secret) })) : layers;
+  return { layers: drawnLayers, nodes, counters, groups, edges: [] };
 }
