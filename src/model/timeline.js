@@ -13,8 +13,9 @@ export const stampOf = (table) => stamps.get(table) ?? 0;
 
 const deadStatus = () => ({ id: DEAD_ID, name: 'Muerto', color: '#777777', symbol: '✝' });
 
-// `maps` (map id -> content), `spots` and `groups` are never mutated, only replaced.
-export const makeScene = (name, label, tableId, relations, statuses, maps = {}, spots = {}, groups = []) => ({
+// `maps` (map id -> content), `spots`, `groups`, `fog` (map id -> layer id -> fog) and `secrets` (character
+// id -> what players do not see) are never mutated, only replaced.
+export const makeScene = (name, label, tableId, relations, statuses, maps = {}, spots = {}, groups = [], fog = {}, secrets = {}) => ({
   id: crypto.randomUUID(),
   name,
   label,
@@ -24,6 +25,8 @@ export const makeScene = (name, label, tableId, relations, statuses, maps = {}, 
   maps,
   spots,
   groups,
+  fog,
+  secrets,
 });
 
 export const currentScene = (role) => role.scenes.find((s) => s.id === role.sceneId);
@@ -65,15 +68,18 @@ export function showScene(role, id) {
   showBoard(role, scene);
 }
 
-// `role.spots` and `role.groups` are those of the scene on screen.
+// `role.spots`, `role.groups`, `role.fog` and `role.secrets` are those of the scene on screen.
 export function showBoard(role, scene) {
   role.spots = scene.spots;
   role.groups = scene.groups;
+  role.fog = scene.fog;
+  role.secrets = scene.secrets;
 }
 
 // Replaces the map data of a scene; one journal entry undoes it.
 export function setBoard(role, scene, patch) {
-  note({ k: 'board', scene, maps: scene.maps, spots: scene.spots, groups: scene.groups });
+  const { maps, spots, groups, fog, secrets } = scene;
+  note({ k: 'board', scene, prev: { maps, spots, groups, fog, secrets } });
   Object.assign(scene, patch);
   if (role.sceneId === scene.id) showBoard(role, scene);
 }
@@ -109,6 +115,8 @@ export function ensureTimeline(role) {
     scene.maps ??= {};
     scene.spots ??= {};
     scene.groups ??= [];
+    scene.fog ??= {};
+    scene.secrets ??= {};
   }
   const shown = currentScene(role);
   if (shown) showBoard(role, shown);
@@ -126,7 +134,7 @@ function setScenes(role, scenes, showId) {
 // A copy of `source` placed at `index` and shown. The table is shared until either one writes to it;
 // status lists are replaced, never mutated, so a shallow copy of the statuses is enough.
 function insertCopy(role, source, index, name, label) {
-  const scene = makeScene(name, label, source.tableId, source.relations, { ...source.statuses }, source.maps, source.spots, source.groups);
+  const scene = makeScene(name, label, source.tableId, source.relations, { ...source.statuses }, source.maps, source.spots, source.groups, source.fog, source.secrets);
   setScenes(role, role.scenes.toSpliced(index, 0, scene), scene.id);
   return scene;
 }

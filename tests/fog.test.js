@@ -1,0 +1,113 @@
+import { describe, it, expect } from 'vitest';
+import { createRole } from '../src/model/role.js';
+import { newScene, duplicateScene, showScene } from '../src/model/timeline.js';
+import { addMap, contentOf, deleteMap } from '../src/model/maps.js';
+import { createStore } from '../src/model/store.js';
+import { addFog, coverAll, revealAll, fogOf, isCovered, makeStroke, shapeFromPlace, PIN_REVEAL } from '../src/model/fog.js';
+
+const rect = (x, y, w, h) => ({ type: 'rect', x, y, w, h });
+
+function setup() {
+  const role = createRole('R');
+  const mapId = addMap(role, 'Ciudad').id;
+  const layerId = contentOf(role, mapId).layers[0].id;
+  return { role, mapId, layerId };
+}
+const covered = (role, mapId, layerId, point) => isCovered(fogOf(role, mapId, layerId)?.ops ?? [], point);
+
+describe('fog of a layer', () => {
+  it('starts uncovered', () => {
+    const { role, mapId, layerId } = setup();
+    expect(fogOf(role, mapId, layerId)).toBeNull();
+    expect(isCovered([], [0, 0])).toBe(false);
+  });
+
+  it('lets the last action on a point decide', () => {
+    const { role, mapId, layerId } = setup();
+    coverAll(role, mapId, layerId);
+    addFog(role, mapId, layerId, false, rect(0, 0, 100, 100));
+    addFog(role, mapId, layerId, true, { type: 'circle', x: 50, y: 50, r: 10 });
+    expect(covered(role, mapId, layerId, [50, 50])).toBe(true);
+    expect(covered(role, mapId, layerId, [10, 10])).toBe(false);
+    expect(covered(role, mapId, layerId, [500, 500])).toBe(true);
+  });
+
+  it('covers what lies within the radius of a stroke', () => {
+    const ops = [{ id: 'a', cover: true, shape: { type: 'stroke', r: 10, points: [[0, 0], [100, 0]] } }];
+    expect(isCovered(ops, [50, 9])).toBe(true);
+    expect(isCovered(ops, [50, 11])).toBe(false);
+  });
+
+  it('records nothing when a reveal or "cover all" changes nothing', () => {
+    const store = createStore();
+    let mapId;
+    store.commit((r) => (mapId = addMap(r, 'M').id));
+    const layerId = contentOf(store.activeRole(), mapId).layers[0].id;
+    const quiet = createStore({ roles: [store.activeRole()], activeId: store.activeRole().id });
+    quiet.commit((r) => addFog(r, mapId, layerId, false, rect(0, 0, 10, 10)), { ifChanged: true });
+    quiet.commit((r) => revealAll(r, mapId, layerId), { ifChanged: true });
+    expect(quiet.canUndo()).toBe(false);
+    quiet.commit((r) => coverAll(r, mapId, layerId), { ifChanged: true });
+    quiet.undo();
+    quiet.commit((r) => coverAll(r, mapId, layerId), { ifChanged: true });
+    quiet.commit((r) => coverAll(r, mapId, layerId), { ifChanged: true });
+    quiet.undo();
+    expect(quiet.canUndo()).toBe(false);
+  });
+
+  it('belongs to the scene: a new or duplicated one keeps it, and editing one leaves the other', () => {
+    const { role, mapId, layerId } = setup();
+    coverAll(role, mapId, layerId);
+    const first = role.sceneId;
+    for (const make of [() => newScene(role), () => duplicateScene(role, first)]) {
+      make();
+      expect(covered(role, mapId, layerId, [0, 0])).toBe(true);
+      addFog(role, mapId, layerId, false, rect(-5, -5, 10, 10));
+      expect(covered(role, mapId, layerId, [0, 0])).toBe(false);
+      showScene(role, first);
+      expect(covered(role, mapId, layerId, [0, 0])).toBe(true);
+    }
+  });
+
+  it('is restored by undo, "reveal all" included', () => {
+    const store = createStore();
+    let mapId;
+    store.commit((r) => (mapId = addMap(r, 'M').id));
+    const layerId = contentOf(store.activeRole(), mapId).layers[0].id;
+    const at = () => covered(store.activeRole(), mapId, layerId, [0, 0]);
+    store.commit((r) => coverAll(r, mapId, layerId));
+    store.commit((r) => revealAll(r, mapId, layerId));
+    expect(at()).toBe(false);
+    store.undo();
+    expect(at()).toBe(true);
+    store.undo();
+    expect(at()).toBe(false);
+  });
+
+  it('goes with its map and comes back with undo', () => {
+    const store = createStore();
+    let mapId;
+    store.commit((r) => (mapId = addMap(r, 'M').id));
+    const layerId = contentOf(store.activeRole(), mapId).layers[0].id;
+    store.commit((r) => coverAll(r, mapId, layerId));
+    store.commit((r) => deleteMap(r, mapId));
+    expect(store.activeRole().fog).toEqual({});
+    store.undo();
+    expect(covered(store.activeRole(), mapId, layerId, [0, 0])).toBe(true);
+  });
+});
+
+describe('fog shapes', () => {
+  it('takes the shape of a place, and a circle around a pin', () => {
+    expect(shapeFromPlace(rect(1, 2, 3, 4))).toEqual(rect(1, 2, 3, 4));
+    expect(shapeFromPlace({ type: 'pin', x: 5, y: 6 })).toEqual({ type: 'circle', x: 5, y: 6, r: PIN_REVEAL });
+  });
+
+  it('thins a stroke and caps its points', () => {
+    expect(makeStroke([[0, 0], [1, 0], [2, 0], [10, 0], [11, 0]], 20).points).toEqual([[0, 0], [10, 0], [11, 0]]);
+    const long = Array.from({ length: 5000 }, (_, i) => [i * 100, 0]);
+    const { points } = makeStroke(long, 20);
+    expect(points.length).toBe(2000);
+    expect(points.at(-1)).toEqual(long.at(-1));
+  });
+});

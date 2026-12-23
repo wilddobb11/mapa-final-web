@@ -71,7 +71,7 @@ function revertEntry(role, entry) {
       role.statusDefs = entry.prev;
       break;
     case 'board':
-      Object.assign(entry.scene, { maps: entry.maps, spots: entry.spots, groups: entry.groups });
+      Object.assign(entry.scene, entry.prev);
       if (role.sceneId === entry.scene.id) showBoard(role, entry.scene);
       break;
     case 'mapList':

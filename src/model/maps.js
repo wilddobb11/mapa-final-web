@@ -88,6 +88,10 @@ export function deleteMap(role, mapId) {
   for (const scene of role.scenes) {
     setContent(role, scene.id, mapId, undefined);
     unplaceWhere(role, scene, (at) => at.mapId === mapId);
+    if (scene.fog[mapId]) {
+      const { [mapId]: gone, ...fog } = scene.fog;
+      setBoard(role, scene, { fog });
+    }
   }
 }
 
