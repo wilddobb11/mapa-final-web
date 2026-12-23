@@ -1,13 +1,14 @@
 // Autosave in IndexedDB. Stores: `roles` (one record per role, without its scenes), `scenes` (key
-// [roleId, id]), `tables` (key [roleId, tableId], each relations table once), `meta` (key 'state': role
+// [roleId, id]), `tables` (key [roleId, tableId], each relations table once), `contents` (key [roleId, id],
+// each map content once), `images` (key [roleId, id]), `meta` (key 'state': role
 // order, active role, unsaved ids, revision) and `backup` (raw copies of old or unreadable data).
 // Saving a changed role writes its record plus only the scenes and tables that differ from what was last
-// read or written. Every failure resolves to a documented fallback; nothing here rejects.
+// read or written, and only the map contents and images not stored yet (neither ever changes). Every failure resolves to a documented fallback; nothing here rejects.
 import { ensureTimeline, showScene, stampOf } from './timeline.js';
 
-const VERSION = 2;
+const VERSION = 3;
 const STATE_KEY = 'state';
-const DATA_STORES = ['roles', 'scenes', 'tables', 'meta'];
+const DATA_STORES = ['roles', 'scenes', 'tables', 'contents', 'images', 'meta'];
 
 const isObject = (x) => typeof x === 'object' && x !== null;
 const isPlain = (x) => isObject(x) && !Array.isArray(x);
@@ -38,31 +39,64 @@ export function isStoredRole(x) {
 
 const revisionOf = (meta) => (Number.isInteger(meta?.revision) ? meta.revision : 0);
 
-// The stored form of a role: the role record, and its scenes and tables apart.
+// The stored form of a role: the role record, and its scenes, tables, map contents and images apart.
 function splitRole(role) {
-  const { relations, statuses, scenes, ...record } = role;
+  const { relations, statuses, scenes, spots, groups, images = {}, ...record } = role;
   record.sceneOrder = scenes.map((s) => s.id);
+  const contents = new Map();
+  const used = new Map();
+  for (const scene of scenes) {
+    for (const content of Object.values(scene.maps ?? {})) {
+      contents.set(content.id, content);
+      for (const layer of content.layers) if (layer.imageId) used.set(layer.imageId, images[layer.imageId]);
+    }
+  }
   return {
     record,
-    scenes: scenes.map(({ relations: table, ...scene }) => ({ roleId: role.id, ...scene })),
+    scenes: scenes.map(({ relations: table, maps = {}, ...scene }) => ({
+      roleId: role.id,
+      ...scene,
+      maps: Object.fromEntries(Object.entries(maps).map(([mapId, content]) => [mapId, content.id])),
+    })),
     tables: new Map(scenes.map((s) => [s.tableId, s.relations])),
+    contents,
+    images: used,
   };
 }
 
+const keyOf = (roleId, id) => JSON.stringify([roleId, id]);
+
 // The role in memory from its records; null when a record is missing or has a broken shape.
-// Scenes with the same tableId get the same table object.
-function joinRole(record, sceneRecords, tableRecords) {
+// Scenes with the same tableId or content id get the same object.
+function joinRole(record, sceneRecords, tableRecords, contentRecords, imageRecords) {
   if (!isPlain(record) || !isStrings(record.sceneOrder) || record.sceneOrder.length === 0) return null;
   const { sceneOrder, ...role } = record;
   role.scenes = [];
+  role.images = {};
   for (const id of sceneOrder) {
-    const stored = sceneRecords.get(JSON.stringify([role.id, id]));
-    const table = stored && tableRecords.get(JSON.stringify([role.id, stored.tableId]));
+    const stored = sceneRecords.get(keyOf(role.id, id));
+    const table = stored && tableRecords.get(keyOf(role.id, stored.tableId));
     if (!table || !isPlain(table.relations) || !isPlain(stored.statuses)) return null;
     const { roleId, ...scene } = stored;
+    if (scene.maps) {
+      const maps = {};
+      for (const [mapId, contentId] of Object.entries(scene.maps)) {
+        const content = contentRecords.get(keyOf(role.id, contentId))?.content;
+        if (!isPlain(content) || !Array.isArray(content.layers)) return null;
+        for (const { imageId } of content.layers) {
+          if (!imageId) continue;
+          const image = imageRecords.get(keyOf(role.id, imageId))?.image;
+          if (!isPlain(image)) return null;
+          role.images[imageId] = image;
+        }
+        maps[mapId] = content;
+      }
+      scene.maps = maps;
+    }
     role.scenes.push({ ...scene, relations: table.relations });
   }
   if (!sceneOrder.includes(role.sceneId) || !Array.isArray(role.statusDefs)) return null;
+  ensureTimeline(role); // records from before maps have none
   showScene(role, role.sceneId);
   return isStoredRole(role) ? role : null;
 }
@@ -104,8 +138,12 @@ function openDatabase(name) {
           db.createObjectStore('meta');
           db.createObjectStore('backup');
         }
-        db.createObjectStore('scenes', { keyPath: ['roleId', 'id'] });
-        db.createObjectStore('tables', { keyPath: ['roleId', 'tableId'] });
+        if (event.oldVersion < 2) {
+          db.createObjectStore('scenes', { keyPath: ['roleId', 'id'] });
+          db.createObjectStore('tables', { keyPath: ['roleId', 'tableId'] });
+        }
+        db.createObjectStore('contents', { keyPath: ['roleId', 'id'] });
+        db.createObjectStore('images', { keyPath: ['roleId', 'id'] });
         if (event.oldVersion === 1) upgradeFromVersion1(request.transaction);
       };
       request.onsuccess = () => done(request.result);
@@ -153,26 +191,32 @@ export async function openStorage({ name = 'friends' } = {}) {
 
   // The revision this tab last read or wrote.
   let known = 0;
-  // Per role, what its scene and table records hold: { scenes: id -> JSON, tables: id -> [table, stamp] }.
+  // Per role, what its records hold: { scenes: id -> JSON, tables: id -> [table, stamp], contents, images: ids }.
   let written = new Map();
 
   const sceneKey = (scene) => JSON.stringify(scene);
   const recordsOf = (roleId) => IDBKeyRange.bound([roleId], [roleId, []]);
 
-  // Puts the scenes and tables of `role` that differ from what is stored and deletes the ones it no
-  // longer has. Returns what will be stored once the transaction commits.
+  // Puts the records of `role` that differ from what is stored and deletes the ones it no longer has. Returns what will be stored once the transaction commits.
   function writeRole(tx, role) {
-    const { record, scenes, tables } = splitRole(role);
+    const { record, scenes, tables, contents, images } = splitRole(role);
     const scenesStore = tx.objectStore('scenes');
     const tablesStore = tx.objectStore('tables');
     let before = written.get(role.id);
     if (!before) {
       scenesStore.delete(recordsOf(role.id));
       tablesStore.delete(recordsOf(role.id));
-      before = { scenes: new Map(), tables: new Map() };
+      tx.objectStore('contents').delete(recordsOf(role.id));
+      tx.objectStore('images').delete(recordsOf(role.id));
+      before = { scenes: new Map(), tables: new Map(), contents: new Set(), images: new Set() };
     }
     tx.objectStore('roles').put(record);
-    const after = { scenes: new Map(), tables: new Map() };
+    const after = { scenes: new Map(), tables: new Map(), contents: new Set(contents.keys()), images: new Set(images.keys()) };
+    for (const [name, field, items] of [['contents', 'content', contents], ['images', 'image', images]]) {
+      const store = tx.objectStore(name);
+      for (const [id, value] of items) if (!before[name].has(id)) store.put({ roleId: role.id, id, [field]: value });
+      for (const id of before[name]) if (!items.has(id)) store.delete([role.id, id]);
+    }
     for (const scene of scenes) {
       const json = sceneKey(scene);
       if (before.scenes.get(scene.id) !== json) scenesStore.put(scene);
@@ -190,8 +234,10 @@ export async function openStorage({ name = 'friends' } = {}) {
   }
 
   function remember(role) {
-    const { scenes, tables } = splitRole(role);
+    const { scenes, tables, contents, images } = splitRole(role);
     written.set(role.id, {
+      contents: new Set(contents.keys()),
+      images: new Set(images.keys()),
       scenes: new Map(scenes.map((s) => [s.id, sceneKey(s)])),
       tables: new Map([...tables].map(([id, table]) => [id, [table, stampOf(table)]])),
     });
@@ -201,6 +247,8 @@ export async function openStorage({ name = 'friends' } = {}) {
     let records;
     let scenes;
     let tables;
+    let contents;
+    let images;
     let meta;
     const result = await run(
       db,
@@ -210,6 +258,8 @@ export async function openStorage({ name = 'friends' } = {}) {
         tx.objectStore('roles').getAll().onsuccess = (e) => (records = e.target.result);
         tx.objectStore('scenes').getAll().onsuccess = (e) => (scenes = e.target.result);
         tx.objectStore('tables').getAll().onsuccess = (e) => (tables = e.target.result);
+        tx.objectStore('contents').getAll().onsuccess = (e) => (contents = e.target.result);
+        tx.objectStore('images').getAll().onsuccess = (e) => (images = e.target.result);
         tx.objectStore('meta').get(STATE_KEY).onsuccess = (e) => (meta = e.target.result);
       },
       () => {
@@ -221,7 +271,9 @@ export async function openStorage({ name = 'friends' } = {}) {
         }
         const sceneRecords = new Map(scenes.map((s) => [JSON.stringify([s.roleId, s.id]), s]));
         const tableRecords = new Map(tables.map((t) => [JSON.stringify([t.roleId, t.tableId]), t]));
-        const roles = records.map((r) => joinRole(r, sceneRecords, tableRecords));
+        const contentRecords = new Map(contents.map((c) => [keyOf(c.roleId, c.id), c]));
+        const imageRecords = new Map(images.map((i) => [keyOf(i.roleId, i.id), i]));
+        const roles = records.map((r) => joinRole(r, sceneRecords, tableRecords, contentRecords, imageRecords));
         if (roles.some((r) => !r)) return { status: 'unreadable' };
         const byId = new Map(roles.map((r) => [r.id, r]));
         const ordered = meta.order.map((id) => byId.get(id));
@@ -259,6 +311,8 @@ export async function openStorage({ name = 'friends' } = {}) {
               rolesStore.delete(key);
               tx.objectStore('scenes').delete(recordsOf(key));
               tx.objectStore('tables').delete(recordsOf(key));
+              tx.objectStore('contents').delete(recordsOf(key));
+              tx.objectStore('images').delete(recordsOf(key));
               stored.set(key, null);
             }
             const changed = new Set(changedIds);
@@ -291,7 +345,7 @@ export async function openStorage({ name = 'friends' } = {}) {
       [...DATA_STORES, 'backup'],
       'readwrite',
       (tx) => {
-        for (const name of ['roles', 'scenes', 'tables']) {
+        for (const name of ['roles', 'scenes', 'tables', 'contents', 'images']) {
           tx.objectStore(name).getAll().onsuccess = (e) => (copy[name] = e.target.result);
         }
         tx.objectStore('meta').get(STATE_KEY).onsuccess = (e) => (copy.meta = e.target.result);
