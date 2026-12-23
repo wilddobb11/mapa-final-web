@@ -2,7 +2,7 @@
 
 Date: 2026-12-17, **revised with the user on 2026-12-22 (only the drawing tools are still a draft; the rest was detailed and built from its own designs)**. Builds on `docs/superpowers/specs/2026-12-15-friends-design.md`; the optimization and the search/locate projects it follows are complete. The plan for the drawing tools is not written yet: design them first, then write it under `docs/superpowers/plans/` and agree it with the user before any code.
 
-**Delivery 1 (timeline and statuses) is designed in `2026-12-22-timeline-design.md` (approved; plan `docs/superpowers/plans/2026-12-22-timeline-implementation.md`); where the two differ, that one wins.** Delivery 2 (maps) is detailed in `2026-12-22-maps-design.md`, which wins where they differ. Fog of war and player view are detailed in `2026-12-23-fog-design.md`, which wins where they differ. This document remains the base for the drawing tools.
+**Delivery 1 (timeline and statuses) is designed in `2026-12-22-timeline-design.md` (approved; plan `docs/superpowers/plans/2026-12-22-timeline-implementation.md`); where the two differ, that one wins.** Delivery 2 (maps) is detailed in `2026-12-22-maps-design.md`, which wins where they differ. Fog of war and player view are detailed in `2026-12-23-fog-design.md`, which wins where they differ. The drawing tools are detailed in `2026-12-23-drawing-design.md` (waiting for approval).
 
 **Do not change already implemented, approved behavior without the user's authorization** (2026-12-22): the plan must list what existing behavior and files it modifies.
 
