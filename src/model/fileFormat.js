@@ -1,9 +1,10 @@
 import { MIN_VALUE, MAX_VALUE, RoleError, createRole, addCharacter, normalizeColor } from './role.js';
 import { DEAD_ID, makeScene, showScene } from './timeline.js';
+import { serializeMaps, parseMaps } from './fileMaps.js';
 
 const FORMAT = 'matriz-relaciones';
-// Version 2 keeps the whole timeline; version 1 (one matrix) still loads.
-const VERSION = 2;
+// Version 3 adds the physical maps; versions 1 (one matrix) and 2 (timeline) still load.
+const VERSION = 3;
 
 export class FileFormatError extends Error {
   constructor(message) {
@@ -20,6 +21,7 @@ export function serializeRole(role) {
   const statusIndex = new Map(role.statusDefs.map((d, i) => [d.id, i]));
   const tableIndex = new Map();
   const tables = [];
+  const maps = serializeMaps(role, characterIndex);
   const scenes = role.scenes.map((scene) => {
     let index = tableIndex.get(scene.tableId);
     if (index === undefined) {
@@ -36,7 +38,7 @@ export function serializeRole(role) {
     for (const [id, list] of Object.entries(scene.statuses)) {
       statuses[characterIndex.get(id)] = list.map((status) => statusIndex.get(status));
     }
-    return { nombre: scene.name, etiqueta: scene.label, tabla: index, estados: statuses };
+    return { nombre: scene.name, etiqueta: scene.label, tabla: index, estados: statuses, ...maps.scene(scene) };
   });
   const positions = ids.map((id) => (role.positions[id] ? [...role.positions[id]] : null));
   return {
@@ -57,6 +59,7 @@ export function serializeRole(role) {
       ...(d.id === DEAD_ID ? { muerto: true } : {}),
     })),
     tablas: tables,
+    ...maps.fields(),
     escenas: scenes,
     escenaActual: role.scenes.findIndex((s) => s.id === role.sceneId),
   };
@@ -185,6 +188,7 @@ function parseTimeline(role, data, ids) {
   if (!Array.isArray(data.tablas)) fail('El archivo no tiene las tablas de relaciones.');
   const tables = data.tablas.map((table, t) => ({ id: crypto.randomUUID(), relations: parseTable(table, t, ids) }));
   if (!Array.isArray(data.escenas) || data.escenas.length === 0) fail('El archivo no tiene escenas.');
+  const sceneMaps = data.version === VERSION ? parseMaps(role, data, ids, fail) : null;
   role.scenes = data.escenas.map((e, s) => {
     if (!isObject(e) || typeof e.nombre !== 'string' || !isIndex(e.tabla, tables.length)) {
       fail(`La escena ${s + 1} no es válida.`);
@@ -192,7 +196,9 @@ function parseTimeline(role, data, ids) {
     const table = tables[e.tabla];
     const label = typeof e.etiqueta === 'string' ? e.etiqueta : '';
     const statuses = parseSceneStatuses(e.estados, s, ids, statusIds);
-    return makeScene(e.nombre.trim() || `Escena ${s + 1}`, label, table.id, table.relations, statuses);
+    const board = sceneMaps?.(e, s);
+    const name = e.nombre.trim() || `Escena ${s + 1}`;
+    return makeScene(name, label, table.id, table.relations, statuses, board?.maps, board?.spots, board?.groups);
   });
   const shown = data.escenaActual ?? 0;
   if (!isIndex(shown, role.scenes.length)) fail('La escena actual no existe.');
@@ -209,7 +215,7 @@ export function parseRole(data) {
   if (!isObject(data)) throw new FileFormatError('El archivo no tiene el formato esperado.');
   if (data.formato !== FORMAT) throw new FileFormatError('El archivo no es un mapa de relaciones válido.');
   const { version } = data;
-  if (version !== 1 && version !== VERSION) throw new FileFormatError(`Versión de archivo no soportada: ${version}.`);
+  if (![1, 2, VERSION].includes(version)) throw new FileFormatError(`Versión de archivo no soportada: ${version}.`);
   if (typeof data.nombre !== 'string') throw new FileFormatError('El archivo no tiene nombre.');
   if (!Array.isArray(data.personajes)) throw new FileFormatError('El archivo no tiene lista de personajes.');
   if (version === 1) {

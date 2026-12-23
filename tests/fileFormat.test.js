@@ -47,15 +47,15 @@ function sampleRole() {
 }
 
 describe('serializeRole', () => {
-  it('writes version 2 with sparse relation tables', () => {
+  it('writes version 3 with sparse relation tables', () => {
     const data = serializeRole(sampleRole());
     expect(data.formato).toBe('matriz-relaciones');
-    expect(data.version).toBe(2);
+    expect(data.version).toBe(3);
     expect(data.nombre).toBe('Mi rol');
     expect(data.personajes[0]).toMatchObject({ nombre: 'Ana', visible: true, propiedades: [{ clave: 'Edad', valor: '30' }] });
     expect(data.personajes[2].visible).toBe(false);
     expect(data.tablas).toEqual([[[0, 1, 8, 'amigos'], [1, 0, 8, 'amigos'], [1, 2, -3, 'rivales']]]);
-    expect(data.escenas).toEqual([{ nombre: 'Escena 1', etiqueta: '', tabla: 0, estados: {} }]);
+    expect(data.escenas).toEqual([{ nombre: 'Escena 1', etiqueta: '', tabla: 0, estados: {}, mapas: {}, ubicaciones: {}, grupos: [] }]);
     expect(data.escenaActual).toBe(0);
     expect(data.estados).toEqual([{ nombre: 'Muerto', color: '#777777', simbolo: '✝', muerto: true }]);
     expect(data.posiciones).toEqual([[1, 2], [3, 4], [5, 6]]);
@@ -141,7 +141,7 @@ describe('parseRole', () => {
   }
 
   bad('wrong formato', (d) => (d.formato = 'otro'));
-  bad('unsupported version', (d) => (d.version = 3));
+  bad('unsupported version', (d) => (d.version = 4));
   bad('missing nombre on a character', (d) => delete d.personajes[1].nombre);
   bad('non-string nombre on a character', (d) => (d.personajes[1].nombre = 7));
   bad('non-boolean visible', (d) => (d.personajes[1].visible = 'si'));
