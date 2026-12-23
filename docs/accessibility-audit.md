@@ -42,4 +42,4 @@ Same method (axe on the maps tab and its dialogs, both themes): four accessible 
 
 ## Player view, 2026-12-23
 
-axe on the player view, both themes: no violations after adding a heading only screen readers get. Its buttons work by keyboard and focus stays on the bar when one disables itself. The fog bar in the master's view is scanned in Phase 4. Not tested: a real screen reader, touch.
+axe on the player view, both themes: no violations after adding a heading only screen readers get. Its buttons work by keyboard and focus stays on the bar when one disables itself. Phase 4 scanned the fog bar, the character editor and the place dialog: no violations. Not tested: a real screen reader, touch.

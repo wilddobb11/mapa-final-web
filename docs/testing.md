@@ -118,3 +118,10 @@ Browser checks of each screen were one-off scripts run in headless Chrome with a
 - `npm test`: 41 files, 552 tests. New: what players see of a board; undo restricted to the view.
 - Headless Chrome, temporary profile: a hidden character, a hidden status, a hidden place and a covered area; texts and colors drawn on the player canvas, from its first draw; no name visible in the page; undo and Ctrl+Z stop at entry; relations only when asked; Esc; keyboard; both themes; 320 and 360 px; axe on the player view in both themes, no violations; earlier map and fog checks rerun; no page errors.
 - Not tested: touch, a screen reader, a second screen, the `.exe`.
+
+## Fog, Phase 4 (2026-12-23)
+
+- `npm test`: 41 files, 554 tests. New: a self-crossing polygon counts as painted; a brush ending where it began is one dab.
+- `npm run bench` (heavy fog profile: 7.6 MB file, 123 ms save, 95 ms load) and `npm run bench:browser`, no errors.
+- Headless Chrome, temporary profile: independent review's scenarios; repeated and held Enter and Esc stay in the player view; axe on the fog bar, character editor and place dialog, both themes, no violations; all earlier map and fog checks rerun; no page errors.
+- Not tested: touch, a screen reader, a second screen, the `.exe`.

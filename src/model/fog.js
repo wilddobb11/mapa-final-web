@@ -60,8 +60,21 @@ function nearSegment([px, py], [ax, ay], [bx, by], r) {
   return Math.hypot(px - ax - t * dx, py - ay - t * dy) <= r;
 }
 
+// Whether a polygon painted on a canvas fills the point: by winding, so a loop over itself stays inside.
+function windsAround(points, [px, py]) {
+  let turns = 0;
+  for (let i = 0; i < points.length; i++) {
+    const [ax, ay] = points[i];
+    const [bx, by] = points[(i + 1) % points.length];
+    if (ay <= py === by <= py) continue;
+    if (ax + ((py - ay) / (by - ay)) * (bx - ax) > px) turns += by > ay ? 1 : -1;
+  }
+  return turns !== 0;
+}
+
 function inShape(shape, point) {
   if (shape.type === 'all') return true;
+  if (shape.type === 'polygon') return windsAround(shape.points, point);
   if (shape.type !== 'stroke') return contains(shape, point);
   return shape.points.some((a, i) => nearSegment(point, a, shape.points[i + 1] ?? a, shape.r));
 }
@@ -91,7 +104,9 @@ export function makeStroke(points, r) {
     kept = Array.from({ length: MAX_STROKE_POINTS }, (_, i) => kept[Math.round(i * step)]);
   }
   // Whole map units: a map unit is one pixel of a background, and decimals only swell the files.
-  return { type: 'stroke', r, points: kept.map(([x, y]) => [Math.round(x), Math.round(y)]) };
+  // Equal neighbours go: a line of no length paints nothing, a single point paints its dab.
+  const whole = kept.map(([x, y]) => [Math.round(x), Math.round(y)]);
+  return { type: 'stroke', r, points: whole.filter(([x, y], i) => !i || x !== whole[i - 1][0] || y !== whole[i - 1][1]) };
 }
 
 // What a list of actions has actively revealed, as reveal actions. One covered again in part keeps those

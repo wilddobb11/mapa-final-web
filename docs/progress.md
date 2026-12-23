@@ -659,3 +659,15 @@ Switching scenes was measured without maps on screen (there is no screen yet).
 **Checks:** `npm test` -> 41 files, 552 tests passed; `npm run build` OK (185 kB). Headless Chrome: see `testing.md`.
 **Pending / notes:** not tried by touch, with a screen reader or on a second screen; README, tutorial and the independent review are Phase 4.
 
+## Fog, Phase 4: docs and final review — 2026-12-23 — approved by user: no
+
+**Built:** fog and player view in the README and the tutorial; an independent review of the whole `fog` branch (Opus subagent).
+**Review:** nothing Critical, no data loss found. Fixed, each seen failing first: a repeated Enter on "◀", "▶" or "Deshacer" left the player view (focus jumped to "Salir"); Esc with the focus off the map left it with a shape or tool active; a self-crossing fog polygon showed characters on top of it; a shaky brush click painted nothing but counted as revealed.
+**Also fixed:** "Vista de jugadores" wrapped the tools bar and moved the map when a place was selected; it now floats over the top right of the map.
+**Left for the user to decide:**
+- Hiding and showing an "Atenuada" layer from the player bar leaves it "Visible".
+- A deleted layer brought back with "Aplicar mapa a las siguientes" keeps its old fog until the list is saved and reloaded, then returns uncovered.
+- "Exportar PNG" draws what is hidden from players faded, as the master's screen does; the design says it exports "as today".
+**Checks:** `npm test` -> 41 files, 554 tests passed; `npm run build` OK (185 kB); `npm run bench` and `npm run bench:browser` finished without errors; see `testing.md`.
+**Pending / notes:** not tried by touch, with a screen reader, on a second screen or as `.exe`.
+

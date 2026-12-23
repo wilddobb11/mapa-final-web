@@ -34,6 +34,9 @@ export function createPlayerBar(store, { mapId, showMap, zoom, fit, redraw, leav
     const scene = scenes[scenes.findIndex((s) => s.id === sceneId) + by];
     if (scene) store.showScene(scene.id);
   };
+  // Unavailable actions stay focusable (aria-disabled): focus moving by itself to "Salir" would let a
+  // repeated Enter show the players the master's map.
+  const setEnabled = (b, on) => b.setAttribute('aria-disabled', String(!on));
   const previous = button('◀', () => step(-1), 'Escena anterior');
   const next = button('▶', () => step(1), 'Escena siguiente');
   const undo = button('Deshacer', () => store.undo());
@@ -67,7 +70,6 @@ export function createPlayerBar(store, { mapId, showMap, zoom, fit, redraw, leav
 
   return {
     el,
-    exit,
     // Off every time the view is entered, and never saved.
     reset: () => (relations.checked = false),
     get relations() {
@@ -98,12 +100,9 @@ export function createPlayerBar(store, { mapId, showMap, zoom, fit, redraw, leav
       layer.value = activeLayerOf(role, id).id;
       for (const check of visible.querySelectorAll('input')) check.checked = role.mapViews[id]?.layers?.[check.dataset.layer] !== 'hidden';
       const at = role.scenes.findIndex((s) => s.id === role.sceneId);
-      const focused = document.activeElement;
-      previous.disabled = at === 0;
-      next.disabled = at === role.scenes.length - 1;
-      undo.disabled = !store.canUndo();
-      // A button that just turned itself off would drop the keyboard user out of the page.
-      if (focused?.disabled && el.contains(focused)) exit.focus();
+      setEnabled(previous, at > 0);
+      setEnabled(next, at < role.scenes.length - 1);
+      setEnabled(undo, store.canUndo());
     },
   };
 }

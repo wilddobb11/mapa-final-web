@@ -364,11 +364,11 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     render();
   });
   const playerButton = button('Vista de jugadores', () => enterPlayers());
-  // Both stay at hand in whichever bar is up; in the top one they would push it to a second line.
-  const placeFogButton = () => {
-    if (fogOn) fog.bar.prepend(fogButton, playerButton);
-    else placeBar.append(fogButton, playerButton);
-  };
+  // It floats over the map: in any of the bars it would wrap them and move the map.
+  playerButton.className = 'player-enter';
+  stage.append(playerButton);
+  // It stays at hand in whichever bar is up; in the top one it would push it to a second line.
+  const placeFogButton = () => (fogOn ? fog.bar.prepend(fogButton) : placeBar.append(fogButton));
   placeFogButton();
   const playerBar = createPlayerBar(store, {
     mapId: () => mapId,
@@ -405,7 +405,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     // Now, not on the next frame: nothing unfiltered is ever painted in this view.
     cancelAnimationFrame(frame);
     draw();
-    playerBar.exit.focus();
+    canvas.focus(); // never "Salir": a held Enter would leave at once
   }
 
   function leavePlayers() {
@@ -419,8 +419,11 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     playerButton.focus();
   }
   document.addEventListener('keydown', (e) => {
-    // An Esc nothing else used, such as cancelling a shape, leaves the view.
-    if (players && e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')) leavePlayers();
+    // An Esc nothing else used leaves the view. Wherever the focus is, a shape or a tool goes first, and
+    // a key held down never goes on to leave.
+    if (!players || e.key !== 'Escape' || e.defaultPrevented || e.repeat || document.querySelector('dialog[open]')) return;
+    if (fog.key(e)) e.preventDefault();
+    else leavePlayers();
   });
   // Whichever tools the canvas works with now.
   const active = () => (fogOn ? fog : tools);

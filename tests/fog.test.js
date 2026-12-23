@@ -232,3 +232,17 @@ describe('the shape a fog tool makes', () => {
     expect(fogShape('place', [[500, 500]], 0, places)).toBeNull();
   });
 });
+
+describe('fog that looks covered is covered', () => {
+  it('counts the middle of a star, painted solid, as inside it', () => {
+    const star = [[0, -100], [59, 81], [-95, -31], [95, -31], [-59, 81]];
+    const ops = [{ id: 'a', cover: true, shape: { type: 'polygon', points: star } }];
+    expect(isCovered(ops, [0, 0])).toBe(true);
+    expect(isCovered(ops, [0, -60])).toBe(true); // one of its points
+    expect(isCovered(ops, [90, 90])).toBe(false);
+  });
+
+  it('turns a brush that ends where it began into one dab, which paints', () => {
+    expect(makeStroke([[10, 10], [18, 10], [10, 10]], 150).points).toEqual([[10, 10]]);
+  });
+});
