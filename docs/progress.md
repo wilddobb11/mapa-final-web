@@ -586,7 +586,7 @@ Switching scenes was measured without maps on screen (there is no screen yet).
 **Checks:** `npm test` -> 36 files, 461 tests passed; `npm run build` OK. Headless Chrome: see `testing.md`. Found and fixed there: the first place on an empty map moved the view, and on a phone the two toolbars left the map 160 px high (now 385 px at 360x700; only the maps tab grows).
 **Pending / notes:** only the selected place is dragged, so panning over a large zone never moves it; touch not tried on a real device.
 
-## Maps, Phase 4: characters, search, locate — 2026-12-23 — approved by user: no
+## Maps, Phase 4: characters, search, locate — 2026-12-23 — approved by user: yes (2026-12-23)
 
 **Built:** characters and zone counters in `src/model/boardView.js`, `matchSequence`; `placeInto` in `src/model/placement.js`; `src/ui/characterDialogs.js`; drag from the list, "Poner en…", "Quitar del mapa" and "Ubicación" in `src/ui/characters.js`; drawing, dragging, search and "Localizar" in `src/ui/places.js`; `src/main.js` acts on the tab on screen.
 **How:** a character is dragged from the list to the active layer or put with "Poner en…" (map, layer, place); a zone without room shows "Sala (5)", which opens its list; "Ocultar personajes" is per map and independent of the list checkboxes. On "Mapas", search dims the rest, Enter walks the matches across maps and "Localizar" shows the map, layer and character; on "Relaciones" nothing changes. The context menu now moves with the arrow keys.
