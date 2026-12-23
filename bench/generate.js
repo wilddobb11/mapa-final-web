@@ -1,4 +1,5 @@
 import { addFog, coverAll, makeStroke } from '../src/model/fog.js';
+import { addMark, eraseMarks } from '../src/model/drawing.js';
 import { createRole, setRelation } from '../src/model/role.js';
 import { newScene, showScene } from '../src/model/timeline.js';
 import { addMap, addLayer, addImage, setBackground, addPlace, updatePlace, contentOf } from '../src/model/maps.js';
@@ -144,6 +145,40 @@ export function createFogCampaign(n, scenes, { strokes = 1000, seed = 1, ...opti
       }
     }
     before = scene.fog;
+  });
+  showScene(role, role.scenes[0].id);
+  return role;
+}
+
+// The map campaign with drawings: every layer of every map drawn a little more in each scene, up to
+// `marks` in the last one. Mostly brush strokes, some shapes and texts, and one mark in ten partly erased.
+export function createDrawCampaign(n, scenes, { marks = 1000, seed = 1, ...options } = {}) {
+  const role = createMapCampaign(n, scenes, { seed, ...options });
+  const rand = mulberry32(seed + 2);
+  const at = () => [Math.round(rand() * 4000), Math.round(rand() * 4000)];
+  const draw = (mapId, layerId, i) => {
+    let [x, y] = at();
+    if (i % 10 === 7) {
+      addMark(role, mapId, layerId, { kind: 'shape', color: '#7a5c3a', width: 8, filled: i % 20 === 7, shape: { type: 'rect', x, y, w: 200, h: 150 } });
+    } else if (i % 10 === 8) {
+      addMark(role, mapId, layerId, { kind: 'text', color: '#333333', size: 28, x, y, text: `Sala ${i}` });
+    } else {
+      const points = Array.from({ length: 30 }, () => [(x += rand() * 60 - 25), (y += rand() * 60 - 30)]);
+      addMark(role, mapId, layerId, { kind: 'stroke', color: '#555555', width: 8, points });
+      if (i % 10 === 9) eraseMarks(role, mapId, layerId, { r: 25, points: [points[10].map(Math.round), points[20].map(Math.round)] });
+    }
+  };
+  let before = null;
+  role.scenes.forEach((scene, s) => {
+    showScene(role, scene.id);
+    // A copy of the scene before, drawings included.
+    if (before) scene.maps = before;
+    for (const map of role.maps) {
+      for (const layer of contentOf(role, map.id).layers) {
+        for (let i = Math.round((marks * s) / scenes); i < Math.round((marks * (s + 1)) / scenes); i++) draw(map.id, layer.id, i);
+      }
+    }
+    before = scene.maps;
   });
   showScene(role, role.scenes[0].id);
   return role;

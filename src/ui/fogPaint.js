@@ -84,7 +84,7 @@ export function paintFog(canvas, ops, view, size, color, dpr = 1, from = 0) {
 const MARGIN = 256; // CSS pixels painted beyond each side, so panning only moves what is painted
 
 // Keeps the painted fog of each layer: moving the view reuses it, and new actions are painted over it.
-export function createFogCache() {
+export function createFogCache(paint = paintFog) {
   const layers = new Map(); // key -> what is painted
   return {
     // The canvas with the fog of `ops` and where to draw it, in CSS pixels.
@@ -102,7 +102,7 @@ export function createFogCache() {
       if (!usable || ops.length > known.ops.length) {
         const wide = [size[0] + 2 * MARGIN, size[1] + 2 * MARGIN];
         const at = { x: known.view.x + MARGIN, y: known.view.y + MARGIN, scale: view.scale };
-        paintFog(known.canvas, ops, at, wide, color, dpr, known.ops.length);
+        paint(known.canvas, ops, at, wide, color, dpr, known.ops.length);
         known.ops = ops;
       }
       return {
