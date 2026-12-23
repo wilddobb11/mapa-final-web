@@ -1,6 +1,6 @@
 # Drawing tools: design (delivery 3, second part)
 
-Brainstormed with the user on 2026-12-23. **Waiting for the user's approval.** It details the drawing tools of `2026-12-17-maps-timeline-design.md` and builds on `2026-12-22-maps-design.md` and `2026-12-23-fog-design.md`; where they differ, this one wins.
+Brainstormed with the user on 2026-12-23. **Approved by the user on 2026-12-23.** Plan: `../plans/2026-12-23-drawing-implementation.md`. It details the drawing tools of `2026-12-17-maps-timeline-design.md` and builds on `2026-12-22-maps-design.md` and `2026-12-23-fog-design.md`; where they differ, this one wins.
 
 Items marked **(call)** were filled in by the designer, not asked for.
 

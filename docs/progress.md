@@ -2,7 +2,7 @@
 
 What has been built, phase by phase, and how. Read this first to know the current state of the project. First plan: `docs/superpowers/plans/2026-12-15-friends-implementation.md`; later plans are beside it.
 
-**Current state (2026-12-23):** Complete and approved: the first plan (Phases 0-8), the optimization plan, the search, locate and accessibility plan, timeline and statuses (delivery 1 of 3), and fog of war with the player view (first part of delivery 3, branch `fog`, on top of `maps`). Physical maps (delivery 2, branch `maps`): Phases 1-5 approved, Phases 6 and 7 built and waiting for the user's review. The `.exe` was rebuilt on 2026-12-23 with the maps, before the fog (not tried by running it). **Next:** the drawing tools (second part of delivery 3; design written on branch `draw`, waiting for approval), then missions. Not started: phone layout.
+**Current state (2026-12-23):** Complete and approved: the first plan (Phases 0-8), the optimization plan, the search, locate and accessibility plan, timeline and statuses (delivery 1 of 3), and fog of war with the player view (first part of delivery 3, branch `fog`, on top of `maps`). Physical maps (delivery 2, branch `maps`): Phases 1-5 approved, Phases 6 and 7 built and waiting for the user's review. The `.exe` was rebuilt on 2026-12-23 with the maps, before the fog (not tried by running it). **Next:** the drawing tools (second part of delivery 3; design approved, plan waiting for review, branch `draw`), then missions. Not started: phone layout.
 
 ## Entry template
 
