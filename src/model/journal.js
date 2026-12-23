@@ -1,4 +1,4 @@
-import { showScene, restoreTable, touch } from './timeline.js';
+import { showScene, showBoard, restoreTable, touch } from './timeline.js';
 
 // A journal records the inverse of each model edit so it can be undone
 // without cloning the whole role.
@@ -69,6 +69,13 @@ function revertEntry(role, entry) {
       break;
     case 'defs':
       role.statusDefs = entry.prev;
+      break;
+    case 'board':
+      Object.assign(entry.scene, { maps: entry.maps, spots: entry.spots, groups: entry.groups });
+      if (role.sceneId === entry.scene.id) showBoard(role, entry.scene);
+      break;
+    case 'mapList':
+      role.maps = entry.maps;
       break;
     case 'scenes':
       role.scenes = entry.scenes;

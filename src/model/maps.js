@@ -1,0 +1,158 @@
+// Physical maps. The list of maps is common to the role; what is in a map belongs to each scene.
+// A scene's content of a map is never mutated, only replaced (with a new id), so scenes share it safely.
+import { RoleError, normalizeColor } from './role.js';
+import { currentScene, setBoard } from './timeline.js';
+import { note } from './journal.js';
+import { isValidShape } from '../map/geometry.js';
+
+const DEFAULT_COLOR = '#777777';
+const emptyView = () => ({ activeLayerId: null, layers: {}, hidden: [], showAll: false, always: [] });
+
+function validName(name, what) {
+  const trimmed = typeof name === 'string' ? name.trim() : '';
+  if (!trimmed) throw new RoleError(`El nombre ${what} no puede estar vacío.`);
+  return trimmed;
+}
+
+function findMap(role, mapId) {
+  const map = role.maps.find((m) => m.id === mapId);
+  if (!map) throw new RoleError('El mapa no existe.');
+  return map;
+}
+
+function findById(list, id, message) {
+  const item = list.find((x) => x.id === id);
+  if (!item) throw new RoleError(message);
+  return item;
+}
+
+const findLayer = (content, layerId) => findById(content.layers, layerId, 'La capa no existe.');
+
+function setMaps(role, maps) {
+  note({ k: 'mapList', maps: role.maps });
+  role.maps = maps;
+}
+
+// Puts `content` as a map of one scene; undefined removes it.
+export function setContent(role, sceneId, mapId, content) {
+  const scene = findById(role.scenes, sceneId, 'La escena no existe.');
+  const maps = { ...scene.maps };
+  if (content) maps[mapId] = content;
+  else delete maps[mapId];
+  setBoard(role, scene, { maps });
+}
+
+export function contentOf(role, mapId) {
+  const content = currentScene(role).maps[mapId];
+  if (!content) throw new RoleError('El mapa no existe.');
+  return content;
+}
+
+// Replaces the content of a map in the scene on screen with what `change` returns over the old one.
+function edit(role, mapId, change) {
+  const old = contentOf(role, mapId);
+  setContent(role, role.sceneId, mapId, { ...old, ...change(old), id: crypto.randomUUID() });
+}
+
+function editLayer(role, mapId, layerId, change) {
+  edit(role, mapId, (content) => {
+    const layer = findLayer(content, layerId);
+    return { layers: content.layers.map((l) => (l === layer ? { ...l, ...change(l) } : l)) };
+  });
+}
+
+const newLayer = (name) => ({ id: crypto.randomUUID(), name, imageId: null, places: [] });
+
+export function addMap(role, name) {
+  const map = { id: crypto.randomUUID(), name: validName(name, 'del mapa') };
+  setMaps(role, [...role.maps, map]);
+  const content = { id: crypto.randomUUID(), layers: [newLayer('Capa 1')], deleted: [] };
+  for (const scene of role.scenes) setContent(role, scene.id, map.id, content);
+  return map;
+}
+
+export function renameMap(role, mapId, name) {
+  const map = findMap(role, mapId);
+  const renamed = { ...map, name: validName(name, 'del mapa') };
+  setMaps(role, role.maps.map((m) => (m === map ? renamed : m)));
+}
+
+export function deleteMap(role, mapId) {
+  findMap(role, mapId);
+  setMaps(role, role.maps.filter((m) => m.id !== mapId));
+  for (const scene of role.scenes) setContent(role, scene.id, mapId, undefined);
+}
+
+export function addLayer(role, mapId, name) {
+  const layer = newLayer(validName(name, 'de la capa'));
+  edit(role, mapId, (content) => ({ layers: [...content.layers, layer] }));
+  return layer;
+}
+
+export function renameLayer(role, mapId, layerId, name) {
+  const valid = validName(name, 'de la capa');
+  editLayer(role, mapId, layerId, () => ({ name: valid }));
+}
+
+export function moveLayer(role, mapId, layerId, toIndex) {
+  edit(role, mapId, (content) => {
+    const layer = findLayer(content, layerId);
+    const rest = content.layers.filter((l) => l !== layer);
+    return { layers: rest.toSpliced(Math.max(0, Math.min(toIndex, rest.length)), 0, layer) };
+  });
+}
+
+export function deleteLayer(role, mapId, layerId) {
+  edit(role, mapId, (content) => {
+    findLayer(content, layerId);
+    if (content.layers.length === 1) throw new RoleError('No se puede borrar la única capa del mapa.');
+    return { layers: content.layers.filter((l) => l.id !== layerId), deleted: [...content.deleted, layerId] };
+  });
+}
+
+// Images are immutable and kept once per role; layers refer to them. Unused ones are not saved.
+export function addImage(role, { dataUrl, width, height }) {
+  const id = crypto.randomUUID();
+  role.images[id] = { dataUrl, width, height };
+  return id;
+}
+
+export function setBackground(role, mapId, layerId, imageId) {
+  if (imageId !== null && !role.images[imageId]) throw new RoleError('La imagen no existe.');
+  editLayer(role, mapId, layerId, () => ({ imageId }));
+}
+
+function validPlace({ name, color, shape }) {
+  if (!isValidShape(shape)) throw new RoleError('La forma del lugar no es válida.');
+  return { name: validName(name, 'del lugar'), color: normalizeColor(color) ?? DEFAULT_COLOR, shape: structuredClone(shape) };
+}
+
+export function addPlace(role, mapId, layerId, fields) {
+  const place = { id: crypto.randomUUID(), ...validPlace(fields) };
+  editLayer(role, mapId, layerId, (layer) => ({ places: [...layer.places, place] }));
+  return place;
+}
+
+const findPlace = (layer, placeId) => findById(layer.places, placeId, 'El lugar no existe.');
+
+export function updatePlace(role, mapId, layerId, placeId, patch) {
+  editLayer(role, mapId, layerId, (layer) => {
+    const old = findPlace(layer, placeId);
+    const place = { id: placeId, ...validPlace({ ...old, ...patch }) };
+    return { places: layer.places.map((p) => (p === old ? place : p)) };
+  });
+}
+
+export function removePlace(role, mapId, layerId, placeId) {
+  edit(role, mapId, (content) => {
+    const layer = findLayer(content, layerId);
+    findPlace(layer, placeId);
+    const without = { ...layer, places: layer.places.filter((p) => p.id !== placeId) };
+    return { layers: content.layers.map((l) => (l === layer ? without : l)), deleted: [...content.deleted, placeId] };
+  });
+}
+
+// How a map is looked at: kept with the role, not part of the undo history.
+export function setMapView(role, mapId, patch) {
+  role.mapViews = { ...role.mapViews, [mapId]: { ...emptyView(), ...role.mapViews[mapId], ...patch } };
+}

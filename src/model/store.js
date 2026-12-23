@@ -2,6 +2,7 @@ import { createRole } from './role.js';
 import { ensureTimeline, showScene } from './timeline.js';
 import { createHistory } from './history.js';
 import { createJournal, recordInto, revert } from './journal.js';
+import { setMapView } from './maps.js';
 
 const DEFAULT_ROLE_NAME = 'Rol 1';
 
@@ -84,6 +85,13 @@ export function createStore(initial) {
       if (sceneId === role.sceneId || !role.scenes.some((s) => s.id === sceneId)) return;
       showScene(role, sceneId);
       bump(activeId);
+      notify();
+    },
+    // How a map is looked at: saved with the role, outside the undo history.
+    setMapView(mapId, patch) {
+      setMapView(activeRole(), mapId, patch);
+      bump(activeId);
+      dirty.add(activeId);
       notify();
     },
     commit(fn) {

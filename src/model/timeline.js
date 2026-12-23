@@ -13,13 +13,17 @@ export const stampOf = (table) => stamps.get(table) ?? 0;
 
 const deadStatus = () => ({ id: DEAD_ID, name: 'Muerto', color: '#777777', symbol: '✝' });
 
-export const makeScene = (name, label, tableId, relations, statuses) => ({
+// `maps` (map id -> content), `spots` and `groups` are never mutated, only replaced.
+export const makeScene = (name, label, tableId, relations, statuses, maps = {}, spots = {}, groups = []) => ({
   id: crypto.randomUUID(),
   name,
   label,
   tableId,
   relations,
   statuses,
+  maps,
+  spots,
+  groups,
 });
 
 export const currentScene = (role) => role.scenes.find((s) => s.id === role.sceneId);
@@ -36,6 +40,20 @@ export function showScene(role, id) {
   role.sceneId = scene.id;
   role.relations = scene.relations;
   role.statuses = scene.statuses;
+  showBoard(role, scene);
+}
+
+// `role.spots` and `role.groups` are those of the scene on screen.
+export function showBoard(role, scene) {
+  role.spots = scene.spots;
+  role.groups = scene.groups;
+}
+
+// Replaces the map data of a scene; one journal entry undoes it.
+export function setBoard(role, scene, patch) {
+  note({ k: 'board', scene, maps: scene.maps, spots: scene.spots, groups: scene.groups });
+  Object.assign(scene, patch);
+  if (role.sceneId === scene.id) showBoard(role, scene);
 }
 
 // Before a write: gives the scene on screen its own table if another scene still uses the same one.
@@ -56,11 +74,22 @@ export function restoreTable(role, sceneId, tableId, relations) {
 // Gives a role without scenes (a new one, or one stored before timelines) its first scene.
 export function ensureTimeline(role) {
   role.statusDefs ??= [deadStatus()];
+  role.maps ??= [];
+  role.images ??= {};
+  role.mapViews ??= {};
   if (!role.scenes?.length) {
     const scene = makeScene('Escena 1', '', crypto.randomUUID(), role.relations ?? {}, {});
     role.scenes = [scene];
     showScene(role, scene.id);
   }
+  // Scenes stored before maps existed.
+  for (const scene of role.scenes) {
+    scene.maps ??= {};
+    scene.spots ??= {};
+    scene.groups ??= [];
+  }
+  const shown = currentScene(role);
+  if (shown) showBoard(role, shown);
   return role;
 }
 
@@ -75,7 +104,7 @@ function setScenes(role, scenes, showId) {
 // A copy of `source` placed at `index` and shown. The table is shared until either one writes to it;
 // status lists are replaced, never mutated, so a shallow copy of the statuses is enough.
 function insertCopy(role, source, index, name, label) {
-  const scene = makeScene(name, label, source.tableId, source.relations, { ...source.statuses });
+  const scene = makeScene(name, label, source.tableId, source.relations, { ...source.statuses }, source.maps, source.spots, source.groups);
   setScenes(role, role.scenes.toSpliced(index, 0, scene), scene.id);
   return scene;
 }

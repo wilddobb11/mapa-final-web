@@ -463,3 +463,21 @@ describe('store with scenes', () => {
     expect(listener).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('maps in the store', () => {
+  it('undoes a map in every scene, but not view settings', async () => {
+    const { addMap } = await import('../src/model/maps.js');
+    const store = createStore();
+    store.commit((r) => addMap(r, 'A'));
+    const mapId = store.activeRole().maps[0].id;
+    store.markSaved(store.activeRole().id);
+    const revision = store.revisionOf(store.activeRole().id);
+    store.setMapView(mapId, { showAll: true });
+    expect(store.isDirty()).toBe(true);
+    expect(store.revisionOf(store.activeRole().id)).toBe(revision + 1);
+    store.undo();
+    expect(store.activeRole().maps).toEqual([]);
+    expect(store.activeRole().scenes.every((s) => Object.keys(s.maps).length === 0)).toBe(true);
+    expect(store.canUndo()).toBe(false);
+  });
+});

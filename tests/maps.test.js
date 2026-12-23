@@ -1,0 +1,126 @@
+import { describe, it, expect } from 'vitest';
+import { createRole, RoleError } from '../src/model/role.js';
+import { newScene, showScene, renameScene } from '../src/model/timeline.js';
+import { createJournal, recordInto, revert } from '../src/model/journal.js';
+import {
+  addMap, renameMap, deleteMap, contentOf, addLayer, renameLayer, moveLayer, deleteLayer,
+  addImage, setBackground, addPlace, updatePlace, removePlace, setMapView,
+} from '../src/model/maps.js';
+
+const zone = { type: 'rect', x: 0, y: 0, w: 100, h: 100 };
+const tavern = { name: 'Taberna', color: '#aa0000', shape: zone };
+
+function setup() {
+  const role = createRole('R');
+  const map = addMap(role, 'Ciudad');
+  return { role, map, layer: contentOf(role, map.id).layers[0] };
+}
+
+const journalled = (role, fn) => {
+  const journal = createJournal();
+  recordInto(journal, () => fn(role));
+  return () => revert(role, journal.entries);
+};
+
+describe('maps of a role', () => {
+  it('a new role has none', () => {
+    const role = createRole('R');
+    expect([role.maps, role.images, role.mapViews, role.spots, role.groups]).toEqual([[], {}, {}, {}, []]);
+  });
+
+  it('adds a map to every scene with one layer', () => {
+    const role = createRole('R');
+    newScene(role);
+    const map = addMap(role, ' Ciudad ');
+    expect(role.maps).toEqual([{ id: map.id, name: 'Ciudad' }]);
+    expect(contentOf(role, map.id).layers).toMatchObject([{ name: 'Capa 1', imageId: null, places: [] }]);
+    expect(role.scenes[0].maps[map.id]).toBe(role.scenes[1].maps[map.id]);
+  });
+
+  it('renames and deletes a map in every scene', () => {
+    const { role, map } = setup();
+    newScene(role);
+    renameMap(role, map.id, 'Casa');
+    expect(role.maps[0].name).toBe('Casa');
+    deleteMap(role, map.id);
+    expect(role.maps).toEqual([]);
+    expect(role.scenes.map((s) => s.maps)).toEqual([{}, {}]);
+  });
+
+  it('refuses empty names, bad shapes and unknown ids', () => {
+    const { role, map, layer } = setup();
+    expect(() => addMap(role, '  ')).toThrow(RoleError);
+    expect(() => renameLayer(role, map.id, layer.id, '')).toThrow(RoleError);
+    expect(() => addPlace(role, map.id, layer.id, { ...tavern, name: ' ' })).toThrow(RoleError);
+    expect(() => addPlace(role, map.id, layer.id, { ...tavern, shape: { type: 'circle', x: 0, y: 0, r: 0 } })).toThrow(RoleError);
+    expect(() => addPlace(role, map.id, 'nope', tavern)).toThrow(RoleError);
+    expect(() => contentOf(role, 'nope')).toThrow(RoleError);
+    expect(() => setBackground(role, map.id, layer.id, 'nope')).toThrow(RoleError);
+  });
+});
+
+describe('layers and places', () => {
+  it('a change belongs only to the scene on screen', () => {
+    const { role, map, layer } = setup();
+    newScene(role);
+    const shared = contentOf(role, map.id);
+    const pub = addPlace(role, map.id, layer.id, tavern);
+    expect(role.scenes[0].maps[map.id]).toBe(shared);
+    expect(shared.layers[0].places).toEqual([]);
+    expect(contentOf(role, map.id).id).not.toBe(shared.id);
+    expect(contentOf(role, map.id).layers[0].places).toEqual([{ ...tavern, id: pub.id }]);
+  });
+
+  it('remembers what was deleted', () => {
+    const { role, map, layer } = setup();
+    const pub = addPlace(role, map.id, layer.id, tavern);
+    removePlace(role, map.id, layer.id, pub.id);
+    expect(contentOf(role, map.id).deleted).toContain(pub.id);
+    const cellar = addLayer(role, map.id, 'Sótano');
+    deleteLayer(role, map.id, cellar.id);
+    expect(contentOf(role, map.id).deleted).toContain(cellar.id);
+  });
+
+  it('keeps at least one layer and can reorder them', () => {
+    const { role, map, layer } = setup();
+    expect(() => deleteLayer(role, map.id, layer.id)).toThrow('No se puede borrar la única capa del mapa.');
+    const cellar = addLayer(role, map.id, 'Sótano');
+    moveLayer(role, map.id, cellar.id, 0);
+    expect(contentOf(role, map.id).layers.map((l) => l.name)).toEqual(['Sótano', 'Capa 1']);
+  });
+
+  it('updates a place and sets a background', () => {
+    const { role, map, layer } = setup();
+    const pub = addPlace(role, map.id, layer.id, tavern);
+    updatePlace(role, map.id, layer.id, pub.id, { name: 'Posada', color: '#00F' });
+    expect(contentOf(role, map.id).layers[0].places[0]).toMatchObject({ name: 'Posada', color: '#0000ff', shape: zone });
+    const image = addImage(role, { dataUrl: 'data:image/png;base64,AAAA', width: 4, height: 2 });
+    setBackground(role, map.id, layer.id, image);
+    expect(contentOf(role, map.id).layers[0].imageId).toBe(image);
+    setBackground(role, map.id, layer.id, null);
+    expect(contentOf(role, map.id).layers[0].imageId).toBeNull();
+    expect(role.images[image]).toBeDefined();
+  });
+
+  it('is undone exactly, also across a rename of the scene', () => {
+    const { role, map, layer } = setup();
+    newScene(role);
+    showScene(role, role.scenes[0].id);
+    const before = structuredClone(role);
+    const undoPlace = journalled(role, () => addPlace(role, map.id, layer.id, tavern));
+    const undoRename = journalled(role, () => renameScene(role, role.sceneId, { name: 'Noche' }));
+    const undoLayer = journalled(role, () => addLayer(role, map.id, 'Sótano'));
+    const undoMap = journalled(role, () => deleteMap(role, map.id));
+    undoMap();
+    undoLayer();
+    undoRename();
+    undoPlace();
+    expect(role).toEqual(before);
+  });
+
+  it('keeps view settings apart from edits', () => {
+    const { role, map } = setup();
+    setMapView(role, map.id, { showAll: true });
+    expect(role.mapViews[map.id]).toEqual({ activeLayerId: null, layers: {}, hidden: [], showAll: true, always: [] });
+  });
+});
