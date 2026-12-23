@@ -203,7 +203,7 @@ function parseTimeline(role, data, ids) {
     const statuses = parseSceneStatuses(e.estados, s, ids, statusIds);
     const board = sceneMaps?.(e, s);
     const name = e.nombre.trim() || `Escena ${s + 1}`;
-    const hidden = sceneFog?.(e, s, board.maps);
+    const hidden = sceneFog?.(e, s);
     return makeScene(name, label, table.id, table.relations, statuses, board?.maps, board?.spots, board?.groups, hidden?.fog, hidden?.secrets);
   });
   const shown = data.escenaActual ?? 0;

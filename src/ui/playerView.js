@@ -28,6 +28,7 @@ export function createPlayerBar(store, { mapId, showMap, zoom, fit, redraw, leav
   layer.addEventListener('change', () => store.setMapView(mapId(), { activeLayerId: layer.value }));
   const visible = make('span', { className: 'player-layers' });
   let layerKey = ''; // the checkboxes are rebuilt only when the layers change, so a focused one stays
+  const shownAs = new Map(); // layerId -> the state it last had while shown, to give it back
 
   const step = (by) => {
     const { scenes, sceneId } = store.activeRole();
@@ -63,7 +64,8 @@ export function createPlayerBar(store, { mapId, showMap, zoom, fit, redraw, leav
 
   function setVisible(layerId, on) {
     const states = { ...store.activeRole().mapViews[mapId()]?.layers };
-    if (on) delete states[layerId];
+    if (on && shownAs.get(layerId)) states[layerId] = shownAs.get(layerId);
+    else if (on) delete states[layerId];
     else states[layerId] = 'hidden';
     store.setMapView(mapId(), { layers: states });
   }
@@ -98,7 +100,11 @@ export function createPlayerBar(store, { mapId, showMap, zoom, fit, redraw, leav
         );
       }
       layer.value = activeLayerOf(role, id).id;
-      for (const check of visible.querySelectorAll('input')) check.checked = role.mapViews[id]?.layers?.[check.dataset.layer] !== 'hidden';
+      for (const check of visible.querySelectorAll('input')) {
+        const state = role.mapViews[id]?.layers?.[check.dataset.layer];
+        check.checked = state !== 'hidden';
+        if (check.checked) shownAs.set(check.dataset.layer, state);
+      }
       const at = role.scenes.findIndex((s) => s.id === role.sceneId);
       setEnabled(previous, at > 0);
       setEnabled(next, at < role.scenes.length - 1);

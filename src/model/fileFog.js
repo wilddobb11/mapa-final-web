@@ -26,12 +26,12 @@ export function serializeFog(role, characterIndex, statusIndex) {
     return fogIndex.get(fog.id);
   };
 
-  const scene = ({ maps, fog, secrets }) => {
+  const scene = ({ fog, secrets }) => {
     const niebla = {};
     role.maps.forEach((map, i) => {
-      // Only layers the scene still has.
-      const layers = maps[map.id].layers.filter((l) => fog[map.id]?.[l.id]);
-      if (layers.length) niebla[i] = Object.fromEntries(layers.map((l) => [l.id, writeFog(fog[map.id][l.id])]));
+      // Also that of a layer the scene no longer has: brought back, it must not come back uncovered.
+      const layers = Object.entries(fog[map.id] ?? {});
+      if (layers.length) niebla[i] = Object.fromEntries(layers.map(([id, of]) => [id, writeFog(of)]));
     });
     const secretos = {};
     for (const [id, { self, statuses = [] }] of Object.entries(secrets)) {
@@ -70,7 +70,7 @@ export function parseFog(role, data, characterIds, statusIds, fail) {
     ops: list(indexes, `La niebla ${i + 1}`).map((n) => (isIndex(n, actions.length) ? actions[n] : fail(`La niebla ${i + 1} no es válida.`))),
   }));
 
-  return (entry, s, sceneMaps) => {
+  return (entry, s) => {
     const bad = () => fail(`La escena ${s + 1} tiene niebla o personajes ocultos no válidos.`);
     const { niebla = {}, secretos = {} } = entry;
     if (!isObject(niebla) || !isObject(secretos)) bad();
@@ -78,9 +78,7 @@ export function parseFog(role, data, characterIds, statusIds, fail) {
     for (const [key, layers] of Object.entries(niebla)) {
       const map = /^\d+$/.test(key) ? role.maps[key] : undefined;
       if (!map || !isObject(layers)) bad();
-      const known = sceneMaps[map.id].layers
-        .filter((l) => Object.hasOwn(layers, l.id))
-        .map((l) => [l.id, isIndex(layers[l.id], fogs.length) ? fogs[layers[l.id]] : bad()]);
+      const known = Object.entries(layers).map(([id, n]) => [id, isIndex(n, fogs.length) ? fogs[n] : bad()]);
       if (known.length) fog[map.id] = Object.fromEntries(known);
     }
     const secrets = {};

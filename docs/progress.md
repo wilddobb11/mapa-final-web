@@ -671,3 +671,9 @@ Switching scenes was measured without maps on screen (there is no screen yet).
 **Checks:** `npm test` -> 41 files, 554 tests passed; `npm run build` OK (185 kB); `npm run bench` and `npm run bench:browser` finished without errors; see `testing.md`.
 **Pending / notes:** not tried by touch, with a screen reader, on a second screen or as `.exe`.
 
+## Fog, decisions on the open points — 2026-12-23
+
+**Done:** the player bar gives a layer back its "Atenuada"; the fog of a deleted layer is saved with its scene (`src/model/fileFog.js`).
+**Still open:** "Exportar PNG". The user asked for it to be exactly as the view is configured; today it differs only in leaving out the fog and the "Ver relaciones" lines (and it covers the whole map, in light colors). Waiting for the answer about the fog.
+**Checks:** `npm test` -> 41 files, 555 tests passed; `npm run build` OK; headless Chrome: a faded layer stays faded after hiding and showing it in the player view.
+

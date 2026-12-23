@@ -92,3 +92,17 @@ describe('fog and marks in the file', () => {
   bad('a fog that does not exist', (d) => (d.escenas[0].niebla[0][Object.keys(d.escenas[0].niebla[0])[0]] = 99));
   bad('marks of nobody', (d) => (d.escenas[0].secretos = { 9: { propio: true } }));
 });
+
+describe('the fog of a deleted layer', () => {
+  it('stays with its scene through a save and a load, so the layer never comes back uncovered', () => {
+    const role = createRole('R');
+    const mapId = addMap(role, 'Ciudad').id;
+    const upper = addLayer(role, mapId, 'Arriba').id;
+    coverAll(role, mapId, upper);
+    deleteLayer(role, mapId, upper);
+    const loaded = reload(role);
+    const [map] = loaded.maps;
+    expect(contentOf(loaded, map.id).layers.map((l) => l.id)).not.toContain(upper);
+    expect(loaded.fog[map.id][upper].ops.map((op) => [op.cover, op.shape.type])).toEqual([[true, 'all']]);
+  });
+});

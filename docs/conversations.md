@@ -85,3 +85,4 @@ After an independent review of the design: deleting a layer leaves its character
 - The user approved Phase 2 and asked to keep the documents in mind; Phase 3 (hidden marks and player view) built.
 - The user approved Phase 3; Phase 4 (docs and independent review) done, waiting for approval.
 - The user approved Phase 4: fog and player view are complete. Three points stay open.
+- The user decided the three open points: keep "Atenuada", keep the fog of a deleted layer, export as the view is configured (fog in it still to be confirmed).

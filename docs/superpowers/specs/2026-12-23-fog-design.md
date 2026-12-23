@@ -81,3 +81,9 @@ No drawing tools (next design). No second window or separate screen for players.
 ## Left to the builder
 
 How the list of actions is kept and how "adds what is uncovered" is expressed in it; how strokes are simplified; the brush sizes and colors; the layout of the player bar; the split into phases, each stopping for the user's review and logged in `docs/progress.md`.
+
+## Decided after the build (user, 2026-12-23)
+
+- A layer hidden and shown again from the player view gets back the state it had ("Atenuada" stays so).
+- A layer keeps its fog after being deleted, also in the file: brought back to that scene, it is never uncovered by that.
+- "Exportar PNG": to be exactly as the view is configured; whether that includes the fog is still being asked.

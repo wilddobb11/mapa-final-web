@@ -125,3 +125,8 @@ Browser checks of each screen were one-off scripts run in headless Chrome with a
 - `npm run bench` (heavy fog profile: 7.6 MB file, 123 ms save, 95 ms load) and `npm run bench:browser`, no errors.
 - Headless Chrome, temporary profile: independent review's scenarios; repeated and held Enter and Esc stay in the player view; axe on the fog bar, character editor and place dialog, both themes, no violations; all earlier map and fog checks rerun; no page errors.
 - Not tested: touch, a screen reader, a second screen, the `.exe`.
+
+## Fog, open points (2026-12-23)
+
+- `npm test`: 41 files, 555 tests. New: the fog of a deleted layer survives a save and a load (seen failing first).
+- Headless Chrome, temporary profile: a faded layer hidden and shown in the player view stays faded, also after leaving in between.
