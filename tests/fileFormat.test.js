@@ -47,10 +47,10 @@ function sampleRole() {
 }
 
 describe('serializeRole', () => {
-  it('writes version 4 with sparse relation tables', () => {
+  it('writes version 5 with sparse relation tables', () => {
     const data = serializeRole(sampleRole());
     expect(data.formato).toBe('matriz-relaciones');
-    expect(data.version).toBe(4);
+    expect(data.version).toBe(5);
     expect(data.nombre).toBe('Mi rol');
     expect(data.personajes[0]).toMatchObject({ nombre: 'Ana', visible: true, propiedades: [{ clave: 'Edad', valor: '30' }] });
     expect(data.personajes[2].visible).toBe(false);

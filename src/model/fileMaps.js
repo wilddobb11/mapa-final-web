@@ -15,7 +15,7 @@ const isId = (x) => typeof x === 'string' && ID.test(x) && !(x in {});
 const isName = (x) => typeof x === 'string' && x.trim() !== '';
 
 // What the file holds for the whole role, and a function giving the map fields of each scene.
-export function serializeMaps(role, characterIndex) {
+export function serializeMaps(role, characterIndex, drawings) {
   const mapIndex = new Map(role.maps.map((m, i) => [m.id, i]));
   const images = [];
   const imageIndex = new Map();
@@ -40,6 +40,7 @@ export function serializeMaps(role, characterIndex) {
           id: l.id,
           nombre: l.name,
           imagen: writeImage(l.imageId),
+          ...drawings.layer(l),
           lugares: l.places.map((p) => ({ id: p.id, nombre: p.name, color: p.color, forma: p.shape, ...(p.secret && { oculto: true }) })),
         })),
         borrados: [...content.deleted],
@@ -83,7 +84,7 @@ export function serializeMaps(role, characterIndex) {
 
 // Fills the maps, images and view settings of `role` and returns a function that reads the map fields
 // of one scene. `fail` throws the file error.
-export function parseMaps(role, data, characterIds, fail) {
+export function parseMaps(role, data, characterIds, fail, drawingOfLayer) {
   const list = (x, what) => (Array.isArray(x) ? x : fail(`${what} no es una lista.`));
   const characters = (x, what) =>
     list(x, what).map((i) => (isIndex(i, characterIds.length) ? characterIds[i] : fail(`${what} tiene un personaje que no existe.`)));
@@ -138,7 +139,8 @@ export function parseMaps(role, data, characterIds, fail) {
         const place = { id: unique(p.id), name: p.nombre.trim(), color: normalizeColor(p.color) ?? '#777777', shape };
         return p.oculto === true ? { ...place, secret: true } : place;
       });
-      return { id: unique(l.id), name: l.nombre.trim(), imageId: l.imagen === null ? null : imageIds[l.imagen], places };
+      const drawing = drawingOfLayer?.(l);
+      return { id: unique(l.id), name: l.nombre.trim(), imageId: l.imagen === null ? null : imageIds[l.imagen], places, ...(drawing && { drawing }) };
     });
     const deleted = content.borrados ?? [];
     if (!Array.isArray(deleted) || !deleted.every(isId)) bad();
