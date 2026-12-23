@@ -1,6 +1,7 @@
 // Putting characters on maps without dragging, and the lists of those hidden on a map or gathered in a zone.
 import { contentOf, setMapView } from '../model/maps.js';
-import { locationOf, placeInto, unplaceCharacter } from '../model/placement.js';
+import { locationOf, moveGroup, placeInto, pointIn, unplaceCharacter } from '../model/placement.js';
+import { placeAt } from '../map/geometry.js';
 import { RoleError } from '../model/role.js';
 
 function make(tag, props = {}, ...children) {
@@ -57,14 +58,25 @@ export function reveal(store, mapId, layerId, id) {
   if (Object.keys(patch).length) store.setMapView(mapId, patch);
 }
 
-// "Poner en…": map, layer and place. `centre(mapId)` is the point used when no place is chosen.
-export function openPutIn(store, { id, mapId, centre, returnFocus }) {
+// Where a group stands, as locationOf gives it for a character.
+function groupLocation(role, group) {
+  const { layers } = contentOf(role, group.mapId);
+  const layer = layers.find((l) => l.id === group.layerId);
+  return { mapId: group.mapId, layerId: group.layerId, place: placeAt(layer.places, [group.x, group.y]) };
+}
+
+// "Poner en…": map, layer and place, for a character or for a whole group, which stays on its map.
+// `centre(mapId)` is the point used when no place is chosen.
+export function openPutIn(store, { id, groupId, mapId, centre, returnFocus }) {
   if (document.querySelector('dialog[open]')) return;
   const role = store.activeRole();
   if (!role.maps.length) return;
-  const at = locationOf(role, id);
+  const group = groupId && role.groups.find((g) => g.id === groupId);
+  if (groupId && !group) return;
+  const at = group ? groupLocation(role, group) : locationOf(role, id);
   const mapSelect = make('select', {}, ...role.maps.map((m) => make('option', { value: m.id, textContent: m.name })));
   mapSelect.value = at?.mapId ?? mapId ?? role.maps[0].id;
+  mapSelect.disabled = Boolean(group);
   const layerSelect = make('select', {});
   const placeSelect = make('select', {});
 
@@ -93,15 +105,16 @@ export function openPutIn(store, { id, mapId, centre, returnFocus }) {
     make('div', { className: 'options-row' }, make('label', {}, 'Mapa ', mapSelect), make('label', {}, 'Capa ', layerSelect), make('label', {}, 'Lugar ', placeSelect)),
     make('div', { className: 'tutorial-actions' }, button('Cancelar', () => dialog.close()), make('button', { type: 'submit', textContent: 'Aceptar' })),
   );
-  const dialog = openDialog(`Poner a ${nameOf(role, id)} en…`, returnFocus, form);
+  const dialog = openDialog(group ? `Mover «${group.name}» a…` : `Poner a ${nameOf(role, id)} en…`, returnFocus, form);
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const [x, y] = centre(mapSelect.value);
     const target = { mapId: mapSelect.value, layerId: layerSelect.value, placeId: placeSelect.value || null, x, y };
-    if (commit(store, (r) => placeInto(r, id, target))) reveal(store, target.mapId, target.layerId, id);
+    if (group) commit(store, (r) => moveGroup(r, groupId, { layerId: target.layerId, ...pointIn(r, target) }));
+    else if (commit(store, (r) => placeInto(r, id, target))) reveal(store, target.mapId, target.layerId, id);
     dialog.close();
   });
-  mapSelect.focus();
+  (group ? layerSelect : mapSelect).focus();
 }
 
 export function removeFromMap(store, id) {

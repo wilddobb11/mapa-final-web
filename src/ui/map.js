@@ -1,6 +1,7 @@
 import { buildLinks, computeLayoutAsync } from '../layout/force.js';
 import { zoomAt, panBy, fitView, centerOn } from '../map/viewport.js';
 import { setPosition, setPositions } from '../model/role.js';
+import { pairEdges } from '../model/edges.js';
 import { MAP_PALETTE } from './theme.js';
 import { statusesOf, isDead } from '../model/statusView.js';
 import { withLoading, describeFailure, isMemoryFailure } from './loading.js';
@@ -47,28 +48,7 @@ export function buildModel(role) {
       return node;
     });
   const byId = new Map(nodes.map((n) => [n.id, n]));
-  const index = new Map(nodes.map((n, i) => [n.id, i]));
-  const count = nodes.length;
-  // One pass over the relations, no split: each related pair gets one edge, created at the first
-  // key met (so edge order and direction follow the key order) and completed by the reverse key.
-  const pairs = new Map(); // low * count + high -> edge
-  for (const key of Object.keys(role.relations)) {
-    const cut = key.indexOf('|');
-    const i = index.get(key.slice(0, cut));
-    const j = index.get(key.slice(cut + 1));
-    if (i === undefined || j === undefined || i === j) continue;
-    const pair = i < j ? i * count + j : j * count + i;
-    const edge = pairs.get(pair);
-    if (edge) edge.ba = role.relations[key];
-    else pairs.set(pair, { a: nodes[i], b: nodes[j], ab: role.relations[key], ba: null, w: 0 });
-  }
-  const edges = [];
-  for (const edge of pairs.values()) {
-    edge.ba ??= { v: 0, t: '' };
-    if (edge.ab.v === 0 && edge.ba.v === 0) continue;
-    edge.w = (edge.ab.v + edge.ba.v) / 2;
-    edges.push(edge);
-  }
+  const edges = pairEdges(role.relations, nodes);
   return { nodes, byId, edges };
 }
 
@@ -187,7 +167,7 @@ function strokeGone(ctx, model, pairs, view, colors, isDim) {
 }
 
 // Strokes edges grouped by value, so thousands of them stay cheap to draw.
-function strokeEdges(ctx, edges, view, colors) {
+export function strokeEdges(ctx, edges, view, colors) {
   const groups = new Map();
   for (const e of edges) {
     let path = groups.get(e.w);
@@ -210,7 +190,7 @@ function describe({ v, t }) {
   return t ? `${v} ${t}` : `${v}`;
 }
 
-function drawEdgeLabel(ctx, edge, selected, view, colors) {
+export function drawEdgeLabel(ctx, edge, selected, view, colors) {
   const fromSelected = edge.a === selected;
   const out = fromSelected ? edge.ab : edge.ba;
   const back = fromSelected ? edge.ba : edge.ab;

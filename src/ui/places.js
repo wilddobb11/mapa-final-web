@@ -4,13 +4,14 @@ import { bounds } from '../map/geometry.js';
 import { addMap, renameMap, deleteMap, activeLayerOf } from '../model/maps.js';
 import { createPlaceTools } from './placeTools.js';
 import { openPlaceList } from './placeList.js';
-import { buildBoard, matchSequence } from '../model/boardView.js';
+import { boardEdges, buildBoard, matchSequence } from '../model/boardView.js';
+import { openGroup } from './groups.js';
 import { RoleError } from '../model/role.js';
 import { openLayers } from './layers.js';
 import { openContextMenu } from './contextMenu.js';
 import { openHidden, openOccupants, openPutIn, removeFromMap, reveal } from './characterDialogs.js';
-import { locationOf, placeCharacter } from '../model/placement.js';
-import { drawLabel, nextMatchNode } from './map.js';
+import { addToGroup, createGroup, locationOf, moveGroup, placeCharacter } from '../model/placement.js';
+import { drawEdgeLabel, drawLabel, edgeMatches, nextMatchNode, strokeEdges } from './map.js';
 import { MAP_PALETTE } from './theme.js';
 
 const FIT_MARGIN = 60;
@@ -25,6 +26,8 @@ const DEAD_FILL = '#808080';
 const MIN_HIT_RADIUS = 10; // pixels
 const COUNTER_HEIGHT = 26;
 const DIM_ALPHA = 0.12;
+const GROUP_RADIUS = 26; // world units
+const EDGE_LABEL_FONT = '12px system-ui, sans-serif';
 const PULSE_MS = 700;
 const PULSE_SPREAD = 40; // pixels the ring of a located character travels
 
@@ -123,13 +126,32 @@ function drawCounter(ctx, counter, view, colors, match) {
   ctx.globalAlpha = 1;
 }
 
+// A circle standing for several characters, with their number inside and the name below.
+function drawGroup(ctx, group, view, colors, match) {
+  const [x, y] = onScreen(view, group.x, group.y);
+  const r = GROUP_RADIUS * view.scale;
+  ctx.globalAlpha = match === false ? group.opacity * DIM_ALPHA : group.opacity;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = colors.labelBg;
+  ctx.fill();
+  ctx.strokeStyle = colors.selected;
+  ctx.lineWidth = match ? 5 : 2;
+  ctx.stroke();
+  ctx.fillStyle = colors.text;
+  ctx.fillText(String(group.ids.length), x, y);
+  drawLabel(ctx, { name: group.label }, x, y + r + 11, 1, colors);
+  ctx.globalAlpha = 1;
+}
+
 export function mountPlaces(el, store, { loading, search }) {
   let roleId = store.getState().activeId;
   let mapId = null;
   const views = new Map(); // mapId -> view transform; a map without one is fitted on the next draw
   let press = null;
   let frame = 0;
-  let moving = null; // the character being dragged on the map: { id, x, y }
+  let moving = null; // the character or group being dragged on the map: { id, x, y }
+  let selectedId = null; // the character whose lines are asked for with "Ver relaciones"
   let lastMatchId = null; // where Enter in the search box got to
   let pulse = null; // { id, start } while a located character is being pointed out
   const images = new Map(); // imageId -> Image, decoded once
@@ -150,6 +172,7 @@ export function mountPlaces(el, store, { loading, search }) {
   select.setAttribute('aria-label', 'Mapa activo');
   select.addEventListener('change', () => {
     mapId = select.value;
+    selectedId = null;
     render();
   });
 
@@ -234,9 +257,36 @@ export function mountPlaces(el, store, { loading, search }) {
   const editButton = button('Editar lugar', () => tools.edit());
   const removeButton = button('Borrar lugar', () => tools.remove());
   const placeBar = make('div', { className: 'map-toolbar' }, ...toolButtons, listButton, editButton, removeButton);
+  const viewOf = () => store.activeRole().mapViews[mapId] ?? {};
+  const allCheck = make('input', { type: 'checkbox' });
+  allCheck.addEventListener('change', () => store.setMapView(mapId, { showAll: allCheck.checked }));
+  const alwaysCheck = make('input', { type: 'checkbox' });
+  alwaysCheck.addEventListener('change', () => {
+    const always = (viewOf().always ?? []).filter((id) => id !== selectedId);
+    store.setMapView(mapId, { always: alwaysCheck.checked ? [...always, selectedId] : always });
+  });
+  const selectedName = make('strong', {});
+  const selectedBar = make('span', { className: 'selected-bar' }, 'Relaciones de ', selectedName, make('label', { className: 'check-row' }, alwaysCheck, 'Mostrar siempre sus relaciones'));
+  const relationBar = make('div', { className: 'map-toolbar relation-bar' }, make('label', { className: 'check-row' }, allCheck, 'Ver todas las relaciones'), selectedBar);
+
+  function showRelationBar() {
+    const character = store.activeRole().characters.find((c) => c.id === selectedId);
+    relationBar.hidden = !mapId;
+    allCheck.checked = Boolean(mapId && viewOf().showAll);
+    selectedBar.hidden = !character;
+    selectedName.textContent = character?.name ?? '';
+    alwaysCheck.checked = Boolean(character && viewOf().always?.includes(selectedId));
+  }
+
+  function showLinesOf(id) {
+    selectedId = id;
+    showRelationBar();
+    scheduleDraw();
+  }
+
   const status = make('p', { className: 'map-status' });
   status.setAttribute('role', 'status');
-  el.replaceChildren(toolbar, placeBar, status, stage);
+  el.replaceChildren(toolbar, placeBar, relationBar, status, stage);
 
   function showTools() {
     for (const b of toolButtons) {
@@ -308,17 +358,34 @@ export function mountPlaces(el, store, { loading, search }) {
       for (const place of layer.places) drawPlace(ctx, { ...place, shape: tools.shapeOf(place) }, view, colors, layer.opacity);
     }
     // Characters go over every layer's ground, so an upper background never covers them.
+    const dragged = (item) => (moving?.id === item.id ? { ...item, x: moving.x, y: moving.y } : item);
+    const nodes = board.nodes.map(dragged);
+    const { showAll, always } = viewOf();
+    const edges = boardEdges(store.activeRole(), nodes, { selectedId, showAll, always });
     const matches = search.ids();
-    for (const node of board.nodes) {
-      drawNode(ctx, moving?.id === node.id ? { ...node, x: moving.x, y: moving.y } : node, view, colors, matches ? matches.has(node.id) : undefined);
+    // A line is as faint as the fainter of its two ends, and fainter still when a search passes it by.
+    const faint = (e) => Math.min(e.a.opacity, e.b.opacity) * (matches && !edgeMatches(e, search.relations()) ? DIM_ALPHA : 1);
+    for (const opacity of new Set(edges.map(faint))) {
+      ctx.globalAlpha = opacity;
+      strokeEdges(ctx, edges.filter((e) => faint(e) === opacity), view, colors);
     }
-    for (const counter of board.counters) drawCounter(ctx, counter, view, colors, matches ? counter.ids.some((id) => matches.has(id)) : undefined);
+    ctx.globalAlpha = 1;
+    const lit = (ids) => (matches ? ids.some((id) => matches.has(id)) : undefined);
+    for (const group of board.groups) drawGroup(ctx, dragged(group), view, colors, lit(group.ids));
+    for (const node of nodes) drawNode(ctx, node, view, colors, lit([node.id]));
+    for (const counter of board.counters) drawCounter(ctx, counter, view, colors, lit(counter.ids));
+    const selected = nodes.find((n) => n.id === selectedId);
+    if (selected) {
+      ctx.font = EDGE_LABEL_FONT;
+      for (const edge of edges) drawEdgeLabel(ctx, edge, selected, view, colors);
+      ctx.font = NAME_FONT;
+    }
     tools.draw(ctx, colors);
     drawPulse(ctx, board, view, colors);
   }
 
-  // Where a character is drawn: its circle, or the counter that stands for it.
-  const shown = (board, id) => board.nodes.find((n) => n.id === id) ?? board.counters.find((c) => c.ids.includes(id));
+  // Where a character is drawn: its circle, or the group or counter that stands for it.
+  const shown = (board, id) => board.nodes.find((n) => n.id === id) ?? [...board.groups, ...board.counters].find((c) => c.ids.includes(id));
 
   // Two rings that grow out of the located character; keeps drawing until they are done.
   function drawPulse(ctx, board, view, colors) {
@@ -332,7 +399,7 @@ export function mountPlaces(el, store, { loading, search }) {
     const [x, y] = onScreen(view, at.x, at.y);
     ctx.globalAlpha = 1 - phase;
     ctx.beginPath();
-    ctx.arc(x, y, (at.r ?? COUNTER_HEIGHT / 2) * view.scale + 6 + phase * PULSE_SPREAD, 0, Math.PI * 2);
+    ctx.arc(x, y, (at.r ?? (at.label ? GROUP_RADIUS : COUNTER_HEIGHT / 2)) * view.scale + 6 + phase * PULSE_SPREAD, 0, Math.PI * 2);
     ctx.strokeStyle = colors.selected;
     ctx.lineWidth = 3;
     ctx.stroke();
@@ -360,22 +427,69 @@ export function mountPlaces(el, store, { loading, search }) {
     return [e.clientX - box.left, e.clientY - box.top];
   };
 
-  // The character or counter under a point of the canvas, topmost first.
-  function hit([px, py]) {
+  const inCircle = (view, [px, py], item, radius) => {
+    const [x, y] = onScreen(view, item.x, item.y);
+    return Math.hypot(x - px, y - py) <= Math.max(MIN_HIT_RADIUS, radius * view.scale);
+  };
+
+  // The counter, character or group under a point of the canvas, in the order they are drawn on top.
+  function hit(point) {
     const view = views.get(mapId) ?? START_VIEW;
     const board = buildBoard(store.activeRole(), mapId);
     const ctx = canvas.getContext('2d');
     ctx.font = NAME_FONT;
+    const [px, py] = point;
     const counter = board.counters.findLast((c) => {
       const box = counterBox(ctx, c, view);
       return px >= box.left && px <= box.left + box.width && py >= box.top && py <= box.top + COUNTER_HEIGHT;
     });
     if (counter) return { counter };
-    const node = board.nodes.findLast((n) => {
-      const [x, y] = onScreen(view, n.x, n.y);
-      return Math.hypot(x - px, y - py) <= Math.max(MIN_HIT_RADIUS, n.r * view.scale);
+    const node = board.nodes.findLast((n) => inCircle(view, point, n, n.r));
+    if (node) return { node };
+    const group = board.groups.findLast((g) => inCircle(view, point, g, GROUP_RADIUS));
+    return group ? { group } : null;
+  }
+
+  // The group under a point, whatever else is there: something dropped on it joins it.
+  const groupAt = (point) => buildBoard(store.activeRole(), mapId).groups.findLast((g) => inCircle(views.get(mapId) ?? START_VIEW, point, g, GROUP_RADIUS));
+
+  const showGroup = (groupId, returnFocus = canvas) => openGroup(store, { groupId, centre: centreOf, returnFocus });
+
+  function startGroup(id) {
+    const name = window.prompt('Nombre del grupo:', `Grupo ${store.activeRole().groups.length + 1}`);
+    if (name === null || !name.trim()) return;
+    run((r) => createGroup(r, name, id));
+  }
+
+  // What a character standing on a map offers, besides moving and removing it.
+  function characterItems(id, returnFocus) {
+    const role = store.activeRole();
+    const at = locationOf(role, id);
+    if (!at) return [];
+    const group = role.groups.find((g) => g.members.includes(id));
+    if (group) return [{ label: `Ver grupo «${group.name}»`, run: () => showGroup(group.id, returnFocus) }];
+    const items = [];
+    // A character behind a full zone's counter has no lines.
+    if (buildBoard(role, at.mapId).nodes.some((n) => n.id === id)) {
+      items.push({
+        label: 'Ver relaciones',
+        run: () => {
+          if (at.mapId !== mapId) locate(id); // only a character on another map moves the view
+          showLinesOf(id);
+        },
+      });
+    }
+    items.push({ label: 'Iniciar grupo', run: () => startGroup(id) });
+    return items;
+  }
+
+  function characterMenu(id, x, y) {
+    openContextMenu({
+      x,
+      y,
+      items: [...characterItems(id, canvas), { label: 'Poner en…', run: () => putIn(id) }, { label: 'Quitar del mapa', run: () => removeFromMap(store, id) }],
+      returnFocus: canvas,
     });
-    return node ? { node } : null;
   }
 
   const toWorld = ([x, y]) => {
@@ -386,17 +500,8 @@ export function mountPlaces(el, store, { loading, search }) {
   canvas.addEventListener('contextmenu', (e) => {
     e.preventDefault();
     const found = mapId && hit(localPoint(e));
-    if (!found?.node) return;
-    const { id } = found.node;
-    openContextMenu({
-      x: e.clientX,
-      y: e.clientY,
-      items: [
-        { label: 'Poner en…', run: () => putIn(id) },
-        { label: 'Quitar del mapa', run: () => removeFromMap(store, id) },
-      ],
-      returnFocus: canvas,
-    });
+    if (found?.node) characterMenu(found.node.id, e.clientX, e.clientY);
+    else if (found?.group) showGroup(found.group.id);
   });
 
   // Working on an empty map fixes its view, so what is being drawn never jumps under the pointer.
@@ -424,9 +529,10 @@ export function mountPlaces(el, store, { loading, search }) {
     }
     const [dx, dy] = [point[0] - press.last[0], point[1] - press.last[1]];
     press.last = point;
-    if (press.found?.node) {
+    const held = press.found?.node ?? press.found?.group;
+    if (held) {
       const [x, y] = toWorld(point);
-      moving = { id: press.found.node.id, x, y };
+      moving = { id: held.id, x, y };
       scheduleDraw();
     } else if (press.tool) tools.move(point);
     else moveView((view) => panBy(view, dx, dy));
@@ -437,13 +543,27 @@ export function mountPlaces(el, store, { loading, search }) {
     press = null;
     if (found?.counter) {
       if (!moved) openOccupants(store, { title: found.counter.name, ids: found.counter.ids, mapId, centre: centreOf, returnFocus: canvas });
-    } else if (found?.node) {
-      const to = moving;
-      moving = null;
-      if (to) run((r) => placeCharacter(r, to.id, { mapId, layerId: found.node.layerId, x: to.x, y: to.y }));
+      return;
+    }
+    const to = moving;
+    moving = null;
+    if (found?.node) {
+      const { id, layerId } = found.node;
+      const group = to && groupAt(localPoint(e));
+      if (group) run((r) => addToGroup(r, group.id, id));
+      else if (to) run((r) => placeCharacter(r, id, { mapId, layerId, x: to.x, y: to.y }));
+      else characterMenu(id, e.clientX, e.clientY);
+      scheduleDraw();
+    } else if (found?.group) {
+      const { id, layerId } = found.group;
+      if (to) run((r) => moveGroup(r, id, { layerId, x: to.x, y: to.y }));
+      else showGroup(id);
       scheduleDraw();
     } else if (tool) tools.up();
-    else if (!moved && tools.tool === 'select') tools.click(start);
+    else if (!moved && tools.tool === 'select') {
+      showLinesOf(null);
+      tools.click(start);
+    }
   });
   function cancelPress(e) {
     if (!press || e.pointerId !== press.pointerId) return;
@@ -457,6 +577,7 @@ export function mountPlaces(el, store, { loading, search }) {
     if (!mapId || e.ctrlKey || e.metaKey || e.altKey) return;
     keepView();
     if (tools.key(e)) e.preventDefault();
+    else if (e.key === 'Escape' && selectedId) showLinesOf(null);
   });
 
   canvas.addEventListener(
@@ -475,6 +596,7 @@ export function mountPlaces(el, store, { loading, search }) {
     if (role.id !== roleId) {
       roleId = role.id;
       mapId = null;
+      selectedId = null;
       views.clear();
       images.clear();
     }
@@ -486,6 +608,7 @@ export function mountPlaces(el, store, { loading, search }) {
     canvas.setAttribute('aria-label', mapId ? `Mapa físico «${current().name}»` : 'Sin mapas');
     tools.sync(mapId ? `${role.id}|${role.sceneId}|${mapId}|${activeLayerOf(role, mapId).id}` : '');
     showTools();
+    showRelationBar();
     scheduleDraw();
   }
 
@@ -500,11 +623,13 @@ export function mountPlaces(el, store, { loading, search }) {
   function drop(id, clientX, clientY) {
     if (!canDrop() || document.elementFromPoint(clientX, clientY) !== canvas) return;
     keepView();
-    const layer = activeLayerOf(store.activeRole(), mapId);
     const box = canvas.getBoundingClientRect();
-    const [x, y] = toWorld([clientX - box.left, clientY - box.top]);
-    run((r) => placeCharacter(r, id, { mapId, layerId: layer.id, x, y }));
-    reveal(store, mapId, layer.id, id);
+    const point = [clientX - box.left, clientY - box.top];
+    const group = groupAt(point);
+    const layerId = group?.layerId ?? activeLayerOf(store.activeRole(), mapId).id;
+    const [x, y] = toWorld(point);
+    run((r) => (group ? addToGroup(r, group.id, id) : placeCharacter(r, id, { mapId, layerId, x, y })));
+    reveal(store, mapId, layerId, id);
   }
 
   // Shows a character: its map and layer, centred and pointed out. A full zone opens its list.
@@ -524,7 +649,8 @@ export function mountPlaces(el, store, { loading, search }) {
     views.set(mapId, centerOn(views.get(mapId) ?? fit(board, size), [target.x, target.y], size));
     pulse = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? null : { id, start: performance.now() };
     scheduleDraw();
-    if (target.ids) openOccupants(store, { title: target.name, ids: target.ids, mapId, centre: centreOf, returnFocus });
+    if (target.label) showGroup(target.id, returnFocus);
+    else if (target.ids) openOccupants(store, { title: target.name, ids: target.ids, mapId, centre: centreOf, returnFocus });
     return 'ok';
   }
 
@@ -543,5 +669,8 @@ export function mountPlaces(el, store, { loading, search }) {
     scheduleDraw();
   });
 
-  return { redraw: scheduleDraw, canDrop, drop, putIn, locate, nextMatch };
+  // The items of the list's menu that only make sense with the map on screen.
+  const menuItems = (id, returnFocus) => (el.hidden ? [] : characterItems(id, returnFocus));
+
+  return { redraw: scheduleDraw, canDrop, drop, putIn, locate, nextMatch, menuItems };
 }

@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { createRole, addCharacter, updateCharacter, setStatus } from '../src/model/role.js';
-import { placeCharacter, placeInto, locationOf, createGroup, addToGroup } from '../src/model/placement.js';
+import { createRole, addCharacter, updateCharacter, setStatus, setRelation } from '../src/model/role.js';
+import { placeCharacter, placeInto, locationOf, createGroup, addToGroup, removeFromGroup } from '../src/model/placement.js';
 import { addMap, contentOf, addLayer, addPlace, setMapView } from '../src/model/maps.js';
-import { buildBoard, matchSequence } from '../src/model/boardView.js';
+import { buildBoard, boardEdges, matchSequence } from '../src/model/boardView.js';
 
 function setup() {
   const role = createRole('R');
@@ -109,5 +109,61 @@ describe('matchSequence', () => {
       { id: b, mapId, layerId: cellar.id },
       { id: a, mapId: home, layerId: floor.id },
     ]);
+  });
+});
+
+function cast() {
+  const { role, mapId, streets } = setup();
+  const [a, b, c, d] = ['A', 'B', 'C', 'D'].map((name) => addCharacter(role, { name }).id);
+  for (const [i, id] of [a, b, c, d].entries()) placeCharacter(role, id, { mapId, layerId: streets.id, x: i * 200, y: 0 });
+  for (const [from, to] of [[a, b], [b, c], [c, d]]) setRelation(role, from, to, { value: 3, type: '' });
+  return { role, mapId, streets, a, b, c, d };
+}
+
+describe('boardEdges', () => {
+  const pairs = (role, mapId, options) =>
+    boardEdges(role, buildBoard(role, mapId).nodes, options).map((e) => [e.a.name, e.b.name].sort().join(''));
+
+  it('draws no line until something asks for it', () => {
+    const { role, mapId } = cast();
+    expect(pairs(role, mapId, {})).toEqual([]);
+  });
+
+  it('draws the lines of the selected character only, or of those marked to show always', () => {
+    const { role, mapId, a, b } = cast();
+    expect(pairs(role, mapId, { selectedId: b, always: [a], showAll: true })).toEqual(['AB', 'BC']);
+    expect(pairs(role, mapId, { always: [a] })).toEqual(['AB']);
+    expect(pairs(role, mapId, { showAll: true })).toEqual(['AB', 'BC', 'CD']);
+  });
+
+  it('has none for a character inside a group', () => {
+    const { role, mapId, a } = cast();
+    createGroup(role, 'G', a);
+    expect(pairs(role, mapId, { showAll: true })).toEqual(['BC', 'CD']);
+  });
+});
+
+describe('groups on a map', () => {
+  it('stand for their members, leaving out the hidden ones', () => {
+    const { role, mapId, streets, a, b, c } = cast();
+    const group = createGroup(role, 'Guardias', a);
+    addToGroup(role, group.id, b);
+    addToGroup(role, group.id, c);
+    setMapView(role, mapId, { hidden: [c] });
+    const board = buildBoard(role, mapId);
+    expect(board.groups).toEqual([{ id: group.id, name: 'Guardias', x: 0, y: 0, layerId: streets.id, opacity: 1, ids: [a, b], label: 'Guardias (2)' }]);
+    expect(board.nodes.map((n) => n.name)).toEqual(['D']);
+    setMapView(role, mapId, { hidden: [a, b, c] });
+    expect(buildBoard(role, mapId).groups).toEqual([]);
+  });
+
+  it('leaves those taken out side by side, not on one point', () => {
+    const { role, a, b, c } = cast();
+    const group = createGroup(role, 'G', a);
+    addToGroup(role, group.id, b);
+    addToGroup(role, group.id, c);
+    removeFromGroup(role, group.id, b);
+    removeFromGroup(role, group.id, c);
+    expect(Math.hypot(role.spots[b].x - role.spots[c].x, role.spots[b].y - role.spots[c].y)).toBeGreaterThanOrEqual(40);
   });
 });

@@ -2,6 +2,7 @@
 import { currentScene } from './timeline.js';
 import { statusesOf, isDead } from './statusView.js';
 import { bounds, placeAt, placeCells } from '../map/geometry.js';
+import { pairEdges } from './edges.js';
 
 const FADED_OPACITY = 0.35;
 const NODE_RADIUS = 20; // world units, as on the relation map
@@ -26,6 +27,16 @@ export function matchSequence(role) {
       role.characters.filter((c) => at.get(c.id)?.mapId === mapId && at.get(c.id).layerId === layerId).map((c) => ({ id: c.id, mapId, layerId })),
     ),
   );
+}
+
+// The lines between drawn characters that the view asks for: those of the selected one only; else all of
+// them, or those of the characters marked to show theirs always.
+export function boardEdges(role, nodes, { selectedId = null, showAll = false, always = [] }) {
+  if (!selectedId && !showAll && !always.length) return [];
+  const edges = pairEdges(role.relations, nodes);
+  if (!selectedId && showAll) return edges;
+  const wanted = new Set(selectedId ? [selectedId] : always);
+  return edges.filter((e) => wanted.has(e.a.id) || wanted.has(e.b.id));
 }
 
 export function buildBoard(role, mapId) {
@@ -72,5 +83,14 @@ export function buildBoard(role, mapId) {
       nodes.push(node);
     }
   }
-  return { layers, nodes, counters, groups: [], edges: [] };
+  const known = new Set(role.characters.map((c) => c.id));
+  const groups = [];
+  for (const group of scene.groups) {
+    const on = group.mapId === mapId && byLayer.get(group.layerId);
+    const ids = on ? group.members.filter((id) => known.has(id) && !hidden.has(id)) : [];
+    if (!ids.length) continue;
+    const { id, name, x, y, layerId } = group;
+    groups.push({ id, name, x, y, layerId, opacity: on.layer.opacity, ids, label: `${name} (${ids.length})` });
+  }
+  return { layers, nodes, counters, groups, edges: [] };
 }

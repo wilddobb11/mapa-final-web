@@ -20,7 +20,7 @@ function make(tag, props = {}, ...children) {
   return node;
 }
 
-// `maps` puts characters on physical maps: { canDrop(), drop(id, x, y), putIn(id, returnFocus) }.
+// `maps` acts on physical maps: { canDrop(), drop(id, x, y), putIn(id, returnFocus), menuItems(id, returnFocus) }.
 export function mountCharacters(el, store, { search, changes, onLocate, maps }) {
   let selectedId = null;
   let lastRoleId = store.getState().activeId;
@@ -142,6 +142,7 @@ export function mountCharacters(el, store, { search, changes, onLocate, maps }) 
       const fromPointer = e.clientX !== 0 || e.clientY !== 0;
       const role = store.activeRole();
       const items = [{ label: 'Localizar en el mapa', run: () => locate(c.id) }];
+      items.push(...maps.menuItems(c.id, nameSpan));
       if (role.maps.length) items.push({ label: 'Poner en…', run: () => maps.putIn(c.id, nameSpan) });
       if (locationOf(role, c.id)) items.push({ label: 'Quitar del mapa', run: () => removeFromMap(store, c.id) });
       closeMenu = openContextMenu({

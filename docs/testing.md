@@ -73,3 +73,9 @@ Browser checks of each screen were one-off scripts run in headless Chrome with a
 - `npm test`: 36 files, 467 tests. New: characters and counters on the board, `placeInto`, `matchSequence`.
 - Headless Chrome, temporary profile: drag from the list and on the map, undo, "Poner en…" and "Quitar del mapa" by keyboard and menu, full zone counter, hidden per map, search and "Localizar" on both tabs (also behind a counter), no page errors.
 - Not tested: dragging by touch, a screen reader, the `.exe`.
+
+## Maps, Phase 5 (2026-12-23)
+
+- `npm test`: 36 files, 472 tests. New: which lines a map draws, groups on the board, spacing of members taken out.
+- Headless Chrome, temporary profile: "Ver relaciones", "Mostrar siempre", "Ver todas"; start a group, add by dropping and from its list, take out, move, undo; list menu per tab; search and Enter on a member; earlier map checks rerun; no page errors.
+- Not tested: touch, a screen reader, the `.exe`, many lines at once on a large cast.

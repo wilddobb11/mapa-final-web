@@ -55,16 +55,20 @@ export function placeCharacter(role, id, { mapId, layerId, x, y }) {
   set(role, { spots: { ...spots, [id]: { mapId, layerId, ...point } }, groups });
 }
 
-// Places a character inside a chosen place; without one, at x, y.
-export function placeInto(role, id, { mapId, layerId, placeId, x, y }) {
-  if (!placeId) return placeCharacter(role, id, { mapId, layerId, x, y });
+// A point that belongs to the chosen place and not to a smaller one inside it; without one, x, y.
+export function pointIn(role, { mapId, layerId, placeId, x, y }) {
+  if (!placeId) return { x, y };
   const { places } = findLayer(role, mapId, layerId);
   const place = places.find((p) => p.id === placeId);
   if (!place) throw new RoleError('El lugar no existe.');
   const box = bounds(place.shape);
-  // A point that belongs to this place and not to a smaller one inside it.
   const [cx, cy] = placeCells(places, place)[0] ?? [box.x + box.w / 2, box.y + box.h / 2];
-  placeCharacter(role, id, { mapId, layerId, x: cx, y: cy });
+  return { x: cx, y: cy };
+}
+
+// Places a character inside a chosen place; without one, at x, y.
+export function placeInto(role, id, target) {
+  placeCharacter(role, id, { mapId: target.mapId, layerId: target.layerId, ...pointIn(role, target) });
 }
 
 export function unplaceCharacter(role, id) {
@@ -118,7 +122,11 @@ export function removeFromGroup(role, groupId, characterId) {
   if (!group.members.includes(characterId)) return;
   const { mapId, layerId, x, y } = group;
   const { spots, groups } = withoutCharacter(currentScene(role), characterId);
-  set(role, { spots: { ...spots, [characterId]: { mapId, layerId, x: Math.min(x + CELL, MAX_COORDINATE), y } }, groups });
+  // The first place to the right with nobody on it.
+  const others = othersOn(role, mapId, layerId, characterId);
+  let beside = Math.min(x + CELL, MAX_COORDINATE);
+  while (beside < MAX_COORDINATE && others.some((o) => Math.hypot(o.x - beside, o.y - y) < TAKEN_DISTANCE)) beside = Math.min(beside + CELL, MAX_COORDINATE);
+  set(role, { spots: { ...spots, [characterId]: { mapId, layerId, x: beside, y } }, groups });
 }
 
 function replaceGroup(role, groupId, patch) {

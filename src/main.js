@@ -124,6 +124,7 @@ async function main() {
       canDrop: () => places.canDrop(),
       drop: (id, x, y) => places.drop(id, x, y),
       putIn: (id, returnFocus) => places.putIn(id, returnFocus),
+      menuItems: (id, returnFocus) => places.menuItems(id, returnFocus),
     },
     onLocate: (id) => {
       if (!onMaps()) return map.locate(id);
