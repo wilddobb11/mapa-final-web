@@ -146,3 +146,9 @@ Browser checks of each screen were one-off scripts run in headless Chrome with a
 - Headless Chrome, temporary profile: the drawing bar by mouse and keyboard, player view, PNG, faded and hidden layers, both themes; earlier map and fog checks.
 - How much the tests catch: 100 single-operator breaks at random in `src/model`, `src/map`, `src/layout` -> 86 caught. `src/ui` has no unit tests; its checks are headless scripts that are not in the repository.
 - Not tested: the `.exe`, touch.
+
+## Drawing, Phase 3 (2026-12-23)
+
+- `npm test`: 44 files, 584 tests. `npm run build` OK.
+- Headless Chrome, temporary profile: "Seleccionar", "Texto" and "Cuadrícula" by mouse and keyboard; PNG and player view without the grid.
+- Not tested: the `.exe`, touch.

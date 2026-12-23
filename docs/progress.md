@@ -2,7 +2,7 @@
 
 What has been built, phase by phase, and how. Read this first to know the current state of the project. First plan: `docs/superpowers/plans/2026-12-15-friends-implementation.md`; later plans are beside it.
 
-**Current state (2026-12-23):** Complete and approved: the first plan (Phases 0-8), the optimization plan, the search, locate and accessibility plan, timeline and statuses (delivery 1 of 3), and fog of war with the player view (first part of delivery 3, branch `fog`, on top of `maps`). Physical maps (delivery 2, branch `maps`): Phases 1-5 approved, Phases 6 and 7 built and waiting for the user's review. The `.exe` was rebuilt on 2026-12-23 with the maps, before the fog (not tried by running it). **Next:** the drawing tools (second part of delivery 3; design and plan approved; Phase 2 of 5 built and waiting for review, branch `draw`), then missions. Not started: phone layout.
+**Current state (2026-12-23):** Complete and approved: the first plan (Phases 0-8), the optimization plan, the search, locate and accessibility plan, timeline and statuses (delivery 1 of 3), and fog of war with the player view (first part of delivery 3, branch `fog`, on top of `maps`). Physical maps (delivery 2, branch `maps`): Phases 1-5 approved, Phases 6 and 7 built and waiting for the user's review. The `.exe` was rebuilt on 2026-12-23 with the maps, before the fog (not tried by running it). **Next:** the drawing tools (second part of delivery 3; design and plan approved; Phase 3 of 5 built and waiting for review, branch `draw`), then missions. Not started: phone layout.
 
 ## Entry template
 
@@ -699,10 +699,22 @@ Switching scenes was measured without maps on screen (there is no screen yet).
 **Checked afterwards at the user's question:** pixels of what is painted (eraser gap, shapes, dot, moving, zoom, painting only the new marks). Found and fixed, test first: the width of a text was guessed, so the eraser and picking missed the end of a wide one; the painter now measures it (575 tests).
 **Pending / notes:** nothing can be drawn yet (Phase 2). Measured in headless Chrome; the `.exe` and touch were not tried.
 
-## Drawing, Phase 2: drawing mode, player view, export — 2026-12-23 — approved by user: no
+## Drawing, Phase 2: drawing mode, player view, export — 2026-12-23 — approved by user: yes (2026-12-23)
 
 **Built:** `src/ui/drawTools.js` ("Dibujar": Mover, Pincel, Línea, Rectángulo, Círculo, Polígono, Goma, color, width, fill, background or "Sin fondo", layer, "Listo"); `markFrom` in `src/model/drawing.js`; `src/ui/places.js` (`mode` instead of `fogOn`; drawings on screen and in the PNG), `src/model/boardView.js`, `src/main.js`, `src/styles.css`.
 **Checks:** `npm test` -> 44 files, 583 tests passed; `npm run build` OK (202 kB). Headless Chrome, temporary profile: every tool by mouse and keyboard, eraser, background, undo, Esc and "Listo", tab switch, faded and hidden layer, a press over a character, player view under fog, PNG; earlier map and fog checks.
 **Note:** the change in `boardView.js` was written before its tests; they were then seen failing against the previous file.
 **Seen, not changed (for the user to decide):** (1) with a place selected, the place bar now takes a second row at 1366 px and the map moves down about 50 px; one earlier check clicked a fixed point and needed it moved. (2) Since before this delivery: at 1366 px wide and under about 450 px high the map has no height, in places, fog and drawing alike.
 **Not tried:** the `.exe`, touch, a real screen.
+
+## Drawing, Phase 3: select, text, grid — 2026-12-23 — approved by user: no
+
+**Built:** in `src/ui/drawTools.js`: "Seleccionar" (drag or arrows to move, "Borrar" or Supr to delete), "Texto" (16 / 28 / 48 in the width chooser), "Cuadrícula" (every 50 map units, while drawing only, not drawn when its lines would be closer than 6 px); `moveMark` returns the new id; `src/ui/places.js`.
+**Checks:** `npm test` -> 44 files, 584 tests passed; `npm run build` OK (205 kB). Headless Chrome, temporary profile: picking (not on an erased part), moving and deleting by mouse and keyboard, one undo per move, text placed, blank, cancelled and too long, grid absent from PNG and player view.
+**Note:** the screen part has no unit tests; only the returned id was test first.
+**Not tried:** the `.exe`, touch, a real screen.
+
+## Pending: looks, for a future update (user, 2026-12-23)
+
+1. With a place selected, the place bar takes a second row at 1366 px wide and the map moves down about 50 px.
+2. At 1366 px wide and under about 450 px high the map has no height (older than the drawing tools).
