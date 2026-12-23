@@ -112,3 +112,9 @@ Browser checks of each screen were one-off scripts run in headless Chrome with a
 - `npm test`: 40 files, 541 tests. New: the shape each fog tool makes.
 - Headless Chrome, temporary profile: every fog tool by mouse and by keyboard; cover and reveal; undo; a duplicated scene keeps the fog; applying to 30 scenes and one undo; upper layer over lower, hidden layer; characters stay put; light and dark; 320, 360 and 768 px high; earlier map checks rerun; no page errors. Switching scene with fog on screen: 35 ms for two frames.
 - Not tested: touch, a screen reader, axe on the fog bar (Phase 4), the `.exe`.
+
+## Fog, Phase 3 (2026-12-23)
+
+- `npm test`: 41 files, 552 tests. New: what players see of a board; undo restricted to the view.
+- Headless Chrome, temporary profile: a hidden character, a hidden status, a hidden place and a covered area; texts and colors drawn on the player canvas, from its first draw; no name visible in the page; undo and Ctrl+Z stop at entry; relations only when asked; Esc; keyboard; both themes; 320 and 360 px; axe on the player view in both themes, no violations; earlier map and fog checks rerun; no page errors.
+- Not tested: touch, a screen reader, a second screen, the `.exe`.

@@ -642,11 +642,20 @@ Switching scenes was measured without maps on screen (there is no screen yet).
 
 **Pending / notes:** zooming repaints (27-36 ms at 1000 strokes); switching scenes with fog on screen is measured in Phase 2.
 
-## Fog, Phase 2: fog on the master's screen — 2026-12-23 — approved by user: no
+## Fog, Phase 2: fog on the master's screen — 2026-12-23 — approved by user: yes (2026-12-23)
 
 **Built:** `src/ui/fogTools.js` (the fog bar), `fogShape` in `src/model/fog.js`, fog drawn in `src/ui/places.js`, a fog color per theme.
 **How:** "Niebla" swaps the place and relation bars for the fog bar: "Destapar" / "Cubrir", "Mover", "Pincel", "Rectángulo", "Polígono", "Lugar", brush size, "Cubrir todo", "Destapar todo" and the two apply buttons. The master sees the fog as a shade; characters are not dragged while the bar is up. "Exportar PNG" has no fog.
 **Differs from the plan:** a "Mover" tool was added, or there would be no way to drag the map with a tool on; the "Niebla" button sits in the tools bar, because in the top one it pushed the toolbar to a second line; the apply buttons read "Aplicar niebla de la capa" / "del mapa".
 **Checks:** `npm test` -> 40 files, 541 tests passed; `npm run build` OK (179 kB). Headless Chrome: see `testing.md`.
 **Pending / notes:** not tried by touch or with a screen reader; no player view yet (Phase 3).
+
+## Fog, Phase 3: hidden marks and player view — 2026-12-23 — approved by user: no
+
+**Built:** "Oculto para jugadores" on places (name dialog), characters and each status they have (editor), faded on the master's map; the players' board in `src/model/boardView.js`; `store.restrictUndo`; `src/ui/playerView.js` (the player bar) and the view itself in `src/ui/places.js`.
+**How:** "Vista de jugadores", next to "Niebla", leaves the map, the player bar and the fog tools, with opaque fog. Undo there reaches only what was done in the view. "Salir" or Esc leaves.
+**Notes:** with a fog tool on, the first Esc goes back to "Mover" and the next one leaves. The marks belong to the scene: marking a character does not mark it in the others. The view hides the app, not the window: the browser's address bar and tabs are still there.
+**Fixed during the checks:** the player bar was not on screen; "Vista de jugadores" wrapped the relation bar and moved the map; focus was lost when "Deshacer" disabled itself; the view had no heading.
+**Checks:** `npm test` -> 41 files, 552 tests passed; `npm run build` OK (185 kB). Headless Chrome: see `testing.md`.
+**Pending / notes:** not tried by touch, with a screen reader or on a second screen; README, tutorial and the independent review are Phase 4.
 

@@ -27,6 +27,6 @@
 | Search, locate, accessibility | [design](superpowers/specs/2026-12-21-search-locate-design.md) | [plan](superpowers/plans/2026-12-21-search-locate-implementation.md) | Closed |
 | Timeline and statuses | [design](superpowers/specs/2026-12-22-timeline-design.md) | [plan](superpowers/plans/2026-12-22-timeline-implementation.md) | Closed |
 | Physical maps | [design](superpowers/specs/2026-12-22-maps-design.md) | [plan](superpowers/plans/2026-12-22-maps-implementation.md) | Phases 6 and 7 waiting for approval |
-| Fog and player view (delivery 3, first) | [design](superpowers/specs/2026-12-23-fog-design.md) | [plan](superpowers/plans/2026-12-23-fog-implementation.md) | Phase 2 waiting for approval (branch `fog`) |
+| Fog and player view (delivery 3, first) | [design](superpowers/specs/2026-12-23-fog-design.md) | [plan](superpowers/plans/2026-12-23-fog-implementation.md) | Phase 3 waiting for approval (branch `fog`) |
 | Drawing tools (delivery 3, second) | [draft](superpowers/specs/2026-12-17-maps-timeline-design.md) | none yet | To be designed |
 | Missions | [draft](superpowers/specs/2026-12-19-missions-design.md) | none yet | To be reviewed |

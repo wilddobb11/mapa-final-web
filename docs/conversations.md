@@ -82,3 +82,4 @@ After an independent review of the design: deleting a layer leaves its character
 - The user approved the fog design and asked for the documents to be checked again.
 - The user approved the fog plan; Phase 1 (no screen) built.
 - The user approved Phase 1 and its decision; Phase 2 (fog on the maps tab) built.
+- The user approved Phase 2 and asked to keep the documents in mind; Phase 3 (hidden marks and player view) built.

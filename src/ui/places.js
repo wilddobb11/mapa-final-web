@@ -367,10 +367,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
   // Both stay at hand in whichever bar is up; in the top one they would push it to a second line.
   const placeFogButton = () => {
     if (fogOn) fog.bar.prepend(fogButton, playerButton);
-    else {
-      placeBar.append(fogButton);
-      relationBar.append(playerButton);
-    }
+    else placeBar.append(fogButton, playerButton);
   };
   placeFogButton();
   const playerBar = createPlayerBar(store, {
