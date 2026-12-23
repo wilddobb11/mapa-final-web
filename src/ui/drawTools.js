@@ -193,7 +193,8 @@ export function createDrawTools({ store, mapId, view, center, redraw, onChange, 
     changed();
   };
   background.addEventListener('change', () => setBackground(background.value));
-  const noBackground = button('Sin fondo', () => setBackground(null));
+  // Pressed again, it gives the layer the color in the swatch: picking the color already there tells nothing.
+  const noBackground = button('Sin fondo', () => setBackground(noBackground.getAttribute('aria-pressed') === 'true' ? background.value : null));
   const layers = make('select', {});
   layers.addEventListener('change', () => store.setMapView(mapId(), { activeLayerId: layers.value }));
 
@@ -240,6 +241,11 @@ export function createDrawTools({ store, mapId, view, center, redraw, onChange, 
       size.setAttribute('aria-label', text ? 'Tamaño' : 'Grosor');
       removeButton.hidden = !picked();
       if (!mapId()) return;
+      // Nothing stays selected or half done on a layer that was hidden.
+      if (!shown()) {
+        drop();
+        removeButton.hidden = true;
+      }
       const role = store.activeRole();
       const active = layer();
       layers.replaceChildren(...contentOf(role, mapId()).layers.map((l) => make('option', { value: l.id, textContent: l.name })).reverse());

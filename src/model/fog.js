@@ -61,7 +61,7 @@ export function nearSegment([px, py], [ax, ay], [bx, by], r) {
 }
 
 // Whether a polygon painted on a canvas fills the point: by winding, so a loop over itself stays inside.
-function windsAround(points, [px, py]) {
+export function windsAround(points, [px, py]) {
   let turns = 0;
   for (let i = 0; i < points.length; i++) {
     const [ax, ay] = points[i];

@@ -84,6 +84,7 @@ describe('drawings in the file', () => {
       (f) => (f.figuras[0].tipo = 'estrella'),
       (f) => (f.figuras[0] = JSON.parse('{"__proto__": {}}')),
       (f) => (f.dibujos[0].fondo = 'url(x)'),
+      (f) => (f.dibujos[0].fondo = ['#ffffff']),
       (f) => delete f.figuras,
     ];
     for (const spoil of bad) {

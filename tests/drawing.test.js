@@ -204,3 +204,56 @@ describe('picking a moved mark', () => {
     expect(hitMark([moved], [80, 0], 2)).toBeNull();
   });
 });
+
+describe('findings of the final review', () => {
+  const erase = (run, r, points) => run((role, m, l) => eraseMarks(role, m, l, { r, points }));
+  const draw = (run, mark) => run((role, m, l) => addMark(role, m, l, mark));
+  const wall = line([[0, 0], [1000, 0]]);
+
+  it('keeps a brush stroke longer than the limit, thinned', () => {
+    const { run, marks } = setup();
+    draw(run, line(Array.from({ length: 5000 }, (_, i) => [i, i % 7])));
+    expect(marks()[0].points.length).toBeLessThanOrEqual(2000);
+    expect(marks()[0].points.at(-1)).toEqual([4999, 4999 % 7]);
+    expect(() => draw(run, line([]))).toThrow('El trazo no es válido.');
+    expect(() => draw(run, line(null))).toThrow('El trazo no es válido.');
+  });
+
+  it('erases ink at the rim of the eraser when its centre is on a part already erased', () => {
+    for (const [first, second, at] of [[60, 60, 555], [10, 60, 500]]) {
+      const { run, marks } = setup();
+      draw(run, wall);
+      erase(run, first, [[500, 0]]);
+      erase(run, second, [[at, 0]]);
+      expect(marks()[0].gaps).toHaveLength(2);
+      expect(hitMark(marks(), [at + second - 5, 0], 1)).toBeNull();
+    }
+  });
+
+  it('still makes no step when the whole eraser is inside an earlier gap', () => {
+    const { run, marks } = setup();
+    draw(run, wall);
+    erase(run, 60, [[500, 0]]);
+    const before = marks();
+    erase(run, 20, [[520, 0]]);
+    erase(run, 60, [[500, 0]]);
+    expect(marks()).toBe(before);
+  });
+
+  it('picks and erases the middle of a filled shape that crosses itself', () => {
+    const { run, marks } = setup();
+    const star = [0, 2, 4, 1, 3].map((i) => [Math.round(100 * Math.sin((i * 2 * Math.PI) / 5)), Math.round(-100 * Math.cos((i * 2 * Math.PI) / 5))]);
+    draw(run, { kind: 'shape', color: '#000000', width: 2, filled: true, shape: { type: 'polygon', points: star } });
+    expect(hitMark(marks(), [0, 0], 1)).toBe(marks()[0].id);
+    erase(run, 10, [[0, 0]]);
+    expect(marks()[0].gaps).toHaveLength(1);
+  });
+
+  it('never stores an eraser path a file could not hold', () => {
+    const { run, marks } = setup();
+    draw(run, line([[999990, 0], [999990, 100]]));
+    erase(run, 30, [[999990, 50], [1000050, 50]]);
+    expect(marks()[0].gaps).toHaveLength(1);
+    expect(isMark(marks()[0])).toBe(true);
+  });
+});

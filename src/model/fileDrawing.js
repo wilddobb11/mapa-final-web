@@ -70,7 +70,7 @@ export function parseDrawings(data, fail) {
   });
   const drawings = list(data.dibujos, '"dibujos"').map((d, i) => {
     const bad = () => fail(`El dibujo ${i + 1} no es válido.`);
-    if (!isObject(d) || !(d.fondo === null || /^#[0-9a-f]{6}$/.test(d.fondo))) bad();
+    if (!isObject(d) || !(d.fondo === null || (typeof d.fondo === 'string' && /^#[0-9a-f]{6}$/.test(d.fondo)))) bad();
     const own = list(d.figuras, `El dibujo ${i + 1}`).map((n) => (isIndex(n, marks.length) ? marks[n] : bad()));
     return { id: crypto.randomUUID(), fill: d.fondo, marks: own };
   });

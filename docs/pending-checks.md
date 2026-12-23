@@ -38,3 +38,8 @@ What has only been tried by Claude in headless Chrome, or not tried at all. To b
 - [ ] Player view on a second screen.
 - [ ] A screen reader; Windows high contrast; text zoom at 200 %.
 - [ ] A real map image as background.
+
+## From the final review of the drawing tools
+
+- [ ] A white background: on a layer with none, press "Sin fondo" to give it the color in the swatch.
+- [ ] A very long brush stroke, without lifting, stays after release.

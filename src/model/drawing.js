@@ -2,9 +2,9 @@
 // never mutated, only replaced (with a new id), so scenes share them safely and each is stored once.
 // A layer without `drawing` was never drawn on; one with an empty list was cleared on purpose.
 import { contentOf, putLayer } from './maps.js';
-import { makeStroke, nearSegment } from './fog.js';
+import { makeStroke, nearSegment, windsAround } from './fog.js';
 import { RoleError, normalizeColor } from './role.js';
-import { bounds, contains, isCoordinate, isValidShape } from '../map/geometry.js';
+import { MAX_COORDINATE, bounds, contains, isCoordinate, isValidShape } from '../map/geometry.js';
 
 export const MAX_TEXT = 200;
 const MAX_WIDTH = 1000;
@@ -84,9 +84,11 @@ function findMark(marks, id) {
 
 export function addMark(role, mapId, layerId, fields) {
   const marks = marksOf(role, mapId, layerId);
-  if (!isMark(fields)) throw new RoleError('El trazo no es válido.');
-  let mark = copyMark(fields);
-  if (mark.kind === 'stroke') mark.points = makeStroke(mark.points, mark.width / 2).points;
+  // A brush gives as many points as the pointer moved: thinned first, then checked.
+  const long = fields.kind === 'stroke' && Array.isArray(fields.points) && fields.points.length > 0 && fields.points.every(Array.isArray) && isSize(fields.width);
+  const given = long ? { ...fields, points: makeStroke(fields.points, fields.width / 2).points } : fields;
+  if (!isMark(given)) throw new RoleError('El trazo no es válido.');
+  let mark = copyMark(given);
   mark = { id: crypto.randomUUID(), ...mark };
   change(role, mapId, layerId, { marks: [...marks, mark] });
   return mark.id;
@@ -145,7 +147,8 @@ function touches(mark, point, reach) {
   const near = mark.width / 2 + reach;
   if (mark.kind === 'stroke') return nearPath(point, mark.points, near);
   const { shape } = mark;
-  if (mark.filled && contains(shape, point)) return true;
+  // A filled shape is painted by winding, so one that crosses itself has ink in the middle.
+  if (mark.filled && (shape.type === 'polygon' ? windsAround(shape.points, point) : contains(shape, point))) return true;
   if (shape.type === 'circle') return Math.abs(Math.hypot(point[0] - shape.x, point[1] - shape.y) - shape.r) <= near;
   const { x, y, w, h } = shape;
   const corners = shape.type === 'rect' ? [[x, y], [x + w, y], [x + w, y + h], [x, y + h]] : shape.points;
@@ -153,6 +156,9 @@ function touches(mark, point, reach) {
 }
 
 const erased = (mark, point) => (mark.gaps ?? []).some((gap) => nearPath(point, gap.points, gap.r));
+// Whether an eraser here would rub only what one earlier gap already took.
+const spent = (mark, point, r) => (mark.gaps ?? []).some((gap) => gap.r >= r && nearPath(point, gap.points, gap.r - r));
+const clamp = (n) => Math.min(MAX_COORDINATE, Math.max(-MAX_COORDINATE, n));
 
 // The topmost mark with ink left at the point.
 export function hitMark(marks, [x, y], tolerance) {
@@ -187,7 +193,7 @@ function meets(mark, box, run, r) {
     const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / (r / 2)));
     for (let s = 0; s <= steps; s++) {
       const point = [a[0] + ((b[0] - a[0]) * s) / steps, a[1] + ((b[1] - a[1]) * s) / steps];
-      if (within(box, point, r) && touches(mark, point, r) && !erased(mark, point)) return true;
+      if (within(box, point, r) && touches(mark, point, r) && !spent(mark, point, r)) return true;
     }
     return false;
   });
@@ -200,7 +206,7 @@ export function eraseMarks(role, mapId, layerId, { r, points }) {
   const path = makeStroke(points, r).points;
   let changed = false;
   const after = marks.map((mark) => {
-    const local = path.map(([x, y]) => [x - (mark.dx ?? 0), y - (mark.dy ?? 0)]);
+    const local = path.map(([x, y]) => [clamp(x - (mark.dx ?? 0)), clamp(y - (mark.dy ?? 0))]);
     const box = localBounds(mark);
     const runs = runsNear(local, box, r).filter((run) => meets(mark, box, run, r));
     if (!runs.length) return mark;

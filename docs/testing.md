@@ -158,3 +158,10 @@ Browser checks of each screen were one-off scripts run in headless Chrome with a
 - `npm test`: 44 files, 592 tests. New: drawings in "Aplicar a las siguientes".
 - Headless Chrome, temporary profile, 30 scenes: applying the map and a layer with drawings; questions, one undo.
 - What the user still has to check: [pending-checks.md](pending-checks.md).
+
+## Drawing, Phase 5 and final review (2026-12-23)
+
+- `npm test`: 44 files, 598 tests. `npm run bench`, `npm run bench:browser`: no step failed.
+- axe on the drawing bar, the text tool and a selection, both themes: no violations.
+- Independent review of the branch; its findings fixed (see `progress.md`); earlier browser checks rerun.
+- Not tested: the `.exe`, touch, a screen reader, a second screen.
