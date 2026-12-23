@@ -82,3 +82,38 @@ export function makeStroke(points, r) {
   }
   return { type: 'stroke', r, points: kept.map(([x, y]) => [x, y]) };
 }
+
+// Whether applying again would add nothing.
+const sameOps = (a, b) => a.length === b.length && a.every((op, i) => op === b[i]);
+
+// Adds what is uncovered here to the later scenes; nothing is ever covered. A layer with no fog here is
+// left as it is there. Without `layerId`, every layer of the map. Returns how many scenes changed.
+export function applyFog(role, { mapId, layerId }) {
+  const source = currentScene(role);
+  const layerIds = layerId ? [layerId] : contentOf(role, mapId).layers.map((l) => l.id);
+  const made = new Map(); // fog there + layer -> fog after, so scenes that shared one still do
+  let changed = 0;
+  for (const scene of role.scenes.slice(role.scenes.indexOf(source) + 1)) {
+    let layers = null;
+    for (const id of layerIds) {
+      const here = source.fog[mapId]?.[id];
+      const there = scene.fog[mapId]?.[id];
+      if (!here || !there || here === there || !scene.maps[mapId]?.layers.some((l) => l.id === id)) continue;
+      const key = `${there.id}|${id}`;
+      if (!made.has(key)) {
+        // An earlier apply from a scene whose actions these continue is replaced, not piled up.
+        const last = there.ops.at(-1);
+        const older = last.like && last.like.every((op, i) => op === here.ops[i]);
+        const ops = older ? there.ops.slice(0, -1) : there.ops;
+        const next =
+          older && sameOps(last.like, here.ops) ? there : { id: crypto.randomUUID(), ops: [...ops, { id: crypto.randomUUID(), cover: false, like: here.ops }] };
+        made.set(key, next);
+      }
+      if (made.get(key) !== there) (layers ??= { ...scene.fog[mapId] })[id] = made.get(key);
+    }
+    if (!layers) continue;
+    setBoard(role, scene, { fog: { ...scene.fog, [mapId]: layers } });
+    changed++;
+  }
+  return changed;
+}

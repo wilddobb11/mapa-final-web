@@ -3,7 +3,7 @@ import { createRole } from '../src/model/role.js';
 import { newScene, duplicateScene, showScene } from '../src/model/timeline.js';
 import { addMap, contentOf, deleteMap } from '../src/model/maps.js';
 import { createStore } from '../src/model/store.js';
-import { addFog, coverAll, revealAll, fogOf, isCovered, makeStroke, shapeFromPlace, PIN_REVEAL } from '../src/model/fog.js';
+import { addFog, applyFog, coverAll, revealAll, fogOf, isCovered, makeStroke, shapeFromPlace, PIN_REVEAL } from '../src/model/fog.js';
 
 const rect = (x, y, w, h) => ({ type: 'rect', x, y, w, h });
 
@@ -109,5 +109,83 @@ describe('fog shapes', () => {
     const { points } = makeStroke(long, 20);
     expect(points.length).toBe(2000);
     expect(points.at(-1)).toEqual(long.at(-1));
+  });
+});
+
+describe('applying fog to the following scenes', () => {
+  // Three scenes with the whole layer covered; scene 1 is shown.
+  function covering() {
+    const made = setup();
+    const { role, mapId, layerId } = made;
+    coverAll(role, mapId, layerId);
+    const first = role.sceneId;
+    newScene(role);
+    newScene(role);
+    showScene(role, first);
+    return made;
+  }
+  const inScene = (role, i, mapId, layerId, point) => isCovered(role.scenes[i].fog[mapId]?.[layerId]?.ops ?? [], point);
+  const reveal = (role, mapId, layerId, x) => addFog(role, mapId, layerId, false, rect(x, 0, 10, 10));
+
+  it('adds what is uncovered here to what is uncovered there', () => {
+    const { role, mapId, layerId } = covering();
+    showScene(role, role.scenes[1].id);
+    reveal(role, mapId, layerId, 100);
+    showScene(role, role.scenes[0].id);
+    reveal(role, mapId, layerId, 0);
+    expect(applyFog(role, { mapId, layerId })).toBe(2);
+    expect([inScene(role, 1, mapId, layerId, [5, 5]), inScene(role, 1, mapId, layerId, [105, 5])]).toEqual([false, false]);
+    expect(inScene(role, 2, mapId, layerId, [5, 5])).toBe(false);
+    expect(inScene(role, 2, mapId, layerId, [105, 5])).toBe(true);
+  });
+
+  it('never covers anything again', () => {
+    const { role, mapId, layerId } = covering();
+    showScene(role, role.scenes[1].id);
+    reveal(role, mapId, layerId, 0);
+    showScene(role, role.scenes[0].id);
+    reveal(role, mapId, layerId, 0);
+    addFog(role, mapId, layerId, true, rect(0, 0, 10, 10));
+    applyFog(role, { mapId, layerId });
+    expect(inScene(role, 1, mapId, layerId, [5, 5])).toBe(false);
+    expect(inScene(role, 2, mapId, layerId, [5, 5])).toBe(true);
+  });
+
+  it('leaves the later scenes alone for a layer with no fog here', () => {
+    const { role, mapId, layerId } = covering();
+    revealAll(role, mapId, layerId);
+    expect(applyFog(role, { mapId })).toBe(0);
+    expect(inScene(role, 1, mapId, layerId, [5, 5])).toBe(true);
+  });
+
+  it('does not grow when applied twice', () => {
+    const { role, mapId, layerId } = covering();
+    reveal(role, mapId, layerId, 0);
+    applyFog(role, { mapId, layerId });
+    const once = role.scenes[1].fog[mapId][layerId];
+    expect(applyFog(role, { mapId, layerId })).toBe(0);
+    expect(role.scenes[1].fog[mapId][layerId]).toBe(once);
+    reveal(role, mapId, layerId, 100);
+    applyFog(role, { mapId, layerId });
+    expect(role.scenes[1].fog[mapId][layerId].ops.length).toBe(once.ops.length);
+    expect(inScene(role, 1, mapId, layerId, [105, 5])).toBe(false);
+  });
+
+  it('keeps sharing fog between the scenes that shared it, as one undo step', () => {
+    const store = createStore();
+    let mapId;
+    store.commit((r) => (mapId = addMap(r, 'M').id));
+    const layerId = contentOf(store.activeRole(), mapId).layers[0].id;
+    store.commit((r) => coverAll(r, mapId, layerId));
+    const first = store.activeRole().sceneId;
+    store.commit((r) => newScene(r));
+    store.commit((r) => newScene(r));
+    store.showScene(first);
+    store.commit((r) => addFog(r, mapId, layerId, false, rect(0, 0, 10, 10)));
+    store.commit((r) => applyFog(r, { mapId }), { ifChanged: true });
+    const { scenes } = store.activeRole();
+    expect(scenes[1].fog[mapId][layerId]).toBe(scenes[2].fog[mapId][layerId]);
+    store.undo();
+    for (const i of [1, 2]) expect(inScene(store.activeRole(), i, mapId, layerId, [5, 5])).toBe(true);
   });
 });
