@@ -9,6 +9,7 @@ import { mountTopbar } from './ui/topbar.js';
 import { mountCharacters } from './ui/characters.js';
 import { mountMatrix } from './ui/matrix.js';
 import { mountMap } from './ui/map.js';
+import { mountPlaces } from './ui/places.js';
 import { mountTimeline } from './ui/timeline.js';
 import { createChangeView } from './ui/changeView.js';
 import { createSearch, mountSearch } from './ui/search.js';
@@ -60,41 +61,9 @@ async function startup() {
   return { storage: null, initial: null, alreadyStored: false, notice: 'unavailable' };
 }
 
-async function main() {
-  const loading = createLoading();
-  let started;
-  try {
-    started = await withLoading(loading, { message: 'Cargando tus listas…' }, startup);
-  } catch {
-    started = { storage: null, initial: readLegacy(), alreadyStored: false, notice: 'unavailable' }; // read-only
-  }
-  const { storage, alreadyStored, notice } = started;
-  // First run (nothing stored at all) or blocked storage without old data: start with the example role.
-  const example = !started.initial ? createExampleRole() : null;
-  const store = createStore(example ? { roles: [example], activeId: example.id } : started.initial);
-  const search = createSearch(store); // before the views, so they redraw with the query already reset
-  const changes = createChangeView(store);
-  let autosave = null; // created after startup; the Opciones dialog may change the interval before (or without) it
-  mountTopbar(document.getElementById('topbar'), store, {
-    onExport: () => exportPng(map.exportCanvas(), store.activeRole().name),
-    unsaved: document.getElementById('unsaved'),
-    themeButton: createThemeButton(() => map.redraw()), // only called after the map is mounted
-    loading,
-    onAutosaveChange: () => autosave?.reschedule(),
-    onChangeViewsChange: () => changes.refresh(),
-  });
-  mountSearch(document.getElementById('search'), store, search, { onNext: () => map.nextMatch() });
-  mountCharacters(document.getElementById('characters'), store, { search, changes, onLocate: (id) => map.locate(id) });
-  mountMatrix(document.getElementById('matrix'), store, { changes });
-  const map = mountMap(document.getElementById('map'), store, { loading, search, changes });
-  mountTimeline(document.getElementById('timeline'), store, { changes });
-
-  // Panel tabs: show one container at a time.
-  const tabs = [
-    { button: document.getElementById('tab-characters'), panel: document.getElementById('characters') },
-    { button: document.getElementById('tab-matrix'), panel: document.getElementById('matrix') },
-  ];
-  // Only the selected tab is in the Tab order; arrows, Home and End move between tabs.
+// Shows one panel of a tab list at a time and returns the function that shows one. Only the selected tab
+// is in the Tab order; arrows, Home and End move between tabs.
+function wireTabs(tabs) {
   const show = (tab) => {
     for (const other of tabs) {
       const on = other === tab;
@@ -114,6 +83,59 @@ async function main() {
       next.button.focus();
     });
   });
+  return show;
+}
+
+async function main() {
+  const loading = createLoading();
+  let started;
+  try {
+    started = await withLoading(loading, { message: 'Cargando tus listas…' }, startup);
+  } catch {
+    started = { storage: null, initial: readLegacy(), alreadyStored: false, notice: 'unavailable' }; // read-only
+  }
+  const { storage, alreadyStored, notice } = started;
+  // First run (nothing stored at all) or blocked storage without old data: start with the example role.
+  const example = !started.initial ? createExampleRole() : null;
+  const store = createStore(example ? { roles: [example], activeId: example.id } : started.initial);
+  const search = createSearch(store); // before the views, so they redraw with the query already reset
+  const changes = createChangeView(store);
+  let autosave = null; // created after startup; the Opciones dialog may change the interval before (or without) it
+  mountTopbar(document.getElementById('topbar'), store, {
+    onExport: () => exportPng(map.exportCanvas(), store.activeRole().name),
+    unsaved: document.getElementById('unsaved'),
+    themeButton: createThemeButton(() => {
+      map.redraw();
+      places.redraw();
+    }), // only called after the map is mounted
+    loading,
+    onAutosaveChange: () => autosave?.reschedule(),
+    onChangeViewsChange: () => changes.refresh(),
+  });
+  // Search and "Localizar" still work on the relation map only, so they bring its tab forward.
+  mountSearch(document.getElementById('search'), store, search, {
+    onNext: () => {
+      showBoard(boards[0]);
+      map.nextMatch();
+    },
+  });
+  mountCharacters(document.getElementById('characters'), store, {
+    search,
+    changes,
+    onLocate: (id) => {
+      showBoard(boards[0]);
+      return map.locate(id);
+    },
+  });
+  mountMatrix(document.getElementById('matrix'), store, { changes });
+  const map = mountMap(document.getElementById('map'), store, { loading, search, changes });
+  const places = mountPlaces(document.getElementById('places'), store);
+  mountTimeline(document.getElementById('timeline'), store, { changes });
+
+  const tab = (name) => ({ button: document.getElementById(`tab-${name}`), panel: document.getElementById(name) });
+  wireTabs([tab('characters'), tab('matrix')]);
+  const boards = [tab('map'), tab('places')];
+  const showBoard = wireTabs(boards);
 
   // Deferred so the alert does not interrupt the event that caused it.
   const warn = (message) => setTimeout(() => window.alert(message), 0);

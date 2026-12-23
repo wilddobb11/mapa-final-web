@@ -39,7 +39,14 @@
         <section id="characters" role="tabpanel" aria-labelledby="tab-characters"></section>
         <section id="matrix" role="tabpanel" aria-labelledby="tab-matrix" hidden></section>
       </aside>
-      <section id="map"></section>
+      <div id="board">
+        <div class="tabs" role="tablist">
+          <button type="button" role="tab" id="tab-map" aria-selected="true" aria-controls="map">Relaciones</button>
+          <button type="button" role="tab" id="tab-places" tabindex="-1" aria-selected="false" aria-controls="places">Mapas</button>
+        </div>
+        <section id="map" role="tabpanel" aria-labelledby="tab-map"></section>
+        <section id="places" role="tabpanel" aria-labelledby="tab-places" hidden></section>
+      </div>
     </main>
     <footer id="timeline" aria-label="Línea de tiempo"></footer>
     <script type="module" src="/src/main.js"></script>

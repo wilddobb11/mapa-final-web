@@ -137,7 +137,9 @@ html { scroll-padding-bottom: 8rem; }
   #characters > .status, #characters > .counter, #characters > .add-row { flex: none; }
 }
 #panel { padding: 0.75rem 1rem; border-right: 1px solid var(--border); overflow-y: auto; }
-#map { display: flex; flex-direction: column; min-width: 0; min-height: 360px; height: 70vh; background: var(--map-bg); }
+#board { display: flex; flex-direction: column; min-width: 0; min-height: 360px; height: 70vh; background: var(--map-bg); }
+#board > .tabs { margin: 0; padding: 0.5rem 0.5rem 0; background: var(--bg); }
+#map, #places { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .map-toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.5rem; border-bottom: 1px solid var(--border); }
 .map-toolbar button { min-width: 44px; }
 .map-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
@@ -145,7 +147,7 @@ html { scroll-padding-bottom: 8rem; }
 .map-message { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: max-content; max-width: 90%; margin: 0; color: var(--muted); text-align: center; pointer-events: none; }
 
 @media (min-width: 900px) {
-  #map { height: auto; min-height: 0; }
+  #board { height: auto; min-height: 0; }
 }
 
 #search { flex: none; margin-bottom: 0.5rem; }

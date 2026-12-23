@@ -1,0 +1,236 @@
+// The "Mapas" tab: the physical maps of the role, drawn for the scene on screen.
+import { fitView, panBy, zoomAt } from '../map/viewport.js';
+import { bounds } from '../map/geometry.js';
+import { addMap, renameMap, deleteMap } from '../model/maps.js';
+import { buildBoard } from '../model/boardView.js';
+import { RoleError } from '../model/role.js';
+import { MAP_PALETTE } from './theme.js';
+
+const FIT_MARGIN = 60;
+const FIT_MAX_SCALE = 1.5;
+const START_VIEW = { x: 40, y: 40, scale: 1 };
+const PIN_DOT = 6; // pixels
+const PLACE_ALPHA = 0.25;
+const NAME_FONT = '13px system-ui, sans-serif';
+
+function make(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  Object.assign(node, props);
+  node.append(...children);
+  return node;
+}
+
+function button(label, onClick, title) {
+  const b = make('button', { type: 'button', textContent: label });
+  if (title) {
+    b.title = title;
+    b.setAttribute('aria-label', title);
+  }
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+const onScreen = (view, x, y) => [x * view.scale + view.x, y * view.scale + view.y];
+
+function tracePlace(ctx, shape, view) {
+  ctx.beginPath();
+  if (shape.type === 'polygon') {
+    shape.points.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](...onScreen(view, x, y)));
+    ctx.closePath();
+  } else if (shape.type === 'rect') {
+    ctx.rect(...onScreen(view, shape.x, shape.y), shape.w * view.scale, shape.h * view.scale);
+  } else if (shape.type === 'circle') {
+    ctx.arc(...onScreen(view, shape.x, shape.y), shape.r * view.scale, 0, Math.PI * 2);
+  } else {
+    ctx.arc(...onScreen(view, shape.x, shape.y), PIN_DOT, 0, Math.PI * 2);
+  }
+}
+
+function drawPlace(ctx, place, view, colors, opacity) {
+  const { shape } = place;
+  tracePlace(ctx, shape, view);
+  ctx.fillStyle = place.color;
+  ctx.globalAlpha = opacity * (shape.type === 'pin' ? 1 : PLACE_ALPHA);
+  ctx.fill();
+  ctx.globalAlpha = opacity;
+  ctx.strokeStyle = place.color;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  // A zone is named in its upper part, leaving the middle for the characters.
+  const box = bounds(shape);
+  const [x, y] = onScreen(view, box.x + box.w / 2, box.y);
+  ctx.fillStyle = colors.text;
+  ctx.fillText(place.name, x, y + (shape.type === 'pin' ? 18 : 12));
+  ctx.globalAlpha = 1;
+}
+
+export function mountPlaces(el, store) {
+  let roleId = store.getState().activeId;
+  let mapId = null;
+  const views = new Map(); // mapId -> view transform; a map without one is fitted on the next draw
+  let press = null;
+  let frame = 0;
+
+  const select = make('select', {});
+  select.setAttribute('aria-label', 'Mapa activo');
+  select.addEventListener('change', () => {
+    mapId = select.value;
+    render();
+  });
+
+  function run(fn) {
+    try {
+      store.commit(fn);
+    } catch (error) {
+      if (!(error instanceof RoleError)) throw error;
+      window.alert(error.message);
+    }
+  }
+
+  const current = () => store.activeRole().maps.find((m) => m.id === mapId);
+
+  const addButton = button('Nuevo mapa', () => {
+    const name = window.prompt('Nombre del nuevo mapa:', `Mapa ${store.activeRole().maps.length + 1}`);
+    if (name === null || !name.trim()) return;
+    let added;
+    run((role) => (added = addMap(role, name)));
+    if (added) mapId = added.id;
+    render();
+  });
+  const renameButton = button('Renombrar', () => {
+    const map = current();
+    const name = window.prompt('Nuevo nombre del mapa:', map.name);
+    if (name === null || !name.trim() || name.trim() === map.name) return;
+    run((role) => renameMap(role, map.id, name));
+  });
+  const deleteButton = button('Borrar', () => {
+    const map = current();
+    if (!window.confirm(`¿Borrar el mapa "${map.name}" de todas las escenas? Sus personajes quedarán sin colocar.`)) return;
+    run((role) => deleteMap(role, map.id));
+  });
+  deleteButton.className = 'danger';
+  const zoomIn = button('+', () => zoomBy(1.25), 'Acercar');
+  const zoomOut = button('−', () => zoomBy(0.8), 'Alejar');
+  const fitButton = button('Ajustar', () => {
+    views.delete(mapId);
+    scheduleDraw();
+  });
+
+  const toolbar = make('div', { className: 'map-toolbar' }, select, addButton, renameButton, deleteButton, zoomIn, zoomOut, fitButton);
+  const canvas = make('canvas', { className: 'map-canvas' });
+  canvas.setAttribute('role', 'img');
+  const hint = make('p', { className: 'map-message', textContent: 'Crea un mapa para empezar.' });
+  const stage = make('div', { className: 'map-stage' }, canvas, hint);
+  el.replaceChildren(toolbar, stage);
+
+  function fit(board, size) {
+    const corners = board.layers.flatMap((layer) =>
+      layer.places.flatMap(({ shape }) => {
+        const { x, y, w, h } = bounds(shape);
+        return [[x, y], [x + w, y + h]];
+      }),
+    );
+    if (corners.length === 0) return START_VIEW;
+    const view = fitView(Object.fromEntries(corners.map((c, i) => [i, c])), size, FIT_MARGIN);
+    return view.scale > FIT_MAX_SCALE ? zoomAt(view, [size[0] / 2, size[1] / 2], FIT_MAX_SCALE / view.scale) : view;
+  }
+
+  function draw() {
+    frame = 0;
+    const size = [stage.clientWidth, stage.clientHeight];
+    if (!size[0] || !size[1]) return; // the tab is not on screen
+    const dpr = window.devicePixelRatio || 1;
+    const width = Math.round(size[0] * dpr);
+    const height = Math.round(size[1] * dpr);
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    if (!mapId) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const board = buildBoard(store.activeRole(), mapId);
+    if (!views.has(mapId)) views.set(mapId, fit(board, size));
+    const view = views.get(mapId);
+    const colors = MAP_PALETTE[document.documentElement.dataset.theme];
+    ctx.font = NAME_FONT;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const layer of board.layers) {
+      for (const place of layer.places) drawPlace(ctx, place, view, colors, layer.opacity);
+    }
+  }
+
+  function scheduleDraw() {
+    if (!frame) frame = requestAnimationFrame(draw);
+  }
+
+  function moveView(change) {
+    const view = views.get(mapId);
+    if (!view) return;
+    views.set(mapId, change(view));
+    scheduleDraw();
+  }
+
+  function zoomBy(factor) {
+    moveView((view) => zoomAt(view, [stage.clientWidth / 2, stage.clientHeight / 2], factor));
+  }
+
+  const localPoint = (e) => {
+    const box = canvas.getBoundingClientRect();
+    return [e.clientX - box.left, e.clientY - box.top];
+  };
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (press || e.button !== 0) return;
+    press = { pointerId: e.pointerId, last: localPoint(e) };
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!press || e.pointerId !== press.pointerId) return;
+    const point = localPoint(e);
+    const [dx, dy] = [point[0] - press.last[0], point[1] - press.last[1]];
+    press.last = point;
+    moveView((view) => panBy(view, dx, dy));
+  });
+  const release = (e) => {
+    if (press && e.pointerId === press.pointerId) press = null;
+  };
+  canvas.addEventListener('pointerup', release);
+  canvas.addEventListener('pointercancel', release);
+  canvas.addEventListener('lostpointercapture', release);
+  canvas.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      const delta = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
+      const point = localPoint(e);
+      moveView((view) => zoomAt(view, point, Math.exp(-delta * 0.0015)));
+    },
+    { passive: false },
+  );
+
+  function render() {
+    const role = store.activeRole();
+    if (role.id !== roleId) {
+      roleId = role.id;
+      mapId = null;
+      views.clear();
+    }
+    if (!role.maps.some((m) => m.id === mapId)) mapId = role.maps[0]?.id ?? null;
+    select.replaceChildren(...role.maps.map((m) => make('option', { value: m.id, textContent: m.name })));
+    select.value = mapId ?? '';
+    for (const control of [select, renameButton, deleteButton, zoomIn, zoomOut, fitButton]) control.disabled = !mapId;
+    hint.hidden = mapId !== null;
+    canvas.setAttribute('aria-label', mapId ? `Mapa físico «${current().name}»` : 'Sin mapas');
+    scheduleDraw();
+  }
+
+  store.subscribe(render);
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(scheduleDraw).observe(stage);
+  render();
+
+  return { redraw: scheduleDraw };
+}
