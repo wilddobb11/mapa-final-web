@@ -31,8 +31,8 @@
 
 | Phase | Name | Tasks | Status |
 | --- | --- | --- | --- |
-| 1 | Model, file, autosave, painting, measurement | 1-4 | ◐ built, waiting for the user's review |
-| 2 | Drawing mode | 5-6 | ☐ pending |
+| 1 | Model, file, autosave, painting, measurement | 1-4 | ✅ approved 2026-12-23 |
+| 2 | Drawing mode | 5-6 | ◐ built, waiting for the user's review |
 | 3 | Select, text, grid | 7-8 | ☐ pending |
 | 4 | Apply to later scenes | 9 | ☐ pending |
 | 5 | Docs and final review | 10 | ☐ pending |

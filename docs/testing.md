@@ -139,3 +139,10 @@ Browser checks of each screen were one-off scripts run in headless Chrome with a
 - `node bench/bench.js --only "drawings 100 x 150 scenes, 1000 marks per layer"`; headless Chrome, temporary profile: painting, changing scene, autosave write and restore; upgrade of an autosave written by the `fog` build.
 - Not tested: any drawing screen (none yet), the `.exe`.
 - Headless Chrome, afterwards: what is painted, pixel by pixel. A wide text was framed short; fixed (seen failing first), 575 tests.
+
+## Drawing, Phase 2 (2026-12-23)
+
+- `npm test`: 44 files, 583 tests. `npm run build` OK.
+- Headless Chrome, temporary profile: the drawing bar by mouse and keyboard, player view, PNG, faded and hidden layers, both themes; earlier map and fog checks.
+- How much the tests catch: 100 single-operator breaks at random in `src/model`, `src/map`, `src/layout` -> 86 caught. `src/ui` has no unit tests; its checks are headless scripts that are not in the repository.
+- Not tested: the `.exe`, touch.

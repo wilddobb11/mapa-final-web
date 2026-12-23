@@ -91,3 +91,4 @@ After an independent review of the design: deleting a layer leaves its character
 - Drawing tools brainstormed: drawing as preparation only, a mode like "Niebla", drawing per layer so a whole map can be hand made, an eraser that rubs out what it passes over. Design written.
 - The user added that a layer can have no background and approved the design; the work plan was written.
 - The user approved the plan; Phase 1 (no screen) built and measured.
+- The user approved Phase 1 and asked how relevant the tests are (answered with a mutation run: 86 of 100). Phase 2 (drawing mode, player view, export) built.
