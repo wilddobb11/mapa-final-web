@@ -3,6 +3,8 @@ import { createExampleRole } from '../src/ui/example.js';
 import { serializeRole, parseRole } from '../src/model/fileFormat.js';
 import { buildLinks, computeLayout } from '../src/layout/force.js';
 import { getRelation } from '../src/model/role.js';
+import { showScene, DEAD_ID } from '../src/model/timeline.js';
+import { sceneChanges } from '../src/model/changes.js';
 import { fitView } from '../src/map/viewport.js';
 
 const GROUPS = [
@@ -56,5 +58,27 @@ describe('createExampleRole', () => {
     for (const positions of [role.positions, computeLayout(nodes, links)]) {
       expect(fitView(positions, [860, 400], 70).scale).toBeGreaterThanOrEqual(0.5);
     }
+  });
+});
+
+describe('the scenes of the example', () => {
+  const role = createExampleRole();
+
+  it('has three labelled scenes, the first one on screen and without statuses', () => {
+    expect(role.scenes.map((s) => s.name)).toEqual(['El encuentro', 'La pelea en la taberna', 'La emboscada']);
+    expect(role.scenes.every((s) => s.label)).toBe(true);
+    expect(role.sceneId).toBe(role.scenes[0].id);
+    expect(role.statuses).toEqual({});
+    expect(role.statusDefs.map((d) => d.name)).toEqual(['Muerto', 'Herido']);
+  });
+
+  it('changes relations and statuses from each scene to the next, and someone dies in the last', () => {
+    for (const scene of role.scenes.slice(1)) {
+      showScene(role, scene.id);
+      const changes = sceneChanges(role);
+      expect(changes.relations.size + changes.removed.size).toBeGreaterThan(0);
+      expect(changes.characters.size).toBeGreaterThan(0);
+    }
+    expect(Object.values(role.statuses).flat()).toContain(DEAD_ID);
   });
 });

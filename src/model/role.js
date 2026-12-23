@@ -152,6 +152,12 @@ export function setStatus(role, characterId, statusId, on) {
   writeStatuses(role.statuses, characterId, on ? [...list, statusId] : list.filter((s) => s !== statusId));
 }
 
+// Whether saving these fields would leave an existing status as it is, so it is not an edit.
+export function isSameStatusDef(role, { id, name, color, symbol }) {
+  const old = role.statusDefs.find((d) => d.id === id);
+  return !!old && old.name === name.trim() && old.symbol === symbol.trim() && old.color === normalizeColor(color);
+}
+
 export function saveStatusDef(role, { id, name, color, symbol }) {
   const old = id === undefined ? null : findStatusDef(role, id);
   const def = {

@@ -105,9 +105,12 @@ export function createStore(initial) {
       const step = history.undo();
       if (!step) return false;
       const role = activeRole();
-      // Undo goes back to the scene the edit was made in. It exists: deleting it is a later step.
-      showScene(role, step.sceneId);
+      // Undo goes back to the scene the edit was made in. If the step is that scene's deletion, it only
+      // exists again after reverting.
+      const exists = role.scenes.some((s) => s.id === step.sceneId);
+      if (exists) showScene(role, step.sceneId);
       revert(role, step.entries);
+      if (!exists) showScene(role, step.sceneId);
       bump(activeId);
       dirty.add(activeId);
       notify();

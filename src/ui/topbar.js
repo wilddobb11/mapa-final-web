@@ -12,8 +12,13 @@ const IMMEDIATE_OVERLAY_BYTES = 1024 * 1024;
 // Roles with more characters than this show the saving overlay at once, because serializing blocks the page and a delayed overlay could never appear.
 export const IMMEDIATE_SAVE_CHARACTERS = 500;
 
+// The same for long timelines: the file holds one table per distinct scene table.
+const IMMEDIATE_SAVE_CHARACTER_TABLES = 30000;
+
 export function saveLoadingOptions(role) {
-  return { message: 'Guardando archivo…', ...(role.characters.length > IMMEDIATE_SAVE_CHARACTERS && { delay: 0 }) };
+  const tables = new Set(role.scenes.map((scene) => scene.tableId)).size;
+  const large = role.characters.length > IMMEDIATE_SAVE_CHARACTERS || role.characters.length * tables > IMMEDIATE_SAVE_CHARACTER_TABLES;
+  return { message: 'Guardando archivo…', ...(large && { delay: 0 }) };
 }
 
 function button(label, onClick) {
@@ -24,11 +29,11 @@ function button(label, onClick) {
   return b;
 }
 
-// Fields with their own text undo; checkboxes, buttons, selects and color inputs have none.
+// Fields with their own text undo; checkboxes, buttons, selects, sliders and color inputs have none.
 function isTextField(target) {
   return (
     target instanceof HTMLElement &&
-    target.matches('input:not([type="checkbox"], [type="color"], [type="file"]), textarea, [contenteditable="true"]')
+    target.matches('input:not([type="checkbox"], [type="color"], [type="file"], [type="range"]), textarea, [contenteditable="true"]')
   );
 }
 
@@ -53,7 +58,7 @@ function filePicker(accept, onFile) {
   return input;
 }
 
-export function mountTopbar(el, store, { onExport, unsaved, themeButton, loading, onAutosaveChange }) {
+export function mountTopbar(el, store, { onExport, unsaved, themeButton, loading, onAutosaveChange, onChangeViewsChange }) {
   async function save() {
     const role = store.activeRole();
     const name = window.prompt('Nombre del archivo:', role.name);
@@ -104,7 +109,7 @@ export function mountTopbar(el, store, { onExport, unsaved, themeButton, loading
   select.addEventListener('change', () => store.setActive(select.value));
 
   const optionsButton = button('Opciones', () => {});
-  mountOptions(optionsButton, { onAutosaveChange });
+  mountOptions(optionsButton, { onAutosaveChange, onChangeViewsChange });
 
   const undoButton = button('Deshacer', () => store.undo());
 

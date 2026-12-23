@@ -1,5 +1,7 @@
 # Search, Locate and Accessibility Implementation Plan
 
+**Closed plan.** The step boxes below were not ticked while working; the phase table and `docs/progress.md` are the record of what was done. Later work may have changed what this plan describes.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Add a search bar that lights up matching characters (by name or property) in the list and on the map, a "locate on the map" action, and an accessibility audit with fixes.

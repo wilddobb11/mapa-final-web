@@ -130,6 +130,62 @@ export function locateStatus(model, role, id) {
   return role.characters.find((c) => c.id === id)?.visible ? 'unplaced' : 'hidden';
 }
 
+// The pairs ("low|high" ids) with a relation that changed or was removed.
+export function changedPairs({ relations, removed }) {
+  const pairs = new Map(); // key -> [idA, idB]
+  for (const key of [...relations, ...removed]) {
+    const ids = key.split('|').sort();
+    pairs.set(ids.join('|'), ids);
+  }
+  return pairs;
+}
+
+const pairOf = (edge) => (edge.a.id < edge.b.id ? `${edge.a.id}|${edge.b.id}` : `${edge.b.id}|${edge.a.id}`);
+
+// Changed pairs without a line: `bare` still have a relation (only a type, value 0), `gone` have none.
+export function unlinedChanges(relations, pairs, edges) {
+  const drawn = new Set(edges.map(pairOf));
+  const bare = [];
+  const gone = [];
+  for (const [key, [a, b]] of pairs) {
+    if (drawn.has(key)) continue;
+    (relations[`${a}|${b}`] || relations[`${b}|${a}`] ? bare : gone).push([a, b]);
+  }
+  return { bare, gone };
+}
+
+// A wide band under the lines that changed.
+function markEdges(ctx, edges, pairs, view, colors) {
+  ctx.beginPath();
+  for (const e of edges) {
+    if (!pairs.has(pairOf(e))) continue;
+    ctx.moveTo(e.a.x * view.scale + view.x, e.a.y * view.scale + view.y);
+    ctx.lineTo(e.b.x * view.scale + view.x, e.b.y * view.scale + view.y);
+  }
+  ctx.strokeStyle = colors.change;
+  ctx.lineWidth = Math.max(5, 9 * view.scale);
+  ctx.stroke();
+}
+
+// Pairs that have no relation any more: a faint dotted line.
+function strokeGone(ctx, model, pairs, view, colors, isDim) {
+  ctx.strokeStyle = colors.change;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([3, 5]);
+  for (const [idA, idB] of pairs) {
+    const a = model.byId.get(idA);
+    const b = model.byId.get(idB);
+    if (!a || !b) continue;
+    ctx.globalAlpha = isDim(a, b) ? DIM_ALPHA : 0.7;
+    ctx.beginPath();
+    ctx.moveTo(a.x * view.scale + view.x, a.y * view.scale + view.y);
+    ctx.lineTo(b.x * view.scale + view.x, b.y * view.scale + view.y);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
+}
+
 // Strokes edges grouped by value, so thousands of them stay cheap to draw.
 function strokeEdges(ctx, edges, view, colors) {
   const groups = new Map();
@@ -210,7 +266,7 @@ function drawLabel(ctx, node, x, y, scale, colors) {
 // With a search (`matchIds` not null) only the matches are lit, whatever is selected; without one,
 // a selected node lights itself, its lines and its neighbours.
 function drawMap(ctx, model, view, options = {}) {
-  const { selectedId = null, matchIds = null, matchRelations = null, allNames = false, nameSize = NAME_SIZE, colors = MAP_PALETTE.light } = options;
+  const { selectedId = null, matchIds = null, matchRelations = null, changes = null, relations = {}, allNames = false, nameSize = NAME_SIZE, colors = MAP_PALETTE.light } = options;
   const selected = model.byId.get(selectedId);
   const touchesSelected = (e) => e.a === selected || e.b === selected;
   let near = null;
@@ -226,10 +282,26 @@ function drawMap(ctx, model, view, options = {}) {
     for (const e of lit) near.add(e.a).add(e.b);
   }
 
+  const pairs = changes && changedPairs(changes);
   ctx.globalAlpha = DIM_ALPHA;
+  if (pairs) markEdges(ctx, dimmed, pairs, view, colors);
   strokeEdges(ctx, dimmed, view, colors);
   ctx.globalAlpha = 1;
+  if (pairs) markEdges(ctx, lit, pairs, view, colors);
   strokeEdges(ctx, lit, view, colors);
+  if (pairs) {
+    const isDim = (a, b) => near !== null && !(near.has(a) && near.has(b));
+    const { bare, gone } = unlinedChanges(relations, pairs, model.edges);
+    for (const [idA, idB] of bare) {
+      const a = model.byId.get(idA);
+      const b = model.byId.get(idB);
+      if (!a || !b) continue;
+      ctx.globalAlpha = isDim(a, b) ? DIM_ALPHA : 1;
+      markEdges(ctx, [{ a, b }], pairs, view, colors);
+    }
+    ctx.globalAlpha = 1;
+    strokeGone(ctx, model, gone, view, colors, isDim);
+  }
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -248,6 +320,15 @@ function drawMap(ctx, model, view, options = {}) {
     ctx.strokeStyle = n === selected ? colors.selected : colors.outline;
     ctx.lineWidth = n === selected ? 3 : 1;
     ctx.stroke();
+    if (changes?.characters.has(n.id)) {
+      ctx.beginPath();
+      ctx.arc(x, y, Math.max(r + 7, 9), 0, Math.PI * 2);
+      ctx.strokeStyle = colors.change;
+      ctx.lineWidth = 3;
+      ctx.setLineDash([5, 3]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     const match = matchIds !== null && near.has(n);
     if (match) {
       ctx.beginPath();
@@ -267,7 +348,7 @@ function drawMap(ctx, model, view, options = {}) {
   for (const e of lit.filter(touchesSelected)) drawEdgeLabel(ctx, e, selected, view, colors);
 }
 
-export function mountMap(el, store, { loading, search }) {
+export function mountMap(el, store, { loading, search, changes }) {
   let lastRoleId = store.getState().activeId;
   const tracker = createModelTracker(store);
   let model = tracker.model;
@@ -338,6 +419,8 @@ export function mountMap(el, store, { loading, search }) {
       selectedId,
       matchIds: search.ids(),
       matchRelations: search.relations(),
+      changes: changes.of('map'),
+      relations: store.activeRole().relations,
       colors: MAP_PALETTE[document.documentElement.dataset.theme],
     });
     drawPulse(ctx);
@@ -613,6 +696,7 @@ export function mountMap(el, store, { loading, search }) {
     scheduleDraw();
   });
 
+  changes.subscribe(scheduleDraw);
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(scheduleDraw).observe(stage);
   // The canvas size in CSS pixels can stay the same when only devicePixelRatio changes (another monitor).
   (function watchPixelRatio() {

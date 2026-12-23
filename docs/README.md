@@ -1,0 +1,30 @@
+# Documentation index
+
+## Main documents
+
+| Document | What it is |
+| --- | --- |
+| [Source specification](../Mapa%20de%20relaciones%20especificaci%C3%B3n%20del%20proyecto.md) | The original request (Spanish): acceptance criteria, data model, map algorithm. Later designs win where they differ. |
+| [First design](superpowers/specs/2026-12-15-friends-design.md) | Decisions made on top of the specification; its "Added after delivery" section lists what came later. |
+| [CLAUDE.md](../CLAUDE.md) | Project rules and current handover. |
+| [README](../README.md) | How to build and use the app. |
+
+## Records
+
+| Document | What it is |
+| --- | --- |
+| [Progress log](progress.md) | What was built, phase by phase, and its approval. Read it first. |
+| [Testing record](testing.md) | The tests carried out, their results and what has not been tested. |
+| [Conversation summary](conversations.md) | What was asked and decided in each working session. |
+| [Accessibility audit](accessibility-audit.md) | WCAG 2.2 AA review. |
+
+## Designs and work plans
+
+| Subject | Design | Work plan | State (2026-12-22) |
+| --- | --- | --- | --- |
+| First version | [design](superpowers/specs/2026-12-15-friends-design.md) | [plan](superpowers/plans/2026-12-15-friends-implementation.md) | Closed |
+| Large roles (optimization) | [design](superpowers/specs/2026-12-17-optimization-design.md) | [plan](superpowers/plans/2026-12-20-optimization-implementation.md) | Closed |
+| Search, locate, accessibility | [design](superpowers/specs/2026-12-21-search-locate-design.md) | [plan](superpowers/plans/2026-12-21-search-locate-implementation.md) | Closed |
+| Timeline and statuses | [design](superpowers/specs/2026-12-22-timeline-design.md) | [plan](superpowers/plans/2026-12-22-timeline-implementation.md) | Closed |
+| Maps, drawing and fog | [draft](superpowers/specs/2026-12-17-maps-timeline-design.md) | none yet | To be designed |
+| Missions | [draft](superpowers/specs/2026-12-19-missions-design.md) | none yet | To be reviewed |

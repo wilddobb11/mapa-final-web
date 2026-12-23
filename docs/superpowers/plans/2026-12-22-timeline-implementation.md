@@ -20,7 +20,7 @@ Update when a phase is approved. Values: ☐ pending, ◐ in progress, ✔ appro
 | 2 | Store, undo and autosave per scene | 5-6 | ✔ approved |
 | 3 | Bottom bar, scene list, views follow the scene | 7-8 | ✔ approved |
 | 4 | Statuses and "Muerto" | 9 | ✔ approved |
-| 5 | Ver cambios, example, docs, final review | 10-11 | ◐ in progress |
+| 5 | Ver cambios, example, docs, final review | 10-11 | ✔ approved |
 
 ## Execution protocol
 
@@ -166,13 +166,13 @@ Update when a phase is approved. Values: ☐ pending, ◐ in progress, ✔ appro
 
 **Interfaces:** `sceneChanges(role): {relations: Set<"from|to">, removed: Set<"from|to">, characters: Set<id>}` compared with the previous scene in the current order (empty on the first; `characters` = statuses changed). Settings: which of matrix, map and list highlight (all on).
 
-- [ ] Failing tests: changed value, changed type, added, removed, status added and removed, first scene, result follows a move.
-- [ ] Toggle "Ver cambios" in the bar (not saved); highlights in each view, removed relations as faint marked lines; checkboxes in Opciones. `npm test`, build, headless Chrome; commit.
+- [x] Failing tests: changed value, changed type, added, removed, status added and removed, first scene, result follows a move.
+- [x] Toggle "Ver cambios" in the bar (not saved); highlights in each view, removed relations as faint marked lines; checkboxes in Opciones. `npm test`, build, headless Chrome; commit.
 
 ### Task 11: Example, docs, final check
 
 **Files:** `src/ui/example.js`, `src/ui/tutorial.js`, `README.md`, `CLAUDE.md`, `docs/progress.md`, `tests/example.test.js`.
 
-- [ ] Example role: 3 scenes with relation changes and statuses (failing test first). Tutorial step and README lines for scenes and statuses.
-- [ ] Final whole-branch review by a fresh reviewer; fix in one wave.
-- [ ] `npm test`, `npm run build`, `npm run bench`; accessibility scan of the new screens. Commit.
+- [x] Example role: 3 scenes with relation changes and statuses (failing test first). Tutorial step and README lines for scenes and statuses.
+- [x] Final whole-branch review by a fresh reviewer; fix in one wave.
+- [x] `npm test`, `npm run build`, `npm run bench`; accessibility scan of the new screens. Commit (waits for approval).

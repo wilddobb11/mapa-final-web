@@ -1,4 +1,4 @@
-// Seven-step tutorial in a modal dialog. Button and tab names must match the rest of the UI.
+// Eight-step tutorial in a modal dialog. Button and tab names must match the rest of the UI.
 const SEEN_KEY = 'friends:tutorial-seen';
 
 function make(tag, props = {}, ...children) {
@@ -75,6 +75,14 @@ const STEPS = [
       p('Arrastra el fondo para moverte y arrastra un personaje para recolocarlo.'),
       p('Pulsa un personaje para resaltar sus conexiones, con su valor y tipo. Pulsa el fondo para quitar el resaltado.'),
       p('El buscador encuentra por nombre, propiedad o relación («Ana enemigos», «amigos 5»). Para ver dónde está alguien, haz clic derecho en la lista y elige «Localizar en el mapa».'),
+    ],
+  },
+  {
+    title: 'Escenas y estados',
+    body: () => [
+      p('Cada lista tiene una línea de tiempo: la barra de abajo pasa de una escena a otra. Cada escena guarda sus relaciones y estados; lo que cambias en una no toca las demás.'),
+      p('En «Escenas», «Nueva» copia la última escena y «Duplicar» la que estás viendo; también puedes renombrarlas, moverlas y borrarlas.'),
+      p('Los estados («Muerto», o los que crees en «Editar estados…») se marcan en el editor del personaje. «Ver cambios» resalta lo distinto respecto a la escena anterior.'),
     ],
   },
   {

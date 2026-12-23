@@ -425,6 +425,25 @@ describe('store with scenes', () => {
     expect(role.sceneId).toBe(second);
   });
 
+  it.each([0, 1, 2])('undo brings back the scene deleted while on screen (position %i)', (index) => {
+    const { store, role, relate, values } = setup();
+    relate(1);
+    store.commit((r) => newScene(r));
+    relate(2);
+    store.commit((r) => newScene(r));
+    relate(3);
+    const ids = role.scenes.map((s) => s.id);
+    store.showScene(ids[index]);
+    store.commit((r) => deleteScene(r, ids[index]));
+    expect(store.undo()).toBe(true);
+    expect(role.scenes.map((s) => s.id)).toEqual(ids);
+    expect(role.sceneId).toBe(ids[index]);
+    expect(values()).toEqual([1, 2, 3]);
+    // The history is still in step: the older edits undo too.
+    while (store.canUndo()) store.undo();
+    expect(role.scenes).toHaveLength(1);
+  });
+
   it('showScene notifies and counts as a change to autosave, but is not an edit', () => {
     const { store, role } = setup();
     store.commit((r) => newScene(r));

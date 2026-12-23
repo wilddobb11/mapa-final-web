@@ -10,6 +10,7 @@ import { mountCharacters } from './ui/characters.js';
 import { mountMatrix } from './ui/matrix.js';
 import { mountMap } from './ui/map.js';
 import { mountTimeline } from './ui/timeline.js';
+import { createChangeView } from './ui/changeView.js';
 import { createSearch, mountSearch } from './ui/search.js';
 import { exportPng } from './ui/exportPng.js';
 import { createExampleRole } from './ui/example.js';
@@ -72,6 +73,7 @@ async function main() {
   const example = !started.initial ? createExampleRole() : null;
   const store = createStore(example ? { roles: [example], activeId: example.id } : started.initial);
   const search = createSearch(store); // before the views, so they redraw with the query already reset
+  const changes = createChangeView(store);
   let autosave = null; // created after startup; the Opciones dialog may change the interval before (or without) it
   mountTopbar(document.getElementById('topbar'), store, {
     onExport: () => exportPng(map.exportCanvas(), store.activeRole().name),
@@ -79,12 +81,13 @@ async function main() {
     themeButton: createThemeButton(() => map.redraw()), // only called after the map is mounted
     loading,
     onAutosaveChange: () => autosave?.reschedule(),
+    onChangeViewsChange: () => changes.refresh(),
   });
   mountSearch(document.getElementById('search'), store, search, { onNext: () => map.nextMatch() });
-  mountCharacters(document.getElementById('characters'), store, { search, onLocate: (id) => map.locate(id) });
-  mountMatrix(document.getElementById('matrix'), store);
-  const map = mountMap(document.getElementById('map'), store, { loading, search });
-  mountTimeline(document.getElementById('timeline'), store);
+  mountCharacters(document.getElementById('characters'), store, { search, changes, onLocate: (id) => map.locate(id) });
+  mountMatrix(document.getElementById('matrix'), store, { changes });
+  const map = mountMap(document.getElementById('map'), store, { loading, search, changes });
+  mountTimeline(document.getElementById('timeline'), store, { changes });
 
   // Panel tabs: show one container at a time.
   const tabs = [

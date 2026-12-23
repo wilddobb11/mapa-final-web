@@ -1,8 +1,9 @@
-// "Opciones" dialog: today only the autosave interval. Same dialog markup and keyboard behavior as the tutorial.
-import { AUTOSAVE_CHOICES, getAutosaveMinutes, setAutosaveMinutes } from '../model/settings.js';
+// "Opciones" dialog: the autosave interval and where "Ver cambios" highlights. Same dialog markup and keyboard behavior as the tutorial.
+import { AUTOSAVE_CHOICES, getAutosaveMinutes, setAutosaveMinutes, getChangeViews, setChangeView } from '../model/settings.js';
 
 const LABELS = { 0: 'Desactivado', 1: '1 minuto', 60: '1 hora' };
 const labelOf = (minutes) => LABELS[minutes] ?? `${minutes} minutos`;
+const CHANGE_LABELS = { matrix: 'Matriz', map: 'Mapa', list: 'Lista de personajes' };
 
 function make(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -11,7 +12,7 @@ function make(tag, props = {}, ...children) {
   return node;
 }
 
-export function mountOptions(button, { onAutosaveChange }) {
+export function mountOptions(button, { onAutosaveChange, onChangeViewsChange }) {
   button.addEventListener('click', () => {
     if (document.querySelector('dialog[open]')) return;
     const title = make('h2', { id: 'options-title', textContent: 'Opciones' });
@@ -26,6 +27,20 @@ export function mountOptions(button, { onAutosaveChange }) {
       if (setAutosaveMinutes(minutes)) onAutosaveChange(minutes);
       else select.value = String(getAutosaveMinutes());
     });
+    const views = getChangeViews();
+    const changeViews = make(
+      'fieldset',
+      { className: 'options-row' },
+      make('legend', { textContent: '«Ver cambios» resalta en' }),
+      ...Object.entries(CHANGE_LABELS).map(([view, label]) => {
+        const check = make('input', { type: 'checkbox', checked: views[view] });
+        check.addEventListener('change', () => {
+          if (setChangeView(view, check.checked)) onChangeViewsChange();
+          else check.checked = getChangeViews()[view];
+        });
+        return make('label', { className: 'check-row' }, check, label);
+      }),
+    );
     const close = make('button', { type: 'button', textContent: 'Cerrar' });
     const dialog = make(
       'dialog',
@@ -36,6 +51,7 @@ export function mountOptions(button, { onAutosaveChange }) {
         className: 'hint',
         textContent: 'Solo se guarda si hay cambios y no se guarda al cerrar la página. Usa «Guardar» para tener un archivo.',
       }),
+      changeViews,
       make('div', { className: 'tutorial-actions' }, close),
     );
     dialog.setAttribute('aria-labelledby', title.id);

@@ -7,6 +7,7 @@ import {
   getRelation,
   setStatus,
   saveStatusDef,
+  isSameStatusDef,
   removeStatusDef,
   RoleError,
 } from '../src/model/role.js';
@@ -228,6 +229,17 @@ describe('edits stay in their scene', () => {
     undo();
     expect(snapshot(role)).toEqual(before);
     expect(role.statusDefs).toEqual(defs);
+  });
+
+  it('knows when saving a status would change nothing', () => {
+    const role = createRole('R');
+    const hurt = saveStatusDef(role, { name: 'Herido', color: '#f00', symbol: '🩹' });
+    const same = { id: hurt.id, name: ' Herido ', color: '#F00', symbol: '🩹 ' };
+    expect(isSameStatusDef(role, same)).toBe(true);
+    expect(isSameStatusDef(role, { ...same, name: 'Grave' })).toBe(false);
+    expect(isSameStatusDef(role, { ...same, color: '#000' })).toBe(false);
+    expect(isSameStatusDef(role, { ...same, symbol: 'x' })).toBe(false);
+    expect(isSameStatusDef(role, { name: 'Herido', color: '#f00', symbol: '🩹' })).toBe(false); // a new one
   });
 
   it('rejects an empty name or symbol, and "Muerto" cannot be removed or renamed', () => {

@@ -1,8 +1,8 @@
 # Progress log
 
-What has been built, phase by phase, and how. Read this first to know the current state of the project. Plan: `docs/superpowers/plans/2026-12-15-friends-implementation.md`.
+What has been built, phase by phase, and how. Read this first to know the current state of the project. First plan: `docs/superpowers/plans/2026-12-15-friends-implementation.md`; later plans are beside it.
 
-**Current state:** Complete and approved: the first plan (Phases 0-8), the optimization plan and the search, locate and accessibility plan (2026-12-22). **In progress:** timeline and statuses (delivery 1 of 3; design `docs/superpowers/specs/2026-12-22-timeline-design.md` approved, plan `docs/superpowers/plans/2026-12-22-timeline-implementation.md` waiting for the user's review, no code yet). Later: physical maps (delivery 2) and drawing with fog of war (delivery 3), see `docs/superpowers/specs/2026-12-17-maps-timeline-design.md`; then missions. Not started: phone layout.
+**Current state:** Complete and approved: the first plan (Phases 0-8), the optimization plan, the search, locate and accessibility plan, and timeline and statuses (delivery 1 of 3; design `docs/superpowers/specs/2026-12-22-timeline-design.md`, plan `docs/superpowers/plans/2026-12-22-timeline-implementation.md`), all as of 2026-12-22. The `.exe` does not have the timeline yet (not rebuilt). **Next:** physical maps (delivery 2) and drawing with fog of war (delivery 3), see `docs/superpowers/specs/2026-12-17-maps-timeline-design.md`; then missions. Not started: phone layout.
 
 ## Entry template
 
@@ -442,13 +442,13 @@ Summary of the work (plan `docs/superpowers/plans/2026-12-20-optimization-implem
 - User checks: dense and sparse samples in the browser (zoom, click, pan, hide, undo), real use of the timings in Phases 3-5.
 - Not verified: the `.exe`, the user's real data migration, two real tabs at once, byte-exact restore at dense 1000 and sparse 5000 (counts only).
 
-## Standards review (web and security) — 2026-12-21 — approved by user: no
+## Standards review (web and security) — 2026-12-21 — approved by user: yes (2026-12-22)
 
 Checked against OWASP ASVS and the Web Frontend Security cheat sheet, Microsoft's WebView2 security guidance and the local-first principles (Ink & Switch), by reading the code:
 - **Met:** no network requests in `src` (no `fetch`, WebSocket or external URLs) and nothing is sent anywhere; no `innerHTML`, `eval` or `document.write`; imported files are validated and a file with `__proto__` keys is rejected (tested, no pollution); no CSV export, so no formula injection; the `.exe` blocks navigation outside its own address, blocks new windows, disables DevTools, browser shortcuts, SmartScreen lookups and the browser menu, exposes no host objects or web messages, serves only the embedded page, and recovers when the page process fails; no encryption in client code (as advised); data stays on the device, saved as an open, documented JSON file with import from JSON and CSV (no lock-in), and the user keeps the file copy.
-- **Gaps (not built, to decide with the user):** (1) no Content Security Policy in `index.html` (fixed the same day, see the entry below); (2) no CSV export (fixed the same day, see below); (3) no accessibility audit yet (the loading screen announces itself, but a full WCAG check was not done); (4) the data on disk is not encrypted (acceptable for a local app; the OS account protects it); (5) the WebView2 runtime comes from Windows (Evergreen), so it updates itself.
+- **Gaps (not built, to decide with the user):** (1) no Content Security Policy in `index.html` (fixed the same day, see the entry below); (2) no CSV export (fixed the same day, see below); (3) no accessibility audit yet (the loading screen announces itself, but a full WCAG check was not done; done on 2026-12-22, `docs/accessibility-audit.md`); (4) the data on disk is not encrypted (acceptable for a local app; the OS account protects it); (5) the WebView2 runtime comes from Windows (Evergreen), so it updates itself.
 
-## Post-optimization: Content Security Policy and CSV export — 2026-12-21 — approved by user: no
+## Post-optimization: Content Security Policy and CSV export — 2026-12-21 — approved by user: yes (2026-12-22)
 
 Both asked for by the user after the standards review.
 - **Content Security Policy:** a `<meta http-equiv="Content-Security-Policy">` in `index.html`: `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'` (the single-file build needs inline script and style; nothing else is allowed, so the page cannot make requests). It also applies inside the `.exe`, which serves the same page.
@@ -524,3 +524,25 @@ Both asked for by the user after the standards review.
 **Public interfaces:** `statusesOf(role, characterId)`, `statusSymbols`, `isDead`, `nameWithStatuses(role, character)`, `statusBadges(statuses)`, `openStatusDialog(store, opener)`.
 **Checks:** `npm test` -> 28 files, 391 tests passed; `npm run build` OK (94.34 kB). Headless Chrome, temporary profile: add, edit and delete a status by mouse and keyboard with focus returning, empty name message, statuses stay in their scene, list, matrix and map show them, gray node in the PNG only in that scene, relations of a dead character editable, undo, save and load, 320 px, dark and light screenshots. The Phase 3 checks pass again. No page errors.
 **Pending / notes:** not tried with a screen reader. In a 44 px matrix column only about two symbols fit; the header's tooltip names them all. "Ver cambios", the example, tutorial and README lines come in Phase 5. Until Phase 5, try this branch only in a private window.
+
+## Timeline, Phase 5: Ver cambios, example, docs, final review — 2026-12-22 — approved by user: yes (2026-12-22)
+
+**Built:** `src/model/changes.js`, `src/ui/changeView.js`, "Ver cambios" in the bar, its view checkboxes in Opciones, highlights in matrix, list and map; example role with 3 scenes; tutorial step "Escenas y estados"; README lines.
+**How:** the choice of highlighted views is saved; whether "Ver cambios" is on is not. The PNG export has no highlights. The bar takes two rows below 900 px.
+**Public interfaces:** `sceneChanges(role)`, `createChangeView(store, getViews)`, `getChangeViews`, `setChangeView`, `unlinedChanges(relations, pairs, edges)`.
+**Final review** (fresh reviewer, whole branch): 1 critical, 2 important, 7 minor. Fixed, each with a check that failed first: undoing "Borrar escena" lost the scene and left the history out of step; the slider jumped while dragged because its width followed the scene name; Ctrl+Z did nothing with the slider focused. Also fixed (raised from minor): focus invisible on a removed relation, change ring hard to see on red cells, a new type-only relation drawn as removed.
+**Checks:** `npm test` -> 29 files, 403 tests passed; `npm run build` OK (100.08 kB). Headless Chrome, temporary profile: Phase 3, 4 and 5 checks and the review fixes pass; axe scan of the new screens; dark and light; 320 px; no page errors. `npm run bench` (before the fixes): 100 x 20 save 166 ms, 3.6 MB; 1000 x 20 save 2.1 s, 43 MB.
+**Pending / notes:** not tried with a screen reader, nor in the `.exe`. Minors after the user's decisions: (1) browsing scenes in a second tab stops autosave in the tab being edited, with the usual alert: kept, it avoids write conflicts; (2) at 320 px the scene caption cuts off the position and the slider is about 70 px: left for now; (3) saving an unchanged status added an empty undo step: fixed (`isSameStatusDef`, test first); (4) saving a file does not skip a relation to a missing character: left, no path to one remains (see the stress tests).
+
+### Deep review and final stress tests — 2026-12-22
+
+Asked for by the user. All documents and plans read and compared with the code: stale status lines fixed here, in `CLAUDE.md`, the two older design docs and the accessibility audit; the three closed plans say their step boxes were never ticked. The source spec is left as written (later designs override it).
+
+One gap against the timeline design found and fixed, test first: saving a long timeline froze the page without the loading screen (500 characters x 150 scenes: 1.5 s), because only the number of characters was counted.
+
+**Final results** (`npm test` -> 29 files, 405 tests passed; `npm run build` OK, 100.34 kB; Phase 3, 4 and 5 browser checks and the upgrade from the previous database pass; temporary profiles only):
+- `npm run bench` and `npm run bench:browser`, all profiles (dense 200-1000, sparse 1000-5000, campaigns of 150 scenes): no failures or page errors; times as recorded before or better.
+- Random model test: 600 runs, 7,637 undos (including deleting the shown scene), 14,218 autosaves reloaded and compared: no difference, no relation or status left for a missing character.
+- Built page with 150 scenes, 100 / 300 / 1000 characters x 20 relations: switching scenes 17-52 ms median (112 ms worst, one first draw of a matrix), edit, undo, duplicate, delete and undo under 50 ms; save 0.3 / 0.8 / 2.9 s (the file reloads with all scenes); restore from autosave 0.3 / 0.7 / 2.0 s.
+
+**Known limits** (beyond the ordinary campaign of the design, about 100 characters and 150 scenes): the first autosave after loading a whole campaign pauses the window once without a loading screen (500 x 150: 1.2 s; 1000 x 150: 2.5 s); restoring 1000 x 150 at startup blocks for 1.7 s. Dense 1000 characters: about 0.7 s per edit, as before.

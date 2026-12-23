@@ -1,5 +1,7 @@
 # No Character Cap and Stability for Large Roles Implementation Plan
 
+**Closed plan.** The step boxes below were not ticked while working; the phase table and `docs/progress.md` are the record of what was done. Later work may have changed what this plan describes.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Remove the 300-character cap and make large roles safe: the app never crashes, never freezes the window for more than about 1 s without a loading screen, and never loses data.

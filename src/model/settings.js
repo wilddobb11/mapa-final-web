@@ -1,4 +1,4 @@
-// User settings kept in localStorage under one key. Today: the autosave interval.
+// User settings kept in localStorage under one key: the autosave interval and where "Ver cambios" highlights.
 const KEY = 'friends:settings';
 
 // Minutes between autosaves; 0 means disabled.
@@ -20,13 +20,27 @@ export function getAutosaveMinutes(storage) {
   return AUTOSAVE_CHOICES.includes(minutes) ? minutes : DEFAULT_AUTOSAVE_MINUTES;
 }
 
-// Returns false (and writes nothing) for a value outside AUTOSAVE_CHOICES or when the write fails.
-export function setAutosaveMinutes(minutes, storage) {
-  if (!AUTOSAVE_CHOICES.includes(minutes)) return false;
+function writeSettings(changes, storage) {
   try {
-    (storage ?? globalThis.localStorage).setItem(KEY, JSON.stringify({ ...readSettings(storage), autosaveMinutes: minutes }));
+    (storage ?? globalThis.localStorage).setItem(KEY, JSON.stringify({ ...readSettings(storage), ...changes }));
     return true;
   } catch {
     return false;
   }
+}
+
+// Returns false (and writes nothing) for a value outside AUTOSAVE_CHOICES or when the write fails.
+export function setAutosaveMinutes(minutes, storage) {
+  return AUTOSAVE_CHOICES.includes(minutes) && writeSettings({ autosaveMinutes: minutes }, storage);
+}
+
+const CHANGE_VIEWS = ['matrix', 'map', 'list'];
+
+export function getChangeViews(storage) {
+  const saved = readSettings(storage).changeViews;
+  return Object.fromEntries(CHANGE_VIEWS.map((view) => [view, saved?.[view] !== false]));
+}
+
+export function setChangeView(view, on, storage) {
+  return CHANGE_VIEWS.includes(view) && writeSettings({ changeViews: { ...getChangeViews(storage), [view]: on } }, storage);
 }

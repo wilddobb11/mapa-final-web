@@ -59,7 +59,7 @@ Names chosen: **Asignación → Desarrollo → Desenlace**.
 
 ## File format
 
-**my call:** a new field `misiones` in the version introduced by the maps-and-timeline project (version 2 if it has not been released yet, otherwise version 3). Older files keep loading with no missions.
+**my call:** a new field `misiones` in a new file version (version 2 is already what the timeline writes, without maps or missions). Older files keep loading with no missions.
 
 ## Code structure
 

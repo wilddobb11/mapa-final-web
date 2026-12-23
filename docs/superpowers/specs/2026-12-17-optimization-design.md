@@ -1,6 +1,6 @@
 # Friends: no character cap and stability for large roles — design
 
-Date: 2026-12-20 (first draft 2026-12-17). Builds on `docs/superpowers/specs/2026-12-15-friends-design.md` and removes its "Maximum 300 characters per role" constraint. The implementation plan is not written yet: write it under `docs/superpowers/plans/` and agree it with the user before any code.
+Date: 2026-12-20 (first draft 2026-12-17). Builds on `docs/superpowers/specs/2026-12-15-friends-design.md` and removes its "Maximum 300 characters per role" constraint. Built and closed: see "Status" at the end.
 
 This project comes first. The maps-and-timeline project (`2026-12-17-maps-timeline-design.md`) builds on it.
 

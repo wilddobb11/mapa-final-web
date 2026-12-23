@@ -114,7 +114,7 @@ function openSceneList(store, opener) {
   list.querySelector('[aria-current]').focus();
 }
 
-export function mountTimeline(el, store) {
+export function mountTimeline(el, store, { changes }) {
   const previous = button('◀', () => store.showScene(stepScene(store.activeRole(), -1)), 'Escena anterior');
   const next = button('▶', () => store.showScene(stepScene(store.activeRole(), 1)), 'Escena siguiente');
   const slider = make('input', { type: 'range', min: '1', step: '1' });
@@ -122,8 +122,14 @@ export function mountTimeline(el, store) {
   slider.addEventListener('input', () => store.showScene(store.activeRole().scenes[slider.valueAsNumber - 1].id));
   const caption = make('p', { className: 'timeline-name' });
   caption.setAttribute('role', 'status');
+  const changesButton = button('Ver cambios', () => {
+    changes.set(!changes.isOn());
+    changesButton.setAttribute('aria-pressed', String(changes.isOn()));
+  });
+  changesButton.setAttribute('aria-pressed', 'false');
+  changesButton.title = 'Resaltar lo que cambió respecto a la escena anterior';
   const scenesButton = button('Escenas', () => openSceneList(store, scenesButton));
-  el.replaceChildren(previous, next, slider, caption, scenesButton);
+  el.replaceChildren(previous, next, slider, caption, changesButton, scenesButton);
 
   function render() {
     const role = store.activeRole();

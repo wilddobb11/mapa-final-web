@@ -36,7 +36,7 @@ export function valueShade(value) {
   return { mix: strong ? 82 + 3 * (size - 6) : 10 + 9 * size, strong };
 }
 
-export function mountMatrix(el, store) {
+export function mountMatrix(el, store, { changes }) {
   let open = null; // { roleId, sceneId, fromId, toId } while the editor is shown
   let lastRoleId = store.getState().activeId;
 
@@ -60,12 +60,14 @@ export function mountMatrix(el, store) {
 
   const find = (role, id) => role.characters.find((c) => c.id === id);
 
-  function header(role, character, className) {
+  function header(role, character, className, changed) {
     const hidden = !character.visible;
     const full = nameWithStatuses(role, character);
-    const label = hidden ? `${full} (oculto en el mapa)` : full;
+    const isChanged = changed?.characters.has(character.id) ?? false;
+    const label = `${full}${hidden ? ' (oculto en el mapa)' : ''}${isChanged ? ', estados cambiados' : ''}`;
     const node = make('div', { className: `matrix-header ${className}${hidden ? ' dim' : ''}`, title: label });
     node.setAttribute('aria-label', label);
+    node.classList.toggle('changed', isChanged);
     const statuses = statusesOf(role, character.id);
     if (statuses.length === 0) node.textContent = character.name;
     else {
@@ -76,7 +78,7 @@ export function mountMatrix(el, store) {
     return node;
   }
 
-  function cell(role, from, to) {
+  function cell(role, from, to, changed) {
     const node = make('div', { className: 'matrix-cell' });
     if (from.id === to.id) {
       node.classList.add('blocked');
@@ -90,6 +92,14 @@ export function mountMatrix(el, store) {
     const hidden = !from.visible || !to.visible;
     if (hidden) node.classList.add('dim');
     node.title = `${nameWithStatuses(role, from)} → ${nameWithStatuses(role, to)}: ${rel.v === 0 && !rel.t ? 'sin relación' : describe(rel)}${hidden ? ' (oculto en el mapa)' : ''}`;
+    const key = `${from.id}|${to.id}`;
+    if (changed?.relations.has(key)) {
+      node.classList.add('changed');
+      node.title += ', cambió';
+    } else if (changed?.removed.has(key)) {
+      node.classList.add('changed', 'removed');
+      node.title += ', relación quitada';
+    }
     node.setAttribute('aria-label', node.title);
     if (rel.v === 0) {
       node.append(make('span', { className: 'none', textContent: '–' }));
@@ -111,6 +121,7 @@ export function mountMatrix(el, store) {
     const role = store.activeRole();
     const chars = role.characters;
     const n = chars.length;
+    const changed = changes.of('matrix');
     sizer.style.width = `${HEADER_W + n * CELL_W}px`;
     colLayer.style.width = `${HEADER_W + n * CELL_W}px`;
     colLayer.style.height = `${HEADER_H}px`;
@@ -120,16 +131,16 @@ export function mountMatrix(el, store) {
 
     const colHeaders = [];
     for (let j = c0; j < c1; j++) {
-      colHeaders.push(place(header(role, chars[j], 'col'), HEADER_W + j * CELL_W, 0, CELL_W, HEADER_H));
+      colHeaders.push(place(header(role, chars[j], 'col', changed), HEADER_W + j * CELL_W, 0, CELL_W, HEADER_H));
     }
     colLayer.replaceChildren(cornerWrap, ...colHeaders);
 
     const rowHeaders = [];
     const cells = [];
     for (let i = r0; i < r1; i++) {
-      rowHeaders.push(place(header(role, chars[i], 'row'), 0, i * CELL_H, HEADER_W, CELL_H));
+      rowHeaders.push(place(header(role, chars[i], 'row', changed), 0, i * CELL_H, HEADER_W, CELL_H));
       for (let j = c0; j < c1; j++) {
-        cells.push(place(cell(role, chars[i], chars[j]), HEADER_W + j * CELL_W, i * CELL_H, CELL_W, CELL_H));
+        cells.push(place(cell(role, chars[i], chars[j], changed), HEADER_W + j * CELL_W, i * CELL_H, CELL_W, CELL_H));
       }
     }
     rowLayer.replaceChildren(...rowHeaders);
@@ -264,5 +275,6 @@ export function mountMatrix(el, store) {
   }
 
   store.subscribe(render);
+  changes.subscribe(scheduleGrid);
   render();
 }

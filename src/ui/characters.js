@@ -15,7 +15,7 @@ function make(tag, props = {}, ...children) {
   return node;
 }
 
-export function mountCharacters(el, store, { search, onLocate }) {
+export function mountCharacters(el, store, { search, changes, onLocate }) {
   let selectedId = null;
   let lastRoleId = store.getState().activeId;
   let message = '';
@@ -115,6 +115,7 @@ export function mountCharacters(el, store, { search, onLocate }) {
       list.replaceChildren(...role.characters.map(buildRow));
     }
     const matches = search.ids();
+    const changed = changes.of('list')?.characters;
     for (const c of role.characters) {
       const ref = rowRefs.get(c.id);
       ref.row.hidden = matches !== null && !matches.has(c.id);
@@ -125,12 +126,15 @@ export function mountCharacters(el, store, { search, onLocate }) {
       ref.swatch.classList.toggle('dead', dead);
       ref.nameSpan.textContent = c.name;
       const statuses = statusesOf(role, c.id);
-      if (statuses.length) ref.nameSpan.setAttribute('aria-label', nameWithStatuses(role, c));
-      else ref.nameSpan.removeAttribute('aria-label');
+      const isChanged = changed?.has(c.id) ?? false;
+      if (statuses.length || isChanged) {
+        ref.nameSpan.setAttribute('aria-label', `${nameWithStatuses(role, c)}${isChanged ? ', estados cambiados' : ''}`);
+      } else ref.nameSpan.removeAttribute('aria-label');
       ref.badges.replaceChildren(statusBadges(statuses));
       if (c.id === selectedId) ref.nameSpan.setAttribute('aria-current', 'true');
       else ref.nameSpan.removeAttribute('aria-current');
       ref.row.className = c.id === selectedId ? 'selected' : '';
+      ref.row.classList.toggle('changed', isChanged);
     }
   }
 
@@ -260,5 +264,6 @@ export function mountCharacters(el, store, { search, onLocate }) {
   store.subscribe(() => closeMenu()); // its character may be gone or changed
   store.subscribe(render);
   search.subscribe(render);
+  changes.subscribe(render);
   render();
 }

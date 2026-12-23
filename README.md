@@ -16,10 +16,13 @@ Windows executable: `npm run build:exe` (needs the .NET 10 SDK) builds `release/
 ## Use
 
 - Each role (list) has its own characters. Set relations in the matrix, from -10 (rejection) to 10.
+- Each role has a timeline of scenes (bar at the bottom). A scene keeps its own relations and statuses; editing one never changes another. "Escenas" adds, copies, renames, moves and deletes them.
+- Statuses ("Muerto" and your own) are set per scene in the character editor and show by the name.
+- "Ver cambios" highlights what differs from the previous scene; "Opciones" chooses in which views.
 - "Generar mapa" draws the map; press it again after adding, hiding or showing characters.
 - The search box filters the list and lights up the map: a name or property (`magia`, `edad 30`), or a relation type with an optional name and value (`Ana enemigos`, `amigos 5`). Enter jumps between matches, Esc clears.
 - Right click a character and choose "Localizar en el mapa" (or use "Localizar" in its editor) to find it on the map.
-- "Guardar" downloads the active role as `.json`; "Cargar" adds it back as a new role.
+- "Guardar" downloads the active role, with all its scenes, as `.json`; "Cargar" adds it back as a new role.
 - "Importar CSV" adds characters to the active role. Column `nombre` is required, `color` (hex) is optional, other columns become properties.
 - "Exportar CSV" saves the active role's characters (name, color, properties) as a `.csv` that "Importar CSV" reads back.
 - "Exportar PNG" saves the map as an image.

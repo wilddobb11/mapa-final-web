@@ -1,6 +1,6 @@
 # Friends: physical maps and timeline — design
 
-Date: 2026-12-17, **revised with the user on 2026-12-22 (still a draft, brainstorming in progress)**. Builds on `docs/superpowers/specs/2026-12-15-friends-design.md`; the optimization and the search/locate projects it follows are complete. The implementation plan is not written yet: write it under `docs/superpowers/plans/` and agree it with the user before any code.
+Date: 2026-12-17, **revised with the user on 2026-12-22 (deliveries 2 and 3 are still a draft)**. Builds on `docs/superpowers/specs/2026-12-15-friends-design.md`; the optimization and the search/locate projects it follows are complete. The implementation plan is not written yet: write it under `docs/superpowers/plans/` and agree it with the user before any code.
 
 **Delivery 1 (timeline and statuses) is designed in `2026-12-22-timeline-design.md` (approved; plan `docs/superpowers/plans/2026-12-22-timeline-implementation.md`); where the two differ, that one wins.** This document remains the base for deliveries 2 and 3.
 
@@ -82,7 +82,7 @@ Two additions to each role:
 ## Constraints
 
 - `CLAUDE.md` rules: zero runtime dependencies, single `index.html` that works from `file://`, Spanish UI, English code and docs, no extra features without asking.
-- Must stay within the performance budget of the optimization design with 1000 characters. Add: switching scenes < 100 ms with 1000 characters and 200 scenes.
+- Must stay within the performance budget of the optimization design with 1000 characters. Scene switching: the timeline design sets the target (under 100 ms up to about 100 characters and 150 scenes); it replaces the earlier figure of 1000 characters and 200 scenes.
 - Never lose user data. Files of version 1 must keep loading; existing autosaved roles are converted on load, keeping the old copy until the new one is written.
 
 ## Data model
@@ -101,7 +101,7 @@ Geometry helpers (point in polygon, area, containing place, grid inside a zone) 
 
 ## File format
 
-Version 2 of `matriz-relaciones`, defined in the delivery 1 plan (scenes, sparse relation tables, statuses; version 1 still loads). Deliveries 2 and 3 add maps, layers, markers, groups, drawings and fog; backgrounds are stored inside the file, which stays one `.json` per role.
+Version 2 of `matriz-relaciones`, defined in the delivery 1 plan (scenes, sparse relation tables, statuses; version 1 still loads). Deliveries 2 and 3 add maps, layers, markers, groups, drawings and fog; backgrounds are stored inside the file, which stays one `.json` per role. Version 2 is already what delivery 1 writes: whether deliveries 2 and 3 need a new version number is to be decided when they are designed.
 
 ## Code structure
 
@@ -154,4 +154,4 @@ None on what gets built.
 
 ## Status
 
-Delivery 1: designed and approved (2026-12-22). Deliveries 2 and 3: decisions recorded here; design to be completed and approved in a new session.
+Delivery 1: designed, approved and built (2026-12-22; state in `docs/progress.md`). Deliveries 2 and 3: decisions recorded here; design to be completed and approved in a new session.

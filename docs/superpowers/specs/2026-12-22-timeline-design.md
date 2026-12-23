@@ -89,4 +89,4 @@ In-memory shape of scenes and how sharing is done (an edit must never leak into 
 
 ## Status
 
-Builder check passed; approved by the user on 2026-12-22. Plan: `docs/superpowers/plans/2026-12-22-timeline-implementation.md`.
+Builder check passed; approved by the user on 2026-12-22. Plan: `docs/superpowers/plans/2026-12-22-timeline-implementation.md`. Built; its state and known limits are in `docs/progress.md`.

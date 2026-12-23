@@ -1,0 +1,51 @@
+# Testing record
+
+Summary of the tests carried out. The detail of each phase (commands, tables, checks) is in [progress.md](progress.md).
+
+## How to test
+
+| Command | What it does |
+| --- | --- |
+| `npm test` | Automated tests of the logic (Vitest). |
+| `npm run build` | Builds `dist/index.html`. |
+| `npm run bench` | Times and memory of the model and layout on large generated roles (Node). |
+| `npm run bench:browser` | The same on the built page in headless Chrome, temporary profile. |
+
+Browser checks of each screen were one-off scripts run in headless Chrome with a temporary profile; they are not in the repository. No test used the user's real data.
+
+## History
+
+| Date | Milestone | `npm test` | Other checks |
+| --- | --- | --- | --- |
+| 2026-12-15/16 | First version, phases 0-8 | 1 to 185 | Browser checks; checks by hand by the user; review per task and of the whole project; `.exe` driven and checked. |
+| 2026-12-20/21 | Optimization, phases 1-6 | 189 to 299 | Benchmarks before and after; six success criteria; final review; checks by the user with large samples. |
+| 2026-12-21 | CSP and CSV export | 302 | No CSP violations in the built page. |
+| 2026-12-21/22 | Search, locate, accessibility | 323 to 334 | Browser checks up to 2500 characters; accessibility audit; independent review. |
+| 2026-12-22 | Timeline, phases 1-4 | 371 to 391 | Campaign measurements; database upgrade from the previous build; browser checks per phase. |
+| 2026-12-22 | Timeline, phase 5 and deep review | 405 | Final review and stress tests (below); checks by hand by the user, approved. |
+
+## Final stress tests, 2026-12-22
+
+29 test files, 405 tests passed; build 100.34 kB.
+
+- **Benchmarks** (`bench`, `bench:browser`), dense 200-1000 and sparse 1000-5000 characters, campaigns of 150 scenes: no failures or page errors.
+- **Random model test:** 600 runs, 7,637 undos, 14,218 autosaves reloaded and compared: no difference, no relation or status left for a missing character.
+- **Long timelines in the built page** (150 scenes, 20 relations per character):
+
+| Characters | Switch scene (median) | Save to file | Restore at startup |
+| --- | --- | --- | --- |
+| 100 | 17 ms | 0.3 s | 0.3 s |
+| 300 | 17-25 ms | 0.8 s | 0.7 s |
+| 1000 | 21-52 ms | 2.9 s | 2.0 s |
+
+## Known limits
+
+- The first autosave after loading a whole campaign pauses the window once without a loading screen: 1.2 s (500 characters x 150 scenes), 2.5 s (1000 x 150).
+- Restoring 1000 characters x 150 scenes blocks the window for 1.7 s at startup.
+- A fully related role of 1000 characters takes about 0.7 s per edit; removing a character there takes about 1.2 s.
+
+## Not tested
+
+- A real screen reader, Windows high contrast, 200 % text-only zoom.
+- The `.exe` with the timeline (it has not been rebuilt since search and locate).
+- Touch on a real device.

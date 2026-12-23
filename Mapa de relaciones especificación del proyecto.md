@@ -2,6 +2,8 @@
 
 Dec 15, 2026 · the user
 
+> Especificación original. Se conserva como referencia; donde un diseño posterior de `docs/superpowers/specs/` diga otra cosa (por ejemplo, el límite de 300 personajes, el autoguardado, el formato del archivo o el tutorial), manda el posterior.
+
 ## Objetivo
 
 Un programa básico que crea un **diagrama de nodos a partir de una matriz de adyacencia de personajes**. Debe abrirse en teléfono y en PC, y por ahora solo guarda archivos de forma local.

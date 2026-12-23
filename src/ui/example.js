@@ -1,4 +1,5 @@
-import { createRole, addCharacter, setRelation } from '../model/role.js';
+import { createRole, addCharacter, setRelation, setStatus, saveStatusDef } from '../model/role.js';
+import { newScene, renameScene, showScene, DEAD_ID } from '../model/timeline.js';
 import { layoutIfUnplaced } from '../layout/force.js';
 
 // name, color, class, race, trait. Lira, Brom, Sela and Tavi are one party, the other four the rival one.
@@ -34,6 +35,31 @@ const RELATIONS = [
   ['Nyx', 'Tavi', 3, 'enamorada', false],
 ];
 
+// What happens after the first scene: relations that change, and who ends up hurt or dead.
+const LATER_SCENES = [
+  {
+    name: 'La pelea en la taberna',
+    label: 'Día 1, noche',
+    relations: [
+      ['Brom', 'Grum', -7, 'rivales', true],
+      ['Lira', 'Vex', -4, 'desconfía', false],
+    ],
+    hurt: ['Grum'],
+    dead: [],
+  },
+  {
+    name: 'La emboscada',
+    label: 'Día 2, mañana',
+    relations: [
+      ['Tavi', 'Vex', 0, '', true],
+      ['Nyx', 'Morwen', -5, 'traiciona', false],
+      ['Lira', 'Nyx', 4, 'agradecida', false],
+    ],
+    hurt: ['Grum', 'Brom'],
+    dead: ['Vex'],
+  },
+];
+
 // The role shown on the first run, with its map already laid out.
 export function createExampleRole() {
   const role = createRole('Ejemplo');
@@ -46,9 +72,19 @@ export function createExampleRole() {
     ];
     ids.set(name, addCharacter(role, { name, color, properties }).id);
   }
-  for (const [from, to, value, type, mutual] of RELATIONS) {
-    setRelation(role, ids.get(from), ids.get(to), { value, type }, mutual);
-  }
+  const relate = ([from, to, value, type, mutual]) => setRelation(role, ids.get(from), ids.get(to), { value, type }, mutual);
+  RELATIONS.forEach(relate);
   layoutIfUnplaced(role);
+
+  renameScene(role, role.sceneId, { name: 'El encuentro', label: 'Día 1, tarde' });
+  const first = role.sceneId;
+  const hurt = saveStatusDef(role, { name: 'Herido', color: '#e6261f', symbol: '🩹' }).id;
+  for (const scene of LATER_SCENES) {
+    renameScene(role, newScene(role).id, scene);
+    scene.relations.forEach(relate);
+    for (const name of scene.hurt) setStatus(role, ids.get(name), hurt, true);
+    for (const name of scene.dead) setStatus(role, ids.get(name), DEAD_ID, true);
+  }
+  showScene(role, first);
   return role;
 }

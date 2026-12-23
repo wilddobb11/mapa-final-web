@@ -37,6 +37,7 @@
   --cell-text: #111111;
   --strong-text: #ffffff;
   --swatch-border: rgba(0, 0, 0, 0.5);
+  --change: #b45309;
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
@@ -77,6 +78,7 @@
   --cell-text: #f0f0f0;
   --strong-text: #ffffff;
   --swatch-border: rgba(255, 255, 255, 0.7);
+  --change: #fbbf24;
 }
 
 * { box-sizing: border-box; }
@@ -107,13 +109,19 @@ input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent);
 button[aria-disabled='true'] { opacity: 0.5; cursor: default; }
 button[aria-disabled='true']:hover { background: var(--button-bg); }
 /* The scene bar: always in sight, also when the page scrolls on narrow windows. */
-html { scroll-padding-bottom: 7rem; }
+html { scroll-padding-bottom: 8rem; }
 #timeline { position: sticky; bottom: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.5rem 1rem; border-top: 1px solid var(--border); background: var(--bg); }
 #timeline button { min-width: 44px; }
+#timeline button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 #timeline input[type='range'] { flex: 1; min-width: 0; min-height: 44px; margin: 0; accent-color: var(--accent); }
-.timeline-name { order: 1; flex-basis: 100%; min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.timeline-name { flex: 1 1 0; min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* Narrow windows: the arrows and the name on one line, the slider and the other buttons on the next. */
+@media (max-width: 899px) {
+  #timeline::after { content: ''; flex-basis: 100%; order: 1; margin-top: -0.5rem; }
+  #timeline input[type='range'], #timeline button:not([aria-label^='Escena']) { order: 2; }
+}
 @media (min-width: 900px) {
-  .timeline-name { order: 0; flex-basis: auto; max-width: 40%; }
+  .timeline-name { flex: 0 0 min(22rem, 40%); }
 }
 @media (min-width: 900px) {
   /* Window-height layout: top bar fixed, map fixed, only the inner areas scroll. */
@@ -188,6 +196,10 @@ html { scroll-padding-bottom: 7rem; }
 .matrix-header .badges { flex: none; font-size: 12px; font-weight: 400; }
 .matrix-header.dead { color: var(--muted); }
 .matrix-cell { cursor: pointer; }
+/* "Ver cambios": a ring, dashed where a relation was removed. Before hover and focus, which win. */
+.matrix-cell.changed, .matrix-header.changed { box-shadow: inset 0 0 0 3px var(--change), inset 0 0 0 5px var(--matrix-bg); }
+.matrix-cell.changed.removed:not(:hover, :focus-visible) { box-shadow: none; outline: 3px dashed var(--change); outline-offset: -3px; }
+.character-list li.changed { box-shadow: inset 0 0 0 2px var(--change); }
 /* The inner ring keeps the focus visible on strongly colored cells. */
 .matrix-cell:hover, .matrix-cell:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .matrix-cell:focus-visible { box-shadow: inset 0 0 0 4px var(--matrix-bg); }
@@ -224,6 +236,7 @@ html { scroll-padding-bottom: 7rem; }
 .status-form { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .status-form input[type='text'] { flex: 1; min-width: 6rem; }
 .status-form .symbol-input { flex: 0 1 6rem; }
+fieldset.options-row { margin: 1rem 0 0; border: 1px solid var(--border); border-radius: 6px; column-gap: 1rem; }
 .options-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .tutorial table { margin: 0 auto; border-collapse: collapse; }
 .tutorial th, .tutorial td { min-width: 3.5rem; padding: 0.3rem 0.5rem; border: 1px solid var(--control-border); text-align: center; }

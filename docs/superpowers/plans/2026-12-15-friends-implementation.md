@@ -1,5 +1,7 @@
 # Friends Implementation Plan
 
+**Closed plan.** The step boxes below were not ticked while working; the phase table and `docs/progress.md` are the record of what was done. Later work may have changed what this plan describes.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A local relationship-map app: edit a character adjacency matrix per role, see it as a force-directed node map, save/load JSON, import characters from CSV, export PNG. Single `index.html` that opens by double click.

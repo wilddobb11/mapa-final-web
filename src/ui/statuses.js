@@ -1,5 +1,5 @@
 // Status symbols as they show in the page, and the dialog that edits the list of statuses of a role.
-import { RoleError, saveStatusDef, removeStatusDef } from '../model/role.js';
+import { RoleError, saveStatusDef, isSameStatusDef, removeStatusDef } from '../model/role.js';
 import { DEAD_ID } from '../model/timeline.js';
 
 const NEW_COLOR = '#cc3333';
@@ -96,7 +96,7 @@ export function openStatusDialog(store, opener) {
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const def = { ...(editing && { id: editing }), name: name.value, symbol: symbol.value, color: color.value };
-    if (!run((r) => saveStatusDef(r, def))) return;
+    if (!isSameStatusDef(store.activeRole(), def) && !run((r) => saveStatusDef(r, def))) return;
     fill(null);
     render();
     name.focus();
