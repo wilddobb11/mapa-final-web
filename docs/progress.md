@@ -599,3 +599,11 @@ Switching scenes was measured without maps on screen (there is no screen yet).
 **How:** no lines by default; a click on a character offers "Ver relaciones" and "Iniciar grupo"; "Ver todas las relaciones" and "Mostrar siempre sus relaciones" are saved with the list. A group is a circle with name and count: drop a character on it to add it, drag it to move everyone, press it to see, take out, add or move. On the maps tab the list's right-click menu offers the same. Grouped and counted characters have no lines.
 **Checks:** `npm test` -> 36 files, 472 tests passed; `npm run build` OK (152 kB). Headless Chrome: see `testing.md`.
 **Pending / notes:** at approval the user asked to rename groups: added as "Renombrar" in the group dialog. On a 768 px high screen the three bars leave the map about 280 px.
+
+## Maps, Phase 6: apply to the following scenes — 2026-12-23 — approved by user: no
+
+**Built:** `src/model/apply.js` (`planApply`, `planPlaceDeletion`, `applyChanges`, `decide`), `src/ui/applyDialog.js`; buttons in the third bar of the maps tab (map and selected place) and in "Capas" (each layer); deleting a place offers the later scenes too.
+**How:** only the scenes after the one on screen; what is missing is added without asking; a different, deleted or extra element is asked about, one at a time, with "Hacer lo mismo con las demás" for that kind; "Cancelar" changes nothing; one apply is one undo step; characters never move.
+**Calls made:** the order of layers is not propagated (a missing layer goes above the one below it in the source); accepting only deletions never leaves a map without layers.
+**Checks:** `npm test` -> 37 files, 486 tests passed; `npm run build` OK (158 kB). Headless Chrome: see `testing.md`.
+**Pending / notes:** a failure while starting is swallowed by `main().catch` and leaves an empty page with nothing in the console (existing behavior, not changed).

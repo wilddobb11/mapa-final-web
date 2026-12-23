@@ -1,8 +1,9 @@
 // Dialogs about places: the name and color of one, and the list of those on a map.
-import { activeLayerOf, contentOf, removePlace, updatePlace } from '../model/maps.js';
+import { activeLayerOf, contentOf, updatePlace } from '../model/maps.js';
 import { parentOf } from '../map/geometry.js';
 import { zoneOccupants } from '../model/placement.js';
 import { openOccupants } from './characterDialogs.js';
+import { removePlaceAsking } from './applyDialog.js';
 
 function make(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -53,7 +54,7 @@ export function askPlace(title, { name = '', color = '#a0522d' } = {}) {
 }
 
 export function confirmRemovePlace(store, mapId, layerId, place) {
-  if (window.confirm(`¿Borrar el lugar "${place.name}" en esta escena?`)) store.commit((r) => removePlace(r, mapId, layerId, place.id));
+  return removePlaceAsking(store, { mapId, layerId, placeId: place.id }, place.name);
 }
 
 export async function editPlace(store, mapId, layerId, place) {
@@ -93,8 +94,8 @@ export function openPlaceList(store, { mapId, opener, centre, onSelect }) {
               : []),
             button('Seleccionar', act(() => onSelect(layer.id, place.id)), `Seleccionar ${place.name}`),
             button('Editar', act(() => editPlace(store, mapId, layer.id, place)), `Editar ${place.name}`),
-            button('Borrar', () => {
-              confirmRemovePlace(store, mapId, layer.id, place);
+            button('Borrar', async () => {
+              await confirmRemovePlace(store, mapId, layer.id, place);
               render();
               close.focus();
             }, `Borrar ${place.name}`),

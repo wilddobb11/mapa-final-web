@@ -5,6 +5,7 @@ import { placedOn } from '../model/placement.js';
 import { RoleError } from '../model/role.js';
 import { checkImageFile, readBackground } from './imageImport.js';
 import { withLoading } from './loading.js';
+import { applyToLater } from './applyDialog.js';
 
 const STATES = { shown: 'Visible', faded: 'Atenuada', hidden: 'Oculta' };
 
@@ -103,6 +104,7 @@ export function openLayers(store, { mapId, opener, loading }) {
       if (name === null || !name.trim() || name.trim() === layer.name) return;
       run((r) => renameLayer(r, mapId, layer.id, name));
     });
+    const apply = button('Aplicar a las siguientes', key('apply'), () => applyToLater(store, { mapId, layerId: layer.id }), `Aplicar la capa ${layer.name} a las escenas siguientes`);
     const image = button(layer.imageId ? 'Cambiar fondo…' : 'Fondo…', key('image'), () => {
       imageFor = layer.id;
       input.click();
@@ -122,7 +124,7 @@ export function openLayers(store, { mapId, opener, loading }) {
       'li',
       {},
       make('label', { className: 'check-row' }, radio, layer.name),
-      make('div', { className: 'layer-actions' }, state, up, down, rename, image, clear, remove),
+      make('div', { className: 'layer-actions' }, state, up, down, rename, image, clear, apply, remove),
     );
   }
 

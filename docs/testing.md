@@ -79,3 +79,10 @@ Browser checks of each screen were one-off scripts run in headless Chrome with a
 - `npm test`: 36 files, 472 tests. New: which lines a map draws, groups on the board, spacing of members taken out.
 - Headless Chrome, temporary profile: "Ver relaciones", "Mostrar siempre", "Ver todas"; start a group, add by dropping and from its list, take out, move, undo; list menu per tab; search and Enter on a member; renaming a group and undoing it; earlier map checks rerun; no page errors.
 - Not tested: touch, a screen reader, the `.exe`, many lines at once on a large cast.
+
+## Maps, Phase 6 (2026-12-23)
+
+- `npm test`: 37 files, 486 tests. New: `apply.test.js`; its rules were also broken on purpose (4 cases) and every break was caught.
+- Headless Chrome, temporary profile, 30 scenes: nothing to do, add without asking, one undo, changed and deleted copies, cancel, mixed answers, "the rest" per kind, delete here and in the later scenes; earlier map checks rerun; no page errors.
+- Found and fixed there: a declaration order error left the page without its interface; unit tests do not load the built page.
+- Not tested: removing a layer from the screen with characters on it (model tested), many maps with backgrounds over many scenes, the `.exe`.

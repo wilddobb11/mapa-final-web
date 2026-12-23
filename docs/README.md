@@ -26,6 +26,6 @@
 | Large roles (optimization) | [design](superpowers/specs/2026-12-17-optimization-design.md) | [plan](superpowers/plans/2026-12-20-optimization-implementation.md) | Closed |
 | Search, locate, accessibility | [design](superpowers/specs/2026-12-21-search-locate-design.md) | [plan](superpowers/plans/2026-12-21-search-locate-implementation.md) | Closed |
 | Timeline and statuses | [design](superpowers/specs/2026-12-22-timeline-design.md) | [plan](superpowers/plans/2026-12-22-timeline-implementation.md) | Closed |
-| Physical maps | [design](superpowers/specs/2026-12-22-maps-design.md) | [plan](superpowers/plans/2026-12-22-maps-implementation.md) | Phase 6 in progress |
+| Physical maps | [design](superpowers/specs/2026-12-22-maps-design.md) | [plan](superpowers/plans/2026-12-22-maps-implementation.md) | Phase 6 waiting for approval |
 | Drawing and fog | [draft](superpowers/specs/2026-12-17-maps-timeline-design.md) | none yet | To be designed |
 | Missions | [draft](superpowers/specs/2026-12-19-missions-design.md) | none yet | To be reviewed |

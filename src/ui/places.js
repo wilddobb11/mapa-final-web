@@ -6,6 +6,7 @@ import { createPlaceTools } from './placeTools.js';
 import { openPlaceList } from './placeList.js';
 import { boardEdges, buildBoard, matchSequence } from '../model/boardView.js';
 import { openGroup } from './groups.js';
+import { applyToLater } from './applyDialog.js';
 import { RoleError } from '../model/role.js';
 import { openLayers } from './layers.js';
 import { openContextMenu } from './contextMenu.js';
@@ -267,7 +268,12 @@ export function mountPlaces(el, store, { loading, search }) {
   });
   const selectedName = make('strong', {});
   const selectedBar = make('span', { className: 'selected-bar' }, 'Relaciones de ', selectedName, make('label', { className: 'check-row' }, alwaysCheck, 'Mostrar siempre sus relaciones'));
-  const relationBar = make('div', { className: 'map-toolbar relation-bar' }, make('label', { className: 'check-row' }, allCheck, 'Ver todas las relaciones'), selectedBar);
+  const applyMapButton = button('Aplicar mapa a las siguientes', () => applyToLater(store, { mapId }));
+  const applyPlaceButton = button('Aplicar lugar a las siguientes', () => {
+    const place = tools.selected();
+    if (place) applyToLater(store, { mapId, layerId: activeLayerOf(store.activeRole(), mapId).id, placeId: place.id });
+  });
+  const relationBar = make('div', { className: 'map-toolbar relation-bar' }, make('label', { className: 'check-row' }, allCheck, 'Ver todas las relaciones'), selectedBar, applyPlaceButton, applyMapButton);
 
   function showRelationBar() {
     const character = store.activeRole().characters.find((c) => c.id === selectedId);
@@ -297,6 +303,7 @@ export function mountPlaces(el, store, { loading, search }) {
     const place = tools.selected();
     editButton.hidden = !place;
     removeButton.hidden = !place;
+    applyPlaceButton.hidden = !place;
     status.textContent = mapId ? tools.hint : '';
     canvas.style.cursor = tools.tool === 'select' ? 'grab' : 'crosshair';
   }
