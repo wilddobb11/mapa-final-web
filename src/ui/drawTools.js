@@ -2,21 +2,27 @@
 // Coordinates: `screen` is in CSS pixels of the canvas, `world` in map units.
 import { activeLayerOf, contentOf } from '../model/maps.js';
 import { RoleError } from '../model/role.js';
-import { addMark, drawingOf, eraseMarks, markFrom, setFill } from '../model/drawing.js';
+import { MAX_TEXT, addMark, drawingOf, eraseMarks, hitMark, markBounds, markFrom, moveMark, removeMark, setFill } from '../model/drawing.js';
+import { paintDrawing } from './drawPaint.js';
 
-const GRAB = 10; // pixels around the first point of a polygon
+const GRAB = 10; // pixels around the first point of a polygon, or around a mark to pick it
 const KEY_STEP = 10; // pixels per arrow press; five times that with Shift
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const INK = '#808080'; // reads on the light and the dark map
-const WIDTHS = [['fine', 'Fino', 3, 10], ['medium', 'Medio', 8, 25], ['thick', 'Grueso', 20, 60]]; // line width, eraser radius
+// Line width and eraser radius, or the size of a text.
+const WIDTHS = [['fine', 'Fino', 3, 10, 'Pequeño', 16], ['medium', 'Medio', 8, 25, 'Mediano', 28], ['thick', 'Grueso', 20, 60, 'Grande', 48]];
+const GRID = 50; // map units between the lines of the guide grid
+const GRID_MIN = 6; // closer than this on screen, the grid is not drawn
 const DRAGGED = ['brush', 'line', 'rect', 'circle', 'erase']; // drawn with the pointer held down
 const TOOLS = {
   move: ['Mover', 'Arrastra para mover el mapa.'],
+  select: ['Seleccionar', 'Elige un trazo (clic o Intro) y muévelo arrastrando o con las flechas. Supr borra, Esc suelta.'],
   brush: ['Pincel', 'Arrastra para dibujar, o usa las flechas e Intro en cada giro (dos veces para terminar).'],
   line: ['Línea', 'Arrastra, o marca los dos extremos con Intro. Esc cancela.'],
   rect: ['Rectángulo', 'Arrastra, o marca dos esquinas con Intro. Esc cancela.'],
   circle: ['Círculo', 'Arrastra desde el centro, o marca centro y borde con Intro. Esc cancela.'],
   polygon: ['Polígono', 'Pulsa para añadir puntos; pulsa el primero o Intro para cerrar. Esc cancela.'],
+  text: ['Texto', 'Pulsa donde va el texto, o usa las flechas e Intro.'],
   erase: ['Goma', 'Arrastra para borrar, o usa las flechas e Intro en cada giro (dos veces para terminar).'],
 };
 const FREEHAND = ['brush', 'erase']; // keep every point they pass
@@ -39,8 +45,11 @@ export function createDrawTools({ store, mapId, view, center, redraw, onChange, 
   let draft = null; // points of what is being drawn, in map units
   let cursor = null; // where the keyboard points
   let drawing = false; // the pointer is down
+  let selected = null; // id of the mark picked with "Seleccionar"
+  let shift = null; // { dx, dy } of the selected mark while it is dragged, or moved by a held arrow
   let context = '';
   let notice = '';
+  let sheet = null; // where the mark being moved is painted
 
   const toWorld = ([x, y]) => {
     const v = view();
@@ -59,7 +68,14 @@ export function createDrawTools({ store, mapId, view, center, redraw, onChange, 
     draft = null;
     cursor = null;
     drawing = false;
+    selected = null;
+    shift = null;
   }
+
+  const marks = () => drawingOf(store.activeRole(), mapId(), layer().id)?.marks ?? [];
+  const picked = () => (selected && mapId() ? marks().find((m) => m.id === selected) : undefined);
+  const pick = (point) => hitMark(marks(), point, GRAB / view().scale);
+  const shifted = (mark) => ({ ...mark, dx: (mark.dx ?? 0) + (shift?.dx ?? 0), dy: (mark.dy ?? 0) + (shift?.dy ?? 0) });
 
   // True when the working layer can be drawn on; else says so.
   function ready() {
@@ -78,6 +94,48 @@ export function createDrawTools({ store, mapId, view, center, redraw, onChange, 
   }
 
   const width = () => WIDTHS.find(([value]) => value === size.value);
+
+  // Makes the move of the selected mark, one undo step.
+  function flush() {
+    if (!shift || drawing) return;
+    const { dx, dy } = shift;
+    shift = null;
+    const mark = picked();
+    if (!mark) return;
+    const id = mapId();
+    const layerId = layer().id;
+    let moved = mark.id;
+    commit((r) => (moved = moveMark(r, id, layerId, mark.id, dx, dy)));
+    selected = moved;
+    changed();
+  }
+
+  function removeSelected() {
+    shift = null;
+    const mark = picked();
+    if (!mark) return;
+    const id = mapId();
+    const layerId = layer().id;
+    selected = null;
+    commit((r) => removeMark(r, id, layerId, mark.id));
+    changed();
+    focusMap();
+  }
+
+  function addText(point) {
+    drop();
+    const text = window.prompt('Texto:')?.trim();
+    if (!text) return changed();
+    if (text.length > MAX_TEXT) {
+      window.alert(`El texto admite como máximo ${MAX_TEXT} caracteres.`);
+      return changed();
+    }
+    const id = mapId();
+    const layerId = layer().id;
+    commit((r) => addMark(r, id, layerId, { kind: 'text', color: color.value, size: width()[5], x: point[0], y: point[1], text }));
+    changed();
+    focusMap();
+  }
 
   // Draws or erases what the tool makes of these points.
   function finish(points) {
@@ -120,7 +178,11 @@ export function createDrawTools({ store, mapId, view, center, redraw, onChange, 
   size.value = 'medium';
   size.setAttribute('aria-label', 'Grosor');
   const filled = make('input', { type: 'checkbox' });
-  for (const control of [color, size, filled]) control.addEventListener('change', () => changed());
+  const grid = make('input', { type: 'checkbox' });
+  for (const control of [color, size, filled, grid]) control.addEventListener('change', () => changed());
+  const removeButton = button('Borrar', () => removeSelected());
+  removeButton.className = 'danger';
+  removeButton.hidden = true;
 
   const background = make('input', { type: 'color' });
   const setBackground = (value) => {
@@ -143,6 +205,8 @@ export function createDrawTools({ store, mapId, view, center, redraw, onChange, 
     field('Color', color),
     size,
     field('Relleno', filled),
+    field('Cuadrícula', grid),
+    removeButton,
     field('Fondo', background),
     noBackground,
     field('Capa', layers),
@@ -154,6 +218,14 @@ export function createDrawTools({ store, mapId, view, center, redraw, onChange, 
     get tool() {
       return tool;
     },
+    flush,
+
+    // The marks of a layer to paint under what is being dragged, which `draw` paints.
+    marksOf(board) {
+      const all = board.drawing.marks;
+      return shift && board.id === layer().id ? all.filter((m) => m.id !== selected) : all;
+    },
+
     get hint() {
       if (notice) return notice;
       if (!mapId()) return '';
@@ -163,6 +235,10 @@ export function createDrawTools({ store, mapId, view, center, redraw, onChange, 
     // Shows which tool and layer are on.
     sync(key) {
       for (const b of toolButtons) b.setAttribute('aria-pressed', String(b.dataset.tool === tool));
+      const text = tool === 'text';
+      WIDTHS.forEach((w, i) => (size.options[i].textContent = text ? w[4] : w[1]));
+      size.setAttribute('aria-label', text ? 'Tamaño' : 'Grosor');
+      removeButton.hidden = !picked();
       if (!mapId()) return;
       const role = store.activeRole();
       const active = layer();
@@ -171,10 +247,18 @@ export function createDrawTools({ store, mapId, view, center, redraw, onChange, 
       const fill = drawingOf(role, mapId(), active.id)?.fill ?? null;
       background.value = fill ?? '#ffffff';
       noBackground.setAttribute('aria-pressed', String(fill === null));
-      // Another list, scene, map or layer: anything half done is dropped.
-      if (key === context) return;
+      // Another list, scene, map or layer: anything half done is dropped. So is a selection whose mark is gone.
+      if (key === context) {
+        if (selected && !picked()) {
+          selected = null;
+          shift = null;
+          removeButton.hidden = true;
+        }
+        return;
+      }
       context = key;
       drop();
+      removeButton.hidden = true;
       notice = '';
     },
 
@@ -186,7 +270,18 @@ export function createDrawTools({ store, mapId, view, center, redraw, onChange, 
 
     // True when the press draws; otherwise the map is panned or the click is for `click`.
     down(screen) {
+      flush();
       cursor = null;
+      if (tool === 'select') {
+        const found = shown() ? pick(toWorld(screen)) : null;
+        if (!found) return false;
+        selected = found;
+        drawing = true;
+        draft = [toWorld(screen)];
+        notice = '';
+        changed();
+        return true;
+      }
       if (!DRAGGED.includes(tool) || !shown()) return false;
       drawing = true;
       notice = '';
@@ -198,44 +293,81 @@ export function createDrawTools({ store, mapId, view, center, redraw, onChange, 
     move(screen) {
       if (!drawing) return;
       const point = toWorld(screen);
+      if (tool === 'select') {
+        shift = { dx: point[0] - draft[0][0], dy: point[1] - draft[0][1] };
+        return redraw();
+      }
       draft = FREEHAND.includes(tool) ? [...draft, point] : [draft[0], point];
       redraw();
     },
 
     up() {
-      if (drawing) finish(draft);
+      if (!drawing) return;
+      if (tool !== 'select') return finish(draft);
+      drawing = false;
+      draft = null;
+      flush();
     },
 
     cancel() {
       if (drawing) drop();
-      redraw();
+      changed();
     },
 
     // A press that did not move.
     click(screen) {
-      if (tool !== 'polygon' || !ready()) return;
+      // Only a press that found no mark gets here with "Seleccionar": it lets go.
+      if (tool === 'select') {
+        drop();
+        return changed();
+      }
+      if ((tool !== 'polygon' && tool !== 'text') || !ready()) return;
       cursor = null;
+      if (tool === 'text') return addText(toWorld(screen));
       polygonPoint(toWorld(screen), false);
     },
 
     // True when the key was used.
     key(e) {
       if (e.key === 'Escape') {
-        if (!draft && !cursor) return false; // nothing in progress: the Esc leaves the mode
+        if (!draft && !cursor && !selected) return false; // nothing in progress: the Esc leaves the mode
+        flush();
         drop();
         changed();
         return true;
       }
       if (tool === 'move') return false;
       const arrow = ARROWS[e.key];
+      if (e.key === 'Delete' && picked()) {
+        removeSelected();
+        return true;
+      }
       if (!arrow && e.key !== 'Enter') return false;
       if (!ready()) return true;
+      // A held Enter never picks, writes or lets go again.
+      if (e.key === 'Enter' && e.repeat && (tool === 'select' || tool === 'text')) return true;
+      const step = (KEY_STEP * (e.shiftKey ? 5 : 1)) / view().scale;
+      if (tool === 'select' && picked()) {
+        if (arrow) {
+          shift = { dx: (shift?.dx ?? 0) + Math.round(arrow[0] * step), dy: (shift?.dy ?? 0) + Math.round(arrow[1] * step) };
+          redraw();
+        } else {
+          flush();
+          drop();
+          changed();
+        }
+        return true;
+      }
       cursor ??= draft?.at(-1) ?? toWorld(center());
       if (arrow) {
-        const step = (KEY_STEP * (e.shiftKey ? 5 : 1)) / view().scale;
         cursor = [Math.round(cursor[0] + arrow[0] * step), Math.round(cursor[1] + arrow[1] * step)];
         redraw();
-      } else if (tool === 'polygon') polygonPoint(cursor, true);
+      } else if (tool === 'select') {
+        selected = pick(cursor);
+        if (selected) cursor = null;
+        changed(selected ? '' : 'Ahí no hay ningún trazo.');
+      } else if (tool === 'text') addText(cursor);
+      else if (tool === 'polygon') polygonPoint(cursor, true);
       else if (!draft) {
         draft = [cursor];
         changed();
@@ -259,7 +391,41 @@ export function createDrawTools({ store, mapId, view, center, redraw, onChange, 
       };
       const points = draft && (cursor ? [...draft, cursor] : draft);
       ctx.save();
-      if (points) {
+      const step = GRID * v.scale;
+      if (grid.checked && step >= GRID_MIN) {
+        const { clientWidth: w, clientHeight: h } = ctx.canvas;
+        ctx.strokeStyle = INK;
+        ctx.globalAlpha = 0.35;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let x = ((v.x % step) + step) % step; x < w; x += step) {
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, h);
+        }
+        for (let y = ((v.y % step) + step) % step; y < h; y += step) {
+          ctx.moveTo(0, y);
+          ctx.lineTo(w, y);
+        }
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+      const mark = picked();
+      if (mark) {
+        const moved = shifted(mark);
+        if (shift) {
+          const { clientWidth: w, clientHeight: h } = ctx.canvas;
+          sheet ??= document.createElement('canvas');
+          paintDrawing(sheet, [moved], v, [w, h], '', ctx.canvas.width / w);
+          ctx.drawImage(sheet, 0, 0, w, h);
+        }
+        const box = markBounds(moved);
+        ctx.strokeStyle = colors.selected;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.strokeRect(...at([box.x, box.y]), box.w * v.scale, box.h * v.scale);
+        ctx.setLineDash([]);
+      }
+      if (points && tool !== 'select') {
         const [a, b] = [points[0], points.at(-1)];
         ctx.lineCap = ctx.lineJoin = 'round';
         if (FREEHAND.includes(tool)) {

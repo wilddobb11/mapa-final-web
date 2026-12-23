@@ -101,10 +101,11 @@ export function removeMark(role, mapId, layerId, markId) {
 export function moveMark(role, mapId, layerId, markId, dx, dy) {
   const marks = marksOf(role, mapId, layerId);
   const mark = findMark(marks, markId);
-  if (!Math.round(dx) && !Math.round(dy)) return;
+  if (!Math.round(dx) && !Math.round(dy)) return mark.id;
   const moved = { ...mark, id: crypto.randomUUID(), dx: (mark.dx ?? 0) + Math.round(dx), dy: (mark.dy ?? 0) + Math.round(dy) };
   if (!isMark(moved)) throw new RoleError('El trazo quedaría fuera del mapa.');
   change(role, mapId, layerId, { marks: marks.map((m) => (m === mark ? moved : m)) });
+  return moved.id;
 }
 
 export function setFill(role, mapId, layerId, color) {

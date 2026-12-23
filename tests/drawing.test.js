@@ -116,6 +116,17 @@ describe('marks of a layer', () => {
     expect(drawingBounds({ marks: [] })).toBeNull();
   });
 
+  it('moving says which mark it is now, so a selection can follow it', () => {
+    const { run, marks } = setup();
+    let id;
+    run((r, m, l) => (id = addMark(r, m, l, { kind: 'stroke', color: '#000000', width: 4, points: [[0, 0], [9, 9]] })));
+    let moved;
+    run((r, m, l) => (moved = moveMark(r, m, l, id, 5, 0)));
+    expect(moved).toBe(marks()[0].id);
+    expect(moved).not.toBe(id);
+    run((r, m, l) => expect(moveMark(r, m, l, moved, 0, 0)).toBe(moved));
+  });
+
   it('reaches the whole of a text when its real width can be measured', () => {
     const { run, marks } = setup();
     const reset = setTextMeasure((text, size) => text.length * size);

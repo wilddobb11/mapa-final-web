@@ -569,7 +569,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     };
     drawGround(ctx, board, view, colors, store.activeRole().images, imageOf, {
       shapeOf: (place) => tools.shapeOf(place),
-      drawingOver: (layer) => lay(drawings.mask(layer.id, layer.drawing.marks, view, size, '', dpr), layer.opacity),
+      drawingOver: (layer) => lay(drawings.mask(layer.id, mode === 'draw' ? draw_.marksOf(layer) : layer.drawing.marks, view, size, '', dpr), layer.opacity),
       fogOver: (layer) => {
         const ops = fogOf(store.activeRole(), mapId, layer.id)?.ops;
         if (ops) lay(fogs.mask(layer.id, ops, view, size, colors.fog, dpr), players ? 1 : FOG_ALPHA);
@@ -814,9 +814,14 @@ export function mountPlaces(el, store, { loading, search, changes }) {
   });
 
   canvas.addEventListener('keyup', (e) => {
-    if (e.key.startsWith('Arrow')) tools.flush();
+    if (!e.key.startsWith('Arrow')) return;
+    tools.flush();
+    draw_.flush();
   });
-  canvas.addEventListener('blur', () => tools.flush());
+  canvas.addEventListener('blur', () => {
+    tools.flush();
+    draw_.flush();
+  });
 
   canvas.addEventListener(
     'wheel',
