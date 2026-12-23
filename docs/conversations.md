@@ -63,3 +63,5 @@ What the user asked for and decided in each working session, written from the se
 **Outcome:** design written (`superpowers/specs/2026-12-22-maps-design.md`), approved by the user after an independent review.
 
 After an independent review of the design: deleting a layer leaves its characters and groups unplaced; the list checkbox affects only the relation map; grouped or collapsed characters have no relation lines.
+
+**Plan and start:** the user chose inline implementation with one extra review after Phase 1 and the final one. Phase 1 (no screen) was built, measured and reviewed.

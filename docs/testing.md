@@ -49,3 +49,10 @@ Browser checks of each screen were one-off scripts run in headless Chrome with a
 - A real screen reader, Windows high contrast, 200 % text-only zoom.
 - The `.exe` with the timeline: rebuilt on 2026-12-22, not run.
 - Touch on a real device.
+
+## Maps, Phase 1 (2026-12-22)
+
+- `npm test`: 34 files, 447 tests. New: geometry, maps, placement, maps in the file and in the autosave.
+- Independent review with random tests through the store and fake-indexeddb (150 runs): undo, failed saves, reload and file round trip matched.
+- Measurements with large backgrounds: see the Phase 1 entry in `progress.md`.
+- Not tested: a map screen (none yet), the `.exe`, a list above the file size limit.

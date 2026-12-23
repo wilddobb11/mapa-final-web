@@ -546,3 +546,28 @@ One gap against the timeline design found and fixed, test first: saving a long t
 - Built page with 150 scenes, 100 / 300 / 1000 characters x 20 relations: switching scenes 17-52 ms median (112 ms worst, one first draw of a matrix), edit, undo, duplicate, delete and undo under 50 ms; save 0.3 / 0.8 / 2.9 s (the file reloads with all scenes); restore from autosave 0.3 / 0.7 / 2.0 s.
 
 **Known limits** (beyond the ordinary campaign of the design, about 100 characters and 150 scenes): the first autosave after loading a whole campaign pauses the window once without a loading screen (500 x 150: 1.2 s; 1000 x 150: 2.5 s); restoring 1000 x 150 at startup blocks for 1.7 s. Dense 1000 characters: about 0.7 s per edit, as before.
+
+## Maps, Phase 1: Model, file format v3, storage, measurement — 2026-12-22 — approved by user: yes (2026-12-22)
+
+**Built:** `src/map/geometry.js` (shapes, containment, zone cells), `src/model/maps.js` (maps, layers, places), `src/model/placement.js` (characters and groups), `src/model/fileMaps.js` (maps in the file), `src/model/{timeline,role,journal,store,fileFormat,storage}.js`, `bench/{generate,bench}.js`; tests `geometry`, `maps`, `placement`, `fileMaps`, `storageMaps`. No screen yet.
+**How:** each scene has `maps`, `spots` and `groups`, never mutated, only replaced. File format version 3; database version 3 adds `contents` and `images`, each written once. The upgrade from version 2 only creates the two stores.
+**Public interfaces:** as in the plan, plus `placeCells(places, place)` (the cells a zone can fill), `withoutCharacter` and `unplaceWhere` in `timeline.js`.
+**Checks:** `npm test` -> 34 files, 447 tests passed; `npm run build` OK (107.60 kB). Independent review of the phase: no critical issues, 5 important ones, all fixed test first (a drop could land in a nested place or a pin; a hostile file could stop the autosave or produce a file that did not reopen; a thin shape could freeze the page; positions could exceed what the file accepts). Its random test found undo, scene isolation, autosave and the upgrade from databases 1 and 2 correct.
+**Measurements** (100 characters, 150 scenes, 3 maps of 3 layers, one background per layer; file and save in Node, the rest in headless Chrome with a temporary profile):
+
+| | no images | 9 x 2 MB | 9 x 10 MB |
+| --- | --- | --- | --- |
+| `.json` file | 1.5 MB | 25.5 MB | 121.5 MB |
+| Prepare the file | 17 ms | 94 ms | 360 ms |
+| Load the file | 0.1 s | 0.2 s | 0.5 s |
+| First autosave | 35 ms | 70 ms | 161 ms |
+| Autosave after a small change | 7 ms | 8 ms | 7 ms |
+| Restore at startup | 0.1 s | 0.1 s | 0.2 s |
+
+Switching scenes was measured without maps on screen (there is no screen yet).
+
+**Pending / notes:**
+- By calculation, not tested: a list whose backgrounds add up to about 380 MB (some 20 images of 20 MB) could not be saved to a file (the browser's text size limit). The autosave is not affected.
+- Task 8 must check type and size before `addImage`; Task 14 must unplace those on a layer that `setContent` removes, or the saved file is refused.
+- A zone with no cell of its own (very small) takes free positions and never shows a counter (Task 10).
+- Deferred minors: nearly flat polygons are accepted (Task 9); members taken out of a group stack on one point (Task 13); edits that change nothing add an undo step; an invalid color in `updatePlace` turns gray; hostile files with huge point lists give a generic error, and ids such as `constructor` are accepted; one missing stored image makes the autosave unreadable (a copy is kept).

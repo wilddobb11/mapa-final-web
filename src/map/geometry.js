@@ -3,10 +3,11 @@ export const PIN_RADIUS = 30;
 // Side of the grid cell a character takes inside a zone: a node and a small gap.
 export const CELL = 50;
 
-const MAX_COORDINATE = 1e6; // beyond any real map; keeps a broken file from hanging the page
+export const MAX_COORDINATE = 1e6; // beyond any real map; keeps a broken file from hanging the page
 const MAX_CELLS = 10000;
+const MAX_SCANNED = 100000; // a thin shape can cover millions of squares and hold almost no cell
 
-const isCoordinate = (n) => Number.isFinite(n) && Math.abs(n) <= MAX_COORDINATE;
+export const isCoordinate = (n) => Number.isFinite(n) && Math.abs(n) <= MAX_COORDINATE;
 const isSize = (n) => isCoordinate(n) && n > 0;
 
 function polygonArea(points) {
@@ -107,10 +108,18 @@ export function zoneCells(shape) {
   if (shape.type === 'pin') return [];
   const { x, y, w, h } = bounds(shape);
   const cells = [];
-  for (let cy = y + CELL / 2; cy <= y + h && cells.length < MAX_CELLS; cy += CELL) {
-    for (let cx = x + CELL / 2; cx <= x + w && cells.length < MAX_CELLS; cx += CELL) {
+  let scanned = 0;
+  const more = () => cells.length < MAX_CELLS && scanned < MAX_SCANNED;
+  for (let cy = y + CELL / 2; cy <= y + h && more(); cy += CELL) {
+    for (let cx = x + CELL / 2; cx <= x + w && more(); cx += CELL) {
+      scanned++;
       if (contains(shape, [cx, cy])) cells.push([cx, cy]);
     }
   }
   return cells;
+}
+
+// The cells of a zone that belong to it: not to a place inside it, on a pin, or beyond the map limit.
+export function placeCells(places, place) {
+  return zoneCells(place.shape).filter((cell) => cell.every(isCoordinate) && placeAt(places, cell) === place);
 }

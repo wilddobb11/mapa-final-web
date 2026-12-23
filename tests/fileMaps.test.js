@@ -94,3 +94,30 @@ describe('maps in the file', () => {
     });
   });
 });
+
+describe('files that would break the autosave or a later load', () => {
+  const data = () => JSON.parse(JSON.stringify(serializeRole(roleWithMaps())));
+
+  it('rejects a content index that is not one', () => {
+    for (const index of ['length', 'map', 'constructor', '__proto__', '0', 0.5, -1]) {
+      const bad = data();
+      bad.escenas[0].mapas = JSON.parse(`{"0": ${JSON.stringify(index)}}`);
+      expect(() => parseRole(bad), String(index)).toThrow(FileFormatError);
+    }
+  });
+
+  it('rejects a character key that is not canonical', () => {
+    const bad = data();
+    bad.escenas[0].ubicaciones = { '00': bad.escenas[0].ubicaciones[0] };
+    expect(() => parseRole(bad)).toThrow(FileFormatError);
+  });
+
+  it('rejects two groups with the same id in a scene', () => {
+    const bad = data();
+    const [group] = bad.escenas[0].grupos;
+    delete bad.escenas[0].ubicaciones[0];
+    bad.escenas[0].grupos.push({ ...group, miembros: [0] });
+    bad.mapas[0].vista.ocultos = [];
+    expect(() => parseRole(bad)).toThrow(FileFormatError);
+  });
+});

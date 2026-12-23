@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PIN_RADIUS, CELL, isValidShape, contains, area, bounds, placeAt, zoneCells } from '../src/map/geometry.js';
+import { PIN_RADIUS, CELL, isValidShape, contains, area, bounds, placeAt, zoneCells, placeCells } from '../src/map/geometry.js';
 
 const rect = { type: 'rect', x: 0, y: 0, w: 200, h: 100 };
 const L = { type: 'polygon', points: [[0, 0], [200, 0], [200, 50], [50, 50], [50, 200], [0, 200]] };
@@ -59,5 +59,22 @@ describe('zoneCells', () => {
 
   it('stops at 10000 cells', () => {
     expect(zoneCells({ type: 'rect', x: 0, y: 0, w: 1e6, h: 1e6 })).toHaveLength(10000);
+  });
+});
+
+describe('limits', () => {
+  it('a thin shape across the whole map does not freeze the page', () => {
+    const n = 1e6;
+    const thin = { type: 'polygon', points: [[-n, -n], [n, n], [n, n - 1]] };
+    const start = performance.now();
+    zoneCells(thin);
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
+  it('keeps only the cells that belong to the place itself', () => {
+    const outer = { id: 'o', shape: rect };
+    const inner = { id: 'i', shape: { type: 'rect', x: 0, y: 0, w: 50, h: 50 } };
+    expect(placeCells([outer, inner], outer)).toHaveLength(7);
+    expect(placeCells([outer, inner], inner)).toEqual([[25, 25]]);
   });
 });

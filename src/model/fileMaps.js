@@ -1,19 +1,17 @@
 // The map part of the file format (version 3). Maps, contents, images and characters are referred to by
 // their index in the file; layers, places and groups keep their ids, so they still match across scenes.
 import { normalizeColor } from './role.js';
-import { isValidShape } from '../map/geometry.js';
+import { isCoordinate, isValidShape } from '../map/geometry.js';
 
 const PNG = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/;
 const ID = /^[A-Za-z0-9-]{1,64}$/; // keeps names like __proto__ out of the objects keyed by id
 const MAX_SIDE = 4096;
-const MAX_COORDINATE = 1e6;
 const HIDDEN_STATES = ['faded', 'hidden'];
 
 const isObject = (x) => typeof x === 'object' && x !== null && !Array.isArray(x);
 const isIndex = (x, length) => Number.isInteger(x) && x >= 0 && x < length;
 const isId = (x) => typeof x === 'string' && ID.test(x);
 const isName = (x) => typeof x === 'string' && x.trim() !== '';
-const isCoordinate = (x) => Number.isFinite(x) && Math.abs(x) <= MAX_COORDINATE;
 
 // What the file holds for the whole role, and a function giving the map fields of each scene.
 export function serializeMaps(role, characterIndex) {
@@ -150,7 +148,7 @@ export function parseMaps(role, data, characterIds, fail) {
     const { mapas, ubicaciones = {}, grupos = [] } = entry;
     if (!isObject(mapas) || Object.keys(mapas).length !== maps.length) bad();
     if (!isObject(ubicaciones) || !Array.isArray(grupos)) bad();
-    const sceneMaps = Object.fromEntries(maps.map((m, i) => [m.id, contents[mapas[i]] ?? bad()]));
+    const sceneMaps = Object.fromEntries(maps.map((m, i) => [m.id, isIndex(mapas[i], contents.length) ? contents[mapas[i]] : bad()]));
     const at = (mapIndex, layerId, x, y) => {
       const map = isIndex(mapIndex, maps.length) ? maps[mapIndex] : bad();
       if (!sceneMaps[map.id].layers.some((l) => l.id === layerId) || !isCoordinate(x) || !isCoordinate(y)) bad();
@@ -160,13 +158,18 @@ export function parseMaps(role, data, characterIds, fail) {
     const once = (id) => (placed.has(id) ? bad() : placed.add(id) && id);
     const spots = {};
     for (const [key, spot] of Object.entries(ubicaciones)) {
-      if (!/^\d+$/.test(key) || !isIndex(Number(key), characterIds.length) || !Array.isArray(spot)) bad();
+      // characterIds[key] is undefined for anything but a canonical index such as "0" or "12".
+      if (!/^\d+$/.test(key) || characterIds[key] === undefined || !Array.isArray(spot)) bad();
       spots[once(characterIds[key])] = at(...spot);
     }
+    const groupIds = new Set();
     const groups = grupos.map((g) => {
       if (!isObject(g) || !isName(g.nombre) || !Array.isArray(g.miembros) || g.miembros.length === 0) bad();
+      const id = isId(g.id) ? g.id : crypto.randomUUID();
+      if (groupIds.has(id)) bad();
+      groupIds.add(id);
       return {
-        id: isId(g.id) ? g.id : crypto.randomUUID(),
+        id,
         name: g.nombre.trim(),
         ...at(g.mapa, g.capa, g.x, g.y),
         members: characters(g.miembros, `La escena ${s + 1}`).map(once),

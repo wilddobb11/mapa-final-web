@@ -3,7 +3,7 @@
 import { RoleError } from './role.js';
 import { currentScene, setBoard, withoutCharacter } from './timeline.js';
 import { contentOf } from './maps.js';
-import { CELL, placeAt, zoneCells } from '../map/geometry.js';
+import { CELL, MAX_COORDINATE, isCoordinate, placeAt, placeCells } from '../map/geometry.js';
 
 // Closer than this, a cell counts as taken.
 const TAKEN_DISTANCE = CELL * 0.8;
@@ -35,9 +35,9 @@ const set = (role, patch) => setBoard(role, currentScene(role), patch);
 // Where something dropped at x, y ends up: the first free cell of the zone there, if any. `others`
 // are the spots and groups already on that layer.
 function dropPoint(layer, others, x, y) {
-  if (!Number.isFinite(x) || !Number.isFinite(y)) throw new RoleError('La posición no es válida.');
+  if (!isCoordinate(x) || !isCoordinate(y)) throw new RoleError('La posición no es válida.');
   const place = placeAt(layer.places, [x, y]);
-  const free = place && zoneCells(place.shape).find(([cx, cy]) => others.every((o) => Math.hypot(o.x - cx, o.y - cy) >= TAKEN_DISTANCE));
+  const free = place && placeCells(layer.places, place).find(([cx, cy]) => others.every((o) => Math.hypot(o.x - cx, o.y - cy) >= TAKEN_DISTANCE));
   return free ? { x: free[0], y: free[1] } : { x, y };
 }
 
@@ -106,7 +106,7 @@ export function removeFromGroup(role, groupId, characterId) {
   if (!group.members.includes(characterId)) return;
   const { mapId, layerId, x, y } = group;
   const { spots, groups } = withoutCharacter(currentScene(role), characterId);
-  set(role, { spots: { ...spots, [characterId]: { mapId, layerId, x: x + CELL, y } }, groups });
+  set(role, { spots: { ...spots, [characterId]: { mapId, layerId, x: Math.min(x + CELL, MAX_COORDINATE), y } }, groups });
 }
 
 function replaceGroup(role, groupId, patch) {

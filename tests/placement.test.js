@@ -125,3 +125,32 @@ describe('deletions', () => {
     expect(role.scenes.every((s) => s.groups.length === 0 && Object.keys(s.spots).length === 0)).toBe(true);
   });
 });
+
+describe('zones with places inside', () => {
+  it('a drop in the outer zone never lands in a place nested in it or on a pin', () => {
+    const { role, ana, beto, mapId, layerId, put } = setup();
+    const city = addPlace(role, mapId, layerId, { name: 'Ciudad', color: '#000000', shape: { type: 'rect', x: 0, y: 0, w: 1000, h: 1000 } });
+    addPlace(role, mapId, layerId, { name: 'Pozo', color: '#000000', shape: { type: 'pin', x: 125, y: 25 } });
+    put(ana, 500, 500);
+    expect(locationOf(role, ana).place.id).toBe(city.id);
+    const group = createGroup(role, 'G', ana);
+    moveGroup(role, group.id, { layerId, x: 600, y: 600 });
+    expect(locationOf(role, ana).place.id).toBe(city.id);
+    put(beto, 500, 500);
+    expect(locationOf(role, beto).place.id).toBe(city.id);
+  });
+});
+
+describe('positions stay loadable', () => {
+  it('refuses or limits points beyond the file limit', () => {
+    const { role, ana, mapId, layerId, put } = setup();
+    expect(() => put(ana, 2e6, 0)).toThrow(RoleError);
+    put(ana, 1e6, 1e6);
+    createGroup(role, 'G', ana);
+    removeFromGroup(role, role.groups[0].id, ana);
+    addPlace(role, mapId, layerId, { name: 'Borde', color: '#000000', shape: { type: 'rect', x: 999990, y: 0, w: 1000, h: 50 } });
+    const beto = addCharacter(role, { name: 'Caro' }).id;
+    put(beto, 999995, 25);
+    for (const spot of Object.values(role.spots)) expect(Math.max(Math.abs(spot.x), Math.abs(spot.y))).toBeLessThanOrEqual(1e6);
+  });
+});
