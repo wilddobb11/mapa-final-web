@@ -129,7 +129,7 @@ async function main() {
   });
   mountMatrix(document.getElementById('matrix'), store, { changes });
   const map = mountMap(document.getElementById('map'), store, { loading, search, changes });
-  const places = mountPlaces(document.getElementById('places'), store);
+  const places = mountPlaces(document.getElementById('places'), store, { loading });
   mountTimeline(document.getElementById('timeline'), store, { changes });
 
   const tab = (name) => ({ button: document.getElementById(`tab-${name}`), panel: document.getElementById(name) });

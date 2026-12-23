@@ -224,9 +224,9 @@ html { scroll-padding-bottom: 8rem; }
 .empty { margin: 0.5rem 0; padding: 1rem; color: var(--muted); background: var(--empty-bg); border: 1px dashed var(--control-border); border-radius: 6px; }
 .empty[hidden], .matrix-scroll[hidden] { display: none; }
 
-.tutorial, .options, .scenes, .statuses { width: min(560px, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 1rem 1.5rem; border: 1px solid var(--control-border); border-radius: 10px; color: var(--text); background: var(--surface); line-height: 1.4; }
-.tutorial::backdrop, .options::backdrop, .scenes::backdrop, .statuses::backdrop { background: rgba(0, 0, 0, 0.4); }
-.tutorial h2, .options h2, .scenes h2, .statuses h2 { margin-top: 0; }
+.tutorial, .options, .scenes, .statuses, .layers { width: min(560px, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 1rem 1.5rem; border: 1px solid var(--control-border); border-radius: 10px; color: var(--text); background: var(--surface); line-height: 1.4; }
+.tutorial::backdrop, .options::backdrop, .scenes::backdrop, .statuses::backdrop, .layers::backdrop { background: rgba(0, 0, 0, 0.4); }
+.tutorial h2, .options h2, .scenes h2, .statuses h2, .layers h2 { margin-top: 0; }
 .scene-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .scene-list { max-height: 45vh; overflow-y: auto; margin: 0.75rem 0 0; padding: 4px 4px 4px 2.5rem; border: 1px solid var(--border); border-radius: 6px; }
 .scene-list button { width: 100%; border: 0; background: none; text-align: left; overflow-wrap: anywhere; }
@@ -250,3 +250,7 @@ fieldset.options-row { margin: 1rem 0 0; border: 1px solid var(--border); border
 .loading-box { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; width: min(360px, calc(100vw - 2rem)); padding: 1.25rem 1.5rem; border: 1px solid var(--control-border); border-radius: 10px; color: var(--text); background: var(--surface); }
 .loading-text { margin: 0; text-align: center; overflow-wrap: anywhere; }
 .loading-bar { width: 100%; accent-color: var(--accent); }
+.layers { overflow-y: auto; }
+.layer-list { list-style: none; margin: 0 0 1rem; padding: 0; }
+.layer-list li { padding: 0.5rem 0; border-bottom: 1px solid var(--border); }
+.layer-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.25rem; }

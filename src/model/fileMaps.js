@@ -3,7 +3,7 @@
 import { normalizeColor } from './role.js';
 import { isCoordinate, isValidShape } from '../map/geometry.js';
 
-const PNG = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/;
+const IMAGE = /^data:image\/(png|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
 const ID = /^[A-Za-z0-9-]{1,64}$/; // keeps names like __proto__ out of the objects keyed by id
 const MAX_SIDE = 4096;
 const HIDDEN_STATES = ['faded', 'hidden'];
@@ -90,7 +90,7 @@ export function parseMaps(role, data, characterIds, fail) {
   const imageIds = list(data.imagenes, '"imagenes"').map((image, i) => {
     const { datos, ancho, alto } = isObject(image) ? image : {};
     const side = (n) => Number.isInteger(n) && n > 0 && n <= MAX_SIDE;
-    if (typeof datos !== 'string' || !PNG.test(datos) || !side(ancho) || !side(alto)) fail(`La imagen ${i + 1} no es válida.`);
+    if (typeof datos !== 'string' || !IMAGE.test(datos) || !side(ancho) || !side(alto)) fail(`La imagen ${i + 1} no es válida.`);
     const id = crypto.randomUUID();
     role.images[id] = { dataUrl: datos, width: ancho, height: alto };
     return id;

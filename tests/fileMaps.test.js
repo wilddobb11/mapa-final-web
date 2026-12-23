@@ -121,3 +121,11 @@ describe('files that would break the autosave or a later load', () => {
     expect(() => parseRole(bad)).toThrow(FileFormatError);
   });
 });
+
+describe('WebP backgrounds', () => {
+  it('load like PNG ones', () => {
+    const data = JSON.parse(JSON.stringify(serializeRole(roleWithMaps())));
+    data.imagenes[0].datos = 'data:image/webp;base64,UklGRg==';
+    expect(serializeRole(parseRole(data))).toEqual(data);
+  });
+});

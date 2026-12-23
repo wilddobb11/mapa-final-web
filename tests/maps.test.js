@@ -4,7 +4,7 @@ import { newScene, showScene, renameScene } from '../src/model/timeline.js';
 import { createJournal, recordInto, revert } from '../src/model/journal.js';
 import {
   addMap, renameMap, deleteMap, contentOf, addLayer, renameLayer, moveLayer, deleteLayer,
-  addImage, setBackground, addPlace, updatePlace, removePlace, setMapView,
+  addImage, setBackground, addPlace, updatePlace, removePlace, setMapView, activeLayerOf,
 } from '../src/model/maps.js';
 
 const zone = { type: 'rect', x: 0, y: 0, w: 100, h: 100 };
@@ -122,5 +122,32 @@ describe('layers and places', () => {
     const { role, map } = setup();
     setMapView(role, map.id, { showAll: true });
     expect(role.mapViews[map.id]).toEqual({ activeLayerId: null, layers: {}, hidden: [], showAll: true, always: [] });
+  });
+});
+
+describe('background budget and active layer', () => {
+  it('refuses a background that takes the list over 300 MB, changing nothing', () => {
+    const { role, map, layer } = setup();
+    const big = () => addImage(role, { dataUrl: `data:image/png;base64,${'A'.repeat(160 * 1024 * 1024)}`, width: 1, height: 1 });
+    const cellar = addLayer(role, map.id, 'Sótano');
+    const first = big();
+    setBackground(role, map.id, layer.id, first);
+    const second = big();
+    const undo = createJournal();
+    expect(() => recordInto(undo, () => setBackground(role, map.id, cellar.id, second))).toThrow('Los fondos de la lista superan los 300 MB.');
+    revert(role, undo.entries);
+    expect(contentOf(role, map.id).layers[1].imageId).toBeNull();
+    setBackground(role, map.id, layer.id, second); // replacing frees the old one
+    expect(contentOf(role, map.id).layers[0].imageId).toBe(second);
+  });
+
+  it('works on the first layer until another one is chosen', () => {
+    const { role, map, layer } = setup();
+    const cellar = addLayer(role, map.id, 'Sótano');
+    expect(activeLayerOf(role, map.id).id).toBe(layer.id);
+    setMapView(role, map.id, { activeLayerId: cellar.id });
+    expect(activeLayerOf(role, map.id).id).toBe(cellar.id);
+    deleteLayer(role, map.id, cellar.id);
+    expect(activeLayerOf(role, map.id).id).toBe(layer.id);
   });
 });

@@ -4,6 +4,7 @@ import { bounds } from '../map/geometry.js';
 import { addMap, renameMap, deleteMap } from '../model/maps.js';
 import { buildBoard } from '../model/boardView.js';
 import { RoleError } from '../model/role.js';
+import { openLayers } from './layers.js';
 import { MAP_PALETTE } from './theme.js';
 
 const FIT_MARGIN = 60;
@@ -64,12 +65,25 @@ function drawPlace(ctx, place, view, colors, opacity) {
   ctx.globalAlpha = 1;
 }
 
-export function mountPlaces(el, store) {
+export function mountPlaces(el, store, { loading }) {
   let roleId = store.getState().activeId;
   let mapId = null;
   const views = new Map(); // mapId -> view transform; a map without one is fitted on the next draw
   let press = null;
   let frame = 0;
+  const images = new Map(); // imageId -> Image, decoded once
+
+  // The decoded image, or null while it loads; images never change under an id.
+  function imageOf(id) {
+    let image = images.get(id);
+    if (!image) {
+      image = new Image();
+      image.addEventListener('load', scheduleDraw);
+      image.src = store.activeRole().images[id].dataUrl;
+      images.set(id, image);
+    }
+    return image.complete && image.naturalWidth ? image : null;
+  }
 
   const select = make('select', {});
   select.setAttribute('aria-label', 'Mapa activo');
@@ -109,6 +123,7 @@ export function mountPlaces(el, store) {
     run((role) => deleteMap(role, map.id));
   });
   deleteButton.className = 'danger';
+  const layersButton = button('Capas', () => openLayers(store, { mapId, opener: layersButton, loading }));
   const zoomIn = button('+', () => zoomBy(1.25), 'Acercar');
   const zoomOut = button('−', () => zoomBy(0.8), 'Alejar');
   const fitButton = button('Ajustar', () => {
@@ -116,7 +131,7 @@ export function mountPlaces(el, store) {
     scheduleDraw();
   });
 
-  const toolbar = make('div', { className: 'map-toolbar' }, select, addButton, renameButton, deleteButton, zoomIn, zoomOut, fitButton);
+  const toolbar = make('div', { className: 'map-toolbar' }, select, addButton, renameButton, deleteButton, layersButton, zoomIn, zoomOut, fitButton);
   const canvas = make('canvas', { className: 'map-canvas' });
   canvas.setAttribute('role', 'img');
   const hint = make('p', { className: 'map-message', textContent: 'Crea un mapa para empezar.' });
@@ -124,12 +139,13 @@ export function mountPlaces(el, store) {
   el.replaceChildren(toolbar, stage);
 
   function fit(board, size) {
-    const corners = board.layers.flatMap((layer) =>
-      layer.places.flatMap(({ shape }) => {
-        const { x, y, w, h } = bounds(shape);
-        return [[x, y], [x + w, y + h]];
-      }),
-    );
+    const corners = board.layers.flatMap((layer) => {
+      const boxes = layer.places.map(({ shape }) => bounds(shape));
+      // A background sits at the origin at its own size.
+      const image = layer.imageId && store.activeRole().images[layer.imageId];
+      if (image) boxes.push({ x: 0, y: 0, w: image.width, h: image.height });
+      return boxes.flatMap(({ x, y, w, h }) => [[x, y], [x + w, y + h]]);
+    });
     if (corners.length === 0) return START_VIEW;
     const view = fitView(Object.fromEntries(corners.map((c, i) => [i, c])), size, FIT_MARGIN);
     return view.scale > FIT_MAX_SCALE ? zoomAt(view, [size[0] / 2, size[1] / 2], FIT_MAX_SCALE / view.scale) : view;
@@ -152,13 +168,21 @@ export function mountPlaces(el, store) {
     if (!mapId) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const board = buildBoard(store.activeRole(), mapId);
-    if (!views.has(mapId)) views.set(mapId, fit(board, size));
+    // A map fitted while it was empty is fitted again once it has something, unless the user moved it.
+    if (!views.has(mapId) || views.get(mapId) === START_VIEW) views.set(mapId, fit(board, size));
     const view = views.get(mapId);
     const colors = MAP_PALETTE[document.documentElement.dataset.theme];
     ctx.font = NAME_FONT;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const layer of board.layers) {
+      const image = layer.imageId && imageOf(layer.imageId);
+      if (image) {
+        const { width: w, height: h } = store.activeRole().images[layer.imageId];
+        ctx.globalAlpha = layer.opacity;
+        ctx.drawImage(image, view.x, view.y, w * view.scale, h * view.scale);
+        ctx.globalAlpha = 1;
+      }
       for (const place of layer.places) drawPlace(ctx, place, view, colors, layer.opacity);
     }
   }
@@ -218,11 +242,12 @@ export function mountPlaces(el, store) {
       roleId = role.id;
       mapId = null;
       views.clear();
+      images.clear();
     }
     if (!role.maps.some((m) => m.id === mapId)) mapId = role.maps[0]?.id ?? null;
     select.replaceChildren(...role.maps.map((m) => make('option', { value: m.id, textContent: m.name })));
     select.value = mapId ?? '';
-    for (const control of [select, renameButton, deleteButton, zoomIn, zoomOut, fitButton]) control.disabled = !mapId;
+    for (const control of [select, renameButton, deleteButton, layersButton, zoomIn, zoomOut, fitButton]) control.disabled = !mapId;
     hint.hidden = mapId !== null;
     canvas.setAttribute('aria-label', mapId ? `Mapa físico «${current().name}»` : 'Sin mapas');
     scheduleDraw();

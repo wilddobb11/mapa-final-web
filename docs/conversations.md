@@ -65,3 +65,7 @@ What the user asked for and decided in each working session, written from the se
 After an independent review of the design: deleting a layer leaves its characters and groups unplaced; the list checkbox affects only the relation map; grouped or collapsed characters have no relation lines.
 
 **Plan and start:** the user chose inline implementation with one extra review after Phase 1 and the final one. Phase 1 (no screen) was built, measured and reviewed.
+
+## Session 5 — 2026-12-22 to 2026-12-23: maps, Phases 1 and 2
+
+- The user approved Phase 1 and chose, for the file size limit, WebP (or PNG if smaller) plus a 300 MB total per list.

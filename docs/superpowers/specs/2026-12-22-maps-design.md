@@ -23,6 +23,7 @@ The user, a tabletop game master, wants to see **where** the characters are in e
 - A map has layers, each one a level. A layer can be shown, faded or hidden, and work goes to the active layer. Places and characters follow their layer's visibility. These are view settings: they stay when the scene changes. **(call)** Layers are content, so each scene has its own: adding, renaming, deleting and moving them up or down changes only the scene on screen. Only shown, faded, hidden and the active layer are common to all scenes (matched by layer id, saved with the role, no undo step).
 - Deleting a layer leaves the characters and groups on it **unplaced**, after a confirmation that says how many (user, 2026-12-22). Deleting a map does the same. **(call)** The last layer of a map cannot be deleted.
 - A layer's background is an optional PNG of up to 20 MB, reduced automatically to 4096 px per side. No drawing tools in this delivery.
+- Changed with the user after the Phase 1 measurements: the reduced image is kept as WebP (quality 0.9, **(call)**) when that weighs less than PNG, and the backgrounds a list uses may add up to 300 MB; adding one beyond that is refused. Without this a list with many large backgrounds could not be saved to a file.
 - **(call)** The map area has no fixed size. A background sits at the origin at its reduced size, so layers align at the top left corner.
 
 ### Places

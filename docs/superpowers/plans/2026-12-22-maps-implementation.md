@@ -14,7 +14,7 @@
 
 - Zero runtime dependencies; single `index.html` that works from `file://`; CSP in `index.html` unchanged (`img-src data: blob:` already allows the images).
 - UI text in Spanish; code and docs in English.
-- Backgrounds: PNG only, up to 20 MB, reduced to 4096 px per side.
+- Backgrounds: PNG input only, up to 20 MB, reduced to 4096 px per side, stored as PNG or WebP (0.9), whichever is smaller; all backgrounds in use by a list at most 300 MB.
 - Never lose user data: file versions 1 and 2 and database version 2 keep loading.
 - Do not change approved behavior beyond the spec's "What changes in existing behavior".
 - Pointer events only; everything done by dragging or drawing also works by keyboard; light and dark themes.
@@ -250,7 +250,7 @@ Also: a database written with the version 2 layout (create it in the test with `
 
 **Files:** Create `src/ui/layers.js` (dialog "Capas"), `src/ui/imageImport.js`; modify `src/ui/places.js`; test `tests/imageImport.test.js`.
 
-**Produces:** `checkImageFile({type, size}): string | null` (Spanish error), `fitSize(width, height, max = 4096): [w, h]`, `readBackground(file): Promise<{dataUrl, width, height}>`.
+**Produces:** `checkImageFile({type, size}): string | null` (Spanish error), `fitSize(width, height, max = 4096): [w, h]`, `smallerImage(png, webp): dataUrl`, `readBackground(file): Promise<{dataUrl, width, height}>`, `activeLayerOf(role, mapId): layer`; `setBackground` refuses past the 300 MB total.
 
 - [ ] **Step 1: Failing test**
 

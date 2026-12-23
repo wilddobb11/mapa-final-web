@@ -571,3 +571,10 @@ Switching scenes was measured without maps on screen (there is no screen yet).
 - Task 8 must check type and size before `addImage`; Task 14 must unplace those on a layer that `setContent` removes, or the saved file is refused.
 - A zone with no cell of its own (very small) takes free positions and never shows a counter (Task 10).
 - Deferred minors: nearly flat polygons are accepted (Task 9); members taken out of a group stack on one point (Task 13); edits that change nothing add an undo step; an invalid color in `updatePlace` turns gray; hostile files with huge point lists give a generic error, and ids such as `constructor` are accepted; one missing stored image makes the autosave unreadable (a copy is kept).
+
+## Maps, Phase 2: "Mapas" tab, maps, layers, backgrounds — 2026-12-23 — approved by user: no
+
+**Built:** `src/model/boardView.js`, `src/ui/{places,layers,imageImport}.js`, tabs "Relaciones" / "Mapas" in `index.html` and `src/main.js`, `src/styles.css`; `activeLayerOf` and the background budget in `src/model/maps.js`; WebP accepted in `src/model/fileMaps.js`; tests `boardView`, `imageImport`.
+**How:** maps are created, renamed and deleted from the tab; "Capas" shows the layers from top to bottom (show, fade, hide, active, add, rename, move, delete, set or remove the background). Changed with the user after Phase 1: a background is stored as PNG or WebP (0.9), whichever is smaller, and those in use by a list add up to at most 300 MB.
+**Checks:** `npm test` -> 36 files, 456 tests passed; `npm run build` OK (121 kB). Headless Chrome, temporary profile: create, rename, delete, undo, both tabs, 320 px; a JPEG and a truncated PNG are refused with a message; no page errors. With synthetic 2048 px images: flat map 0.26 MB PNG -> 0.05 MB stored; textured 5.33 MB -> 1.88 MB (both as text in the file).
+**Pending / notes:** not tried with a real map image, nor in the `.exe`; search and "Localizar" still work on the relation map only and bring its tab forward (Task 11); "Exportar PNG" still exports the relation map on both tabs (Task 17); places drawn from a loaded file show, but cannot be created until Phase 3.

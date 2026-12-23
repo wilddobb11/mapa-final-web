@@ -6,6 +6,8 @@ import { note } from './journal.js';
 import { isValidShape } from '../map/geometry.js';
 
 const DEFAULT_COLOR = '#777777';
+// All the backgrounds a list saves. Beyond this the file could pass the browser's limit for one text.
+const IMAGE_BUDGET = 300 * 1024 * 1024;
 const emptyView = () => ({ activeLayerId: null, layers: {}, hidden: [], showAll: false, always: [] });
 
 function validName(name, what) {
@@ -124,6 +126,23 @@ export function addImage(role, { dataUrl, width, height }) {
 export function setBackground(role, mapId, layerId, imageId) {
   if (imageId !== null && !role.images[imageId]) throw new RoleError('La imagen no existe.');
   editLayer(role, mapId, layerId, () => ({ imageId }));
+  // Checked after the change, so replacing a background counts the old one only if a scene still uses it.
+  if (imageId !== null && usedImageSize(role) > IMAGE_BUDGET) {
+    throw new RoleError('Los fondos de la lista superan los 300 MB. Quita alguno o usa imágenes más ligeras.');
+  }
+}
+
+// Size of the images that some scene uses, which are the ones a file holds.
+function usedImageSize(role) {
+  const ids = new Set(role.scenes.flatMap((s) => Object.values(s.maps).flatMap((c) => c.layers.map((l) => l.imageId))));
+  ids.delete(null);
+  return [...ids].reduce((sum, id) => sum + role.images[id].dataUrl.length, 0);
+}
+
+// The layer being worked on: the one chosen in the view, or the first.
+export function activeLayerOf(role, mapId) {
+  const { layers } = contentOf(role, mapId);
+  return layers.find((l) => l.id === role.mapViews[mapId]?.activeLayerId) ?? layers[0];
 }
 
 function validPlace({ name, color, shape }) {
