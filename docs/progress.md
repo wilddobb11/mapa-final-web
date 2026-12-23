@@ -650,7 +650,7 @@ Switching scenes was measured without maps on screen (there is no screen yet).
 **Checks:** `npm test` -> 40 files, 541 tests passed; `npm run build` OK (179 kB). Headless Chrome: see `testing.md`.
 **Pending / notes:** not tried by touch or with a screen reader; no player view yet (Phase 3).
 
-## Fog, Phase 3: hidden marks and player view — 2026-12-23 — approved by user: no
+## Fog, Phase 3: hidden marks and player view — 2026-12-23 — approved by user: yes (2026-12-23)
 
 **Built:** "Oculto para jugadores" on places (name dialog), characters and each status they have (editor), faded on the master's map; the players' board in `src/model/boardView.js`; `store.restrictUndo`; `src/ui/playerView.js` (the player bar) and the view itself in `src/ui/places.js`.
 **How:** "Vista de jugadores", next to "Niebla", leaves the map, the player bar and the fog tools, with opaque fog. Undo there reaches only what was done in the view. "Salir" or Esc leaves.
