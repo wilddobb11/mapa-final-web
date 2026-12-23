@@ -16,6 +16,18 @@ function capacity(places, place) {
   return known.get(place.id);
 }
 
+// Every character on a physical map in this scene: by map, then layer, then the order of the list.
+export function matchSequence(role) {
+  const scene = currentScene(role);
+  const at = new Map(Object.entries(scene.spots));
+  for (const group of scene.groups) for (const id of group.members) at.set(id, group);
+  return role.maps.flatMap(({ id: mapId }) =>
+    (scene.maps[mapId]?.layers ?? []).flatMap(({ id: layerId }) =>
+      role.characters.filter((c) => at.get(c.id)?.mapId === mapId && at.get(c.id).layerId === layerId).map((c) => ({ id: c.id, mapId, layerId })),
+    ),
+  );
+}
+
 export function buildBoard(role, mapId) {
   const content = currentScene(role).maps[mapId];
   const states = role.mapViews[mapId]?.layers ?? {};

@@ -8,6 +8,7 @@ import { removeFromMap } from './characterDialogs.js';
 const DRAG_SLOP = 6; // pixels before a press on a row becomes a drag
 
 const LOCATE_PROBLEMS = {
+  nowhere: 'Ese personaje no está colocado en ningún mapa.', // on the maps tab
   hidden: 'Ese personaje está oculto: marca su casilla y pulsa «Generar mapa».',
   unplaced: 'Ese personaje aún no está en el mapa: pulsa «Generar mapa».',
 };

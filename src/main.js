@@ -61,7 +61,7 @@ async function startup() {
   return { storage: null, initial: null, alreadyStored: false, notice: 'unavailable' };
 }
 
-// Shows one panel of a tab list at a time and returns the function that shows one. Only the selected tab
+// Shows one panel of a tab list at a time. Only the selected tab
 // is in the Tab order; arrows, Home and End move between tabs.
 function wireTabs(tabs) {
   const show = (tab) => {
@@ -83,7 +83,6 @@ function wireTabs(tabs) {
       next.button.focus();
     });
   });
-  return show;
 }
 
 async function main() {
@@ -112,12 +111,10 @@ async function main() {
     onAutosaveChange: () => autosave?.reschedule(),
     onChangeViewsChange: () => changes.refresh(),
   });
-  // Search and "Localizar" still work on the relation map only, so they bring its tab forward.
+  // Enter in the search box and "Localizar" act on the tab on screen.
+  const onMaps = () => !document.getElementById('places').hidden;
   mountSearch(document.getElementById('search'), store, search, {
-    onNext: () => {
-      showBoard(boards[0]);
-      map.nextMatch();
-    },
+    onNext: () => (onMaps() ? places.nextMatch() : map.nextMatch()),
   });
   mountCharacters(document.getElementById('characters'), store, {
     search,
@@ -129,19 +126,19 @@ async function main() {
       putIn: (id, returnFocus) => places.putIn(id, returnFocus),
     },
     onLocate: (id) => {
-      showBoard(boards[0]);
-      return map.locate(id);
+      if (!onMaps()) return map.locate(id);
+      return places.locate(id) === 'unplaced' ? 'nowhere' : 'ok';
     },
   });
   mountMatrix(document.getElementById('matrix'), store, { changes });
   const map = mountMap(document.getElementById('map'), store, { loading, search, changes });
-  const places = mountPlaces(document.getElementById('places'), store, { loading });
+  const places = mountPlaces(document.getElementById('places'), store, { loading, search });
   mountTimeline(document.getElementById('timeline'), store, { changes });
 
   const tab = (name) => ({ button: document.getElementById(`tab-${name}`), panel: document.getElementById(name) });
   wireTabs([tab('characters'), tab('matrix')]);
   const boards = [tab('map'), tab('places')];
-  const showBoard = wireTabs(boards);
+  wireTabs(boards);
 
   // Deferred so the alert does not interrupt the event that caused it.
   const warn = (message) => setTimeout(() => window.alert(message), 0);

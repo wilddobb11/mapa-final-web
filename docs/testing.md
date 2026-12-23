@@ -67,3 +67,9 @@ Browser checks of each screen were one-off scripts run in headless Chrome with a
 - `npm test`: 36 files, 461 tests. New: moving, reshaping and nesting of places.
 - Headless Chrome, temporary profile: the four tools by mouse; rectangle and polygon by keyboard; select, move, reshape, undo, delete; list and rename; places kept per scene; 320 px and 360x700; no page errors.
 - Not tested: touch on a real device, a screen reader, the `.exe`.
+
+## Maps, Phase 4 (2026-12-23)
+
+- `npm test`: 36 files, 467 tests. New: characters and counters on the board, `placeInto`, `matchSequence`.
+- Headless Chrome, temporary profile: drag from the list and on the map, undo, "Poner en…" and "Quitar del mapa" by keyboard and menu, full zone counter, hidden per map, search and "Localizar" on both tabs (also behind a counter), no page errors.
+- Not tested: dragging by touch, a screen reader, the `.exe`.

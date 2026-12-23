@@ -1,16 +1,16 @@
 // The "Mapas" tab: the physical maps of the role, drawn for the scene on screen.
-import { fitView, panBy, zoomAt } from '../map/viewport.js';
+import { centerOn, fitView, panBy, zoomAt } from '../map/viewport.js';
 import { bounds } from '../map/geometry.js';
 import { addMap, renameMap, deleteMap, activeLayerOf } from '../model/maps.js';
 import { createPlaceTools } from './placeTools.js';
 import { openPlaceList } from './placeList.js';
-import { buildBoard } from '../model/boardView.js';
+import { buildBoard, matchSequence } from '../model/boardView.js';
 import { RoleError } from '../model/role.js';
 import { openLayers } from './layers.js';
 import { openContextMenu } from './contextMenu.js';
 import { openHidden, openOccupants, openPutIn, removeFromMap, reveal } from './characterDialogs.js';
-import { placeCharacter } from '../model/placement.js';
-import { drawLabel } from './map.js';
+import { locationOf, placeCharacter } from '../model/placement.js';
+import { drawLabel, nextMatchNode } from './map.js';
 import { MAP_PALETTE } from './theme.js';
 
 const FIT_MARGIN = 60;
@@ -24,6 +24,9 @@ const NAME_FONT = '13px system-ui, sans-serif';
 const DEAD_FILL = '#808080';
 const MIN_HIT_RADIUS = 10; // pixels
 const COUNTER_HEIGHT = 26;
+const DIM_ALPHA = 0.12;
+const PULSE_MS = 700;
+const PULSE_SPREAD = 40; // pixels the ring of a located character travels
 
 function make(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -76,10 +79,11 @@ function drawPlace(ctx, place, view, colors, opacity) {
   ctx.globalAlpha = 1;
 }
 
-function drawNode(ctx, node, view, colors) {
+// With a search, `match` says whether this one is among the results.
+function drawNode(ctx, node, view, colors, match) {
   const [x, y] = onScreen(view, node.x, node.y);
   const r = node.r * view.scale;
-  ctx.globalAlpha = node.opacity;
+  ctx.globalAlpha = match === false ? node.opacity * DIM_ALPHA : node.opacity;
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fillStyle = node.dead ? DEAD_FILL : node.color;
@@ -87,6 +91,13 @@ function drawNode(ctx, node, view, colors) {
   ctx.strokeStyle = colors.outline;
   ctx.lineWidth = 1;
   ctx.stroke();
+  if (match) {
+    ctx.beginPath();
+    ctx.arc(x, y, Math.max(r + 4, 6), 0, Math.PI * 2);
+    ctx.strokeStyle = colors.selected;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
   drawLabel(ctx, node, x, y + r + 11, 1, colors);
   ctx.globalAlpha = 1;
 }
@@ -99,26 +110,28 @@ function counterBox(ctx, counter, view) {
   return { text, x, y, left: x - width / 2, top: y - COUNTER_HEIGHT / 2, width };
 }
 
-function drawCounter(ctx, counter, view, colors) {
+function drawCounter(ctx, counter, view, colors, match) {
   const box = counterBox(ctx, counter, view);
-  ctx.globalAlpha = counter.opacity;
+  ctx.globalAlpha = match === false ? counter.opacity * DIM_ALPHA : counter.opacity;
   ctx.fillStyle = colors.labelBg;
   ctx.fillRect(box.left, box.top, box.width, COUNTER_HEIGHT);
   ctx.strokeStyle = colors.selected;
-  ctx.lineWidth = 2;
+  ctx.lineWidth = match ? 4 : 2;
   ctx.strokeRect(box.left, box.top, box.width, COUNTER_HEIGHT);
   ctx.fillStyle = colors.text;
   ctx.fillText(box.text, box.x, box.y);
   ctx.globalAlpha = 1;
 }
 
-export function mountPlaces(el, store, { loading }) {
+export function mountPlaces(el, store, { loading, search }) {
   let roleId = store.getState().activeId;
   let mapId = null;
   const views = new Map(); // mapId -> view transform; a map without one is fitted on the next draw
   let press = null;
   let frame = 0;
   let moving = null; // the character being dragged on the map: { id, x, y }
+  let lastMatchId = null; // where Enter in the search box got to
+  let pulse = null; // { id, start } while a located character is being pointed out
   const images = new Map(); // imageId -> Image, decoded once
 
   // The decoded image, or null while it loads; images never change under an id.
@@ -295,9 +308,36 @@ export function mountPlaces(el, store, { loading }) {
       for (const place of layer.places) drawPlace(ctx, { ...place, shape: tools.shapeOf(place) }, view, colors, layer.opacity);
     }
     // Characters go over every layer's ground, so an upper background never covers them.
-    for (const node of board.nodes) drawNode(ctx, moving?.id === node.id ? { ...node, x: moving.x, y: moving.y } : node, view, colors);
-    for (const counter of board.counters) drawCounter(ctx, counter, view, colors);
+    const matches = search.ids();
+    for (const node of board.nodes) {
+      drawNode(ctx, moving?.id === node.id ? { ...node, x: moving.x, y: moving.y } : node, view, colors, matches ? matches.has(node.id) : undefined);
+    }
+    for (const counter of board.counters) drawCounter(ctx, counter, view, colors, matches ? counter.ids.some((id) => matches.has(id)) : undefined);
     tools.draw(ctx, colors);
+    drawPulse(ctx, board, view, colors);
+  }
+
+  // Where a character is drawn: its circle, or the counter that stands for it.
+  const shown = (board, id) => board.nodes.find((n) => n.id === id) ?? board.counters.find((c) => c.ids.includes(id));
+
+  // Two rings that grow out of the located character; keeps drawing until they are done.
+  function drawPulse(ctx, board, view, colors) {
+    const at = pulse && shown(board, pulse.id);
+    const t = pulse ? (performance.now() - pulse.start) / PULSE_MS : 1;
+    if (!at || t >= 1) {
+      pulse = null;
+      return;
+    }
+    const phase = (t * 2) % 1;
+    const [x, y] = onScreen(view, at.x, at.y);
+    ctx.globalAlpha = 1 - phase;
+    ctx.beginPath();
+    ctx.arc(x, y, (at.r ?? COUNTER_HEIGHT / 2) * view.scale + 6 + phase * PULSE_SPREAD, 0, Math.PI * 2);
+    ctx.strokeStyle = colors.selected;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    scheduleDraw();
   }
 
   function scheduleDraw() {
@@ -467,5 +507,41 @@ export function mountPlaces(el, store, { loading }) {
     reveal(store, mapId, layer.id, id);
   }
 
-  return { redraw: scheduleDraw, canDrop, drop, putIn };
+  // Shows a character: its map and layer, centred and pointed out. A full zone opens its list.
+  function locate(id) {
+    const role = store.activeRole();
+    const at = locationOf(role, id);
+    if (!at) return 'unplaced';
+    const returnFocus = document.activeElement;
+    mapId = at.mapId;
+    reveal(store, at.mapId, at.layerId, id);
+    if (activeLayerOf(store.activeRole(), at.mapId).id !== at.layerId) store.setMapView(at.mapId, { activeLayerId: at.layerId });
+    render();
+    el.scrollIntoView({ block: 'nearest' }); // narrow windows stack the map below the list
+    const board = buildBoard(store.activeRole(), mapId);
+    const target = shown(board, id) ?? role.spots[id] ?? role.groups.find((g) => g.members.includes(id));
+    const size = [stage.clientWidth, stage.clientHeight];
+    views.set(mapId, centerOn(views.get(mapId) ?? fit(board, size), [target.x, target.y], size));
+    pulse = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? null : { id, start: performance.now() };
+    scheduleDraw();
+    if (target.ids) openOccupants(store, { title: target.name, ids: target.ids, mapId, centre: centreOf, returnFocus });
+    return 'ok';
+  }
+
+  // Goes to the next placed character that matches the search.
+  function nextMatch() {
+    const ids = search.ids();
+    const next = nextMatchNode(matchSequence(store.activeRole()), ids, lastMatchId);
+    if (!next) return false;
+    lastMatchId = next.id;
+    locate(next.id);
+    return true;
+  }
+
+  search.subscribe(() => {
+    lastMatchId = null;
+    scheduleDraw();
+  });
+
+  return { redraw: scheduleDraw, canDrop, drop, putIn, locate, nextMatch };
 }

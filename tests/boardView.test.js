@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { createRole, addCharacter, updateCharacter, setStatus } from '../src/model/role.js';
-import { placeCharacter, placeInto, locationOf } from '../src/model/placement.js';
+import { placeCharacter, placeInto, locationOf, createGroup, addToGroup } from '../src/model/placement.js';
 import { addMap, contentOf, addLayer, addPlace, setMapView } from '../src/model/maps.js';
-import { buildBoard } from '../src/model/boardView.js';
+import { buildBoard, matchSequence } from '../src/model/boardView.js';
 
 function setup() {
   const role = createRole('R');
@@ -88,5 +88,26 @@ describe('placeInto', () => {
     }
     placeInto(role, id, { mapId, layerId: streets.id, placeId: null, x: 2000, y: 2000 });
     expect(locationOf(role, id)).toEqual({ mapId, layerId: streets.id, place: null });
+  });
+});
+
+describe('matchSequence', () => {
+  it('goes by map, then layer, then the order of the list, group members included', () => {
+    const { role, mapId, streets, cellar } = setup();
+    const home = addMap(role, 'Casa').id;
+    const [floor] = contentOf(role, home).layers;
+    const [a, b, c, d] = ['A', 'B', 'C', 'D'].map((name) => addCharacter(role, { name }).id);
+    addCharacter(role, { name: 'Sin colocar' });
+    placeCharacter(role, a, { mapId: home, layerId: floor.id, x: 0, y: 0 });
+    placeCharacter(role, b, { mapId, layerId: cellar.id, x: 0, y: 0 });
+    placeCharacter(role, d, { mapId, layerId: streets.id, x: 0, y: 0 });
+    const group = createGroup(role, 'G', d);
+    addToGroup(role, group.id, c);
+    expect(matchSequence(role)).toEqual([
+      { id: c, mapId, layerId: streets.id },
+      { id: d, mapId, layerId: streets.id },
+      { id: b, mapId, layerId: cellar.id },
+      { id: a, mapId: home, layerId: floor.id },
+    ]);
   });
 });
