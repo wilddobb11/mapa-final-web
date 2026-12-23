@@ -132,3 +132,9 @@ Browser checks of each screen were one-off scripts run in headless Chrome with a
 - The `.exe`: rebuilt on 2026-12-23 with the timeline and the maps, not run; it predates the fog.
 - Touch on a real device.
 - A second screen.
+
+## Drawing, Phase 1 (2026-12-23)
+
+- `npm test`: 44 files, 574 tests. New: the drawing model (7 rules also broken on purpose, all caught), drawings in the file and in the autosave.
+- `node bench/bench.js --only "drawings 100 x 150 scenes, 1000 marks per layer"`; headless Chrome, temporary profile: painting, changing scene, autosave write and restore; upgrade of an autosave written by the `fog` build.
+- Not tested: any drawing screen (none yet), the `.exe`.

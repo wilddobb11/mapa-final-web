@@ -2,7 +2,7 @@
 
 What has been built, phase by phase, and how. Read this first to know the current state of the project. First plan: `docs/superpowers/plans/2026-12-15-friends-implementation.md`; later plans are beside it.
 
-**Current state (2026-12-23):** Complete and approved: the first plan (Phases 0-8), the optimization plan, the search, locate and accessibility plan, timeline and statuses (delivery 1 of 3), and fog of war with the player view (first part of delivery 3, branch `fog`, on top of `maps`). Physical maps (delivery 2, branch `maps`): Phases 1-5 approved, Phases 6 and 7 built and waiting for the user's review. The `.exe` was rebuilt on 2026-12-23 with the maps, before the fog (not tried by running it). **Next:** the drawing tools (second part of delivery 3; design approved, plan waiting for review, branch `draw`), then missions. Not started: phone layout.
+**Current state (2026-12-23):** Complete and approved: the first plan (Phases 0-8), the optimization plan, the search, locate and accessibility plan, timeline and statuses (delivery 1 of 3), and fog of war with the player view (first part of delivery 3, branch `fog`, on top of `maps`). Physical maps (delivery 2, branch `maps`): Phases 1-5 approved, Phases 6 and 7 built and waiting for the user's review. The `.exe` was rebuilt on 2026-12-23 with the maps, before the fog (not tried by running it). **Next:** the drawing tools (second part of delivery 3; design and plan approved; Phase 1 of 5 built and waiting for review, branch `draw`), then missions. Not started: phone layout.
 
 ## Entry template
 
@@ -679,3 +679,21 @@ Switching scenes was measured without maps on screen (there is no screen yet).
 
 
 **Closed (user, 2026-12-23):** "Exportar PNG" stays as it is; a screenshot is enough. Deleting a whole map still drops its fog, left as is for now.
+
+## Drawing, Phase 1: model, file v5, autosave, painting, measurement — 2026-12-23 — approved by user: no
+
+**Built:** `src/model/drawing.js` (marks and background color of a layer), `src/model/fileDrawing.js`, `src/ui/drawPaint.js`; `putLayer` in `src/model/maps.js`; `src/model/{fileMaps,fileFormat,storage}.js`, `src/ui/fogPaint.js` (the cache takes a painter), `bench/{generate,bench}.js`; tests `drawing`, `fileDrawing`, `storageDrawing`. No screen yet.
+**How:** a drawing lives in its layer, so scenes, apply, deletion and undo already carry it. The eraser cuts the marks it meets, so its gaps move with them. File format version 5; database version 5 adds `drawings` and `marks`. A build from before cannot open either.
+**Note:** the model and its tests were written together, not test first; seven rules were then broken on purpose and every break was caught. The file and the autosave were test first.
+**Checks:** `npm test` -> 44 files, 574 tests passed; `npm run build` OK (189 kB). Headless Chrome, temporary profile: an autosave written by the `fog` build opens, saves and reloads in this one.
+**Measurements** (100 characters, 150 scenes, 3 maps of 3 layers, 1000 marks per layer, one in ten partly erased):
+
+| | |
+| --- | --- |
+| `.json` file | 9.4 MB; prepared in 165 ms, loaded in 139 ms (Node) |
+| First autosave / after one stroke / restore | 1.1 s / 53 ms / 0.46 s (Chrome) |
+| One layer, 1366 x 768 | first paint 46 ms; panning about 9 ms a frame (one frame of 20 ms); one more mark 10 ms |
+| One layer of 5000 marks | first paint 74-240 ms; panning about 10 ms a frame |
+| Changing scene with 3 drawn layers on screen | 30 ms close up, 65 ms (76 ms worst) with the whole map |
+
+**Pending / notes:** nothing can be drawn yet (Phase 2). Measured in headless Chrome; the `.exe` and touch were not tried.

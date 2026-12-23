@@ -90,3 +90,4 @@ After an independent review of the design: deleting a layer leaves its character
 - The user asked to upload `fog` and open a pull request without changing `master`, to check all documents for consistency, and to start the drawing tools.
 - Drawing tools brainstormed: drawing as preparation only, a mode like "Niebla", drawing per layer so a whole map can be hand made, an eraser that rubs out what it passes over. Design written.
 - The user added that a layer can have no background and approved the design; the work plan was written.
+- The user approved the plan; Phase 1 (no screen) built and measured.
