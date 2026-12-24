@@ -97,3 +97,4 @@ After an independent review of the design: deleting a layer leaves its character
 - The user approved Phase 4 and its decision; Phase 5 (example, tutorial, README, independent review and its fixes) was done.
 - The user approved Phase 5 and asked for an audit, by Claude and the reviewer, of the code, the process and the tests, before their own checks (results in `docs/testing.md`).
 - The user asked to fix the four faults found, build the `.exe`, write a test guide with sample files and put it all in the zip on the desktop.
+- The user checked everything by hand (maps phases 6 and 7 included) and chose to skip the device and accessibility checks.

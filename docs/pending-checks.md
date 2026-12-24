@@ -6,48 +6,50 @@ Steps to follow, with sample files: [test-guide.md](test-guide.md).
 
 **Before trying on your own lists:** save them with "Guardar" first. This branch upgrades the autosave, and an older build cannot open it, nor a `.json` saved by this one.
 
-## Physical maps, phases 6 and 7 (not reviewed yet)
+## Physical maps, phases 6 and 7
 
-- [ ] "Aplicar lugar / capa / mapa a las siguientes": the questions, "Hacer lo mismo con las demás", one "Deshacer".
-- [ ] Deleting a place here and in the later scenes.
-- [ ] "Ver cambios": rings on those who moved.
-- [ ] "Exportar PNG" on both tabs.
-- [ ] The map of the example and the tutorial step.
+- [x] "Aplicar lugar / capa / mapa a las siguientes": the questions, "Hacer lo mismo con las demás", one "Deshacer".
+- [x] Deleting a place here and in the later scenes.
+- [x] "Ver cambios": rings on those who moved.
+- [x] "Exportar PNG" on both tabs.
+- [x] The map of the example and the tutorial step.
 
 ## Fog and player view
 
-- [ ] Covering and revealing with each tool, on your screen.
-- [ ] "Vista de jugadores": nothing hidden is seen; leaving it.
+- [x] Covering and revealing with each tool, on your screen.
+- [x] "Vista de jugadores": nothing hidden is seen; leaving it.
 
 ## Drawing tools
 
-- [ ] "Dibujar": brush, line, rectangle, circle, polygon, eraser; color, width, fill.
-- [ ] A background color and "Sin fondo" over a lower layer.
-- [ ] "Seleccionar": move and delete; "Texto"; "Cuadrícula".
-- [ ] The drawing in the player view, under fog, and in the PNG.
-- [ ] "Aplicar capa / mapa" carrying drawings: the question for a different one, one "Deshacer".
-- [ ] A heavily drawn map: moving it and changing scene feel fluid.
+- [x] "Dibujar": brush, line, rectangle, circle, polygon, eraser; color, width, fill.
+- [x] A background color and "Sin fondo" over a lower layer.
+- [x] "Seleccionar": move and delete; "Texto"; "Cuadrícula".
+- [x] The drawing in the player view, under fog, and in the PNG.
+- [x] "Aplicar capa / mapa" carrying drawings: the question for a different one, one "Deshacer".
+- [x] A heavily drawn map: moving it and changing scene feel fluid.
 
 ## The `.exe` (`npm run build:exe`; rebuilt on 2026-12-23 after the audit)
 
-- [ ] It opens, keeps your lists and saves and loads files.
-- [ ] Right click to locate a character.
-- [ ] Shutting Windows down with unsaved changes warns.
+- [x] It opens, keeps your lists and saves and loads files.
+- [x] Right click to locate a character.
+- [x] Shutting Windows down with unsaved changes warns.
 
 ## Devices and accessibility
+
+The user chose to skip the unticked ones (2026-12-23).
 
 - [ ] Touch on a real device: maps, fog, drawing.
 - [ ] Player view on a second screen.
 - [ ] A screen reader; Windows high contrast; text zoom at 200 %.
-- [ ] A real map image as background.
+- [x] A real map image as background.
 
 ## From the final review of the drawing tools
 
-- [ ] A white background: on a layer with none, press "Sin fondo" to give it the color in the swatch.
-- [ ] A very long brush stroke, without lifting, stays after release.
+- [x] A white background: on a layer with none, press "Sin fondo" to give it the color in the swatch.
+- [x] A very long brush stroke, without lifting, stays after release.
 
 ## Fixed after the audit
 
-- [ ] "Localizar" on a character of a full zone opens its list.
-- [ ] After "Guardar" and closing at once, the app reopens with what was saved.
-- [ ] A CSV exported by the app and imported again adds nothing.
+- [x] "Localizar" on a character of a full zone opens its list.
+- [x] After "Guardar" and closing at once, the app reopens with what was saved.
+- [x] A CSV exported by the app and imported again adds nothing.

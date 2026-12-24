@@ -2,7 +2,7 @@
 
 What has been built, phase by phase, and how. Read this first to know the current state of the project. First plan: `docs/superpowers/plans/2026-12-15-friends-implementation.md`; later plans are beside it.
 
-**Current state (2026-12-23):** Complete and approved: the first plan (Phases 0-8), the optimization plan, the search, locate and accessibility plan, timeline and statuses (delivery 1 of 3), and fog of war with the player view (first part of delivery 3, branch `fog`, on top of `maps`). Physical maps (delivery 2, branch `maps`): Phases 1-5 approved, Phases 6 and 7 built and waiting for the user's review. The `.exe` was rebuilt on 2026-12-23 with the maps, before the fog (not tried by running it). The drawing tools (second part of delivery 3) are complete and approved too, branch `draw`. Audited on 2026-12-23; the four faults found are fixed (`docs/testing.md`). The `.exe` was rebuilt afterwards; what the user has to try is in `docs/test-guide.md`. **Next:** missions. Not started: phone layout.
+**Current state (2026-12-23):** Complete and approved: the first plan (Phases 0-8), the optimization plan, the search, locate and accessibility plan, timeline and statuses (delivery 1 of 3), and fog of war with the player view (first part of delivery 3, branch `fog`, on top of `maps`). Physical maps (delivery 2, branch `maps`): all 7 phases approved. The `.exe` was rebuilt on 2026-12-23 with the maps, before the fog (not tried by running it). The drawing tools (second part of delivery 3) are complete and approved too, branch `draw`. Audited on 2026-12-23; the four faults found are fixed (`docs/testing.md`). The `.exe` was rebuilt afterwards; what the user has to try is in `docs/test-guide.md`. The user checked everything by hand on 2026-12-23, except touch, a second screen and accessibility, which they skipped. **Next:** missions. Not started: phone layout.
 
 ## Entry template
 
@@ -600,7 +600,7 @@ Switching scenes was measured without maps on screen (there is no screen yet).
 **Checks:** `npm test` -> 36 files, 472 tests passed; `npm run build` OK (152 kB). Headless Chrome: see `testing.md`.
 **Pending / notes:** at approval the user asked to rename groups: added as "Renombrar" in the group dialog. On a 768 px high screen the three bars leave the map about 280 px.
 
-## Maps, Phase 6: apply to the following scenes — 2026-12-23 — approved by user: no (the user will try it together with Phase 7)
+## Maps, Phase 6: apply to the following scenes — 2026-12-23 — approved by user: yes (2026-12-23, after their checks)
 
 **Built:** `src/model/apply.js` (`planApply`, `planPlaceDeletion`, `applyChanges`, `decide`), `src/ui/applyDialog.js`; buttons in the third bar of the maps tab (map and selected place) and in "Capas" (each layer); deleting a place offers the later scenes too.
 **How:** only the scenes after the one on screen; what is missing is added without asking; a different, deleted or extra element is asked about, one at a time, with "Hacer lo mismo con las demás" for that kind; "Cancelar" changes nothing; one apply is one undo step; characters never move.
@@ -608,7 +608,7 @@ Switching scenes was measured without maps on screen (there is no screen yet).
 **Checks:** `npm test` -> 37 files, 486 tests passed; `npm run build` OK (158 kB). Headless Chrome: see `testing.md`.
 **Pending / notes:** a failure while starting is swallowed by `main().catch` and leaves an empty page with nothing in the console (existing behavior, not changed).
 
-## Maps, Phase 7: changes, export, example, docs — 2026-12-23 — approved by user: no
+## Maps, Phase 7: changes, export, example, docs — 2026-12-23 — approved by user: yes (2026-12-23, after their checks)
 
 **Built:** `moved` in `src/model/changes.js` and the "Mapas físicos" view of "Ver cambios"; `exportArea` in `src/model/boardView.js` and "Exportar PNG" on the maps tab; a map in the example; a ninth tutorial step "Mapas"; README.
 **How:** dashed rings mark who moved or changed status, on the group or counter when inside one; the export holds the visible layers, places, characters and the lines the view asks for.

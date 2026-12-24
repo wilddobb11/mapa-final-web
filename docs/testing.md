@@ -185,3 +185,4 @@ Done by Claude and, separately, by an independent reviewer. Nothing approved was
 - After the fixes: `npm test` 644 tests, `npm run test:browser` 18 groups, all passed. The sample files of `test-guide.md` were tried in headless Chrome.
 - The `.exe`: a copy built with a temporary data folder opened, autosaved and kept the change after a restart. Closing with unsaved changes and Windows shutdown were not tried.
 - Not tested: browsers other than Chrome, touch, a screen reader, a full disk, real databases of old versions.
+- 2026-12-23: the user checked by hand the `.exe`, the fixes, maps, fog, player view and drawing: all confirmed. Skipped by the user: touch, a second screen, accessibility.
