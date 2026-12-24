@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax.
 
+**Closed plan.** The step boxes below were not ticked while working; `docs/progress.md` is the record of what was done. All three phases were approved and merged into `master` (2026-12-24). Later changes: the "❗" stands off its corner at any zoom (not the fixed pin offset of Task 4), and the note is also kept when the card is closed.
+
 **Goal:** Pending missions attached to places of the physical maps, showing who there meets their requirements and recording them as done or failed.
 
 **Architecture:** `role.missions` lives at role level, replaced and never mutated, undone by one journal entry. Pure logic in `src/model/missions.js`; dialogs in `src/ui/missions.js`; the maps tab only draws the mark and opens them.

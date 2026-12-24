@@ -12,12 +12,12 @@
 
 ## Phase status
 
-The task boxes below were not ticked while working; this table is the state.
+**Closed plan.** The task boxes below were not ticked while working; this table is the state.
 
-| Phase | Status (2026-12-23) |
+| Phase | Status (2026-12-24) |
 | --- | --- |
 | 1-5 | ✔ approved |
-| 6-7 | ◐ built, waiting for the user's review |
+| 6-7 | ✔ approved |
 
 ## Global Constraints
 

@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans (or superpowers:subagent-driven-development) to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+**Closed plan.** The step boxes below were not ticked while working; the phase table and `docs/progress.md` are the record of what was done.
+
 **Goal:** Draw a whole map by hand, layer by layer, inside the maps tab.
 
 **Architecture:** A layer of a map content gets an optional `drawing`: a background color and a list of marks. Drawing and marks are immutable, replaced with a new id on every change, and written once in the file and the autosave, as fog is. Living inside the layer, a drawing follows the layer through scenes, apply, deletion and undo.
