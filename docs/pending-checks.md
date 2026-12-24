@@ -54,6 +54,13 @@ Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 
 - [ ] "Rehacer" in the player view.
 - [ ] The rebuilt `.exe` opens, keeps your lists and saves and loads files.
 
+## Maps and layers panel
+
+Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 9. The user checked phase 2 in the browser (2026-12-24).
+
+- [ ] Dragging layers and maps with the mouse.
+- [ ] The rebuilt `.exe` with the panel.
+
 ## Devices and accessibility
 
 The user chose to skip the unticked ones (2026-12-23) and to leave them aside (2026-12-24): not pending.

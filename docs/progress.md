@@ -10,7 +10,7 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 - Left aside (user, 2026-12-24): checks of touch, a second screen and accessibility with real tools. Phone layout postponed.
 - Documentation reorganized, approved and on `master`.
 - The simpler interface (menu bar, redo) is complete and approved on branch `interface`, not yet on `master`; its design and plan are in history.md.
-- Next, asked by the user on 2026-12-24: a panel on the right with the maps and their layers (order, hide, opacity), dropdown or fixed as chosen in the settings. On branch `layers` (design and plan in `superpowers/`, 4 phases): phase 1 approved; phases 1 and 2 approved; phases 1 to 3 approved; phase 4 in progress.
+- The maps and layers panel is complete and approved on branch `layers` (which holds the interface too), not yet on `master`; its design and plan are in history.md.
 
 ## Pending: looks, for a future update (user, 2026-12-23)
 
@@ -99,3 +99,11 @@ New work is recorded here, one short entry per phase, newest at the bottom.
 **Built:** in `layersPanel.js`, drag a layer by its name within its map, or a map among the maps; a line shows where it will go; Esc gives it up; ▲ ▼ remain for the keyboard and touch.
 **Fixed, from phase 2:** with the focus on a layer's radio button, Ctrl+Z and Ctrl+Y did nothing (taken for a text field).
 **Checks:** `npm test` 704; `npm run test:browser` 25/25, three runs (new group for dragging).
+
+## Layers panel, phase 4: texts, independent review and closing - 2026-12-24 - approved by user: yes
+
+**Built:** tutorial, README, `docs/project.md`, the test guide (section 9) and pending checks name the panel; `.exe` rebuilt.
+**Independent review**, fixed: removing the "Capas" window had also removed the styles its classes gave to other dialogs ("Lugares", "Misiones", "Poner en…" and others); "Capas…" and "Nueva capa…" did not show the layer of a collapsed map; Esc closed the dropdown only with the focus inside; Esc during a drag could still choose what was under the pointer; closing a panel that started fixed lost the focus; a drag now scrolls a long panel.
+**Left as it is:** moving the opacity slider redraws every view at each step (about 50 ms a step with 2000 characters).
+**Checks:** `npm test` 704; `npm run test:browser` 26/26 (the new checks fail without their fixes; the scrolling drag has no check); axe in both themes, one known best-practice note.
+**Closing:** design and plan moved into `history.md`.

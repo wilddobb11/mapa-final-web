@@ -664,6 +664,65 @@ await group('layers panel: dragging layers and maps with the mouse', {}, async (
   expect((await s.count('.layers-panel .drop-before, .layers-panel .drop-after, .layers-panel .dragged')) === 0, 'a drag mark stayed');
 });
 
+await group('review fixes: dialog styles, a collapsed map, Esc and focus of the panel', {}, async (s) => {
+  const panel = '.layers-panel';
+  const open = () => s.$(panel, (e) => !e.hidden);
+  const focused = () => s.page.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.labels?.[0]?.textContent ?? document.activeElement.textContent);
+  await s.tab('places');
+
+  // The lists of the other dialogs keep their look.
+  await s.menu('Mapas', 'Lugares…');
+  expect((await s.$('dialog[open] ul', (e) => getComputedStyle(e).listStyleType)) === 'none', 'the list of places has bullets');
+  expect((await s.$('dialog[open]', (e) => e.getBoundingClientRect().width)) <= 561, 'the dialog of places is wider than before');
+  await s.press('Cerrar');
+
+  // "Capas…" and "Nueva capa…" show the layer even with its map collapsed.
+  await s.press('Capas', '#places');
+  await s.press('Capas del mapa Posada del Cruce', panel);
+  await s.menu('Mapas', 'Capas…');
+  expect((await focused()) === 'Capa 1', `"Capas…" left the focus on "${await focused()}"`);
+
+  // Esc closes the dropdown also after clicking it, or the map.
+  await s.page.click('.panel-head h2');
+  await s.page.keyboard.press('Escape');
+  await wait();
+  expect(!(await open()), 'Esc after clicking the panel did not close it');
+  await s.press('Capas', '#places');
+  const box = await s.canvasBox();
+  await s.page.mouse.click(box.x + 30, box.y + box.height / 2);
+  await s.page.keyboard.press('Escape');
+  await wait();
+  expect(!(await open()), 'Esc from the map did not close it');
+
+  // Esc during a drag, released over the same name, does not choose it.
+  s.answers.push('Cueva');
+  await s.press('Capas', '#places');
+  await s.press('Nuevo mapa', panel);
+  const [x, y] = await s.page.$$eval('.map-row .pick', (l) => {
+    const b = l[0].getBoundingClientRect();
+    return [b.x + 12, b.y + b.height / 2];
+  });
+  await s.page.mouse.move(x, y);
+  await s.page.mouse.down();
+  await s.page.mouse.move(x + 20, y, { steps: 4 });
+  await s.page.keyboard.press('Escape');
+  await wait();
+  await s.page.mouse.up();
+  await wait();
+  expect((await s.$('#places .map-select', (e) => e.selectedOptions[0].textContent)) === 'Cueva', 'the cancelled drag showed the map');
+
+  // A panel that started fixed still gives the focus back somewhere when it closes.
+  await s.press('Fijar', panel);
+  await s.page.reload();
+  await s.ready();
+  await s.tab('places');
+  await s.press('Soltar', panel);
+  await s.page.focus('.panel-head [aria-label="Cerrar el panel"]');
+  await s.page.keyboard.press('Enter');
+  await wait();
+  expect((await focused()) === 'Capas', `after closing, the focus is on "${(await focused()).slice(0, 40)}"`);
+});
+
 await group('theme is remembered and the relation map exports', {}, async (s) => {
   const theme = () => s.page.evaluate(() => document.documentElement.dataset.theme);
   const before = await theme();

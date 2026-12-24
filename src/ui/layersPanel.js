@@ -35,9 +35,11 @@ function button(text, key, onClick, name) {
 const enabled = (b, on) => b.setAttribute('aria-disabled', String(!on));
 
 const DRAG_SLOP = 5; // pixels a press on a name may wander and still be a click
+const SCROLL_EDGE = 40; // pixels from the top or bottom of the panel where a drag scrolls it
+const SCROLL_STEP = 12;
 
 // `mapId` is the map on screen, `showMap` puts another there, and the map actions are those of the "Mapas" menu.
-export function createLayersPanel(store, { loading, mapId, showMap, newMap, renameMap, deleteMap, onToggle }) {
+export function createLayersPanel(store, { loading, mapId, showMap, newMap, renameMap, deleteMap, onToggle, home }) {
   let mode = getLayersPanel();
   let open = mode === 'fixed';
   let players = false;
@@ -207,10 +209,17 @@ export function createLayersPanel(store, { loading, mapId, showMap, newMap, rena
   const add = button('Nuevo mapa', 'new-map', () => newMap());
   const el = make('aside', { className: 'layers-panel' }, make('div', { className: 'panel-head' }, title, pin, close), list, add, input);
   el.setAttribute('aria-labelledby', title.id);
+  el.tabIndex = -1; // a click on it keeps the focus inside
   el.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || mode !== 'dropdown') return;
     e.preventDefault(); // the drawing mode behind stays
     e.stopPropagation();
+    hide();
+  });
+  // Esc from elsewhere, once nothing else has used it (on the window: after the map's own handlers).
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || e.defaultPrevented || e.repeat || mode !== 'dropdown' || !el.offsetParent) return;
+    if (document.querySelector('dialog[open]') || e.target.closest?.('input, textarea, select')) return;
     hide();
   });
 
@@ -238,18 +247,25 @@ export function createLayersPanel(store, { loading, mapId, showMap, newMap, rena
     window.removeEventListener('keydown', onDragKey, true);
   }
 
-  // The click that follows a drag must not choose the layer or show the map.
-  function swallowClick() {
+  // The click that follows a drag must not choose the layer or show the map. After Esc the button is
+  // still down, so it waits for the release (`held`).
+  function swallowClick({ held = false } = {}) {
     const stop = (e) => {
       e.preventDefault();
       e.stopPropagation();
     };
+    const done = () => setTimeout(() => window.removeEventListener('click', stop, true));
     window.addEventListener('click', stop, true);
-    setTimeout(() => window.removeEventListener('click', stop, true));
+    if (held) window.addEventListener('pointerup', done, { once: true, capture: true });
+    else done();
   }
 
   function onDragMove(e) {
     if (!(e.buttons & 1)) return endDrag(); // released where no event reached
+    // Near the top or bottom of a long panel, it scrolls.
+    const { top, bottom } = el.getBoundingClientRect();
+    if (e.clientY < top + SCROLL_EDGE) el.scrollTop -= SCROLL_STEP;
+    else if (e.clientY > bottom - SCROLL_EDGE) el.scrollTop += SCROLL_STEP;
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < DRAG_SLOP) return;
     drag.moved = true;
     drag.item.classList.add('dragged');
@@ -279,7 +295,7 @@ export function createLayersPanel(store, { loading, mapId, showMap, newMap, rena
     if (e.key !== 'Escape' || !drag.moved) return;
     e.preventDefault();
     e.stopPropagation();
-    swallowClick();
+    swallowClick({ held: true });
     endDrag();
   }
 
@@ -365,6 +381,7 @@ export function createLayersPanel(store, { loading, mapId, showMap, newMap, rena
   function show({ from = document.activeElement, focus = false } = {}) {
     if (!open) opener = from;
     open = true;
+    if (focus && mapId()) expanded.add(mapId()); // to reach the layer worked on
     update();
     onToggle();
     if (focus) (list.querySelector('input[type=radio]:checked') ?? add).focus();
@@ -375,7 +392,7 @@ export function createLayersPanel(store, { loading, mapId, showMap, newMap, rena
     open = false;
     update();
     onToggle();
-    if (focused) opener?.focus();
+    if (focused) (opener?.isConnected ? opener : home())?.focus();
   }
 
   function setMode(next, { keepOpen = false } = {}) {

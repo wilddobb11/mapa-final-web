@@ -459,6 +459,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     renameMap: renameOne,
     deleteMap: deleteOne,
     onToggle: () => layersButton.setAttribute('aria-pressed', String(panel.isOpen())),
+    home: () => layersButton,
   });
   const layersButton = button('Capas', () => panel.toggle(layersButton));
   layersButton.setAttribute('aria-pressed', String(panel.isOpen()));
@@ -909,7 +910,10 @@ export function mountPlaces(el, store, { loading, search, changes }) {
       e.preventDefault();
       const step = PAN_STEP * (e.shiftKey ? 5 : 1);
       moveView((view) => panBy(view, -arrow[0] * step, -arrow[1] * step));
-    } else if (e.key === 'Escape' && selectedId) showLinesOf(null);
+    } else if (e.key === 'Escape' && selectedId) {
+      e.preventDefault(); // used: the layers panel stays
+      showLinesOf(null);
+    }
   });
 
   canvas.addEventListener('keyup', (e) => {

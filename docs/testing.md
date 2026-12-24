@@ -38,6 +38,7 @@ Until the audit of 2026-12-23, the browser checks of each screen were one-off sc
 | 2026-12-24 | Layers panel, phase 1: data | 702 | 23 browser groups; random campaigns 20 times longer. |
 | 2026-12-24 | Layers panel, phase 2: the panel | 704 | 24 browser groups; screenshots at 1366 and 360 px. |
 | 2026-12-24 | Layers panel, phase 3: dragging | 704 | 25 browser groups, three runs. |
+| 2026-12-24 | Layers panel, phase 4: review and closing | 704 | 26 browser groups; axe in both themes; independent review. |
 
 ## Final stress tests, 2026-12-22
 
@@ -267,7 +268,7 @@ Archivos de ejemplo: `prueba-mapa.json` (se abre con **Archivo › Cargar**) y `
 - [x] Un color de fondo, y **Sin fondo** para ver la capa de abajo. En una capa sin fondo, pulsar **Sin fondo** le pone el color de la casilla (así se consigue el blanco).
 - [x] El dibujo se ve en la vista de jugadores, se oculta bajo la niebla y sale en el PNG.
 - [x] Con mucho dibujado, mover el mapa y cambiar de escena sigue fluido.
-- [x] Pon como fondo una imagen de un mapa real en **Mapas › Capas**.
+- [x] Pon como fondo una imagen de un mapa real en **Mapas › Capas** (panel «Mapas y capas», «⋯» de la capa › **Poner fondo…**).
 
 ### 6. Otros dispositivos (si los tienes)
 
@@ -290,3 +291,13 @@ Archivos de ejemplo: `prueba-mapa.json` (se abre con **Archivo › Cargar**) y `
 - [ ] **Archivo › Opciones**: cambiar entre tema claro y oscuro.
 - [ ] En **Mapas**: clic derecho en el fondo crea un mapa o una capa; al seleccionar un lugar o un trazo sus botones aparecen sobre el mapa.
 - [ ] Vista de jugadores: **Rehacer** devuelve lo deshecho, y Ctrl+S no hace nada.
+
+### 9. Panel «Mapas y capas»
+
+Guarda tus listas antes: lo que guardes con esta versión no lo abre una anterior.
+
+- [ ] **Capas** abre el panel; **Fijar** y **Soltar** (también en **Archivo › Opciones**) cambian entre columna fija y desplegable, y se recuerda al reabrir.
+- [ ] Ocultar con el ojo y cambiar la **opacidad** de una capa se ve al momento y en la vista de jugadores.
+- [ ] **▲ ▼** y arrastrar cambian el orden de capas y mapas; **Deshacer** lo devuelve.
+- [ ] «⋯»: renombrar, poner y quitar fondo, aplicar a las siguientes y borrar.
+- [ ] **Nueva capa…** con clic derecho abre el panel con la capa nueva.

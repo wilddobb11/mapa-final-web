@@ -88,7 +88,7 @@ const STEPS = [
   {
     title: 'Mapas',
     body: () => [
-      p('La pestaña «Mapas» dibuja dónde está cada uno. En el menú «Mapas», «Nuevo…» crea un mapa y «Capas…» sus plantas y su imagen de fondo (PNG); con «Rectángulo», «Círculo», «Polígono» o «Chincheta» marcas lugares. El clic derecho en el fondo crea un mapa o una capa.'),
+      p('La pestaña «Mapas» dibuja dónde está cada uno. En el menú «Mapas», «Nuevo…» crea un mapa. El botón «Capas» abre el panel «Mapas y capas»: sus plantas, en el orden en que se dibujan (cámbialo con ▲ ▼ o arrastrando), si se ven, su opacidad y, en «⋯», su imagen de fondo (PNG). Puedes dejarlo fijo. Con «Rectángulo», «Círculo», «Polígono» o «Chincheta» marcas lugares. El clic derecho en el fondo crea un mapa o una capa.'),
       p('Arrastra el fondo, o usa las flechas, para moverte. Arrastra personajes desde la lista, o haz clic derecho y elige «Poner en…». Puedes agruparlos con «Iniciar grupo» y ver sus líneas con «Ver relaciones».'),
       p('Cada escena tiene su propio mapa y sus posiciones. «Aplicar … a las siguientes» (el mapa, en el menú «Mapas») copia lo dibujado hacia adelante, preguntando si algo es distinto.'),
       p('«Dibujar» sirve para hacer el mapa a mano, capa por capa: pincel, líneas, figuras, texto y goma, con color de fondo o «Sin fondo». «Seleccionar» mueve o borra lo dibujado; sal con «Listo» o Esc.'),
