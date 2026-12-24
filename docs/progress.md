@@ -8,7 +8,8 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 - The `.exe` was last rebuilt on 2026-12-24 with Vite 8.4.6; that build has not been run.
 - Where the work differs from its plans, it stays as approved (user, 2026-12-24).
 - Left aside (user, 2026-12-24): checks of touch, a second screen and accessibility with real tools. Phone layout postponed.
-- Documentation reorganized, approved and on `master`. Next: a simpler interface, being designed with the user.
+- Documentation reorganized, approved and on `master`.
+- In progress on branch `interface`: a simpler interface with a menu bar, and redo (design and plan in `superpowers/`, 4 phases). Phase 1 approved; phase 2 in progress.
 
 ## Pending: looks, for a future update (user, 2026-12-23)
 
@@ -53,3 +54,9 @@ New work is recorded here, one short entry per phase, newest at the bottom.
 **Built:** `docs/project.md` (new) and `docs/history.md` (new: source specification, 10 designs, 8 plans, progress log and accessibility audit, kept whole); `test-guide.md` moved into `testing.md`; `CLAUDE.md` and the index point to the new places.
 **How:** the designs, plans, audit, test guide and specification were removed as separate files; `history.md` was generated from them, changing only heading levels.
 **Checks:** every line of the removed documents was looked for in the new ones.
+
+## Interface, phase 1: redo - 2026-12-24 - approved by user: yes
+
+**Built:** `src/model/journal.js` (`revert` returns the opposite step), `src/model/store.js` (`redo`, `canRedo`, a second stack of 60); tests `redo.test.js`, and the random campaigns also redo. No screen yet.
+**How:** a step keeps the scene it was made in and the one it ended in. In the player view redo reaches only what was undone there.
+**Checks:** `npm test` 48 files, 690 tests; random campaigns 20 times longer, no failure; `npm run test:browser` 19/19.

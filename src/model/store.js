@@ -18,7 +18,9 @@ export function createStore(initial) {
     activeId = roles[0].id;
   }
   let history = createHistory();
+  let undone = createHistory(); // what "redo" gives back
   let ownSteps = null; // while undo is restricted, how many of the history's steps were made since then
+  let ownUndone = 0; // and how many of the undone ones were undone since then
   const listeners = new Set();
   // Per-role change counters, read by the timed autosave to find what changed since the last write.
   const revisions = new Map(roles.map((r) => [r.id, 0]));
@@ -29,9 +31,31 @@ export function createStore(initial) {
   const notify = () => listeners.forEach((listener) => listener());
   const activeRole = () => roles.find((r) => r.id === activeId);
   const canUndo = () => history.canUndo() && ownSteps !== 0;
+  const canRedo = () => undone.canUndo() && (ownSteps === null || ownUndone > 0);
+  const emptyRedo = () => {
+    undone = createHistory();
+    ownUndone = 0;
+  };
   const resetHistory = () => {
     history = createHistory();
+    emptyRedo();
     if (ownSteps !== null) ownSteps = 0;
+  };
+
+  // Reverts a step taken from one stack and returns its opposite, for the other one. The step is shown in
+  // the scene it was made in, which may only exist once reverted.
+  const replay = (step) => {
+    const role = activeRole();
+    const exists = role.scenes.some((s) => s.id === step.sceneId);
+    if (exists) showScene(role, step.sceneId);
+    const entries = revert(role, step.entries);
+    if (!exists) showScene(role, step.sceneId);
+    return { ...step, entries };
+  };
+  const changed = () => {
+    bump(activeId);
+    dirty.add(activeId);
+    notify();
   };
 
   const addAsActive = (role) => {
@@ -115,8 +139,9 @@ export function createStore(initial) {
         throw error;
       }
       if (journal.entries.length || !ifChanged) {
-        history.record({ sceneId, entries: journal.entries });
+        history.record({ sceneId, after: role.sceneId, entries: journal.entries });
         if (ownSteps !== null) ownSteps++;
+        if (journal.entries.length) emptyRedo();
         bump(activeId);
         dirty.add(activeId);
       }
@@ -124,24 +149,37 @@ export function createStore(initial) {
     },
     undo() {
       if (!canUndo()) return false;
-      const step = history.undo();
-      if (ownSteps !== null) ownSteps--;
-      const role = activeRole();
-      // Undo goes back to the scene the edit was made in. If the step is that scene's deletion, it only
-      // exists again after reverting.
-      const exists = role.scenes.some((s) => s.id === step.sceneId);
-      if (exists) showScene(role, step.sceneId);
-      revert(role, step.entries);
-      if (!exists) showScene(role, step.sceneId);
-      bump(activeId);
-      dirty.add(activeId);
-      notify();
+      undone.record(replay(history.undo()));
+      if (ownSteps !== null) {
+        ownSteps--;
+        ownUndone++;
+      }
+      changed();
       return true;
     },
     canUndo,
-    // For the player view: while on, "undo" reaches only what is done from now on.
+    redo() {
+      if (!canRedo()) return false;
+      const step = undone.undo();
+      const role = activeRole();
+      // The scene of the edit, when it still exists; then the one it ended in (a new or deleted scene).
+      const exists = role.scenes.some((s) => s.id === step.sceneId);
+      if (exists) showScene(role, step.sceneId);
+      const entries = revert(role, step.entries);
+      showScene(role, step.after);
+      history.record({ ...step, entries });
+      if (ownSteps !== null) {
+        ownSteps++;
+        ownUndone--;
+      }
+      changed();
+      return true;
+    },
+    canRedo,
+    // For the player view: while on, "undo" and "redo" reach only what is done from now on.
     restrictUndo(on) {
       ownSteps = on ? 0 : null;
+      ownUndone = 0;
       notify();
     },
     subscribe(listener) {
