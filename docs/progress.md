@@ -751,3 +751,10 @@ Reported by the reviewers and not rechecked by Claude unless said:
 **Public interfaces:** as in the plan.
 **Checks:** `npm test` -> 47 files, 666 tests passed; `npm run build` OK (209 kB); `npm run test:browser` 18/18 groups.
 **Pending / notes:** nothing to try by hand yet. The second reviewer comes at the end of Phase 3.
+
+## Missions, Phase 2: screen — 2026-12-23 — approved by user: yes (2026-12-23)
+
+**Built:** `src/ui/missions.js` (list, form, card); "Misiones" button floating beside "Vista de jugadores" and the "❗" mark in `src/ui/places.js`; "Nueva misión" in `src/ui/placeList.js`; `missionMarks` in `src/model/boardView.js`; styles; a browser group in `e2e/run.js`.
+**How:** the card opens after creating or editing a mission. The mark keeps its size at any zoom and is drawn only with the place tools. Undo is blocked while a dialog is open, as everywhere in the app (the plan expected the card to close on Ctrl+Z).
+**Checks:** `npm test` -> 47 files, 668 tests; `npm run test:browser` 19/19 groups; screenshots of form, card and map at 1366 x 768 (dark).
+**Pending / notes:** not tried by touch, with a screen reader, in light theme or as `.exe`. Example, tutorial, README and the second reviewer are Phase 3.

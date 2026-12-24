@@ -4,6 +4,7 @@ import { parentOf } from '../map/geometry.js';
 import { zoneOccupants } from '../model/placement.js';
 import { openOccupants } from './characterDialogs.js';
 import { removePlaceAsking } from './applyDialog.js';
+import { openMissionEditor } from './missions.js';
 
 function make(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -96,6 +97,7 @@ export function openPlaceList(store, { mapId, opener, centre, onSelect }) {
               : []),
             button('Seleccionar', act(() => onSelect(layer.id, place.id)), `Seleccionar ${place.name}`),
             button('Editar', act(() => editPlace(store, mapId, layer.id, place)), `Editar ${place.name}`),
+            button('Nueva misión', act(() => openMissionEditor(store, { mapId, placeId: place.id, returnFocus: opener })), `Nueva misión en ${place.name}`),
             button('Borrar', async () => {
               await confirmRemovePlace(store, mapId, layer.id, place);
               render();

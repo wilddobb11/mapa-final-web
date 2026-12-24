@@ -6,6 +6,7 @@ import { pairEdges } from './edges.js';
 import { isCovered } from './fog.js';
 import { drawingBounds } from './drawing.js';
 import { isSecret } from './placement.js';
+import { missionSite } from './missions.js';
 
 const FADED_OPACITY = 0.35;
 const NODE_RADIUS = 20; // world units, as on the relation map
@@ -13,6 +14,7 @@ export const GROUP_RADIUS = 26;
 const LABEL_HEIGHT = 20; // the name under a circle
 const EXPORT_MARGIN = 40;
 const MAX_LABEL = 100;
+const PIN_OFFSET = 20;
 
 // Cells of a place; kept while its layer's list of places is the same one (it is replaced on any change).
 const capacities = new WeakMap();
@@ -159,4 +161,27 @@ export function buildBoard(role, mapId, { players = false } = {}) {
   }
   const drawnLayers = players ? layers.map((l) => ({ ...l, places: l.places.filter((p) => !p.secret) })) : layers;
   return { layers: drawnLayers, nodes, counters, groups, edges: [] };
+}
+
+// One mark per place of this map with pending missions, at the top right corner of its box; beside a pin,
+// which has none, so it does not cover who stands there.
+export function missionMarks(role, mapId) {
+  const layers = buildBoard(role, mapId).layers;
+  const marks = new Map();
+  for (const mission of role.missions) {
+    if (mission.status !== 'pending' || mission.mapId !== mapId) continue;
+    const site = missionSite(role, mission);
+    const layer = layers.find((l) => l.id === site.layerId);
+    if (!layer) continue;
+    const known = marks.get(mission.placeId);
+    if (known) {
+      known.ids.push(mission.id);
+      continue;
+    }
+    const { shape } = layer.places.find((p) => p.id === mission.placeId);
+    const { x, y, w } = bounds(shape);
+    const at = shape.type === 'pin' ? { x: x + PIN_OFFSET, y: y - PIN_OFFSET } : { x: x + w, y };
+    marks.set(mission.placeId, { placeId: mission.placeId, layerId: layer.id, ids: [mission.id], ...at, opacity: layer.opacity });
+  }
+  return [...marks.values()];
 }

@@ -2,7 +2,10 @@ import { describe, it, expect } from 'vitest';
 import { createRole, addCharacter, updateCharacter, setStatus, setRelation } from '../src/model/role.js';
 import { placeCharacter, placeInto, locationOf, createGroup, addToGroup, removeFromGroup } from '../src/model/placement.js';
 import { addMap, contentOf, addLayer, addPlace, setMapView } from '../src/model/maps.js';
-import { buildBoard, boardEdges, exportArea, matchSequence } from '../src/model/boardView.js';
+import { buildBoard, boardEdges, exportArea, matchSequence, missionMarks } from '../src/model/boardView.js';
+import { addMission, closeMission } from '../src/model/missions.js';
+import { newScene } from '../src/model/timeline.js';
+import { removePlace } from '../src/model/maps.js';
 
 function setup() {
   const role = createRole('R');
@@ -257,5 +260,42 @@ describe('names of places and groups standing in a zone', () => {
   it('counts the group as taking one of the cells, only when it stands there', () => {
     expect(room(55).counters.map((x) => x.ids.length)).toEqual([2]);
     expect(room(900).counters).toEqual([]);
+  });
+});
+
+describe('missionMarks', () => {
+  function pending() {
+    const role = createRole('R');
+    const mapId = addMap(role, 'Ciudad').id;
+    const layerId = contentOf(role, mapId).layers[0].id;
+    const add = (name, shape) => addPlace(role, mapId, layerId, { name, color: '#000000', shape }).id;
+    const zone = add('Bodega', { type: 'rect', x: 0, y: 0, w: 200, h: 100 });
+    const pin = add('Pozo', { type: 'pin', x: 500, y: 500 });
+    const mission = (name, placeId) => addMission(role, { name, description: '', mapId, placeId, requirements: [] }).id;
+    return { role, mapId, layerId, zone, pin, mission };
+  }
+
+  it('marks each place with pending missions once, at its top right corner', () => {
+    const { role, mapId, layerId, zone, pin, mission } = pending();
+    const [a, b, c] = [mission('A', zone), mission('B', zone), mission('C', pin)];
+    expect(missionMarks(role, mapId)).toEqual([
+      { placeId: zone, layerId, ids: [a, b], x: 200, y: 0, opacity: 1 },
+      { placeId: pin, layerId, ids: [c], x: 520, y: 480, opacity: 1 },
+    ]);
+  });
+
+  it('marks nothing closed, on a hidden layer or gone from the scene, and fades with its layer', () => {
+    const { role, mapId, layerId, zone, pin, mission } = pending();
+    closeMission(role, mission('A', zone), 'done', '');
+    expect(missionMarks(role, mapId)).toEqual([]);
+    mission('B', pin);
+    setMapView(role, mapId, { layers: { [layerId]: 'faded' } });
+    expect(missionMarks(role, mapId)[0].opacity).toBe(0.35);
+    setMapView(role, mapId, { layers: { [layerId]: 'hidden' } });
+    expect(missionMarks(role, mapId)).toEqual([]);
+    setMapView(role, mapId, { layers: {} });
+    newScene(role);
+    removePlace(role, mapId, layerId, pin);
+    expect(missionMarks(role, mapId)).toEqual([]);
   });
 });
