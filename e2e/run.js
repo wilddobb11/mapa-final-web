@@ -123,9 +123,15 @@ async function open({ width = 1366, height = 768, fresh = false } = {}) {
       await wait(400);
       await ready();
     },
-    // Clicks the element itself: the matrix rebuilds its cells on the next frame.
+    // Clicks the element itself, found and clicked in one step: the matrix rebuilds its cells on the next
+    // frame, and `$eval` is two steps, so a late frame could leave it clicking a cell already replaced.
     click: async (selector) => {
-      await page.$eval(selector, (e) => e.click());
+      const done = await page.evaluate((selector) => {
+        const found = document.querySelector(selector);
+        found?.click();
+        return Boolean(found);
+      }, selector);
+      expect(done, `nothing to click at ${selector}`);
       await wait();
     },
     // Whether there is red at that point of the maps canvas, in CSS pixels.
@@ -310,7 +316,7 @@ await group('menu bar by keyboard, redo and Ctrl+S', {}, async (s) => {
     await key(k);
     trail.push(await focused());
   }
-  expect(trail.join() === 'Editar,Deshacer,Rehacer,Tutorial,Ayuda', `the keyboard went ${trail.join()}`);
+  expect(trail.join() === 'Editar,Deshacer,Rehacer,Acercar,Ver', `the keyboard went ${trail.join()}`);
   expect((await s.count('.menu')) === 0, 'a menu stayed open');
 
   await s.add('Nuevo');
@@ -340,6 +346,88 @@ await group('menu bar by keyboard, redo and Ctrl+S', {}, async (s) => {
   const asked = s.dialogs.length;
   await key('s', 'Control');
   expect(s.dialogs.length === asked, 'Ctrl+S asked for a name in the player view');
+});
+
+await group('menus "Ver" and "Mapas": every action, from the relations tab too', {}, async (s) => {
+  const shown = () => s.$('#places', (e) => !e.hidden);
+  const maps = () => s.page.$$eval('#places .map-select option', (l) => l.map((o) => o.textContent));
+  const dialog = () => s.page.$eval('dialog[open]', (d) => d.textContent);
+  expect(!(await shown()), 'did not start on the relations tab');
+  await s.menu('Ver', 'Acercar');
+  expect(!(await shown()), 'zooming left the relations tab');
+  s.answers.push('Cueva');
+  await s.menu('Mapas', 'Nuevo…');
+  expect((await shown()) && (await maps()).includes('Cueva'), 'no new map, or its tab not shown');
+  s.answers.push('Gruta');
+  await s.menu('Mapas', 'Renombrar…');
+  expect((await maps()).includes('Gruta'), 'not renamed');
+  await s.menu('Mapas', 'Borrar…');
+  expect((await maps()).length === 1, 'not deleted');
+  for (const [menu, item, title] of [['Mapas', 'Capas…', 'Capas'], ['Mapas', 'Lugares…', 'Lugares'], ['Mapas', 'Misiones…', 'Misiones'], ['Ver', 'Ocultar personajes…', 'visibles']]) {
+    await s.menu(menu, item);
+    expect((await dialog()).includes(title), `no dialog for ${item}`);
+    await s.press('Cerrar');
+    const at = await s.page.evaluate(() => document.activeElement.textContent);
+    expect(at === menu, `after ${item} the focus went to "${at}"`);
+  }
+  const ticked = async () => {
+    await s.press('Ver', '.menu-bar');
+    const value = await s.page.$eval('.menu [role=menuitemcheckbox]', (e) => e.getAttribute('aria-checked'));
+    await s.page.keyboard.press('Escape');
+    return value;
+  };
+  expect((await ticked()) === 'false', 'ticked from the start');
+  await s.menu('Ver', 'Ver todas las relaciones');
+  expect((await ticked()) === 'true', 'not ticked');
+
+  // A selection shows its actions over the map, which stays where it was.
+  await s.menu('Mapas', 'Lugares…');
+  const before = await s.canvasBox();
+  await s.press('Seleccionar Taberna');
+  expect((await s.count('.map-context button:not([hidden])')) === 3, 'no actions for the selected place');
+  const after = await s.canvasBox();
+  expect(Math.abs(after.y + after.height - before.y - before.height) < 1, 'the map moved at the bottom');
+
+  // From the drawing tools, "Lugares" goes back to the places first.
+  await s.press('Dibujar', '#places');
+  await s.menu('Mapas', 'Lugares…');
+  expect(await s.$('.draw-bar', (e) => e.hidden), 'the drawing bar stayed');
+  await s.press('Cerrar');
+
+  await s.menu('Ver', 'Vista de jugadores');
+  expect(await s.page.evaluate(() => document.body.classList.contains('players')), 'not in the player view');
+  const masters = await s.page.$$eval('#places .map-select, #places .map-zoom button', (l) => l.filter((e) => e.offsetParent).length);
+  expect(masters === 0, 'the player view shows the master\'s selector or zoom buttons');
+  // "Rehacer" gives back what was undone there.
+  await s.press('Cubrir todo', '.fog-bar');
+  await s.press('Deshacer', '.player-bar');
+  await s.press('Rehacer', '.player-bar');
+  expect(await s.$('.player-bar', (e) => [...e.querySelectorAll('button')].find((x) => x.textContent === 'Rehacer').getAttribute('aria-disabled') === 'true'), 'nothing was redone');
+});
+
+await group('right click on the map: new map and new layer', {}, async (s) => {
+  const items = () => s.page.$$eval('.context-menu button', (l) => l.map((b) => b.textContent).join());
+  const rightClick = async () => {
+    const box = await s.canvasBox();
+    await s.page.mouse.click(box.x + 30, box.y + box.height / 2, { button: 'right' });
+    await wait();
+  };
+  const maps = () => s.count('#places .map-select option');
+  await s.tab('places');
+  await rightClick();
+  expect((await items()) === 'Nuevo mapa…,Nueva capa…', `the ground offers "${await items()}"`);
+  s.answers.push('Sótano');
+  await s.press('Nueva capa…', '.context-menu');
+  await s.menu('Mapas', 'Capas…');
+  expect((await s.page.$eval('dialog[open]', (d) => d.textContent)).includes('Sótano'), 'no new layer');
+  await s.press('Cerrar');
+  await s.menu('Mapas', 'Borrar…');
+  expect((await maps()) === 0, 'the map is still there');
+  await rightClick();
+  expect((await items()) === 'Nuevo mapa…', `without maps it offers "${await items()}"`);
+  s.answers.push('Cueva');
+  await s.press('Nuevo mapa…', '.context-menu');
+  expect((await maps()) === 1, 'no new map');
 });
 
 await group('theme is remembered and the relation map exports', {}, async (s) => {
@@ -465,7 +553,7 @@ await group('maps: a drawing and a place reach the later scenes', {}, async (s) 
   await s.press('Escena siguiente', '#timeline');
   expect((await s.ink()) === 0, 'the drawing is in the next scene before applying');
   await s.press('Escena anterior', '#timeline');
-  await s.press('Aplicar mapa a las siguientes', '#places');
+  await s.menu('Mapas', 'Aplicar mapa a las siguientes');
   while (await s.page.$('#apply-title')) await s.press('Sobrescribir');
   await s.press('Escena siguiente', '#timeline');
   expect((await s.ink()) > 500, 'applying did not take the drawing');
@@ -602,7 +690,7 @@ await group('missions: create, read who is there, close, reopen, undo', {}, asyn
   expect((await dialog()).includes('Completada'), 'undo did not close it again');
   await s.press('Cerrar');
 
-  await s.press('Lugares', '#places');
+  await s.menu('Mapas', 'Lugares…');
   await s.press('Nueva misión en Bodega');
   await type('input[name=name]', '<b>Otra</b>');
   await s.press('Aceptar');
@@ -661,7 +749,7 @@ await group('missions: create, read who is there, close, reopen, undo', {}, asyn
     await s.download('Guardar');
     return JSON.parse(await s.lastText()).contenidos[0].capas[0].lugares[0].forma.w;
   };
-  await s.press('Lugares', '#places');
+  await s.menu('Mapas', 'Lugares…');
   await s.press('Seleccionar Bodega');
   let far;
   for (let i = 0; i < 9; i++) far = await painted(() => s.press('Alejar', '#places'));

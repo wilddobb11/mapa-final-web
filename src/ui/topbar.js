@@ -63,7 +63,7 @@ function filePicker(accept, onFile) {
   return input;
 }
 
-export function mountTopbar(el, store, { onExport, unsaved, theme, loading, onSaved, onAutosaveChange, onChangeViewsChange }) {
+export function mountTopbar(el, store, { onExport, viewMenu, mapsMenu, unsaved, theme, loading, onSaved, onAutosaveChange, onChangeViewsChange }) {
   async function save() {
     const role = store.activeRole();
     const name = window.prompt('Nombre del archivo:', role.name);
@@ -159,6 +159,8 @@ export function mountTopbar(el, store, { onExport, unsaved, theme, loading, onSa
         },
       ],
     },
+    { label: 'Ver', groups: viewMenu },
+    { label: 'Mapas', groups: mapsMenu },
     { label: 'Ayuda', groups: () => [{ items: [item('Tutorial', startTutorial)] }] },
   ]);
 

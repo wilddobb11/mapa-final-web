@@ -1,0 +1,56 @@
+// The "Ver" and "Mapas" menus. "Ver" zooms the tab on screen; what belongs to the physical maps shows
+// their tab first. `map` and `places` are read when a menu opens, after both are mounted.
+export function createViewMenus({ map, places, onMaps, showMaps }) {
+  const zoomed = () => (onMaps() ? places().menu : map());
+  // An item of the physical maps; `needsMap` ones are off while the list has none.
+  const onTheMaps = (label, run, { needsMap = true, ...more } = {}) => ({
+    label,
+    disabled: needsMap && !places().menu.hasMap(),
+    run: () => {
+      showMaps();
+      run(places().menu);
+    },
+    ...more,
+  });
+
+  return {
+    view: () => [
+      {
+        title: 'Zoom',
+        items: [
+          { label: 'Acercar', run: () => zoomed().zoom(1.25) },
+          { label: 'Alejar', run: () => zoomed().zoom(0.8) },
+          { label: 'Ajustar', run: () => zoomed().fit() },
+        ],
+      },
+      {
+        title: 'En los mapas',
+        items: [
+          onTheMaps('Ver todas las relaciones', (m) => m.toggleShowAll(), { checked: places().menu.showsAll() }),
+          onTheMaps('Ocultar personajes…', (m) => m.hidden()),
+        ],
+      },
+      { title: 'Jugadores', items: [onTheMaps('Vista de jugadores', (m) => m.players())] },
+    ],
+    maps: () => [
+      {
+        title: 'Este mapa',
+        items: [
+          onTheMaps('Nuevo…', (m) => m.newMap(), { needsMap: false }),
+          onTheMaps('Renombrar…', (m) => m.rename()),
+          onTheMaps('Borrar…', (m) => m.remove(), { danger: true }),
+        ],
+      },
+      {
+        title: 'Contenido',
+        items: [
+          onTheMaps('Capas…', (m) => m.layers()),
+          onTheMaps('Lugares…', (m) => m.places()),
+          // Missions whose map was deleted are still listed.
+          onTheMaps('Misiones…', (m) => m.missions(), { needsMap: !places().menu.hasMissions() }),
+        ],
+      },
+      { title: 'Escenas', items: [onTheMaps('Aplicar mapa a las siguientes', (m) => m.apply())] },
+    ],
+  };
+}

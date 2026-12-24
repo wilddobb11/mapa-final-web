@@ -13,6 +13,7 @@ import { mountPlaces } from './ui/places.js';
 import { mountTimeline } from './ui/timeline.js';
 import { createChangeView } from './ui/changeView.js';
 import { createSearch, mountSearch } from './ui/search.js';
+import { createViewMenus } from './ui/viewMenus.js';
 import { exportPng } from './ui/exportPng.js';
 import { createExampleRole } from './ui/example.js';
 import { startTutorial, tutorialSeen } from './ui/tutorial.js';
@@ -111,6 +112,8 @@ async function main() {
   const search = createSearch(store); // before the views, so they redraw with the query already reset
   const changes = createChangeView(store);
   let autosave = null; // created after startup; the Opciones dialog may change the interval before (or without) it
+  const onMaps = () => !document.getElementById('places').hidden;
+  const viewMenus = createViewMenus({ map: () => map, places: () => places, onMaps, showMaps: () => onMaps() || document.getElementById('tab-places').click() });
   mountTopbar(document.getElementById('topbar'), store, {
     // "Exportar PNG" exports the tab on screen.
     onExport: async () => {
@@ -123,6 +126,8 @@ async function main() {
         window.alert('No se ha podido crear la imagen PNG.');
       }
     },
+    viewMenu: viewMenus.view,
+    mapsMenu: viewMenus.maps,
     unsaved: document.getElementById('unsaved'),
     theme: createTheme(() => {
       map.redraw();
@@ -134,7 +139,6 @@ async function main() {
     onChangeViewsChange: () => changes.refresh(),
   });
   // Enter in the search box and "Localizar" act on the tab on screen.
-  const onMaps = () => !document.getElementById('places').hidden;
   mountSearch(document.getElementById('search'), store, search, {
     onNext: () => (onMaps() ? places.nextMatch() : map.nextMatch()),
   });

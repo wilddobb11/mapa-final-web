@@ -287,7 +287,12 @@ fieldset.options-row { margin: 1rem 0 0; border: 1px solid var(--border); border
 .drag-ghost { position: fixed; z-index: 600; padding: 0.25rem 0.6rem; border: 1px solid var(--control-border); border-radius: 6px; background: var(--surface); pointer-events: none; }
 body.dragging { user-select: none; cursor: grabbing; }
 .selected-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-.relation-bar { padding-block: 0; }
+.map-zoom, .map-context { position: absolute; bottom: 0.5rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.map-zoom { right: 0.5rem; }
+.map-zoom button { min-width: 44px; }
+/* Over the zoom buttons, so that the two never cover each other. */
+.map-context { left: 0.5rem; bottom: 3.75rem; max-width: calc(100% - 1rem); }
+.map-context .selected-bar { padding: 0 0.6rem; border: 1px solid var(--control-border); border-radius: 6px; background: var(--surface); }
 .secret-status { padding-left: 1.75rem; color: var(--muted); }
 /* The player view: the map and its bar, and nothing that names what the players must not know. */
 body.players :is(#topbar-wrap, #panel, #timeline, #board > .tabs), body.players #places > .map-toolbar:not(.player-bar, .fog-bar) { display: none !important; }
@@ -304,4 +309,4 @@ body.players #board { height: 100vh; }
 .mission-people .name { font-weight: 600; }
 .mission-mark .unmet { color: var(--danger); }
 .mission-text { white-space: pre-wrap; }
-body.players .map-float { display: none; }
+body.players .map-float, body.players #places .map-zoom, body.players .fog-bar .map-select { display: none !important; }

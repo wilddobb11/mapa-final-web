@@ -69,6 +69,10 @@ Ctrl+S does what "Guardar" does, also while typing (the field is applied first).
 
 Lower rows and tighter spacing, without moving anything, so the 8 characters of the example show at 1366 x 768.
 
+## Right click on a map
+
+Added by the user on 2026-12-24: on the ground of a map, "Nuevo mapa…" and "Nueva capa…"; on a list without maps, "Nuevo mapa…". Only with the place tools, never in the player view.
+
 ## Redo
 
 - Gives back, one by one, what "Deshacer" took away, returning to the scene where it happened.

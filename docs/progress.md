@@ -9,11 +9,11 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 - Where the work differs from its plans, it stays as approved (user, 2026-12-24).
 - Left aside (user, 2026-12-24): checks of touch, a second screen and accessibility with real tools. Phone layout postponed.
 - Documentation reorganized, approved and on `master`.
-- In progress on branch `interface`: a simpler interface with a menu bar, and redo (design and plan in `superpowers/`, 4 phases). Phase 1 approved; phases 1 and 2 approved; phase 3 in progress.
+- In progress on branch `interface`: a simpler interface with a menu bar, and redo (design and plan in `superpowers/`, 4 phases). Phase 1 approved; phases 1 and 2 approved; phases 1 to 3 approved; phase 4 in progress. To decide at the end (user, 2026-12-24): after "Nueva capa…" from the right click nothing on screen shows the new layer; it is only listed in "Mapas" > "Capas…" (offered: open that window, add "Capas…" to the right-click menu, or a layer selector over the map).
 
 ## Pending: looks, for a future update (user, 2026-12-23)
 
-1. With a place selected, the place bar takes a second row at 1366 px wide and the map moves down about 50 px.
+1. With a place selected, the hint line appears above the map and moves its content down about 30 px (the place buttons now float over the map and no longer do).
 2. At 1366 px wide and under about 450 px high the map has no height (older than the drawing tools).
 
 ## Pending: minor faults, not fixed (audit and reviews, 2026-12-23)
@@ -66,3 +66,9 @@ New work is recorded here, one short entry per phase, newest at the bottom.
 **Built:** `src/ui/menuBar.js` (new); `topbar.js` (menus "Archivo", "Editar", "Ayuda", quick buttons, Ctrl+S, Ctrl+Y, Ctrl+Shift+Z); `theme.js` and `options.js` (the theme is chosen in "Opciones"); `styles.css` (one top row, lower rows in the left panel).
 **How:** as designed. The tutorial and the README still name the old places until phase 4.
 **Checks:** `npm test` 690 tests; `npm run test:browser` 20/20 (new group: menus by keyboard, redo, Ctrl+S). The missions check now zooms out instead of in: with the taller map, zooming in left its mark off screen. Screenshots at 1366 x 768 (8 characters in sight) and 360 px (the menu stays inside the window).
+
+## Interface, phase 3: "Ver", "Mapas" and the bars over the maps - 2026-12-24 - approved by user: yes
+
+**Built:** `src/ui/viewMenus.js` (new, the two menus); `places.js` (one bar per mode with the map selector, floating zoom and selection buttons), `map.js` (floating zoom), `playerView.js` ("Rehacer"), `drawTools.js`, `topbar.js`, `main.js`, `styles.css`.
+**How, apart from the design:** the button that deletes the selected drawing floats with the selection ones, as "Borrar trazo": in the drawing bar it wrapped the bar and moved the map under the pointer. The text of a list without maps says to create one by right click or from "Mapas". Asked by the user during the review: a right click on the ground of a map offers "Nuevo mapa…" and "Nueva capa…", and on a list without maps "Nuevo mapa…".
+**Checks:** `npm test` 690 tests; `npm run test:browser` 22/22 (new groups for every moved action and the right click); a matrix check that failed now and then was a fault of its own `click` helper (it found the cell and clicked it in two steps, and the grid was redrawn in between: 8 of 150 clicks, 0 of 150 in one step); screenshots at 1366 x 768 and 360 px, player view included.

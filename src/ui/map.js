@@ -356,23 +356,23 @@ export function mountMap(el, store, { loading, search, changes }) {
   };
   const generateButton = button('Generar mapa', () => generate());
   const reseedButton = button('Reorganizar', () => generate(true));
-  const toolbar = make(
+  const toolbar = make('div', { className: 'map-toolbar' }, generateButton, reseedButton);
+  const zoomControls = make(
     'div',
-    { className: 'map-toolbar' },
-    generateButton,
-    reseedButton,
+    { className: 'map-zoom' },
     button('+', () => zoomBy(1.25), 'Acercar'),
     button('−', () => zoomBy(0.8), 'Alejar'),
-    button('Ajustar', () => {
-      needsFit = true;
-      scheduleDraw();
-    }),
+    button('Ajustar', () => fitAgain()),
   );
+  function fitAgain() {
+    needsFit = true;
+    scheduleDraw();
+  }
   const canvas = make('canvas', { className: 'map-canvas' });
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', 'Mapa de relaciones. La misma información está en las pestañas Personajes y Matriz.');
   const hint = make('p', { className: 'map-message' });
-  const stage = make('div', { className: 'map-stage' }, canvas, hint);
+  const stage = make('div', { className: 'map-stage' }, canvas, hint, zoomControls);
   el.replaceChildren(toolbar, stage);
 
   function fit() {
@@ -695,5 +695,5 @@ export function mountMap(el, store, { loading, search, changes }) {
   updateHint();
   scheduleDraw();
 
-  return { generate, exportCanvas, nextMatch, locate, redraw: scheduleDraw };
+  return { generate, exportCanvas, nextMatch, locate, redraw: scheduleDraw, zoom: zoomBy, fit: fitAgain };
 }

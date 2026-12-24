@@ -41,6 +41,7 @@ export function createPlayerBar(store, { mapId, showMap, zoom, fit, redraw, leav
   const previous = button('◀', () => step(-1), 'Escena anterior');
   const next = button('▶', () => step(1), 'Escena siguiente');
   const undo = button('Deshacer', () => store.undo());
+  const redo = button('Rehacer', () => store.redo());
   const relations = make('input', { type: 'checkbox' });
   relations.addEventListener('change', redraw);
   const exit = button('Salir', leave, 'Salir de la vista de jugadores');
@@ -59,6 +60,7 @@ export function createPlayerBar(store, { mapId, showMap, zoom, fit, redraw, leav
     previous,
     next,
     undo,
+    redo,
     make('label', { className: 'check-row' }, relations, 'Mostrar relaciones a los jugadores'),
   );
 
@@ -109,6 +111,7 @@ export function createPlayerBar(store, { mapId, showMap, zoom, fit, redraw, leav
       setEnabled(previous, at > 0);
       setEnabled(next, at < role.scenes.length - 1);
       setEnabled(undo, store.canUndo());
+      setEnabled(redo, store.canRedo());
     },
   };
 }
