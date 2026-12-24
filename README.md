@@ -30,5 +30,6 @@ Windows executable: `npm run build:exe` (needs the .NET 10 SDK) builds `release/
 - The "Mapas" tab holds physical maps: layers with an optional PNG background ("Capas"), places drawn as rectangles, circles, polygons or pins, and characters dragged from the list or placed with "Poner en…". Drag the background or use the arrow keys to move around. Characters can be grouped and show their relation lines on request. Every scene keeps its own maps and positions; "Aplicar … a las siguientes" copies a place, a layer or a map (with its drawing) to the later scenes, asking where they differ.
 - "Dibujar" draws each layer of a map by hand (brush, lines, shapes, text, eraser, background color or "Sin fondo"), scene by scene; "Seleccionar" moves or deletes what was drawn.
 - "Niebla" covers and uncovers each layer of a map, scene by scene. "Oculto para jugadores" (places, characters, statuses) and "Vista de jugadores" show the map without giving those away; "Salir" or Esc goes back.
+- "Misiones" notes something pending at a place: "❗" marks it, its card shows who stands there and meets what it asks, and it is closed as "Completada" or "Fallida". Players never see them.
 - "Modo oscuro" / "Modo claro" switches the theme; until you press it, the system setting is followed.
 - Work is autosaved in the browser, but the `.json` file is the safe copy.

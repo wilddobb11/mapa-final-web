@@ -93,6 +93,7 @@ const STEPS = [
       p('Cada escena tiene su propio mapa y sus posiciones. «Aplicar … a las siguientes» copia lo dibujado hacia adelante, preguntando si algo es distinto.'),
       p('«Dibujar» sirve para hacer el mapa a mano, capa por capa: pincel, líneas, figuras, texto y goma, con color de fondo o «Sin fondo». «Seleccionar» mueve o borra lo dibujado; sal con «Listo» o Esc.'),
       p('«Niebla» tapa y destapa cada capa: «Cubrir todo» y luego pincel, rectángulo, polígono o un lugar. «Vista de jugadores» muestra el mapa sin lo cubierto ni lo marcado como «Oculto para jugadores»; sal con «Salir» o Esc.'),
+      p('«Misiones» apunta algo pendiente en un lugar: muestra quién está allí y cumple lo que pide, y se cierra como «Completada» o «Fallida».'),
     ],
   },
   {

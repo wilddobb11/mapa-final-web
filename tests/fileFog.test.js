@@ -33,9 +33,9 @@ function roleWithFog() {
 const reload = (role) => parseRole(JSON.parse(JSON.stringify(serializeRole(role))));
 
 describe('fog and marks in the file', () => {
-  it('writes version 5, each action once', () => {
+  it('writes version 6, each action once', () => {
     const data = serializeRole(roleWithFog().role);
-    expect(data.version).toBe(5);
+    expect(data.version).toBe(6);
     expect(data.trazos).toHaveLength(4); // cover all, the stroke, its cover, and the reveal applied with the exception
     expect(data.nieblas).toHaveLength(2);
   });

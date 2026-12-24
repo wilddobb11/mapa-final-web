@@ -31,4 +31,4 @@
 | Physical maps | [design](superpowers/specs/2026-12-22-maps-design.md) | [plan](superpowers/plans/2026-12-22-maps-implementation.md) | Complete, approved |
 | Fog and player view (delivery 3, first) | [design](superpowers/specs/2026-12-23-fog-design.md) | [plan](superpowers/plans/2026-12-23-fog-implementation.md) | Complete, approved |
 | Drawing tools (delivery 3, second) | [design](superpowers/specs/2026-12-23-drawing-design.md) | [plan](superpowers/plans/2026-12-23-drawing-implementation.md) | Complete, approved |
-| Missions | [draft](superpowers/specs/2026-12-19-missions-design.md) | none yet | Next; to be reviewed |
+| Missions | [design](superpowers/specs/2026-12-23-missions-design.md) ([old draft](superpowers/specs/2026-12-19-missions-design.md)) | [plan](superpowers/plans/2026-12-23-missions-implementation.md) | Complete, approved; pull request open |

@@ -7,6 +7,7 @@ import { createJournal, recordInto, revert } from '../src/model/journal.js';
 import { serializeRole } from '../src/model/fileFormat.js';
 import { addMap, contentOf, addImage, setBackground, addPlace, setMapView } from '../src/model/maps.js';
 import { placeCharacter } from '../src/model/placement.js';
+import { addMission } from '../src/model/missions.js';
 
 const PNG = 'data:image/png;base64,iVBORw0KGgo=';
 let counter = 0;
@@ -50,6 +51,16 @@ function mapRole() {
 }
 
 describe('maps in the autosave', () => {
+  it('restores a mission with its list', async () => {
+    const name = freshName();
+    const storage = await open(name);
+    const { role, mapId, layerId } = mapRole();
+    const placeId = contentOf(role, mapId).layers.find((l) => l.id === layerId).places[0].id;
+    addMission(role, { name: 'Rescate', description: '', mapId, placeId, requirements: [] });
+    expect(await storage.save(state([role]))).toBe('saved');
+    expect((await storage.load()).roles[0].missions).toEqual(role.missions);
+  });
+
   it('stores each image and content once and restores them', async () => {
     const name = freshName();
     const storage = await open(name);

@@ -6,6 +6,7 @@ import { pairEdges } from './edges.js';
 import { isCovered } from './fog.js';
 import { drawingBounds } from './drawing.js';
 import { isSecret } from './placement.js';
+import { missionSite } from './missions.js';
 
 const FADED_OPACITY = 0.35;
 const NODE_RADIUS = 20; // world units, as on the relation map
@@ -13,6 +14,8 @@ export const GROUP_RADIUS = 26;
 const LABEL_HEIGHT = 20; // the name under a circle
 const EXPORT_MARGIN = 40;
 const MAX_LABEL = 100;
+export const MARK_RADIUS = 14; // screen pixels: the mark of a mission keeps its size at any zoom
+const MARK_OFFSET = 18; // screen pixels, along each axis, from the corner it belongs to
 
 // Cells of a place; kept while its layer's list of places is the same one (it is replaced on any change).
 const capacities = new WeakMap();
@@ -159,4 +162,33 @@ export function buildBoard(role, mapId, { players = false } = {}) {
   }
   const drawnLayers = players ? layers.map((l) => ({ ...l, places: l.places.filter((p) => !p.secret) })) : layers;
   return { layers: drawnLayers, nodes, counters, groups, edges: [] };
+}
+
+// Where a mark is drawn: up and to the right of its corner, clear of the handle there and of whoever
+// stands on a pin, at any zoom.
+export function markCentre({ x, y }, view) {
+  const offset = Math.max(MARK_OFFSET, NODE_RADIUS * view.scale + 12);
+  return [x * view.scale + view.x + offset, y * view.scale + view.y - offset];
+}
+
+// One mark per place of this map with pending missions, anchored at the top right corner of its box (a
+// pin's box is its point).
+export function missionMarks(role, mapId) {
+  const layers = buildBoard(role, mapId).layers;
+  const marks = new Map();
+  for (const mission of role.missions) {
+    if (mission.status !== 'pending' || mission.mapId !== mapId) continue;
+    const site = missionSite(role, mission);
+    const layer = layers.find((l) => l.id === site.layerId);
+    if (!layer) continue;
+    const known = marks.get(mission.placeId);
+    if (known) {
+      known.ids.push(mission.id);
+      continue;
+    }
+    const { shape } = layer.places.find((p) => p.id === mission.placeId);
+    const { x, y, w } = bounds(shape);
+    marks.set(mission.placeId, { placeId: mission.placeId, layerId: layer.id, ids: [mission.id], x: x + w, y, opacity: layer.opacity });
+  }
+  return [...marks.values()];
 }

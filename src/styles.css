@@ -278,5 +278,12 @@ body.players #layout { grid-template-columns: minmax(0, 1fr); }
 body.players #board { height: 100vh; }
 .player-layers { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .offscreen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.player-enter { position: absolute; top: 0.5rem; right: 0.5rem; }
-body.players .player-enter { display: none; }
+.map-float { position: absolute; top: 0.5rem; right: 0.5rem; display: flex; gap: 0.5rem; }
+.missions h3 { font-size: 1rem; margin: 1rem 0 0.5rem; }
+.missions .field { display: flex; flex-direction: column; gap: 0.25rem; margin: 0.5rem 0; }
+.missions textarea { font: inherit; font-size: 16px; padding: 0.4rem 0.6rem; border: 1px solid var(--field-border); border-radius: 6px; color: var(--text); background: var(--field-bg); resize: vertical; }
+.mission-people li { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
+.mission-people .name { font-weight: 600; }
+.mission-mark .unmet { color: var(--danger); }
+.mission-text { white-space: pre-wrap; }
+body.players .map-float { display: none; }

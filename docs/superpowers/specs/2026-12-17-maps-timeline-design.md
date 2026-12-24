@@ -160,4 +160,4 @@ None on what gets built.
 
 ## Status
 
-Delivery 1: designed, approved and built (2026-12-22; state in `docs/progress.md`). Delivery 2: built from `2026-12-22-maps-design.md` (file format version 3, tabs "Relaciones" and "Mapas"; state in `docs/progress.md`); the file format, code structure and tab names above are superseded by it. Delivery 3: fog and player view designed and approved on 2026-12-23 (`2026-12-23-fog-design.md`); drawing tools still to be designed.
+Delivery 1: designed, approved and built (2026-12-22; state in `docs/progress.md`). Delivery 2: built from `2026-12-22-maps-design.md` (file format version 3, tabs "Relaciones" and "Mapas"; state in `docs/progress.md`); the file format, code structure and tab names above are superseded by it. Delivery 3: fog and player view (`2026-12-23-fog-design.md`) and the drawing tools (`2026-12-23-drawing-design.md`) designed, approved and built (2026-12-23).

@@ -186,3 +186,12 @@ Done by Claude and, separately, by an independent reviewer. Nothing approved was
 - The `.exe`: a copy built with a temporary data folder opened, autosaved and kept the change after a restart. Closing with unsaved changes and Windows shutdown were not tried.
 - Not tested: browsers other than Chrome, touch, a screen reader, a full disk, real databases of old versions.
 - 2026-12-23: the user checked by hand the `.exe`, the fixes, maps, fog, player view and drawing: all confirmed. Skipped by the user: touch, a second screen, accessibility.
+
+## Missions (2026-12-23)
+
+- `npm test`: 47 files, 678 tests (new: `missions`, `fileMissions`, `missionMarks`, `markCentre`, the example's mission).
+- `npm run test:browser`: 19 groups; the new one covers creating, the card, closing, reopening, undo, the mark (click, drag, corner handle) and that the PNG and the player view do not show it.
+- Random campaigns with mission edits: 50 times longer before the review fixes, 20 times after; no failure.
+- Screenshots of form, card and map at 1366 x 768, dark theme.
+- Independent review of the branch; its two important findings fixed (see `progress.md`).
+- Not tested: the `.exe`, touch, a screen reader, the light theme.

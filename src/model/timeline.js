@@ -103,6 +103,7 @@ export function restoreTable(role, sceneId, tableId, relations) {
 export function ensureTimeline(role) {
   role.statusDefs ??= [deadStatus()];
   role.maps ??= [];
+  role.missions ??= [];
   role.images ??= {};
   role.mapViews ??= {};
   if (!role.scenes?.length) {

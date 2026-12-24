@@ -2,7 +2,7 @@
 
 What has been built, phase by phase, and how. Read this first to know the current state of the project. First plan: `docs/superpowers/plans/2026-12-15-friends-implementation.md`; later plans are beside it.
 
-**Current state (2026-12-23):** Everything planned so far is complete, approved, checked by hand by the user and on `master` (pushed to GitHub): the first plan (Phases 0-8), optimization, search, locate and accessibility, timeline and statuses (delivery 1 of 3), physical maps (delivery 2), and delivery 3 (fog of war with the player view, drawing tools). Audited on 2026-12-23; the four faults found are fixed (`docs/testing.md`) and the `.exe` was rebuilt afterwards. Not checked, skipped by the user: touch, a second screen, accessibility with real tools. No work is in progress. **Next:** missions (the draft design needs a review with the user first). Not started: phone layout. Open minor points: the two "Pending" sections about looks and minor faults below, and `docs/accessibility-audit.md`.
+**Current state (2026-12-23):** Everything planned so far is complete, approved, checked by hand by the user and on `master` (pushed to GitHub): the first plan (Phases 0-8), optimization, search, locate and accessibility, timeline and statuses (delivery 1 of 3), physical maps (delivery 2), and delivery 3 (fog of war with the player view, drawing tools). Audited on 2026-12-23; the four faults found are fixed (`docs/testing.md`) and the `.exe` was rebuilt afterwards. Not checked, skipped by the user: touch, a second screen, accessibility with real tools. **In progress:** missions, on branch `missions` (built, reviewed and approved; in a pull request, not merged into `master`). Not started: phone layout. Open minor points: the two "Pending" sections about looks and minor faults below, and `docs/accessibility-audit.md`.
 
 ## Entry template
 
@@ -743,3 +743,26 @@ Reported by the reviewers and not rechecked by Claude unless said:
 **Deferred:** a very long scribble of the eraser over a layer of 1000 marks takes up to 0.8 s on release (5000 marks: 3.7 s); short erases take under 10 ms.
 **Checks:** `npm test` -> 44 files, 598 tests passed; `npm run build` OK; `npm run bench` and `npm run bench:browser`, no errors; axe on the drawing bar in both themes, no violations; earlier browser checks rerun (three scripts of mine adjusted to the new example), no page errors.
 **Not tried:** the `.exe`, touch, a screen reader, a real screen: [pending-checks.md](pending-checks.md).
+
+## Missions, Phase 1: model and file — 2026-12-23 — approved by user: yes (2026-12-23)
+
+**Built:** `src/model/missions.js` (missions, requirements, who is there, close and reopen), `src/model/fileMissions.js`; `src/model/{fileFormat,fileMaps,journal,timeline}.js`; tests `missions`, `fileMissions`, one autosave case in `storageMaps`. No screen yet.
+**How:** `role.missions` is of the whole list, replaced and never mutated. File format version 6 (`misiones`); a build from before cannot open it. The autosave needed no change: the missions travel in the role record.
+**Public interfaces:** as in the plan.
+**Checks:** `npm test` -> 47 files, 666 tests passed; `npm run build` OK (209 kB); `npm run test:browser` 18/18 groups.
+**Pending / notes:** nothing to try by hand yet. The second reviewer comes at the end of Phase 3.
+
+## Missions, Phase 2: screen — 2026-12-23 — approved by user: yes (2026-12-23)
+
+**Built:** `src/ui/missions.js` (list, form, card); "Misiones" button floating beside "Vista de jugadores" and the "❗" mark in `src/ui/places.js`; "Nueva misión" in `src/ui/placeList.js`; `missionMarks` in `src/model/boardView.js`; styles; a browser group in `e2e/run.js`.
+**How:** the card opens after creating or editing a mission. The mark keeps its size at any zoom and is drawn only with the place tools. Undo is blocked while a dialog is open, as everywhere in the app (the plan expected the card to close on Ctrl+Z).
+**Checks:** `npm test` -> 47 files, 668 tests; `npm run test:browser` 19/19 groups; screenshots of form, card and map at 1366 x 768 (dark).
+**Pending / notes:** not tried by touch, with a screen reader, in light theme or as `.exe`. Example, tutorial, README and the second reviewer are Phase 3.
+
+## Missions, Phase 3: example, help, final review — 2026-12-23 — approved by user: yes (2026-12-24)
+
+**Built:** a mission in the example (`src/ui/example.js`), a tutorial line, a README line, mission edits in the random campaigns.
+**Review:** one independent reviewer (Opus) read the whole branch: nothing critical, two important, both fixed and seen failing first: (1) the "❗" took the mouse from the place's corner handle and from a character on a pin; it now stands off the corner (`markCentre`); (2) a renamed and then removed place or map showed its old name; `store.commit` now keeps the latest names.
+**How:** the random campaigns' fog-apply edit now reveals before applying and counts only when a later scene changed; it happened too rarely to be sure of.
+**Checks:** `npm test` -> 47 files, 678 tests; `npm run build` OK; `npm run test:browser` 19/19; `RANDOM_SCALE=50` on the random campaigns (before the fixes) and 20 (after), no failure.
+**Pending (minor, not fixed):** a note typed on a pending card is lost on "Cerrar" or Esc; very long words overflow the mission dialogs, as in "Lugares"; a hand-edited file can hold a non-number "al menos"; focus goes to the page after deleting the last mission in a list with no maps; marks cost about 2 ms a frame at 2000 characters even without missions.

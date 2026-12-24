@@ -34,6 +34,13 @@ Steps to follow, with sample files: [test-guide.md](test-guide.md).
 - [x] Right click to locate a character.
 - [x] Shutting Windows down with unsaved changes warns.
 
+## Missions
+
+- [ ] "Misiones": create, edit, delete; "Nueva misión" from "Lugares".
+- [ ] The card: who is there and who meets each requirement; "Completada", "Fallida", "Reabrir".
+- [ ] "❗" on the map: it opens the card; not seen by players nor in the PNG.
+- [ ] A place deleted or missing in a scene: "lugar no presente".
+
 ## Devices and accessibility
 
 The user chose to skip the unticked ones (2026-12-23).

@@ -502,6 +502,120 @@ await group('a damaged list is named and the others still load', {}, async (s) =
   expect(s.dialogs.filter((d) => d.includes('«Ejemplo»')).length === 1 && (await s.names()).join() === 'Sigue', 'told again after the next autosave');
 });
 
+await group('missions: create, read who is there, close, reopen, undo', {}, async (s) => {
+  const role = createRole('Misiones');
+  const mapId = addMap(role, 'Ciudad').id;
+  const layerId = contentOf(role, mapId).layers[0].id;
+  const shape = { type: 'rect', x: 0, y: 0, w: 200, h: 200 };
+  const place = addPlace(role, mapId, layerId, { name: 'Bodega', color: '#336699', shape });
+  for (const [name, value, x] of [['Ana', '4', 30], ['Beto', '2', 130]]) {
+    const id = addCharacter(role, { name, color: '#336699', properties: [{ key: 'Fuerza', value }] }).id;
+    placeInto(role, id, { mapId, layerId, x, y: 30 });
+  }
+  await s.upload('.json', 'missions.json', JSON.stringify(serializeRole(role)));
+  await s.tab('places');
+  const dialog = () => s.page.$$eval('dialog[open]', (list) => list.at(-1)?.textContent ?? '');
+  const marks = () => s.page.$$eval('dialog[open] .mission-people li', (rows) => rows.map((r) => `${r.querySelector('.name').textContent} ${r.querySelector('[role=img]').getAttribute('aria-label')}`).join());
+  const type = async (selector, value) => {
+    await s.page.$eval(`dialog[open] ${selector}`, (i, v) => (i.value = v), value);
+  };
+
+  await s.press('Misiones', '#places');
+  await s.press('Nueva misión');
+  await type('input[name=name]', 'Rescate');
+  await s.press('Añadir requisito');
+  await type('input[name=key]', 'Fuerza');
+  await type('input[name=value]', '3');
+  await s.press('Aceptar');
+  expect((await marks()) === 'Ana cumple,Beto no cumple', `card shows ${await marks()}`);
+  await s.page.keyboard.down('Control');
+  await s.page.keyboard.press('z');
+  await s.page.keyboard.up('Control');
+  await wait();
+  expect((await dialog()).includes('Rescate'), 'Ctrl+Z changed something behind the card');
+  await type('textarea[name=note]', 'sin bajas');
+  await s.press('Completada');
+  expect((await dialog()).includes('Estaban: Ana, Beto') && (await dialog()).includes('sin bajas'), `record: ${await dialog()}`);
+  await s.press('Cerrar');
+  await s.press('Misiones', '#places');
+  expect((await dialog()).includes('Completada'), 'the list does not show it closed');
+  await s.press('Abrir Rescate');
+  await s.press('Reabrir');
+  expect((await marks()) === 'Ana cumple,Beto no cumple', 'reopened without its people');
+  await s.press('Cerrar');
+  await s.undo();
+  await s.press('Misiones', '#places');
+  expect((await dialog()).includes('Completada'), 'undo did not close it again');
+  await s.press('Cerrar');
+
+  await s.press('Lugares', '#places');
+  await s.press('Nueva misión en Bodega');
+  await type('input[name=name]', '<b>Otra</b>');
+  await s.press('Aceptar');
+  expect((await dialog()).includes('<b>Otra</b>') && (await s.count('dialog[open] b')) === 0, 'the name became markup');
+  await s.press('Cerrar');
+  await s.press('Misiones', '#places');
+  await s.press('Borrar <b>Otra</b>');
+  expect(!(await dialog()).includes('Otra'), 'not deleted');
+  await s.press('Cerrar');
+
+  // The mark: where "❗" is painted, on the maps canvas and on any other (the exported image).
+  await s.page.evaluate(() => {
+    const fill = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...a) {
+      if (text === '❗') {
+        if (this.canvas.closest?.('#places')) window.__mark = [x, y];
+        else window.__markElsewhere = true;
+      }
+      return fill.call(this, text, x, y, ...a);
+    };
+  });
+  const painted = async (change) => {
+    await s.page.evaluate(() => (window.__mark = null));
+    await change();
+    await wait(300);
+    return s.page.evaluate(() => window.__mark);
+  };
+  const top = (await s.canvasBox()).y;
+  expect((await painted(() => s.press('Acercar', '#places'))) === null, 'a closed mission is marked');
+  await s.press('Misiones', '#places');
+  await s.press('Abrir Rescate');
+  const mark = await painted(() => s.press('Reabrir'));
+  await s.press('Cerrar');
+  expect(mark, 'a pending mission is not marked');
+  expect((await s.canvasBox()).y === top, 'the map moved');
+  await s.drag(mark, mark);
+  expect((await dialog()).includes('En el lugar'), 'the mark does not open the card');
+  await s.press('Cerrar');
+  // The corner of the marked place still resizes it. Far out, the mark stands 18 px off that corner.
+  const width = async () => {
+    await s.download('Guardar');
+    return JSON.parse(await s.lastText()).contenidos[0].capas[0].lugares[0].forma.w;
+  };
+  await s.press('Lugares', '#places');
+  await s.press('Seleccionar Bodega');
+  let far;
+  for (let i = 0; i < 9; i++) far = await painted(() => s.press('Alejar', '#places'));
+  const corner = [far[0] - 18, far[1] + 18];
+  const before = await width();
+  await s.drag(corner, [corner[0] + 40, corner[1]]);
+  expect((await width()) > before, 'the corner under the mark does not resize');
+  await s.undo();
+  const near = await painted(() => s.press('Ajustar', '#places'));
+  expect(near, 'no mark after fitting');
+  await s.drag(near, [near[0] - 40, near[1] + 20]);
+  expect((await s.count('dialog[open]')) === 0, 'a drag from the mark opened the card');
+  await s.page.evaluate(() => (window.__markElsewhere = false));
+  await s.download('Exportar PNG');
+  expect(!(await s.page.evaluate(() => window.__markElsewhere)), 'the mark is in the exported image');
+  expect((await painted(() => s.press('Niebla', '#places'))) === null, 'marked with the fog tools');
+  await s.press('Niebla', '#places');
+  expect((await painted(() => s.press('Dibujar', '#places'))) === null, 'marked while drawing');
+  await s.press('Listo', '#places');
+  expect((await painted(() => s.press('Vista de jugadores', '#places'))) === null, 'players see the mark');
+  await s.press('Salir de la vista de jugadores', '#places');
+});
+
 for (const [ok, name, ms] of results) console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} (${ms} ms)`);
 const failed = results.filter(([ok]) => !ok).length;
 console.log(`${results.length - failed}/${results.length} groups passed`);

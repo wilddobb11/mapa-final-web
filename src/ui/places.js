@@ -11,7 +11,8 @@ import { createFogCache } from './fogPaint.js';
 import { createPlayerBar } from './playerView.js';
 import { fogOf } from '../model/fog.js';
 import { openPlaceList } from './placeList.js';
-import { GROUP_RADIUS, boardEdges, buildBoard, exportArea, matchSequence } from '../model/boardView.js';
+import { openMissionCard, openMissionList } from './missions.js';
+import { GROUP_RADIUS, boardEdges, buildBoard, exportArea, matchSequence, missionMarks, markCentre, MARK_RADIUS } from '../model/boardView.js';
 import { openGroup } from './groups.js';
 import { applyToLater } from './applyDialog.js';
 import { RoleError } from '../model/role.js';
@@ -154,6 +155,22 @@ function drawGroup(ctx, group, view, colors, match) {
   ctx.fillStyle = colors.text;
   ctx.fillText(String(group.ids.length), x, y);
   drawLabel(ctx, { name: group.label }, x, y + r + 11, 1, colors);
+  ctx.globalAlpha = 1;
+}
+
+// A pending mission on a place.
+function drawMark(ctx, mark, view) {
+  const [x, y] = markCentre(mark, view);
+  ctx.globalAlpha = mark.opacity;
+  ctx.beginPath();
+  ctx.arc(x, y, MARK_RADIUS, 0, Math.PI * 2);
+  ctx.fillStyle = '#fff';
+  ctx.fill();
+  ctx.strokeStyle = '#b00020';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = '#b00020';
+  ctx.fillText('❗', x, y);
   ctx.globalAlpha = 1;
 }
 
@@ -406,9 +423,10 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     if (focus) drawButton.focus();
   }
   const playerButton = button('Vista de jugadores', () => enterPlayers());
-  // It floats over the map: in any of the bars it would wrap them and move the map.
-  playerButton.className = 'player-enter';
-  stage.append(playerButton);
+  const missionButton = button('Misiones', () => openMissionList(store, { opener: missionButton }));
+  // They float over the map: in any of the bars they would wrap them and move the map.
+  const floating = make('div', { className: 'map-float' }, missionButton, playerButton);
+  stage.append(floating);
   // It stays at hand in whichever bar is up; in the top one it would push it to a second line.
   const placeFogButton = () => (mode === 'fog' ? fog.bar.prepend(fogButton) : placeBar.append(fogButton, drawButton));
   placeFogButton();
@@ -484,6 +502,9 @@ export function mountPlaces(el, store, { loading, search, changes }) {
   function showTools() {
     fogButton.setAttribute('aria-pressed', String(mode === 'fog'));
     playerButton.disabled = !mapId;
+    // Missions whose map was deleted are still listed.
+    missionButton.hidden = mode !== 'places';
+    missionButton.disabled = !mapId && !store.activeRole().missions.length;
     playerBar.el.hidden = !players;
     if (players) playerBar.sync();
     placeBar.hidden = mode !== 'places';
@@ -593,6 +614,8 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     for (const group of board.groups) drawGroup(ctx, dragged(group), view, colors, lit(group.ids));
     for (const node of nodes) drawNode(ctx, node, view, colors, lit([node.id]));
     for (const counter of board.counters) drawCounter(ctx, counter, view, colors, lit(counter.ids));
+    // Only for the master at work on places: not with the fog or drawing tools, nor for players.
+    if (mode === 'places') for (const mark of missionMarks(store.activeRole(), mapId)) drawMark(ctx, mark, view);
     const differs = players ? null : changes.of('places');
     if (differs) {
       const did = (id) => differs.moved.has(id) || differs.characters.has(id);
@@ -676,6 +699,20 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     return group ? { group } : null;
   }
 
+  // The mission mark under a point: they are drawn over everything else.
+  function markAt([px, py]) {
+    const view = views.get(mapId) ?? START_VIEW;
+    return missionMarks(store.activeRole(), mapId).findLast((m) => {
+      const [x, y] = markCentre(m, view);
+      return Math.hypot(x - px, y - py) <= MARK_RADIUS;
+    });
+  }
+
+  function openMark({ ids }) {
+    if (ids.length === 1) openMissionCard(store, ids[0], { returnFocus: canvas });
+    else openMissionList(store, { opener: canvas, only: ids });
+  }
+
   // The group under a point, whatever else is there: something dropped on it joins it.
   const groupAt = (point) => buildBoard(store.activeRole(), mapId).groups.findLast((g) => inCircle(views.get(mapId) ?? START_VIEW, point, g, GROUP_RADIUS));
 
@@ -743,7 +780,10 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     canvas.setPointerCapture(e.pointerId);
     press = { pointerId: e.pointerId, start: point, last: point, moved: false, tool: false, context: contextKey() };
     // Characters lie over the places, so with the selection tool they are reached first.
-    if (mode === 'places' && tools.tool === 'select') press.found = hit(point);
+    if (mode === 'places' && tools.tool === 'select') {
+      const mark = markAt(point);
+      press.found = mark ? { mark } : hit(point);
+    }
     if (!press.found) press.tool = active().down(point);
   });
   canvas.addEventListener('pointermove', (e) => {
@@ -767,6 +807,11 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     if (!press || e.pointerId !== press.pointerId) return;
     const { tool, found, moved, start } = press;
     press = null;
+    // A drag from a mark has moved the view, like one from the background.
+    if (found?.mark) {
+      if (!moved) openMark(found.mark);
+      return;
+    }
     if (found?.counter) {
       if (!moved) openOccupants(store, { title: found.counter.name, ids: found.counter.ids, mapId, centre: centreOf, returnFocus: canvas });
       return;
