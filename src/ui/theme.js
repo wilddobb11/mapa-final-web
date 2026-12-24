@@ -53,26 +53,16 @@ export function saveChoice(theme) {
   }
 }
 
-// Button that switches the theme. `onChange` runs after every change, to redraw the canvas.
-export function createThemeButton(onChange) {
+// The theme in use and the way to choose it ("Opciones"). `onChange` runs after every change, to redraw the canvas.
+export function createTheme(onChange) {
   const system = window.matchMedia('(prefers-color-scheme: dark)');
   let choice = readChoice();
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'theme-toggle';
   const current = () => resolveTheme(choice, system.matches);
 
   function apply() {
     document.documentElement.dataset.theme = current();
-    button.textContent = current() === 'dark' ? 'Modo claro' : 'Modo oscuro';
   }
 
-  button.addEventListener('click', () => {
-    choice = current() === 'dark' ? 'light' : 'dark';
-    saveChoice(choice);
-    apply();
-    onChange();
-  });
   system.addEventListener('change', () => {
     apply();
     onChange();
@@ -85,5 +75,13 @@ export function createThemeButton(onChange) {
     onChange();
   });
   apply();
-  return button;
+  return {
+    current,
+    set(theme) {
+      choice = theme;
+      saveChoice(theme);
+      apply();
+      onChange();
+    },
+  };
 }

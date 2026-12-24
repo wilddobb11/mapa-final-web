@@ -92,7 +92,6 @@ button { min-height: 44px; padding: 0 0.9rem; border: 1px solid var(--control-bo
 button:hover:not(:disabled) { background: var(--button-hover); }
 button:disabled { opacity: 0.5; cursor: default; }
 button.danger { color: var(--danger); }
-.theme-toggle { min-width: 9rem; } /* both labels, so nothing moves on toggle */
 input[type="text"], input[type="search"], select { min-height: 44px; padding: 0 0.6rem; border: 1px solid var(--field-border); border-radius: 6px; color: var(--text); background: var(--field-bg); }
 input[type="color"] { min-height: 44px; width: 56px; padding: 2px; }
 input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent); }
@@ -100,8 +99,23 @@ input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent);
 ::placeholder { color: var(--muted); opacity: 1; }
 
 #topbar-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; padding: 0.5rem 1rem; border-bottom: 1px solid var(--border); }
-#topbar { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+#topbar { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
 #topbar select { max-width: 16rem; }
+.menu-bar, .quick-actions { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.menu-bar > button { border-color: transparent; background: none; }
+.menu-bar > button[aria-expanded='true'] { background: var(--button-hover); }
+.quick-actions button { min-width: 44px; }
+.quick-actions button[aria-label] { font-size: 22px; line-height: 1; } /* the arrows */
+.list-select { display: flex; align-items: center; gap: 0.25rem; margin-left: auto; }
+.menu { position: fixed; z-index: 500; display: flex; flex-direction: column; min-width: 13rem; overflow-y: auto; padding: 4px; border: 1px solid var(--control-border); border-radius: 8px; background: var(--surface); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3); }
+.menu-group { display: flex; flex-direction: column; }
+.menu-group + .menu-group { margin-top: 4px; border-top: 1px solid var(--border); padding-top: 4px; }
+.menu-title { padding: 0.25rem 0.75rem; font-size: 13px; font-weight: 600; color: var(--muted); }
+.menu button { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; flex: none; min-height: 36px; border: 0; background: none; text-align: left; white-space: nowrap; }
+.menu button[data-shortcut]::after { content: attr(data-shortcut); font-size: 13px; color: var(--muted); }
+.menu button[aria-checked]::before { content: '✓'; margin-right: -1rem; visibility: hidden; }
+.menu button[aria-checked='true']::before { visibility: visible; }
+.menu button[aria-disabled='true']:hover { background: none; }
 .unsaved { display: block; font-size: 14px; line-height: 1.2; color: var(--warning); }
 
 #layout { display: grid; grid-template-columns: 1fr; min-height: calc(100vh - 62px); }
@@ -133,6 +147,10 @@ html { scroll-padding-bottom: 8rem; }
   #matrix { overflow-y: auto; }
   #matrix > * { flex: none; }
   .character-list { flex: 1; min-height: 8rem; overflow-y: auto; }
+  /* Lower rows, so more of the cast is in sight. */
+  .character-list li, .character-list button.name { min-height: 36px; }
+  #panel .tabs { margin-bottom: 0.5rem; }
+  #panel .tabs button { min-height: 36px; }
   .editor { flex: 0 1 auto; min-height: 0; max-height: 45%; overflow-y: auto; }
   #characters > .status, #characters > .counter, #characters > .add-row { flex: none; }
 }

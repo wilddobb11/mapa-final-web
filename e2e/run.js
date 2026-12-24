@@ -103,9 +103,15 @@ async function open({ width = 1366, height = 768, fresh = false } = {}) {
       await press('Añadir personaje', '#characters');
     },
     undo: async () => press('Deshacer', '#topbar'),
-    download: async (label) => {
+    // An item of a menu of the top bar.
+    menu: async (title, label) => {
+      await press(title, '.menu-bar');
+      await press(label, '.menu');
+    },
+    download: async (title, label) => {
       const before = await page.evaluate(() => window.__downloads.length);
-      await press(label, '#topbar');
+      if (label) await s.menu(title, label);
+      else await press(title, '#topbar');
       await page.waitForFunction((n) => window.__downloads.length > n, {}, before);
     },
     lastText: () => page.evaluate(() => window.__downloads.at(-1).text()),
@@ -227,12 +233,12 @@ await group('matrix: set a relation, refuse a bad one, undo', {}, async (s) => {
 
 await group('lists: new, rename, delete', {}, async (s) => {
   s.answers.push('Segunda');
-  await s.press('Nueva', '#topbar');
+  await s.menu('Archivo', 'Nueva…');
   expect((await s.names()).length === 0, 'the new list is not empty');
   s.answers.push('Otra');
-  await s.press('Renombrar', '#topbar');
+  await s.menu('Archivo', 'Renombrar…');
   expect((await s.$('#topbar select', (e) => e.selectedOptions[0].textContent)) === 'Otra', 'not renamed');
-  await s.press('Borrar', '#topbar');
+  await s.menu('Archivo', 'Borrar…');
   expect((await s.count('#topbar select option')) === 1 && (await s.names()).length === 8, 'not deleted');
 });
 
@@ -245,10 +251,10 @@ await group('files: save and load, CSV out and in', {}, async (s) => {
   expect((await s.count('#topbar select option')) === 2, 'the file was not loaded as a new list');
   await s.download('Guardar');
   expect((await s.lastText()).length === saved.length, 'saving the loaded list gives something else');
-  await s.download('Exportar CSV');
+  await s.download('Archivo', 'Exportar…');
   const csv = await s.lastText();
   s.answers.push('Vacía');
-  await s.press('Nueva', '#topbar');
+  await s.menu('Archivo', 'Nueva…');
   await s.upload('.csv', 'in.csv', csv);
   expect((await s.names()).length === 8, 'the CSV did not come back');
 });
@@ -290,15 +296,63 @@ await group('scenes keep their own relations', {}, async (s) => {
   expect((await s.text(cell)) === '-10', 'the edit was lost');
 });
 
+await group('menu bar by keyboard, redo and Ctrl+S', {}, async (s) => {
+  const key = async (k, ...mods) => {
+    for (const m of mods) await s.page.keyboard.down(m);
+    await s.page.keyboard.press(k);
+    for (const m of mods) await s.page.keyboard.up(m);
+    await wait();
+  };
+  const focused = () => s.page.evaluate(() => document.activeElement.textContent);
+  await s.page.focus('.menu-bar > button');
+  const trail = [];
+  for (const k of ['ArrowRight', 'ArrowDown', 'ArrowDown', 'ArrowRight', 'Escape']) {
+    await key(k);
+    trail.push(await focused());
+  }
+  expect(trail.join() === 'Editar,Deshacer,Rehacer,Tutorial,Ayuda', `the keyboard went ${trail.join()}`);
+  expect((await s.count('.menu')) === 0, 'a menu stayed open');
+
+  await s.add('Nuevo');
+  await s.undo();
+  await s.menu('Editar', 'Rehacer');
+  expect((await s.names()).includes('Nuevo'), 'redo did not give the character back');
+  await s.page.focus('.menu-bar > button');
+  await key('z', 'Control');
+  await key('y', 'Control');
+  expect((await s.names()).includes('Nuevo'), 'Ctrl+Y did not redo');
+  await key('z', 'Control');
+  await key('z', 'Control', 'Shift');
+  expect((await s.names()).includes('Nuevo'), 'Ctrl+Shift+Z did not redo');
+
+  // Ctrl+S saves what is still being typed in a field.
+  await s.page.click('.character-list li .name');
+  await s.page.click('.editor input[aria-label="Nombre"]', { clickCount: 3 });
+  await s.page.keyboard.type('Renombrada');
+  const before = await s.page.evaluate(() => window.__downloads.length);
+  await key('s', 'Control');
+  expect((await s.page.evaluate(() => window.__downloads.length)) === before + 1, 'Ctrl+S did not save');
+  expect((await s.lastText()).includes('Renombrada'), 'Ctrl+S left out what was being typed');
+
+  // In the player view it does nothing: the file name asked for is the name of the list.
+  await s.tab('places');
+  await s.press('Vista de jugadores', '#places');
+  const asked = s.dialogs.length;
+  await key('s', 'Control');
+  expect(s.dialogs.length === asked, 'Ctrl+S asked for a name in the player view');
+});
+
 await group('theme is remembered and the relation map exports', {}, async (s) => {
   const theme = () => s.page.evaluate(() => document.documentElement.dataset.theme);
   const before = await theme();
-  await s.press(before === 'dark' ? 'Modo claro' : 'Modo oscuro', '#topbar');
+  await s.menu('Archivo', 'Opciones…');
+  await s.page.select('#options-theme', before === 'dark' ? 'light' : 'dark');
+  await s.press('Cerrar');
   expect((await theme()) !== before, 'the theme did not change');
   await s.page.reload();
   await s.ready();
   expect((await theme()) !== before, 'the theme was forgotten');
-  await s.download('Exportar PNG');
+  await s.download('Archivo', 'Exportar PNG…');
   expect((await s.page.evaluate(() => window.__downloads.at(-1).type)) === 'image/png', 'no PNG');
 });
 
@@ -353,7 +407,7 @@ await group('maps: draw, erase, select, undo and export', {}, async (s) => {
   await s.page.mouse.click(box.x + 60, box.y + 100);
   await wait();
   expect((await s.ink()) > without, 'no text');
-  await s.download('Exportar PNG');
+  await s.download('Archivo', 'Exportar PNG…');
   const red = await s.page.evaluate(async () => {
     const image = await createImageBitmap(window.__downloads.at(-1));
     const g = new OffscreenCanvas(image.width, image.height).getContext('2d');
@@ -419,7 +473,7 @@ await group('maps: a drawing and a place reach the later scenes', {}, async (s) 
 
 await group('a large list: import, matrix, search', {}, async (s) => {
   s.answers.push('Grande');
-  await s.press('Nueva', '#topbar');
+  await s.menu('Archivo', 'Nueva…');
   const started = Date.now();
   await s.upload('.csv', 'large.csv', `nombre,Clase\n${Array.from({ length: 1000 }, (_, i) => `P${i},Guerrero`).join('\n')}`);
   expect(Date.now() - started < 15000, 'importing 1000 characters took over 15 s');
@@ -469,7 +523,7 @@ await group('maps: "Localizar" opens the list of a full zone', {}, async (s) => 
 
 await group('a damaged list is named and the others still load', {}, async (s) => {
   s.answers.push('Sana');
-  await s.press('Nueva', '#topbar');
+  await s.menu('Archivo', 'Nueva…');
   await s.add('Sigue');
   await wait(2500);
   // Removes a scene of the first list, as a damaged database would.
@@ -592,7 +646,7 @@ await group('missions: create, read who is there, close, reopen, undo', {}, asyn
     return s.page.evaluate(() => window.__mark);
   };
   const top = (await s.canvasBox()).y;
-  expect((await painted(() => s.press('Acercar', '#places'))) === null, 'a closed mission is marked');
+  expect((await painted(() => s.press('Alejar', '#places'))) === null, 'a closed mission is marked');
   await s.press('Misiones', '#places');
   await s.press('Abrir Rescate');
   const mark = await painted(() => s.press('Reabrir'));
@@ -621,7 +675,7 @@ await group('missions: create, read who is there, close, reopen, undo', {}, asyn
   await s.drag(near, [near[0] - 40, near[1] + 20]);
   expect((await s.count('dialog[open]')) === 0, 'a drag from the mark opened the card');
   await s.page.evaluate(() => (window.__markElsewhere = false));
-  await s.download('Exportar PNG');
+  await s.download('Archivo', 'Exportar PNG…');
   expect(!(await s.page.evaluate(() => window.__markElsewhere)), 'the mark is in the exported image');
   expect((await painted(() => s.press('Niebla', '#places'))) === null, 'marked with the fog tools');
   await s.press('Niebla', '#places');

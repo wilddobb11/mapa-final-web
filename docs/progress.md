@@ -9,7 +9,7 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 - Where the work differs from its plans, it stays as approved (user, 2026-12-24).
 - Left aside (user, 2026-12-24): checks of touch, a second screen and accessibility with real tools. Phone layout postponed.
 - Documentation reorganized, approved and on `master`.
-- In progress on branch `interface`: a simpler interface with a menu bar, and redo (design and plan in `superpowers/`, 4 phases). Phase 1 approved; phase 2 in progress.
+- In progress on branch `interface`: a simpler interface with a menu bar, and redo (design and plan in `superpowers/`, 4 phases). Phase 1 approved; phases 1 and 2 approved; phase 3 in progress.
 
 ## Pending: looks, for a future update (user, 2026-12-23)
 
@@ -60,3 +60,9 @@ New work is recorded here, one short entry per phase, newest at the bottom.
 **Built:** `src/model/journal.js` (`revert` returns the opposite step), `src/model/store.js` (`redo`, `canRedo`, a second stack of 60); tests `redo.test.js`, and the random campaigns also redo. No screen yet.
 **How:** a step keeps the scene it was made in and the one it ended in. In the player view redo reaches only what was undone there.
 **Checks:** `npm test` 48 files, 690 tests; random campaigns 20 times longer, no failure; `npm run test:browser` 19/19.
+
+## Interface, phase 2: top row and menu bar - 2026-12-24 - approved by user: yes
+
+**Built:** `src/ui/menuBar.js` (new); `topbar.js` (menus "Archivo", "Editar", "Ayuda", quick buttons, Ctrl+S, Ctrl+Y, Ctrl+Shift+Z); `theme.js` and `options.js` (the theme is chosen in "Opciones"); `styles.css` (one top row, lower rows in the left panel).
+**How:** as designed. The tutorial and the README still name the old places until phase 4.
+**Checks:** `npm test` 690 tests; `npm run test:browser` 20/20 (new group: menus by keyboard, redo, Ctrl+S). The missions check now zooms out instead of in: with the taller map, zooming in left its mark off screen. Screenshots at 1366 x 768 (8 characters in sight) and 360 px (the menu stays inside the window).

@@ -32,6 +32,7 @@ Until the audit of 2026-12-23, the browser checks of each screen were one-off sc
 | 2026-12-24 | Vite 8.4.6 | 680 | 19 browser groups, `npm audit` clean; the `.exe` rebuilt, not run. |
 | 2026-12-24 | Review of the project before new work | 680 | 19 browser groups, `npm audit` clean, nothing outdated in npm. |
 | 2026-12-24 | Interface, phase 1: redo | 690 | 19 browser groups; random campaigns 20 times longer. |
+| 2026-12-24 | Interface, phase 2: menu bar | 690 | 20 browser groups; screenshots at 1366 and 360 px. |
 
 ## Final stress tests, 2026-12-22
 

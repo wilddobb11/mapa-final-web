@@ -16,7 +16,7 @@ import { createSearch, mountSearch } from './ui/search.js';
 import { exportPng } from './ui/exportPng.js';
 import { createExampleRole } from './ui/example.js';
 import { startTutorial, tutorialSeen } from './ui/tutorial.js';
-import { createThemeButton } from './ui/theme.js';
+import { createTheme } from './ui/theme.js';
 import { createLoading, withLoading } from './ui/loading.js';
 
 const MESSAGES = {
@@ -124,7 +124,7 @@ async function main() {
       }
     },
     unsaved: document.getElementById('unsaved'),
-    themeButton: createThemeButton(() => {
+    theme: createTheme(() => {
       map.redraw();
       places.redraw();
     }), // only called after the map is mounted
