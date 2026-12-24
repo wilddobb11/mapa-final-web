@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { createRole, addCharacter, updateCharacter, setStatus, setRelation } from '../src/model/role.js';
 import { placeCharacter, placeInto, locationOf, createGroup, addToGroup, removeFromGroup } from '../src/model/placement.js';
 import { addMap, contentOf, addLayer, addPlace, setMapView } from '../src/model/maps.js';
-import { buildBoard, boardEdges, exportArea, matchSequence, missionMarks } from '../src/model/boardView.js';
+import { buildBoard, boardEdges, exportArea, matchSequence, missionMarks, markCentre, MARK_RADIUS } from '../src/model/boardView.js';
 import { addMission, closeMission } from '../src/model/missions.js';
 import { newScene } from '../src/model/timeline.js';
 import { removePlace } from '../src/model/maps.js';
@@ -280,7 +280,7 @@ describe('missionMarks', () => {
     const [a, b, c] = [mission('A', zone), mission('B', zone), mission('C', pin)];
     expect(missionMarks(role, mapId)).toEqual([
       { placeId: zone, layerId, ids: [a, b], x: 200, y: 0, opacity: 1 },
-      { placeId: pin, layerId, ids: [c], x: 520, y: 480, opacity: 1 },
+      { placeId: pin, layerId, ids: [c], x: 500, y: 500, opacity: 1 },
     ]);
   });
 
@@ -297,5 +297,16 @@ describe('missionMarks', () => {
     newScene(role);
     removePlace(role, mapId, layerId, pin);
     expect(missionMarks(role, mapId)).toEqual([]);
+  });
+});
+
+describe('markCentre', () => {
+  // The corner of a place is a handle grabbed within 10 px; a pin holds a node of radius 20 world units.
+  it.each([0.02, 0.14, 0.55, 1, 1.5, 8])('leaves the corner handle and whoever stands on a pin free at scale %f', (scale) => {
+    const view = { x: 7, y: -3, scale };
+    const [x, y] = markCentre({ x: 100, y: 200 }, view);
+    const clear = Math.hypot(x - (100 * scale + 7), y - (200 * scale - 3)) - MARK_RADIUS;
+    expect(clear).toBeGreaterThan(10);
+    expect(clear).toBeGreaterThanOrEqual(20 * scale);
   });
 });

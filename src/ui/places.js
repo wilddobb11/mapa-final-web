@@ -12,7 +12,7 @@ import { createPlayerBar } from './playerView.js';
 import { fogOf } from '../model/fog.js';
 import { openPlaceList } from './placeList.js';
 import { openMissionCard, openMissionList } from './missions.js';
-import { GROUP_RADIUS, boardEdges, buildBoard, exportArea, matchSequence, missionMarks } from '../model/boardView.js';
+import { GROUP_RADIUS, boardEdges, buildBoard, exportArea, matchSequence, missionMarks, markCentre, MARK_RADIUS } from '../model/boardView.js';
 import { openGroup } from './groups.js';
 import { applyToLater } from './applyDialog.js';
 import { RoleError } from '../model/role.js';
@@ -35,8 +35,6 @@ const PLACE_ALPHA = 0.25;
 const NAME_FONT = '13px system-ui, sans-serif';
 const DEAD_FILL = '#808080';
 const MIN_HIT_RADIUS = 10; // pixels
-const MARK_RADIUS = 14; // pixels: the mark of a mission keeps its size at any zoom
-const MARK_HIT_RADIUS = 22;
 const COUNTER_HEIGHT = 26;
 const DIM_ALPHA = 0.12;
 const EDGE_LABEL_FONT = '12px system-ui, sans-serif';
@@ -160,10 +158,9 @@ function drawGroup(ctx, group, view, colors, match) {
   ctx.globalAlpha = 1;
 }
 
-// A dashed ring around what moved or changed status since the scene before.
 // A pending mission on a place.
 function drawMark(ctx, mark, view) {
-  const [x, y] = onScreen(view, mark.x, mark.y);
+  const [x, y] = markCentre(mark, view);
   ctx.globalAlpha = mark.opacity;
   ctx.beginPath();
   ctx.arc(x, y, MARK_RADIUS, 0, Math.PI * 2);
@@ -177,6 +174,7 @@ function drawMark(ctx, mark, view) {
   ctx.globalAlpha = 1;
 }
 
+// A dashed ring around what moved or changed status since the scene before.
 function drawChanged(ctx, at, radius, view, colors) {
   const [x, y] = onScreen(view, at.x, at.y);
   ctx.beginPath();
@@ -705,8 +703,8 @@ export function mountPlaces(el, store, { loading, search, changes }) {
   function markAt([px, py]) {
     const view = views.get(mapId) ?? START_VIEW;
     return missionMarks(store.activeRole(), mapId).findLast((m) => {
-      const [x, y] = onScreen(view, m.x, m.y);
-      return Math.hypot(x - px, y - py) <= MARK_HIT_RADIUS;
+      const [x, y] = markCentre(m, view);
+      return Math.hypot(x - px, y - py) <= MARK_RADIUS;
     });
   }
 

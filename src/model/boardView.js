@@ -14,7 +14,8 @@ export const GROUP_RADIUS = 26;
 const LABEL_HEIGHT = 20; // the name under a circle
 const EXPORT_MARGIN = 40;
 const MAX_LABEL = 100;
-const PIN_OFFSET = 20;
+export const MARK_RADIUS = 14; // screen pixels: the mark of a mission keeps its size at any zoom
+const MARK_OFFSET = 18; // screen pixels, along each axis, from the corner it belongs to
 
 // Cells of a place; kept while its layer's list of places is the same one (it is replaced on any change).
 const capacities = new WeakMap();
@@ -163,8 +164,15 @@ export function buildBoard(role, mapId, { players = false } = {}) {
   return { layers: drawnLayers, nodes, counters, groups, edges: [] };
 }
 
-// One mark per place of this map with pending missions, at the top right corner of its box; beside a pin,
-// which has none, so it does not cover who stands there.
+// Where a mark is drawn: up and to the right of its corner, clear of the handle there and of whoever
+// stands on a pin, at any zoom.
+export function markCentre({ x, y }, view) {
+  const offset = Math.max(MARK_OFFSET, NODE_RADIUS * view.scale + 12);
+  return [x * view.scale + view.x + offset, y * view.scale + view.y - offset];
+}
+
+// One mark per place of this map with pending missions, anchored at the top right corner of its box (a
+// pin's box is its point).
 export function missionMarks(role, mapId) {
   const layers = buildBoard(role, mapId).layers;
   const marks = new Map();
@@ -180,8 +188,7 @@ export function missionMarks(role, mapId) {
     }
     const { shape } = layer.places.find((p) => p.id === mission.placeId);
     const { x, y, w } = bounds(shape);
-    const at = shape.type === 'pin' ? { x: x + PIN_OFFSET, y: y - PIN_OFFSET } : { x: x + w, y };
-    marks.set(mission.placeId, { placeId: mission.placeId, layerId: layer.id, ids: [mission.id], ...at, opacity: layer.opacity });
+    marks.set(mission.placeId, { placeId: mission.placeId, layerId: layer.id, ids: [mission.id], x: x + w, y, opacity: layer.opacity });
   }
   return [...marks.values()];
 }

@@ -3,6 +3,7 @@ import { ensureTimeline, showScene } from './timeline.js';
 import { createHistory } from './history.js';
 import { createJournal, recordInto, revert } from './journal.js';
 import { setMapView } from './maps.js';
+import { missionNames, keepMissionNames } from './missions.js';
 
 const DEFAULT_ROLE_NAME = 'Rol 1';
 
@@ -103,7 +104,12 @@ export function createStore(initial) {
       const { sceneId } = role;
       const journal = createJournal();
       try {
-        recordInto(journal, () => fn(role));
+        recordInto(journal, () => {
+          const names = missionNames(role);
+          fn(role);
+          // In the same undo step, and only when the edit did something.
+          if (journal.entries.length) keepMissionNames(role, names);
+        });
       } catch (error) {
         revert(role, journal.entries);
         throw error;

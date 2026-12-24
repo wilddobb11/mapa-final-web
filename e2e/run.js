@@ -587,7 +587,23 @@ await group('missions: create, read who is there, close, reopen, undo', {}, asyn
   await s.drag(mark, mark);
   expect((await dialog()).includes('En el lugar'), 'the mark does not open the card');
   await s.press('Cerrar');
-  await s.drag(mark, [mark[0] - 40, mark[1] + 20]);
+  // The corner of the marked place still resizes it. Far out, the mark stands 18 px off that corner.
+  const width = async () => {
+    await s.download('Guardar');
+    return JSON.parse(await s.lastText()).contenidos[0].capas[0].lugares[0].forma.w;
+  };
+  await s.press('Lugares', '#places');
+  await s.press('Seleccionar Bodega');
+  let far;
+  for (let i = 0; i < 9; i++) far = await painted(() => s.press('Alejar', '#places'));
+  const corner = [far[0] - 18, far[1] + 18];
+  const before = await width();
+  await s.drag(corner, [corner[0] + 40, corner[1]]);
+  expect((await width()) > before, 'the corner under the mark does not resize');
+  await s.undo();
+  const near = await painted(() => s.press('Ajustar', '#places'));
+  expect(near, 'no mark after fitting');
+  await s.drag(near, [near[0] - 40, near[1] + 20]);
   expect((await s.count('dialog[open]')) === 0, 'a drag from the mark opened the card');
   await s.page.evaluate(() => (window.__markElsewhere = false));
   await s.download('Exportar PNG');

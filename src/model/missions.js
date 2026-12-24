@@ -71,6 +71,33 @@ function validFields(role, { name, description, mapId, placeId, requirements = [
   };
 }
 
+// The names each mission shows now, to keep them through an edit that removes their place or map.
+export function missionNames(role) {
+  return new Map(
+    role.missions.map((m) => {
+      const { mapName, placeName } = missionSite(role, m);
+      return [m.id, { mapName, placeName }];
+    }),
+  );
+}
+
+// After an edit: a mission keeps the latest names of its place and map, those of before the edit when the
+// edit took them away. `before` is what missionNames gave.
+export function keepMissionNames(role, before) {
+  let changed = false;
+  const missions = role.missions.map((mission) => {
+    const map = role.maps.find((m) => m.id === mission.mapId);
+    const placed = role.scenes.some((scene) => findPlace(scene, mission));
+    const known = before.get(mission.id) ?? mission;
+    const mapName = map?.name ?? known.mapName;
+    const placeName = placed ? missionSite(role, mission).placeName : known.placeName;
+    if (mapName === mission.mapName && placeName === mission.placeName) return mission;
+    changed = true;
+    return { ...mission, mapName, placeName };
+  });
+  if (changed) setMissions(role, missions);
+}
+
 export function addMission(role, fields) {
   const mission = { id: crypto.randomUUID(), ...validFields(role, fields), status: 'pending', note: '', participants: [] };
   setMissions(role, [...role.missions, mission]);

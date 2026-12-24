@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { createRole, addCharacter, removeCharacter, RoleError } from '../src/model/role.js';
-import { newScene, showScene } from '../src/model/timeline.js';
+import { newScene, showScene, deleteScene } from '../src/model/timeline.js';
+import { createStore } from '../src/model/store.js';
 import { createJournal, recordInto, revert } from '../src/model/journal.js';
-import { addMap, contentOf, addLayer, addPlace, updatePlace, removePlace, deleteMap, setMapView } from '../src/model/maps.js';
+import { addMap, contentOf, addLayer, addPlace, updatePlace, removePlace, renameMap, deleteMap, setMapView } from '../src/model/maps.js';
 import { placeCharacter, createGroup } from '../src/model/placement.js';
 import {
   addMission, updateMission, deleteMission, closeMission, reopenMission, missionSite, presentAt, meets, propertyKeys,
@@ -150,5 +151,47 @@ describe('missions', () => {
     const journal = createJournal();
     recordInto(journal, () => updateMission(role, id, fields));
     expect(journal.entries).toEqual([]);
+  });
+});
+
+// Edits made through the store, as the app makes them.
+describe('names of a place or map that is gone', () => {
+  function stored() {
+    const { role, mapId, layerId, zone, fields } = setup();
+    addMission(role, fields);
+    const store = createStore({ roles: [role], activeId: role.id });
+    const site = () => missionSite(store.activeRole(), store.activeRole().missions[0]);
+    return { store, mapId, layerId, zone, site };
+  }
+
+  it('are the last they had, in a list with one scene', () => {
+    const { store, mapId, layerId, zone, site } = stored();
+    store.commit((r) => updatePlace(r, mapId, layerId, zone.id, { name: 'Almacén' }));
+    store.commit((r) => renameMap(r, mapId, 'Villa'));
+    store.commit((r) => removePlace(r, mapId, layerId, zone.id));
+    expect(site()).toMatchObject({ present: false, mapName: 'Villa', placeName: 'Almacén' });
+    store.commit((r) => deleteMap(r, mapId));
+    expect(site()).toMatchObject({ mapName: 'Villa', placeName: 'Almacén' });
+    store.undo();
+    store.undo();
+    expect(site()).toMatchObject({ present: true, mapName: 'Villa', placeName: 'Almacén' });
+  });
+
+  it('are kept when the last scene that had the place is deleted', () => {
+    const { store, mapId, layerId, zone, site } = stored();
+    const first = store.activeRole().sceneId;
+    store.commit((r) => newScene(r));
+    store.commit((r) => updatePlace(r, mapId, layerId, zone.id, { name: 'Cava' }));
+    const second = store.activeRole().sceneId;
+    store.showScene(first);
+    store.commit((r) => removePlace(r, mapId, layerId, zone.id));
+    store.commit((r) => deleteScene(r, second));
+    expect(site()).toMatchObject({ present: false, placeName: 'Cava' });
+  });
+
+  it('adds no undo step to an edit that changes nothing', () => {
+    const { store, mapId } = stored();
+    store.commit((r) => renameMap(r, mapId, 'Ciudad'), { ifChanged: true });
+    expect(store.canUndo()).toBe(false);
   });
 });
