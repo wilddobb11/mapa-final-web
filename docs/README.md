@@ -22,7 +22,7 @@
 
 ## Designs and work plans
 
-| Subject | Design | Work plan | State (2026-12-23) |
+| Subject | Design | Work plan | State (2026-12-24) |
 | --- | --- | --- | --- |
 | First version | [design](superpowers/specs/2026-12-15-friends-design.md) | [plan](superpowers/plans/2026-12-15-friends-implementation.md) | Closed |
 | Large roles (optimization) | [design](superpowers/specs/2026-12-17-optimization-design.md) | [plan](superpowers/plans/2026-12-20-optimization-implementation.md) | Closed |

@@ -4,7 +4,7 @@ What has only been tried by Claude in headless Chrome, or not tried at all. To b
 
 Steps to follow, with sample files: [test-guide.md](test-guide.md).
 
-**Before trying on your own lists:** save them with "Guardar" first. This branch upgrades the autosave, and an older build cannot open it, nor a `.json` saved by this one.
+**Before trying on your own lists:** save them with "Guardar" first. A newer build may upgrade the autosave or the file format, and an older build cannot open either.
 
 ## Physical maps, phases 6 and 7
 
@@ -40,7 +40,7 @@ Steps to follow, with sample files: [test-guide.md](test-guide.md).
 - [x] The card: who is there and who meets each requirement; "Completada", "Fallida", "Reabrir".
 - [x] "❗" on the map: it opens the card; not seen by players nor in the PNG.
 - [x] A place deleted or missing in a scene: "lugar no presente".
-- [ ] The note of a pending card is kept after "Cerrar" or Esc (added after the check above).
+- [x] The note of a pending card is kept after "Cerrar" or Esc (checked 2026-12-24).
 
 ## Devices and accessibility
 

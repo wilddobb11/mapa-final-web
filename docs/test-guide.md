@@ -2,7 +2,7 @@
 
 Marca cada línea al probarla y anota lo que viste cuando algo sea distinto.
 
-**Estado (2026-12-23):** secciones 1 a 5 comprobadas. La sección 6 se omitió.
+**Estado (2026-12-24):** secciones 1 a 5 y 7 comprobadas. La sección 6 se omitió.
 
 ## Antes de empezar
 
@@ -58,3 +58,11 @@ Archivos de ejemplo: `prueba-mapa.json` (se abre con **Cargar**) y `prueba-perso
 - [ ] Pantalla táctil: mapas, niebla y dibujo.
 - [ ] Vista de jugadores en una segunda pantalla.
 - [ ] Un lector de pantalla, el contraste alto de Windows y el texto ampliado al 200 %.
+
+## 7. Misiones (pestaña **Mapas**)
+
+- [x] **Misiones**: crear, editar y borrar; **Nueva misión** desde **Lugares**.
+- [x] La ficha muestra quién está en el lugar y quién cumple cada requisito; **Completada**, **Fallida** y **Reabrir**.
+- [x] «❗» en el mapa abre la ficha; no se ve en la vista de jugadores ni en el PNG.
+- [x] Con el lugar borrado, o en una escena que no lo tiene, dice «lugar no presente».
+- [x] Escribe una nota y cierra con **Cerrar** o Esc sin marcar resultado. Esperado: al volver a abrir, la nota sigue ahí.

@@ -112,6 +112,8 @@ Decided by the user: all text shown in the app (UI, tutorial, messages) is in Sp
 - **Timeline and character statuses**, approved on 2026-12-22: scenes per role with their own relations and statuses, "Ver cambios", file format version 2 (version 1 still loads). Details: `docs/superpowers/specs/2026-12-22-timeline-design.md`.
 - **Physical maps** (delivery 2, built 2026-12-22 and 2026-12-23): maps with layers, places, characters, relations and groups per scene; file format version 3. Details: `docs/superpowers/specs/2026-12-22-maps-design.md`.
 - **Fog of war and player view** (first part of delivery 3, approved on 2026-12-23): fog per layer and scene, "Oculto para jugadores", "Vista de jugadores"; file format version 4. Details: `docs/superpowers/specs/2026-12-23-fog-design.md`.
+- **Drawing tools** (second part of delivery 3, approved on 2026-12-23): freehand drawing per layer and scene; file format version 5. Details: `docs/superpowers/specs/2026-12-23-drawing-design.md`.
+- **Missions**, approved on 2026-12-24: something pending at a place of a physical map, with requirements and a result; file format version 6. Details: `docs/superpowers/specs/2026-12-23-missions-design.md`.
 
 ## Status
 

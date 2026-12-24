@@ -1,6 +1,6 @@
 # Friends: missions — design
 
-Date: 2026-12-23. Replaces the draft `2026-12-19-missions-design.md`. Status: **approved by the user**; a second reviewer checks the finished work.
+Date: 2026-12-23. Replaces the draft `2026-12-19-missions-design.md`. Status: **approved by the user**; built, checked by a second reviewer and merged into `master` (2026-12-24). Plan: `../plans/2026-12-23-missions-implementation.md`.
 
 ## Intent
 

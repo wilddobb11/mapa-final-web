@@ -8,10 +8,11 @@ Summary of the tests carried out. The detail of each phase (commands, tables, ch
 | --- | --- |
 | `npm test` | Automated tests of the logic (Vitest). |
 | `npm run build` | Builds `dist/index.html`. |
+| `npm run test:browser` | Builds and checks the page in headless Chrome (`e2e/run.js`), temporary profile. |
 | `npm run bench` | Times and memory of the model and layout on large generated roles (Node). |
 | `npm run bench:browser` | The same on the built page in headless Chrome, temporary profile. |
 
-Browser checks of each screen were one-off scripts run in headless Chrome with a temporary profile; they are not in the repository. No test used the user's real data.
+Until the audit of 2026-12-23, the browser checks of each screen were one-off scripts run in headless Chrome with a temporary profile, not kept in the repository; since then `e2e/run.js` keeps a suite. No test used the user's real data.
 
 ## History
 
@@ -25,6 +26,9 @@ Browser checks of each screen were one-off scripts run in headless Chrome with a
 | 2026-12-22 | Timeline, phase 5 and deep review | 405 | Final review and stress tests (below); checks by hand by the user, approved. |
 | 2026-12-22/23 | Physical maps, phases 1-7, reviews and audit | 447 to 504 | Sections below; phases 1-5 approved by the user. |
 | 2026-12-23 | Fog and player view, phases 1-4 | 538 to 555 | Sections below; approved by the user. |
+| 2026-12-23 | Drawing tools, phases 1-5 | 574 to 598 | Sections below; approved by the user. |
+| 2026-12-23 | Audit of code, tests and process | 639 to 644 | Kept browser suite added; checks by hand by the user. |
+| 2026-12-23/24 | Missions and the note kept on closing | 666 to 680 | 19 browser groups; independent review; checks by hand by the user, the note included. |
 
 ## Final stress tests, 2026-12-22
 
@@ -126,13 +130,6 @@ Browser checks of each screen were one-off scripts run in headless Chrome with a
 - `npm test`: 41 files, 555 tests. New: the fog of a deleted layer survives a save and a load (seen failing first).
 - Headless Chrome, temporary profile: a faded layer hidden and shown in the player view stays faded, also after leaving in between.
 
-## Not tested
-
-- A real screen reader, Windows high contrast, 200 % text-only zoom.
-- The `.exe`: rebuilt on 2026-12-23 with the timeline and the maps, not run; it predates the fog.
-- Touch on a real device.
-- A second screen.
-
 ## Drawing, Phase 1 (2026-12-23)
 
 - `npm test`: 44 files, 574 tests. New: the drawing model (7 rules also broken on purpose, all caught), drawings in the file and in the autosave.
@@ -199,4 +196,11 @@ Done by Claude and, separately, by an independent reviewer. Nothing approved was
 ## Mission note kept on closing (2026-12-24)
 
 - `npm test`: 47 files, 680 tests; `npm run test:browser`: 19/19 (the missions group now covers "Cerrar" and Esc); random campaigns 20 times longer.
-- The user tried missions by hand before this change and approved them.
+- The user tried missions by hand before this change and approved them, and tried the note afterwards (2026-12-24).
+
+## Not tested (as of 2026-12-24)
+
+- A real screen reader, Windows high contrast, 200 % text-only zoom.
+- Touch on a real device; a second screen.
+- Browsers other than Chrome; a full disk; real databases of old versions.
+- The mission screens with axe or in the light theme.
