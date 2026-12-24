@@ -3,6 +3,7 @@ import { createExampleRole } from '../src/ui/example.js';
 import { serializeRole, parseRole } from '../src/model/fileFormat.js';
 import { buildLinks, computeLayout } from '../src/layout/force.js';
 import { getRelation } from '../src/model/role.js';
+import { meets, presentAt } from '../src/model/missions.js';
 import { showScene, DEAD_ID } from '../src/model/timeline.js';
 import { sceneChanges } from '../src/model/changes.js';
 import { fitView } from '../src/map/viewport.js';
@@ -20,6 +21,14 @@ describe('createExampleRole', () => {
     expect(role.characters.map((c) => c.name)).toEqual(['Lira', 'Sela', 'Morwen', 'Vex', 'Grum', 'Nyx', 'Tavi', 'Brom']);
     expect(new Set(role.characters.map((c) => c.color)).size).toBe(8);
     expect(role.characters.every((c) => c.visible && c.properties.length >= 2)).toBe(true);
+  });
+
+  it('has one pending mission in the inn, which only some of those there can meet', () => {
+    const [mission, ...more] = role.missions;
+    expect([more, mission.name, mission.placeName, mission.status]).toEqual([[], 'La llave del sótano', 'Taberna', 'pending']);
+    const there = presentAt(role, mission).map((id) => role.characters.find((c) => c.id === id));
+    expect(there.map((c) => c.name)).toEqual(['Lira', 'Sela', 'Tavi', 'Brom']);
+    expect(there.filter((c) => meets(c, mission.requirements[0])).map((c) => c.name)).toEqual(['Tavi']);
   });
 
   it('round-trips through the file format', () => {

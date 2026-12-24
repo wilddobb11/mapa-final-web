@@ -3,6 +3,7 @@ import { newScene, renameScene, showScene, DEAD_ID } from '../model/timeline.js'
 import { addMap, addPlace, contentOf } from '../model/maps.js';
 import { addMark } from '../model/drawing.js';
 import { placeInto } from '../model/placement.js';
+import { addMission } from '../model/missions.js';
 import { layoutIfUnplaced } from '../layout/force.js';
 
 // name, color, class, race, trait. Lira, Brom, Sela and Tavi are one party, the other four the rival one.
@@ -106,6 +107,13 @@ export function createExampleRole() {
     }
   };
   move(START);
+  addMission(role, {
+    name: 'La llave del sótano',
+    description: 'El tabernero ha perdido la llave del sótano y paga a quien la abra sin romper la puerta.',
+    mapId,
+    placeId: places.get('Taberna'),
+    requirements: [{ key: 'Clase', op: 'equals', value: 'Pícaro' }],
+  });
   const first = role.sceneId;
   const hurt = saveStatusDef(role, { name: 'Herido', color: '#e6261f', symbol: '🩹' }).id;
   for (const scene of LATER_SCENES) {

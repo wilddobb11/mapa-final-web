@@ -12,6 +12,7 @@ import { addFog, coverAll, revealAll, applyFog, makeStroke } from '../src/model/
 import { addMark, eraseMarks, moveMark, removeMark, setFill, drawingOf } from '../src/model/drawing.js';
 import { planApply, applyChanges } from '../src/model/apply.js';
 import { serializeRole, parseRole } from '../src/model/fileFormat.js';
+import { addMission, updateMission, deleteMission, closeMission, reopenMission } from '../src/model/missions.js';
 
 function random(seed) {
   let state = seed;
@@ -56,6 +57,12 @@ function actions(rand) {
     return Array.from({ length: 1 + int(12) }, () => [(x += int(80) - 40), (y += int(80) - 40)]);
   };
   const apply = (role, target) => applyChanges(role, target, planApply(role, target).filter(() => some(0.8)));
+  const mission = (r) => need(pick(r.missions)).id;
+  // A mission needs a place of the scene on screen.
+  const spot = (r) => {
+    const places = r.maps.flatMap((map) => contentOf(r, map.id).layers.flatMap((layer) => layer.places.map((p) => ({ mapId: map.id, placeId: p.id }))));
+    return { name: `T${int(99)}`, description: '', ...need(pick(places)), requirements: [{ key: 'k', op: 'min', value: String(int(9)) }] };
+  };
   return [
     (r) => addCharacter(r, { name: `P${int(1e6)}`, color: color() }),
     (r) => removeCharacter(r, character(r)),
@@ -118,9 +125,12 @@ function actions(rand) {
       (some(0.5) ? coverAll : revealAll)(r, p.mapId, p.layerId);
     },
     (r) => {
-      // Aimed at a map that has fog, so that there is something to apply.
+      // Aimed at a map that has fog, after revealing something there, so that there is something to apply.
+      // It only counts when a later scene changed.
       const [mapId, layers] = need(pick(Object.entries(r.fog)));
-      applyFog(r, { mapId, layerId: some(0.5) ? need(pick(Object.keys(layers))) : undefined });
+      const layerId = need(pick(Object.keys(layers)));
+      addFog(r, mapId, layerId, false, rect());
+      if (!applyFog(r, { mapId, layerId: some(0.5) ? layerId : undefined })) throw none;
     },
     (r) => {
       const p = place(r);
@@ -160,6 +170,11 @@ function actions(rand) {
       const p = place(r);
       apply(r, { mapId: p.mapId, layerId: p.layerId });
     },
+    (r) => addMission(r, spot(r)),
+    (r) => updateMission(r, mission(r), spot(r)),
+    (r) => closeMission(r, mission(r), pick(['done', 'failed']), pick(['', 'n'])),
+    (r) => reopenMission(r, mission(r)),
+    (r) => deleteMission(r, mission(r)),
   ];
 }
 
