@@ -10,7 +10,7 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 - Left aside (user, 2026-12-24): checks of touch, a second screen and accessibility with real tools. Phone layout postponed.
 - Documentation reorganized, approved and on `master`.
 - The simpler interface (menu bar, redo) is complete and approved on branch `interface`, not yet on `master`; its design and plan are in history.md.
-- Next, asked by the user on 2026-12-24: a panel on the right with the maps and their layers (order, hide, opacity), dropdown or fixed as chosen in the settings. On branch `layers` (design and plan in `superpowers/`, 4 phases): phase 1 approved; phases 1 and 2 approved; phase 3 in progress.
+- Next, asked by the user on 2026-12-24: a panel on the right with the maps and their layers (order, hide, opacity), dropdown or fixed as chosen in the settings. On branch `layers` (design and plan in `superpowers/`, 4 phases): phase 1 approved; phases 1 and 2 approved; phases 1 to 3 approved; phase 4 in progress.
 
 ## Pending: looks, for a future update (user, 2026-12-23)
 
@@ -93,3 +93,9 @@ New work is recorded here, one short entry per phase, newest at the bottom.
 **Built:** `src/ui/layersPanel.js` (new) in place of `layers.js` (removed); "Capas" button over the map, "Ver" > "Panel de capas", "Mapas" > "Capas…", "Fijar" / "Soltar" and "Opciones"; the context menu can show disabled items.
 **How:** as designed. A fixed panel narrows the map without changing its zoom: "Ajustar" centres it again. Dragging is phase 3; the tutorial and README are phase 4.
 **Checks:** `npm test` 704; `npm run test:browser` 24/24 (new group for the panel); screenshots at 1366 and 360 px.
+
+## Layers panel, phase 3: dragging - 2026-12-24 - approved by user: yes
+
+**Built:** in `layersPanel.js`, drag a layer by its name within its map, or a map among the maps; a line shows where it will go; Esc gives it up; ▲ ▼ remain for the keyboard and touch.
+**Fixed, from phase 2:** with the focus on a layer's radio button, Ctrl+Z and Ctrl+Y did nothing (taken for a text field).
+**Checks:** `npm test` 704; `npm run test:browser` 25/25, three runs (new group for dragging).

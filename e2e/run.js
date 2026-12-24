@@ -606,6 +606,64 @@ await group('layers panel: maps, layers, order, eye, opacity and both modes', {}
   expect(under, 'on a narrow screen the panel is not under the map, across it');
 });
 
+await group('layers panel: dragging layers and maps with the mouse', {}, async (s) => {
+  const panel = '.layers-panel';
+  const maps = () => s.page.$$eval('.layers-panel .map-row .pick', (l) => l.map((e) => e.textContent).join());
+  const layers = () => s.page.$$eval('.layers-panel .layer-row label', (l) => l.map((e) => e.textContent).join());
+  const names = { map: '.map-row .pick', layer: '.layer-row label' };
+  // The middle of the name with that text, moved `dy` px down.
+  const at = (kind, text, dy = 0) =>
+    s.page.$$eval(`.layers-panel ${names[kind]}`, (l, text, dy) => {
+      const b = l.find((e) => e.textContent === text).getBoundingClientRect();
+      return [b.x + 12, b.y + b.height / 2 + dy];
+    }, text, dy);
+  const drag = async (from, to, before) => {
+    await s.page.mouse.move(...from);
+    await s.page.mouse.down();
+    await s.page.mouse.move(...to, { steps: 6 });
+    await before?.();
+    await s.page.mouse.up();
+    await wait();
+  };
+  await s.tab('places');
+  await s.press('Capas', '#places');
+  for (const name of ['Media', 'Alta']) {
+    s.answers.push(name);
+    await s.press('Añadir capa', panel);
+  }
+  expect((await layers()) === 'Alta,Media,Capa 1', `start: ${await layers()}`);
+  await drag(await at('layer', 'Alta'), await at('layer', 'Capa 1', 40));
+  expect((await layers()) === 'Media,Capa 1,Alta', `dragged to the bottom: ${await layers()}`);
+  await s.undo();
+  expect((await layers()) === 'Alta,Media,Capa 1', 'undo did not bring the order back');
+  const checked = () => s.$('.layer-row input:checked', (e) => e.labels[0].textContent);
+  const before = await checked();
+  await drag(await at('layer', 'Capa 1'), await at('layer', 'Alta', -6));
+  expect((await layers()) === 'Capa 1,Alta,Media', `dragged to the top: ${await layers()}`);
+  expect((await checked()) === before, 'dragging also chose the layer');
+
+  s.answers.push('Cueva');
+  await s.press('Nuevo mapa', panel);
+  await s.press('Capas del mapa Cueva', panel);
+  await s.press('Posada del Cruce', panel);
+  await drag(await at('map', 'Cueva'), await at('map', 'Posada del Cruce', -6));
+  expect((await maps()) === 'Cueva,Posada del Cruce', `maps: ${await maps()}`);
+  expect((await s.$('#places .map-select', (e) => e.selectedOptions[0].textContent)) === 'Posada del Cruce', 'dragging also showed the map');
+
+  // Esc gives the drag up, and the panel stays.
+  await drag(await at('map', 'Cueva'), await at('map', 'Posada del Cruce', 60), () => s.page.keyboard.press('Escape'));
+  expect((await maps()) === 'Cueva,Posada del Cruce' && (await s.$(panel, (e) => !e.hidden)), 'Esc did not give up the drag');
+  // Something changing the rows drops it.
+  await drag(await at('layer', 'Capa 1'), await at('layer', 'Media', 40), async () => {
+    await s.page.keyboard.down('Control');
+    await s.page.keyboard.press('z');
+    await s.page.keyboard.up('Control');
+    await wait();
+  });
+  expect((await maps()) === 'Posada del Cruce,Cueva' && (await layers()).startsWith('Capa 1,Alta,Media'), `after undo mid-drag: ${await maps()} / ${await layers()}`);
+  expect((await s.count('.layers-panel .drop-before, .layers-panel .drop-after, .layers-panel .dragged')) === 0, 'a drag mark stayed');
+});
+
 await group('theme is remembered and the relation map exports', {}, async (s) => {
   const theme = () => s.page.evaluate(() => document.documentElement.dataset.theme);
   const before = await theme();

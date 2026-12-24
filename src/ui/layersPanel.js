@@ -34,6 +34,8 @@ function button(text, key, onClick, name) {
 
 const enabled = (b, on) => b.setAttribute('aria-disabled', String(!on));
 
+const DRAG_SLOP = 5; // pixels a press on a name may wander and still be a click
+
 // `mapId` is the map on screen, `showMap` puts another there, and the map actions are those of the "Mapas" menu.
 export function createLayersPanel(store, { loading, mapId, showMap, newMap, renameMap, deleteMap, onToggle }) {
   let mode = getLayersPanel();
@@ -214,6 +216,85 @@ export function createLayersPanel(store, { loading, mapId, showMap, newMap, rena
 
   const find = (key) => el.querySelector(`[data-key="${key}"]`);
 
+  // Dragging a name with the mouse: a layer among those of its map, a map among the maps. The keyboard
+  // and touch use ▲ ▼. `drag` is { item, x, y, moved, over, after }.
+  let drag = null;
+
+  function mark(over, after) {
+    drag.over?.classList.remove('drop-before', 'drop-after');
+    drag.over = over;
+    drag.after = after;
+    over?.classList.add(after ? 'drop-after' : 'drop-before');
+  }
+
+  function endDrag() {
+    if (!drag) return;
+    mark(null);
+    drag.item.classList.remove('dragged');
+    drag = null;
+    window.removeEventListener('pointermove', onDragMove);
+    window.removeEventListener('pointerup', onDrop);
+    window.removeEventListener('pointercancel', endDrag);
+    window.removeEventListener('keydown', onDragKey, true);
+  }
+
+  // The click that follows a drag must not choose the layer or show the map.
+  function swallowClick() {
+    const stop = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    window.addEventListener('click', stop, true);
+    setTimeout(() => window.removeEventListener('click', stop, true));
+  }
+
+  function onDragMove(e) {
+    if (!(e.buttons & 1)) return endDrag(); // released where no event reached
+    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < DRAG_SLOP) return;
+    drag.moved = true;
+    drag.item.classList.add('dragged');
+    const list_ = drag.item.parentElement;
+    const over = [...list_.children].find((c) => c !== drag.item && c.contains(document.elementFromPoint(e.clientX, e.clientY)));
+    if (!over) return mark(null);
+    const box = over.getBoundingClientRect();
+    mark(over, e.clientY > box.top + box.height / 2);
+  }
+
+  function onDrop() {
+    const { item, over, after, moved } = drag;
+    endDrag();
+    if (!moved) return;
+    swallowClick();
+    if (!over) return;
+    const others = [...item.parentElement.children].filter((c) => c !== item);
+    const place = others.indexOf(over) + (after ? 1 : 0); // from the top of the list
+    const { map, layer } = item.dataset;
+    // Layers are listed from the top one down, the reverse of how they are kept.
+    if (layer) run((r) => moveLayer(r, map, layer, others.length - place));
+    else run((r) => moveMap(r, map, place));
+  }
+
+  // Before the panel's own Esc, so that it gives up the drag and not the panel.
+  function onDragKey(e) {
+    if (e.key !== 'Escape' || !drag.moved) return;
+    e.preventDefault();
+    e.stopPropagation();
+    swallowClick();
+    endDrag();
+  }
+
+  list.addEventListener('pointerdown', (e) => {
+    if (drag || e.button !== 0 || e.pointerType !== 'mouse') return;
+    const name = e.target.closest('.layer-row label, .map-row .pick');
+    if (!name) return;
+    e.preventDefault(); // no text selection while dragging
+    drag = { item: name.closest('.layer-row') ?? name.closest('li'), x: e.clientX, y: e.clientY, moved: false, over: null };
+    window.addEventListener('pointermove', onDragMove);
+    window.addEventListener('pointerup', onDrop);
+    window.addEventListener('pointercancel', endDrag);
+    window.addEventListener('keydown', onDragKey, true);
+  });
+
   // The values of the rows, without remaking them: a slider being dragged stays under the pointer.
   function sync() {
     const role = store.activeRole();
@@ -262,6 +343,7 @@ export function createLayersPanel(store, { loading, mapId, showMap, newMap, rena
     pin.textContent = mode === 'fixed' ? 'Soltar' : 'Fijar';
     close.hidden = mode === 'fixed';
     if (el.hidden) {
+      endDrag();
       closeMenu?.();
       return;
     }
@@ -272,6 +354,7 @@ export function createLayersPanel(store, { loading, mapId, showMap, newMap, rena
     if (shape !== built) {
       built = shape;
       closeMenu?.(); // it may be about a row that is gone
+      endDrag();
       const focused = list.contains(document.activeElement) ? document.activeElement.dataset.key : null;
       list.replaceChildren(...role.maps.map(mapItem));
       sync();

@@ -296,6 +296,10 @@ fieldset.options-row { margin: 1rem 0 0; border: 1px solid var(--border); border
 .layer-row .percent { width: 3.2rem; font-size: 14px; text-align: right; color: var(--muted); }
 .hidden-layer label { color: var(--muted); text-decoration: line-through; }
 .layers-panel button[aria-pressed='false'] { opacity: 0.45; }
+.layer-row label, .map-row .pick { cursor: grab; }
+.layers-panel .dragged { opacity: 0.5; }
+.layers-panel .drop-before { box-shadow: 0 -3px 0 var(--accent); }
+.layers-panel .drop-after { box-shadow: 0 3px 0 var(--accent); }
 .context-menu button[aria-disabled='true']:hover { background: none; }
 .map-toolbar button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .map-status { margin: 0; padding: 0 0.5rem; color: var(--muted); }

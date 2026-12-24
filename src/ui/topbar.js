@@ -38,7 +38,7 @@ function button(label, onClick, title) {
 function isTextField(target) {
   return (
     target instanceof HTMLElement &&
-    target.matches('input:not([type="checkbox"], [type="color"], [type="file"], [type="range"]), textarea, [contenteditable="true"]')
+    target.matches('input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [type="range"]), textarea, [contenteditable="true"]')
   );
 }
 
