@@ -1,6 +1,6 @@
 # Conversation summary
 
-What the user asked for and decided in each working session, written from the session records on 2026-12-22 and kept up since. It is a summary, not a transcript. Designs and `progress.md` hold the detail; if something differs, they win.
+What the user asked for and decided in each working session, written from the session records on 2026-12-22 and kept up since. It is a summary, not a transcript. [history.md](history.md) and `progress.md` hold the detail; if something differs, they win.
 
 ## Session 1 — 2026-12-15 to 2026-12-16: the first version
 
@@ -104,3 +104,10 @@ After an independent review of the design: deleting a layer leaves its character
 - The user approved the note change: merged into `master` and pushed. Then asked for all documents to be checked so that they are current and agree.
 - The user confirmed the note is kept, then asked for a thorough check of progress.md against every work plan: nothing planned was found missing; three plans had a stale or missing state line; the deviations are the documented ones.
 - The user asked to push the two document commits, to leave aside touch, second screen and accessibility, to postpone the phone layout, and to update Vite.
+
+## Session 6 - 2026-12-24: review, documentation and interface
+
+- The user asked for a full review of the folder, GitHub, documents and code before a new update. Result: in sync and nothing in progress; three small gaps in the documents.
+- The update asked for: documentation and appearance. Old documents in one without losing information, the important ones apart in `docs/`; a simpler, friendlier interface.
+- The user approved the document structure; done on branch `docs-cleanup`, approved, merged into `master` and pushed.
+- For the interface the user wants the top bar actions grouped in several drop-down menus, not one, after research on how to group them; dark mode can go in "Opciones".
