@@ -1,6 +1,6 @@
 # Testing record
 
-Summary of the tests carried out. The detail of each phase (commands, tables, checks) is in [progress.md](progress.md).
+Summary of the tests carried out. The detail of each phase (commands, tables, checks) is in [history.md](history.md#progress-log).
 
 ## How to test
 
@@ -29,6 +29,8 @@ Until the audit of 2026-12-23, the browser checks of each screen were one-off sc
 | 2026-12-23 | Drawing tools, phases 1-5 | 574 to 598 | Sections below; approved by the user. |
 | 2026-12-23 | Audit of code, tests and process | 639 to 644 | Kept browser suite added; checks by hand by the user. |
 | 2026-12-23/24 | Missions and the note kept on closing | 666 to 680 | 19 browser groups; independent review; checks by hand by the user, the note included. |
+| 2026-12-24 | Vite 8.4.6 | 680 | 19 browser groups, `npm audit` clean; the `.exe` rebuilt, not run. |
+| 2026-12-24 | Review of the project before new work | 680 | 19 browser groups, `npm audit` clean, nothing outdated in npm. |
 
 ## Final stress tests, 2026-12-22
 
@@ -48,7 +50,7 @@ Until the audit of 2026-12-23, the browser checks of each screen were one-off sc
 
 - `npm test`: 34 files, 447 tests. New: geometry, maps, placement, maps in the file and in the autosave.
 - Independent review with random tests through the store and fake-indexeddb (150 runs): undo, failed saves, reload and file round trip matched.
-- Measurements with large backgrounds: see the Phase 1 entry in `progress.md`.
+- Measurements with large backgrounds: see the Phase 1 entry of the progress log.
 - Not tested: a map screen (none yet), the `.exe`, a list above the file size limit.
 
 ## Maps, Phase 2 (2026-12-23)
@@ -103,7 +105,7 @@ Until the audit of 2026-12-23, the browser checks of each screen were one-off sc
 ## Fog, Phase 1 (2026-12-23)
 
 - `npm test`: 40 files, 538 tests. New: fog model and applying it, fog and marks in the file and the autosave.
-- Headless Chrome, temporary profile: autosave upgrade from the `maps` build; measurements in `progress.md`.
+- Headless Chrome, temporary profile: autosave upgrade from the `maps` build; measurements in the progress log.
 - Not tested: any fog screen (none yet), the `.exe`.
 
 ## Fog, Phase 2 (2026-12-23)
@@ -160,7 +162,7 @@ Until the audit of 2026-12-23, the browser checks of each screen were one-off sc
 
 - `npm test`: 44 files, 598 tests. `npm run bench`, `npm run bench:browser`: no step failed.
 - axe on the drawing bar, the text tool and a selection, both themes: no violations.
-- Independent review of the branch; its findings fixed (see `progress.md`); earlier browser checks rerun.
+- Independent review of the branch; its findings fixed (see the progress log); earlier browser checks rerun.
 - Not tested: the `.exe`, touch, a screen reader, a second screen.
 
 ## Audit of code, tests and process (2026-12-23)
@@ -179,7 +181,7 @@ Done by Claude and, separately, by an independent reviewer. Nothing approved was
   3. One damaged list in the autosave: none of the lists is shown (a copy is kept, with no way in the app to get it back).
   4. CSV exported by the app and imported again duplicates names starting with `= + - @`.
 - Reported by the reviewer, not rechecked: fog applied to other scenes can make the file very large with hundreds of strokes; a background image that cannot be decoded gives no warning and breaks "Exportar PNG"; entering the same name adds an empty undo step; a small new map opens zoomed out, without names.
-- After the fixes: `npm test` 644 tests, `npm run test:browser` 18 groups, all passed. The sample files of `test-guide.md` were tried in headless Chrome.
+- After the fixes: `npm test` 644 tests, `npm run test:browser` 18 groups, all passed. The sample files of the test guide were tried in headless Chrome.
 - The `.exe`: a copy built with a temporary data folder opened, autosaved and kept the change after a restart. Closing with unsaved changes and Windows shutdown were not tried.
 - Not tested: browsers other than Chrome, touch, a screen reader, a full disk, real databases of old versions.
 - 2026-12-23: the user checked by hand the `.exe`, the fixes, maps, fog, player view and drawing: all confirmed. Skipped by the user: touch, a second screen, accessibility.
@@ -190,7 +192,7 @@ Done by Claude and, separately, by an independent reviewer. Nothing approved was
 - `npm run test:browser`: 19 groups; the new one covers creating, the card, closing, reopening, undo, the mark (click, drag, corner handle) and that the PNG and the player view do not show it.
 - Random campaigns with mission edits: 50 times longer before the review fixes, 20 times after; no failure.
 - Screenshots of form, card and map at 1366 x 768, dark theme.
-- Independent review of the branch; its two important findings fixed (see `progress.md`).
+- Independent review of the branch; its two important findings fixed (see the progress log).
 - Not tested: the `.exe`, touch, a screen reader, the light theme.
 
 ## Mission note kept on closing (2026-12-24)
@@ -203,4 +205,73 @@ Done by Claude and, separately, by an independent reviewer. Nothing approved was
 - A real screen reader, Windows high contrast, 200 % text-only zoom.
 - Touch on a real device; a second screen.
 - Browsers other than Chrome; a full disk; real databases of old versions.
-- The mission screens with axe or in the light theme.
+- The mission screens with axe or in the light theme.
+
+## Guía de pruebas de «Mapa de relaciones»
+
+Marca cada línea al probarla y anota lo que viste cuando algo sea distinto.
+
+**Estado (2026-12-24):** secciones 1 a 5 y 7 comprobadas. La sección 6 se omitió.
+
+### Antes de empezar
+
+El nuevo `.exe` usa los mismos datos que el anterior y los actualiza. Después, un `.exe` antiguo ya no puede abrirlos.
+
+1. Abre el nuevo `.exe` y comprueba que están tus listas.
+2. Elige cada una de tus listas y pulsa **Guardar**. Conserva esos archivos `.json` en un lugar seguro.
+3. Haz las pruebas con los archivos de ejemplo, no con tus listas.
+
+Archivos de ejemplo: `prueba-mapa.json` (se abre con **Cargar**) y `prueba-personajes.csv` (se abre con **Importar CSV**).
+
+### 1. Los cuatro fallos recién corregidos
+
+- [x] **Localizar en una zona llena.** **Cargar** `prueba-mapa.json`, abre la pestaña **Mapas**, clic derecho en «Guardia 2» en la lista, **Localizar en el mapa**. Esperado: una ventana muestra los cinco guardias.
+- [x] **Guardar y cerrar.** Añade un personaje, pulsa **Guardar**, cierra la aplicación enseguida y ábrela de nuevo. Esperado: el personaje sigue ahí y no aparece «Sin guardar en archivo». (El autoguardado debe estar activado en **Opciones**.)
+- [x] **CSV dos veces.** Pulsa **Nueva** y luego **Importar CSV** con `prueba-personajes.csv`. Esperado: 5 personajes, llamados Íñigo Peña, -5, =Sombra, @Corvus y Marta. Pulsa **Exportar CSV** e importa el archivo que acabas de exportar. Esperado: 0 añadidos.
+- Un autoguardado dañado no se puede provocar a mano; se comprobó solo en el navegador.
+
+### 2. El `.exe`
+
+- [x] Se abre, muestra tus listas, y **Guardar** y **Cargar** funcionan.
+- [x] El clic derecho en un personaje permite localizarlo.
+- [x] Con cambios sin guardar, al cerrar la ventana pregunta antes.
+- [x] Con cambios sin guardar, al apagar Windows avisa. Hazlo solo con tu trabajo guardado en otro sitio.
+
+### 3. Mapas y escenas (lista de ejemplo «Prueba», pestaña **Mapas**)
+
+- [x] Arrastra un personaje de un lugar a otro; **Deshacer** lo devuelve.
+- [x] **◀ ▶** cambian de escena. En «La alarma» un guardia aparece muerto.
+- [x] **Ver cambios** rodea a quienes cambiaron respecto a la escena anterior.
+- [x] En la primera escena mueve un lugar y pulsa **Aplicar mapa a las siguientes**. Esperado: pregunta antes de sobrescribir, y un solo **Deshacer** lo revierte todo.
+- [x] Borra un lugar y acepta borrarlo también en las escenas siguientes.
+- [x] **Exportar PNG** en las dos pestañas: la imagen muestra lo que se ve en pantalla.
+
+### 4. Niebla y vista de jugadores
+
+- [x] **Niebla**: cubre y destapa con cada herramienta.
+- [x] **Vista de jugadores**. Esperado: no aparece «Espía secreta» ni «Pasadizo secreto», ni nada bajo la niebla. **Salir** vuelve.
+- [x] En la segunda escena («La alarma») la niebla cubre la «Celda». Esperado: los jugadores no ven ni la celda ni sus guardias, y siguen viendo el «Patio», a Ana y a Bruno.
+
+### 5. Dibujo (**Dibujar**)
+
+- [x] Pincel, línea, rectángulo, círculo, polígono y goma; color, grosor y relleno.
+- [x] Un trazo de pincel muy largo, sin soltar, se queda al soltar.
+- [x] **Seleccionar** mueve y borra un trazo; **Texto**; **Cuadrícula**.
+- [x] Un color de fondo, y **Sin fondo** para ver la capa de abajo. En una capa sin fondo, pulsar **Sin fondo** le pone el color de la casilla (así se consigue el blanco).
+- [x] El dibujo se ve en la vista de jugadores, se oculta bajo la niebla y sale en el PNG.
+- [x] Con mucho dibujado, mover el mapa y cambiar de escena sigue fluido.
+- [x] Pon como fondo una imagen de un mapa real en **Capas**.
+
+### 6. Otros dispositivos (si los tienes)
+
+- [ ] Pantalla táctil: mapas, niebla y dibujo.
+- [ ] Vista de jugadores en una segunda pantalla.
+- [ ] Un lector de pantalla, el contraste alto de Windows y el texto ampliado al 200 %.
+
+### 7. Misiones (pestaña **Mapas**)
+
+- [x] **Misiones**: crear, editar y borrar; **Nueva misión** desde **Lugares**.
+- [x] La ficha muestra quién está en el lugar y quién cumple cada requisito; **Completada**, **Fallida** y **Reabrir**.
+- [x] «❗» en el mapa abre la ficha; no se ve en la vista de jugadores ni en el PNG.
+- [x] Con el lugar borrado, o en una escena que no lo tiene, dice «lugar no presente».
+- [x] Escribe una nota y cierra con **Cerrar** o Esc sin marcar resultado. Esperado: al volver a abrir, la nota sigue ahí.

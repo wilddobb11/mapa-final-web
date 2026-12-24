@@ -1,0 +1,64 @@
+# The project
+
+What the app is and how it works today. It replaces reading the designs one after another; their full text is in [history.md](history.md).
+
+## What it is
+
+"Mapa de relaciones": a local app to keep the characters of a tabletop RPG (or any cast), how they relate, where they are and what is pending. The interface is in Spanish; code and documents are in English.
+
+It is delivered as a single `dist/index.html` that opens by double click, and as a Windows `.exe`. It needs no server and no network. PC first; a phone layout is postponed.
+
+## Features
+
+**Lists.** Each list is independent, with its own characters, scenes, maps and missions. No limit of characters.
+
+**Characters.** Name, color and free properties. A checkbox hides a character from the relation map only.
+
+**Matrix.** A relation from one character to another: a value from -10 to 10 and a type. "Igual en ambos sentidos" is on by default.
+
+**Relation map.** "Generar mapa" lays the characters out by their relations (Fruchterman-Reingold; Barnes-Hut above 300 characters). Nodes have one size; lines show the relation (blue positive, red dashed negative, thicker is stronger). Nodes can be dragged.
+
+**Search and locate.** By name, property or relation type, with an optional name and value (`Ana enemigos`, `amigos 5`). What does not match is dimmed. "Localizar" shows a character on the tab on screen.
+
+**Timeline.** Each scene is an independent page with its own relations, statuses, maps, positions, fog and drawings: editing one never changes another. Properties belong to the character, not to the scene. "Ver cambios" highlights what differs from the previous scene.
+
+**Statuses.** "Muerto" is fixed (the character turns gray); others have a name, symbol and color.
+
+**Physical maps.** Maps with layers (shown, faded or hidden), an optional PNG background per layer (up to 20 MB, reduced to 4096 px per side, 300 MB per list), places (polygon, rectangle, circle, pin) that nest, characters placed on them, groups, and relation lines on request. A full zone shows a counter. "Aplicar ... a las siguientes" copies a place, a layer or a map to the later scenes and asks where they differ.
+
+**Drawing.** Per layer and scene: brush, line, rectangle, circle, polygon, text, eraser, select, background color or none, and a guide grid.
+
+**Fog of war and player view.** Fog per layer and scene: cover or reveal with brush, rectangle, polygon or a place. "Oculto para jugadores" marks places, characters and statuses. "Vista de jugadores" shows the map without the fogged or hidden things; undo there cannot go back past entering it. Applying fog to later scenes spreads only revealed areas.
+
+**Missions.** A reminder at a place of a map, with requirements on character properties ("al menos", "igual a"). Its card shows who stands there in the scene on screen and who meets each requirement; it is closed by hand as completed or failed, keeping who was there and a note. Missions are not tied to a scene and players never see them.
+
+**Files.** "Guardar" downloads one list as `.json` (format version 6; older versions load). CSV import and export of characters. PNG export of the map on screen, always with the light palette.
+
+**Also.** Undo (60 steps per list, Ctrl+Z), dark mode, a tutorial and an example list on the first run.
+
+## Where the data lives
+
+- Autosave to IndexedDB (database `friends`, version 5) on a timer: 1 minute by default, adjustable or off in "Opciones", only when something changed, never on close. Data of the first versions in `localStorage` is read once and never deleted.
+- The `.exe` keeps its data in `%LOCALAPPDATA%\friends`, apart from the browser's.
+- The `.json` file is the safe copy.
+- A newer build may upgrade the autosave and the file format; an older build cannot open either.
+
+## How the code is organized
+
+| Folder | Content |
+| --- | --- |
+| `src/model` | Data and rules, without DOM: roles, store, undo journal, scenes, maps, placement, fog, drawing, missions, files, autosave. |
+| `src/layout`, `src/map` | Automatic layout, geometry and view transforms. |
+| `src/ui` | Screens and canvas drawing, plain DOM. `places.js` is the "Mapas" tab. |
+| `desktop` | C# WinForms + WebView2 window that embeds the built page. |
+| `tests`, `e2e`, `bench` | Unit tests, browser checks, measurements. |
+
+Things to know before changing it:
+
+- No runtime dependencies in the web app. The page has a strict Content Security Policy.
+- `role.relations`, `statuses`, `spots`, `groups`, `fog` and `secrets` point to the scene on screen.
+- Map contents, fog, drawings and marks are never edited in place: a change makes a new object with a new id, which is what lets scenes share them and undo and autosave work.
+
+## Build and test
+
+See [README](../README.md) for the commands and [testing.md](testing.md) for what has been tested.
