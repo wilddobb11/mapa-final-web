@@ -195,3 +195,8 @@ Done by Claude and, separately, by an independent reviewer. Nothing approved was
 - Screenshots of form, card and map at 1366 x 768, dark theme.
 - Independent review of the branch; its two important findings fixed (see `progress.md`).
 - Not tested: the `.exe`, touch, a screen reader, the light theme.
+
+## Mission note kept on closing (2026-12-24)
+
+- `npm test`: 47 files, 680 tests; `npm run test:browser`: 19/19 (the missions group now covers "Cerrar" and Esc); random campaigns 20 times longer.
+- The user tried missions by hand before this change and approved them.

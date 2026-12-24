@@ -116,6 +116,13 @@ export function deleteMission(role, id) {
   setMissions(role, role.missions.filter((m) => m !== old));
 }
 
+// The note of a mission, kept whether it has ended or not.
+export function setMissionNote(role, id, text) {
+  const old = findMission(role, id);
+  const trimmed = (text ?? '').trim();
+  if (trimmed !== old.note) replace(role, old, { note: trimmed });
+}
+
 // Records how it ended, with the names of those there now: kept as text, so later deletions change nothing.
 export function closeMission(role, id, result, text) {
   const old = findMission(role, id);

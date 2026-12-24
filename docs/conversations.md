@@ -100,3 +100,4 @@ After an independent review of the design: deleting a layer leaves its character
 - The user checked everything by hand (maps phases 6 and 7 included) and chose to skip the device and accessibility checks.
 - The user asked to push to GitHub and into `master` with all documents up to date, before starting a new chat.
 - Missions, in a new session: brainstormed and cut down (no link with scenes: a reminder at a place, who there meets it, done or failed). Design and plan approved; the user asked for a second reviewer at the end. Phases 1 and 2 approved; Phase 3 (example, help, review and its fixes) done and approved; the user asked for a pull request. Also fixed the stale status line of the maps and timeline design.
+- The user merged the missions pull request, had the `.exe` rebuilt, tried everything and approved it; then asked for a mission's note to be saved without recording an outcome.

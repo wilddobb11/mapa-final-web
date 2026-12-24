@@ -32,7 +32,7 @@ Phases, duration, moving characters, maximum participants, bonus attributes, sec
 
 **Card.** Name, description, requirements, the characters there with a mark per requirement, a note field, and "Completada" / "Fallida".
 
-**Closing.** Stores the result, the note and the names of the characters there at that moment (names as text, so later deletions do not change the record). Closing with nobody there is allowed. A closed mission loses its "❗", shows its record and can be reopened, which discards the result and participants and keeps the note.
+**Closing.** Stores the result, the note and the names of the characters there at that moment (names as text, so later deletions do not change the record). Closing with nobody there is allowed. The note is also kept when the card is closed without an outcome ("Cerrar" or Esc; changed with the user on 2026-12-24). A closed mission loses its "❗", shows its record and can be reopened, which discards the result and participants and keeps the note.
 
 **Missing place.** If the place is not in the scene on screen (deleted, or the scene never had it), the mission stays in the list as "lugar no presente", with the last known place and map names, and reads nobody. It can be closed, edited to another place or deleted. Deleting a place or a map never deletes a mission. "Aplicar … a las siguientes" keeps place ids, so it brings the mission's place back.
 
