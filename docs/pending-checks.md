@@ -44,7 +44,7 @@ Steps to follow, with sample files: [test-guide.md](test-guide.md).
 
 ## Devices and accessibility
 
-The user chose to skip the unticked ones (2026-12-23).
+The user chose to skip the unticked ones (2026-12-23) and to leave them aside (2026-12-24): not pending.
 
 - [ ] Touch on a real device: maps, fog, drawing.
 - [ ] Player view on a second screen.

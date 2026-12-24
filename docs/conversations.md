@@ -103,3 +103,4 @@ After an independent review of the design: deleting a layer leaves its character
 - The user merged the missions pull request, had the `.exe` rebuilt, tried everything and approved it; then asked for a mission's note to be saved without recording an outcome.
 - The user approved the note change: merged into `master` and pushed. Then asked for all documents to be checked so that they are current and agree.
 - The user confirmed the note is kept, then asked for a thorough check of progress.md against every work plan: nothing planned was found missing; three plans had a stale or missing state line; the deviations are the documented ones.
+- The user asked to push the two document commits, to leave aside touch, second screen and accessibility, to postpone the phone layout, and to update Vite.

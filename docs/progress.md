@@ -2,7 +2,7 @@
 
 What has been built, phase by phase, and how. Read this first to know the current state of the project. First plan: `docs/superpowers/plans/2026-12-15-friends-implementation.md`; later plans are beside it.
 
-**Current state (2026-12-24):** Everything planned so far is complete, approved, checked by hand by the user and on `master` (pushed to GitHub): the first plan (Phases 0-8), optimization, search, locate and accessibility, timeline and statuses (delivery 1 of 3), physical maps (delivery 2), and delivery 3 (fog of war with the player view, drawing tools). Audited on 2026-12-23; the four faults found are fixed (`docs/testing.md`) and the `.exe` was rebuilt afterwards. Not checked, skipped by the user: touch, a second screen, accessibility with real tools. Missions are complete, tried by the user and on `master` (PR #2). The note of a mission is also kept on closing (merged 2026-12-24). No work is in progress. Where the work differs from its plans (documented in the entries), it stays as approved (user, 2026-12-24). The `.exe` was last rebuilt on 2026-12-24 and includes all of it. Not started: phone layout. Open minor points: the two "Pending" sections about looks and minor faults below, `docs/accessibility-audit.md`, and the notes left in some older entries (for example, search Phase 4 and optimization "Known limits").
+**Current state (2026-12-24):** Everything planned so far is complete, approved, checked by hand by the user and on `master` (pushed to GitHub): the first plan (Phases 0-8), optimization, search, locate and accessibility, timeline and statuses (delivery 1 of 3), physical maps (delivery 2), and delivery 3 (fog of war with the player view, drawing tools). Audited on 2026-12-23; the four faults found are fixed (`docs/testing.md`) and the `.exe` was rebuilt afterwards. Touch, a second screen and accessibility with real tools are not checked and are to be left aside (user, 2026-12-24). Missions are complete, tried by the user and on `master` (PR #2). The note of a mission is also kept on closing (merged 2026-12-24). No work is in progress. Where the work differs from its plans (documented in the entries), it stays as approved (user, 2026-12-24). The `.exe` was last rebuilt on 2026-12-24 and includes all of it. Phone layout: postponed (user, 2026-12-24). Open minor points: the two "Pending" sections about looks and minor faults below, `docs/accessibility-audit.md`, and the notes left in some older entries (for example, search Phase 4 and optimization "Known limits").
 
 ## Entry template
 
@@ -779,3 +779,8 @@ From the missions review (2026-12-23):
 **Asked by the user** after trying missions (everything checked and approved, merged by PR #2): the note must be saved whether or not an outcome is recorded.
 **Built:** on branch `mission-note`, merged into `master` and pushed the same day: closing a pending card ("Cerrar" or Esc) keeps the note, as one undo step (`setMissionNote`). Text typed and not yet closed is lost if the whole app is closed with the card open.
 **Checks:** `npm test` 47 files, 680 tests; `npm run test:browser` 19/19; random campaigns 20 times longer, no failure. The `.exe` was rebuilt with it; tried by the user (2026-12-24).
+
+## Vite update — 2026-12-24 — approved by user: yes (2026-12-24)
+
+**Asked by the user.** On branch `vite-update`: Vite 8.4.4 to the latest, 8.4.6.
+**Checks:** `npm test` 47 files, 680 tests; `npm run test:browser` 19/19; `npm audit` no vulnerabilities; the `.exe` rebuilt with it (not run).
