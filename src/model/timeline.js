@@ -1,6 +1,7 @@
 // The scenes of a role. Each scene owns its relations table and statuses; `role.relations` and
 // `role.statuses` are the very objects of the scene on screen (`role.sceneId`), so the rest of the app
 // reads a role as before. Scenes with the same `tableId` share one table until one of them writes to it.
+import { FADED_OPACITY } from './maps.js';
 import { RoleError } from './role.js';
 import { note } from './journal.js';
 
@@ -106,6 +107,15 @@ export function ensureTimeline(role) {
   role.missions ??= [];
   role.images ??= {};
   role.mapViews ??= {};
+  // Views stored when a layer could only be shown, "faded" or hidden.
+  for (const view of Object.values(role.mapViews)) {
+    view.opacity ??= {};
+    for (const [layerId, state] of Object.entries(view.layers ?? {})) {
+      if (state !== 'faded') continue;
+      view.opacity[layerId] = FADED_OPACITY;
+      delete view.layers[layerId];
+    }
+  }
   if (!role.scenes?.length) {
     const scene = makeScene('Escena 1', '', crypto.randomUUID(), role.relations ?? {}, {});
     role.scenes = [scene];

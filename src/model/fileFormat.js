@@ -6,8 +6,8 @@ import { serializeDrawings, parseDrawings } from './fileDrawing.js';
 import { serializeMissions, parseMissions } from './fileMissions.js';
 
 const FORMAT = 'matriz-relaciones';
-// Version 6 adds missions; versions 1 (one matrix), 2 (timeline), 3 (maps), 4 (fog) and 5 (drawings) load too.
-const VERSION = 6;
+// Version 7 gives each map layer an opacity, in place of "faded"; 6 adds missions; versions 1 (one matrix), 2 (timeline), 3 (maps), 4 (fog) and 5 (drawings) load too.
+const VERSION = 7;
 
 export class FileFormatError extends Error {
   constructor(message) {
@@ -226,7 +226,7 @@ export function parseRole(data) {
   if (!isObject(data)) throw new FileFormatError('El archivo no tiene el formato esperado.');
   if (data.formato !== FORMAT) throw new FileFormatError('El archivo no es un mapa de relaciones válido.');
   const { version } = data;
-  if (![1, 2, 3, 4, 5, VERSION].includes(version)) throw new FileFormatError(`Versión de archivo no soportada: ${version}.`);
+  if (![1, 2, 3, 4, 5, 6, VERSION].includes(version)) throw new FileFormatError(`Versión de archivo no soportada: ${version}.`);
   if (typeof data.nombre !== 'string') throw new FileFormatError('El archivo no tiene nombre.');
   if (!Array.isArray(data.personajes)) throw new FileFormatError('El archivo no tiene lista de personajes.');
   if (version === 1) {

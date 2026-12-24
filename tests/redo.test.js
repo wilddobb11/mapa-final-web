@@ -3,6 +3,8 @@ import { createStore } from '../src/model/store.js';
 import { addCharacter, removeCharacter, updateCharacter, setRelation, setStatus, setPosition } from '../src/model/role.js';
 import { newScene, deleteScene, DEAD_ID } from '../src/model/timeline.js';
 
+import { addMap, moveMap } from '../src/model/maps.js';
+
 const names = (store) => store.activeRole().characters.map((c) => c.name);
 const add = (store, name) => store.commit((r) => addCharacter(r, { name }));
 
@@ -20,6 +22,13 @@ function thereAndBack(store, edit) {
 }
 
 describe('redo', () => {
+  it('moves a map there and back again', () => {
+    const store = createStore();
+    store.commit((r) => addMap(r, 'Ciudad'));
+    store.commit((r) => addMap(r, 'Cueva'));
+    thereAndBack(store, (r) => moveMap(r, r.maps[1].id, 0));
+  });
+
   it('has nothing to give back at the start or after a plain edit', () => {
     const store = createStore();
     expect([store.canRedo(), store.redo()]).toEqual([false, false]);

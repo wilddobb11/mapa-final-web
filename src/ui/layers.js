@@ -1,6 +1,6 @@
 // "Capas" dialog of a map. Layers are listed from top to bottom; what is in them belongs to the scene on
 // screen, while showing, fading, hiding and the layer worked on are the same in every scene.
-import { activeLayerOf, addImage, addLayer, contentOf, deleteLayer, moveLayer, renameLayer, setBackground } from '../model/maps.js';
+import { FADED_OPACITY, activeLayerOf, addImage, addLayer, contentOf, deleteLayer, moveLayer, renameLayer, setBackground } from '../model/maps.js';
 import { placedOn } from '../model/placement.js';
 import { RoleError } from '../model/role.js';
 import { checkImageFile, readBackground } from './imageImport.js';
@@ -75,10 +75,14 @@ export function openLayers(store, { mapId, opener, loading }) {
   });
 
   function setState(layerId, state) {
-    const layers = { ...store.activeRole().mapViews[mapId]?.layers };
-    if (state === 'shown') delete layers[layerId];
-    else layers[layerId] = state;
-    store.setMapView(mapId, { layers });
+    const view = store.activeRole().mapViews[mapId];
+    const layers = { ...view?.layers };
+    const opacity = { ...view?.opacity };
+    if (state === 'hidden') layers[layerId] = 'hidden';
+    else delete layers[layerId];
+    if (state === 'faded') opacity[layerId] = FADED_OPACITY;
+    else if (state === 'shown') delete opacity[layerId];
+    store.setMapView(mapId, { layers, opacity });
   }
 
   function row(layer, index, count, activeId) {
@@ -88,7 +92,8 @@ export function openLayers(store, { mapId, opener, loading }) {
     radio.addEventListener('change', () => store.setMapView(mapId, { activeLayerId: layer.id }));
 
     const state = make('select', {}, ...Object.entries(STATES).map(([value, label]) => make('option', { value, textContent: label })));
-    state.value = store.activeRole().mapViews[mapId]?.layers?.[layer.id] ?? 'shown';
+    const view = store.activeRole().mapViews[mapId];
+    state.value = view?.layers?.[layer.id] ?? (view?.opacity?.[layer.id] < 1 ? 'faded' : 'shown');
     state.dataset.key = key('state');
     state.setAttribute('aria-label', `Cómo se ve la capa ${layer.name}`);
     state.addEventListener('change', () => setState(layer.id, state.value));

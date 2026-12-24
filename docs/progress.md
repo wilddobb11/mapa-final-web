@@ -10,7 +10,7 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 - Left aside (user, 2026-12-24): checks of touch, a second screen and accessibility with real tools. Phone layout postponed.
 - Documentation reorganized, approved and on `master`.
 - The simpler interface (menu bar, redo) is complete and approved on branch `interface`, not yet on `master`; its design and plan are in history.md.
-- Next, asked by the user on 2026-12-24: a panel on the right with the maps and their layers (order, hide, opacity), dropdown or fixed as chosen in the settings. In design.
+- Next, asked by the user on 2026-12-24: a panel on the right with the maps and their layers (order, hide, opacity), dropdown or fixed as chosen in the settings. On branch `layers` (design and plan in `superpowers/`, 4 phases): phase 1 approved; phase 2 in progress.
 
 ## Pending: looks, for a future update (user, 2026-12-23)
 
@@ -81,3 +81,9 @@ New work is recorded here, one short entry per phase, newest at the bottom.
 **Left as it is:** a right click on a place also offers "Nuevo mapa…" and "Nueva capa…" (a place can fill the whole map).
 **Checks:** `npm test` 690; `npm run test:browser` 23/23 (the new checks fail without their fixes; the touch fix has no check); axe in both themes, one known best-practice note (context menu outside a landmark).
 **Closing:** design and plan moved into `history.md`.
+
+## Layers panel, phase 1: data - 2026-12-24 - approved by user: yes
+
+**Built:** opacity per layer (10 to 100 %) in the map's view; `moveMap`; file format 7; "faded" is read as 35 % from older files and autosaves. The "Capas" window and the player view work as before on top of it.
+**How, apart from the design:** the autosave database keeps its version: an older build reads it and only ignores the opacity.
+**Checks:** `npm test` 702 (tests first: they failed before the code); random campaigns 20 times longer; `npm run test:browser` 23/23.

@@ -148,3 +148,17 @@ describe('a background that is no longer stored', () => {
     expect(second.maps[mapId].layers[0].imageId).toBeNull();
   });
 });
+
+describe('a view stored when a layer could be faded', () => {
+  it('comes back with an opacity of 35 % instead', async () => {
+    const name = freshName();
+    const role = createRole('R');
+    const map = addMap(role, 'Ciudad');
+    const [layer] = contentOf(role, map.id).layers;
+    role.mapViews = { [map.id]: { activeLayerId: null, layers: { [layer.id]: 'faded' }, hidden: [], showAll: false, always: [] } };
+    await (await open(name)).save(state([role]));
+    const [loaded] = (await (await open(name)).load()).roles;
+    const view = loaded.mapViews[loaded.maps[0].id];
+    expect([view.layers, view.opacity]).toEqual([{}, { [layer.id]: 0.35 }]);
+  });
+});

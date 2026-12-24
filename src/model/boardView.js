@@ -8,7 +8,6 @@ import { drawingBounds } from './drawing.js';
 import { isSecret } from './placement.js';
 import { missionSite } from './missions.js';
 
-const FADED_OPACITY = 0.35;
 const NODE_RADIUS = 20; // world units, as on the relation map
 export const GROUP_RADIUS = 26;
 const LABEL_HEIGHT = 20; // the name under a circle
@@ -85,9 +84,10 @@ const countLabel = (name, shown, hidden) => `${name} (${shown}${hidden ? `, ${hi
 export function buildBoard(role, mapId, { players = false } = {}) {
   const content = currentScene(role).maps[mapId];
   const states = role.mapViews[mapId]?.layers ?? {};
+  const opacities = role.mapViews[mapId]?.opacity ?? {};
   const layers = (content?.layers ?? [])
     .filter((layer) => states[layer.id] !== 'hidden')
-    .map(({ id, name, imageId, places, drawing }) => ({ id, name, imageId, places, ...(drawing && { drawing }), opacity: states[id] === 'faded' ? FADED_OPACITY : 1 }));
+    .map(({ id, name, imageId, places, drawing }) => ({ id, name, imageId, places, ...(drawing && { drawing }), opacity: opacities[id] ?? 1 }));
   const hidden = new Set(role.mapViews[mapId]?.hidden ?? []);
   const scene = currentScene(role);
   const byLayer = new Map(layers.map((layer) => [layer.id, { layer, zones: new Map(), loose: [], unseen: new Map() }]));

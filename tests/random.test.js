@@ -6,7 +6,7 @@ import { createStore } from '../src/model/store.js';
 import { openStorage } from '../src/model/storage.js';
 import { RoleError, addCharacter, removeCharacter, updateCharacter, setRelation, setStatus, saveStatusDef, removeStatusDef } from '../src/model/role.js';
 import { newScene, duplicateScene, deleteScene, moveScene, showScene, DEAD_ID } from '../src/model/timeline.js';
-import { addMap, deleteMap, addLayer, deleteLayer, moveLayer, renameLayer, addPlace, removePlace, updatePlace, contentOf, addImage, setBackground } from '../src/model/maps.js';
+import { addMap, moveMap, deleteMap, addLayer, deleteLayer, moveLayer, renameLayer, addPlace, removePlace, updatePlace, contentOf, addImage, setBackground } from '../src/model/maps.js';
 import { placeCharacter, unplaceCharacter, createGroup, addToGroup, removeFromGroup, setSecret } from '../src/model/placement.js';
 import { addFog, coverAll, revealAll, applyFog, makeStroke } from '../src/model/fog.js';
 import { addMark, eraseMarks, moveMark, removeMark, setFill, drawingOf } from '../src/model/drawing.js';
@@ -77,6 +77,7 @@ function actions(rand) {
     (r) => moveScene(r, pick(r.scenes).id, int(r.scenes.length)),
     (r) => addMap(r, `M${int(100)}`),
     (r) => deleteMap(r, need(pick(r.maps)).id),
+    (r) => moveMap(r, need(pick(r.maps)).id, int(r.maps.length)),
     (r) => addLayer(r, need(pick(r.maps)).id, `C${int(100)}`),
     (r) => deleteLayer(r, place(r).mapId, place(r).layerId),
     (r) => {

@@ -35,6 +35,7 @@ Until the audit of 2026-12-23, the browser checks of each screen were one-off sc
 | 2026-12-24 | Interface, phase 2: menu bar | 690 | 20 browser groups; screenshots at 1366 and 360 px. |
 | 2026-12-24 | Interface, phase 3: "Ver" and "Mapas" | 690 | 22 browser groups; screenshots at 1366 and 360 px. |
 | 2026-12-24 | Interface, phase 4: review and closing | 690 | 23 browser groups (12 full runs after fixing a flaky matrix check); axe in both themes; independent review. |
+| 2026-12-24 | Layers panel, phase 1: data | 702 | 23 browser groups; random campaigns 20 times longer. |
 
 ## Final stress tests, 2026-12-22
 
