@@ -5,7 +5,7 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 ## Current state (2026-12-24)
 
 - Everything planned is complete, approved, checked by hand by the user and on `master` (pushed to GitHub): first version, optimization, search, locate and accessibility, timeline and statuses, physical maps, fog of war with the player view, drawing tools and missions.
-- The `.exe` was last rebuilt on 2026-12-24 with Vite 8.4.6; that build has not been run.
+- The `.exe` was last rebuilt on 2026-12-24 from branch `layers` (Vite 8.4.6); that build has not been run.
 - Where the work differs from its plans, it stays as approved (user, 2026-12-24).
 - Left aside (user, 2026-12-24): checks of touch, a second screen and accessibility with real tools. Phone layout postponed.
 - Documentation reorganized, approved and on `master`.
