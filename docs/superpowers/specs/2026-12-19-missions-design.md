@@ -1,5 +1,7 @@
 # Friends: missions — design
 
+**Superseded by `2026-12-23-missions-design.md`; kept as history.**
+
 Date: 2026-12-19. Third project. Requires `2026-12-17-optimization-design.md` and `2026-12-17-maps-timeline-design.md` to be done first, since missions use zones, positions per scene, the timeline and character properties. The implementation plan is not written yet: write it under `docs/superpowers/plans/` and agree it with the user before any code.
 
 **Needs review before planning (noted 2026-12-22):** this draft assumes changes that carry from one scene to the next. The agreed timeline has independent scenes (`2026-12-22-timeline-design.md`), so a development that lasts several scenes and the mission state per scene must be designed again with the user. Also out of date since physical maps were built: the file format is version 5, not 2 (fog and drawings were added), and the geometry lives in `src/map/geometry.js`, not `src/model/places.js`.
