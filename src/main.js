@@ -133,6 +133,7 @@ async function main() {
       map.redraw();
       places.redraw();
     }), // only called after the map is mounted
+    onLayersPanelChange: (mode) => places.menu.panelMode(mode),
     loading,
     onSaved: () => autosave?.saveNow(),
     onAutosaveChange: () => autosave?.reschedule(),

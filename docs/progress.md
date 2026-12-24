@@ -10,7 +10,7 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 - Left aside (user, 2026-12-24): checks of touch, a second screen and accessibility with real tools. Phone layout postponed.
 - Documentation reorganized, approved and on `master`.
 - The simpler interface (menu bar, redo) is complete and approved on branch `interface`, not yet on `master`; its design and plan are in history.md.
-- Next, asked by the user on 2026-12-24: a panel on the right with the maps and their layers (order, hide, opacity), dropdown or fixed as chosen in the settings. On branch `layers` (design and plan in `superpowers/`, 4 phases): phase 1 approved; phase 2 in progress.
+- Next, asked by the user on 2026-12-24: a panel on the right with the maps and their layers (order, hide, opacity), dropdown or fixed as chosen in the settings. On branch `layers` (design and plan in `superpowers/`, 4 phases): phase 1 approved; phases 1 and 2 approved; phase 3 in progress.
 
 ## Pending: looks, for a future update (user, 2026-12-23)
 
@@ -87,3 +87,9 @@ New work is recorded here, one short entry per phase, newest at the bottom.
 **Built:** opacity per layer (10 to 100 %) in the map's view; `moveMap`; file format 7; "faded" is read as 35 % from older files and autosaves. The "Capas" window and the player view work as before on top of it.
 **How, apart from the design:** the autosave database keeps its version: an older build reads it and only ignores the opacity.
 **Checks:** `npm test` 702 (tests first: they failed before the code); random campaigns 20 times longer; `npm run test:browser` 23/23.
+
+## Layers panel, phase 2: the panel - 2026-12-24 - approved by user: yes
+
+**Built:** `src/ui/layersPanel.js` (new) in place of `layers.js` (removed); "Capas" button over the map, "Ver" > "Panel de capas", "Mapas" > "Capas…", "Fijar" / "Soltar" and "Opciones"; the context menu can show disabled items.
+**How:** as designed. A fixed panel narrows the map without changing its zoom: "Ajustar" centres it again. Dragging is phase 3; the tutorial and README are phase 4.
+**Checks:** `npm test` 704; `npm run test:browser` 24/24 (new group for the panel); screenshots at 1366 and 360 px.

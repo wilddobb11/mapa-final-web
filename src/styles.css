@@ -174,6 +174,9 @@ html { scroll-padding-bottom: 8rem; }
 @media (max-width: 899.98px) {
   #board:has(> #places:not([hidden])) { height: auto; }
   #places .map-stage { flex: none; height: max(320px, 55vh); }
+  /* The panel goes under the map. */
+  #places .map-row-area { flex: none; flex-direction: column; }
+  #places .layers-panel { position: static; width: auto; max-width: none; border-width: 1px 0 0; box-shadow: none; }
 }
 
 #search { flex: none; margin-bottom: 0.5rem; }
@@ -250,9 +253,9 @@ html { scroll-padding-bottom: 8rem; }
 .empty { margin: 0.5rem 0; padding: 1rem; color: var(--muted); background: var(--empty-bg); border: 1px dashed var(--control-border); border-radius: 6px; }
 .empty[hidden], .matrix-scroll[hidden] { display: none; }
 
-.tutorial, .options, .scenes, .statuses, .layers { width: min(560px, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 1rem 1.5rem; border: 1px solid var(--control-border); border-radius: 10px; color: var(--text); background: var(--surface); line-height: 1.4; }
-.tutorial::backdrop, .options::backdrop, .scenes::backdrop, .statuses::backdrop, .layers::backdrop { background: rgba(0, 0, 0, 0.4); }
-.tutorial h2, .options h2, .scenes h2, .statuses h2, .layers h2 { margin-top: 0; }
+.tutorial, .options, .scenes, .statuses { width: min(560px, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 1rem 1.5rem; border: 1px solid var(--control-border); border-radius: 10px; color: var(--text); background: var(--surface); line-height: 1.4; }
+.tutorial::backdrop, .options::backdrop, .scenes::backdrop, .statuses::backdrop { background: rgba(0, 0, 0, 0.4); }
+.tutorial h2, .options h2, .scenes h2, .statuses h2 { margin-top: 0; }
 .scene-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .scene-list { max-height: 45vh; overflow-y: auto; margin: 0.75rem 0 0; padding: 4px 4px 4px 2.5rem; border: 1px solid var(--border); border-radius: 6px; }
 .scene-list button { width: 100%; border: 0; background: none; text-align: left; overflow-wrap: anywhere; }
@@ -276,10 +279,24 @@ fieldset.options-row { margin: 1rem 0 0; border: 1px solid var(--border); border
 .loading-box { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; width: min(360px, calc(100vw - 2rem)); padding: 1.25rem 1.5rem; border: 1px solid var(--control-border); border-radius: 10px; color: var(--text); background: var(--surface); }
 .loading-text { margin: 0; text-align: center; overflow-wrap: anywhere; }
 .loading-bar { width: 100%; accent-color: var(--accent); }
-.layers { overflow-y: auto; }
-.layer-list { list-style: none; margin: 0 0 1rem; padding: 0; }
-.layer-list li { padding: 0.5rem 0; border-bottom: 1px solid var(--border); }
-.layer-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.25rem; }
+/* The map and, beside it, the "Mapas y capas" panel. */
+.map-row-area { position: relative; display: flex; flex: 1; min-height: 0; }
+.layers-panel { flex: none; width: 19rem; overflow-y: auto; padding: 0.5rem; border-left: 1px solid var(--border); background: var(--bg); }
+.layers-panel.dropdown { position: absolute; z-index: 5; top: 3.75rem; right: 0.5rem; bottom: 3.75rem; max-width: calc(100% - 1rem); border: 1px solid var(--control-border); border-radius: 8px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3); }
+.layers-panel ul { list-style: none; margin: 0; padding: 0; }
+.layers-panel li > ul { padding-left: 1rem; }
+.layers-panel button { min-width: 36px; min-height: 36px; padding: 0.25rem 0.5rem; }
+.panel-head, .map-row, .layer-row > div { display: flex; align-items: center; gap: 0.25rem; margin-bottom: 0.25rem; }
+.panel-head h2 { flex: 1; margin: 0; font-size: 1rem; }
+.map-row .pick { flex: 1; min-width: 0; text-align: left; overflow-wrap: anywhere; } /* the whole name, on more lines if long */
+.map-list > li.current > .map-row .pick { font-weight: 700; border-color: var(--accent); }
+.map-list > li { padding-bottom: 0.25rem; border-bottom: 1px solid var(--border); margin-bottom: 0.25rem; }
+.layer-row label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.layer-row input[type='range'] { flex: 1; min-width: 0; accent-color: var(--accent); }
+.layer-row .percent { width: 3.2rem; font-size: 14px; text-align: right; color: var(--muted); }
+.hidden-layer label { color: var(--muted); text-decoration: line-through; }
+.layers-panel button[aria-pressed='false'] { opacity: 0.45; }
+.context-menu button[aria-disabled='true']:hover { background: none; }
 .map-toolbar button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .map-status { margin: 0; padding: 0 0.5rem; color: var(--muted); }
 .map-status:not(:empty) { padding: 0.25rem 0.5rem; }
@@ -309,4 +326,4 @@ body.players #board { height: 100vh; }
 .mission-people .name { font-weight: 600; }
 .mission-mark .unmet { color: var(--danger); }
 .mission-text { white-space: pre-wrap; }
-body.players .map-float, body.players #places .map-zoom, body.players .fog-bar .map-select { display: none !important; }
+body.players .map-float, body.players .layers-panel, body.players #places .map-zoom, body.players .fog-bar .map-select { display: none !important; }

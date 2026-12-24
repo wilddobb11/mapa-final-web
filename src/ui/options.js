@@ -1,5 +1,5 @@
-// "Opciones" dialog: the theme, the autosave interval and where "Ver cambios" highlights. Same dialog markup and keyboard behavior as the tutorial.
-import { AUTOSAVE_CHOICES, getAutosaveMinutes, setAutosaveMinutes, getChangeViews, setChangeView } from '../model/settings.js';
+// "Opciones" dialog: the theme, the layers panel, the autosave interval and where "Ver cambios" highlights. Same dialog markup and keyboard behavior as the tutorial.
+import { AUTOSAVE_CHOICES, getAutosaveMinutes, setAutosaveMinutes, getChangeViews, setChangeView, getLayersPanel } from '../model/settings.js';
 
 const LABELS = { 0: 'Desactivado', 1: '1 minuto', 60: '1 hora' };
 const labelOf = (minutes) => LABELS[minutes] ?? `${minutes} minutos`;
@@ -12,7 +12,7 @@ function make(tag, props = {}, ...children) {
   return node;
 }
 
-export function openOptions(returnFocus, { theme, onAutosaveChange, onChangeViewsChange }) {
+export function openOptions(returnFocus, { theme, onLayersPanelChange, onAutosaveChange, onChangeViewsChange }) {
   if (document.querySelector('dialog[open]')) return;
   const title = make('h2', { id: 'options-title', textContent: 'Opciones' });
   const select = make(
@@ -29,6 +29,14 @@ export function openOptions(returnFocus, { theme, onAutosaveChange, onChangeView
   );
   themeSelect.value = theme.current();
   themeSelect.addEventListener('change', () => theme.set(themeSelect.value));
+  const panelSelect = make(
+    'select',
+    { id: 'options-layers' },
+    make('option', { value: 'dropdown', textContent: 'Desplegable' }),
+    make('option', { value: 'fixed', textContent: 'Fijo' }),
+  );
+  panelSelect.value = getLayersPanel();
+  panelSelect.addEventListener('change', () => onLayersPanelChange(panelSelect.value));
   select.addEventListener('change', () => {
     const minutes = Number(select.value);
     if (setAutosaveMinutes(minutes)) onAutosaveChange(minutes);
@@ -54,6 +62,7 @@ export function openOptions(returnFocus, { theme, onAutosaveChange, onChangeView
     { className: 'options' },
     title,
     make('div', { className: 'options-row' }, make('label', { htmlFor: themeSelect.id, textContent: 'Tema' }), themeSelect),
+    make('div', { className: 'options-row' }, make('label', { htmlFor: panelSelect.id, textContent: 'Panel de capas' }), panelSelect),
     make('div', { className: 'options-row' }, make('label', { htmlFor: select.id, textContent: 'Autoguardar cada' }), select),
     make('p', {
       className: 'hint',

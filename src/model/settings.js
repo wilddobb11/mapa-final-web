@@ -1,4 +1,4 @@
-// User settings kept in localStorage under one key: the autosave interval and where "Ver cambios" highlights.
+// User settings kept in localStorage under one key: the autosave interval, where "Ver cambios" highlights and how the layers panel shows.
 const KEY = 'friends:settings';
 
 // Minutes between autosaves; 0 means disabled.
@@ -43,4 +43,15 @@ export function getChangeViews(storage) {
 
 export function setChangeView(view, on, storage) {
   return CHANGE_VIEWS.includes(view) && writeSettings({ changeViews: { ...getChangeViews(storage), [view]: on } }, storage);
+}
+
+const LAYERS_PANEL = ['dropdown', 'fixed'];
+
+export function getLayersPanel(storage) {
+  const saved = readSettings(storage).layersPanel;
+  return LAYERS_PANEL.includes(saved) ? saved : 'dropdown';
+}
+
+export function setLayersPanel(mode, storage) {
+  return LAYERS_PANEL.includes(mode) && writeSettings({ layersPanel: mode }, storage);
 }

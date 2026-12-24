@@ -63,7 +63,7 @@ function filePicker(accept, onFile) {
   return input;
 }
 
-export function mountTopbar(el, store, { onExport, viewMenu, mapsMenu, unsaved, theme, loading, onSaved, onAutosaveChange, onChangeViewsChange }) {
+export function mountTopbar(el, store, { onExport, viewMenu, mapsMenu, unsaved, theme, onLayersPanelChange, loading, onSaved, onAutosaveChange, onChangeViewsChange }) {
   async function save() {
     const role = store.activeRole();
     const name = window.prompt('Nombre del archivo:', role.name);
@@ -145,7 +145,7 @@ export function mountTopbar(el, store, { onExport, viewMenu, mapsMenu, unsaved, 
         { title: 'Copia en archivo', items: [item('Cargar…', () => loadInput.click()), item('Guardar…', save, { shortcut: 'Ctrl+S' })] },
         { title: 'Personajes (CSV)', items: [item('Importar…', () => csvInput.click()), item('Exportar…', exportCsv)] },
         { title: 'Imagen', items: [item('Exportar PNG…', onExport)] },
-        { title: 'Aplicación', items: [item('Opciones…', () => openOptions(document.activeElement, { theme, onAutosaveChange, onChangeViewsChange }))] },
+        { title: 'Aplicación', items: [item('Opciones…', () => openOptions(document.activeElement, { theme, onLayersPanelChange, onAutosaveChange, onChangeViewsChange }))] },
       ],
     },
     {

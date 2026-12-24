@@ -363,7 +363,7 @@ await group('menus "Ver" and "Mapas": every action, from the relations tab too',
   expect((await maps()).includes('Gruta'), 'not renamed');
   await s.menu('Mapas', 'Borrar…');
   expect((await maps()).length === 1, 'not deleted');
-  for (const [menu, item, title] of [['Mapas', 'Capas…', 'Capas'], ['Mapas', 'Lugares…', 'Lugares'], ['Mapas', 'Misiones…', 'Misiones'], ['Ver', 'Ocultar personajes…', 'visibles']]) {
+  for (const [menu, item, title] of [['Mapas', 'Lugares…', 'Lugares'], ['Mapas', 'Misiones…', 'Misiones'], ['Ver', 'Ocultar personajes…', 'visibles']]) {
     await s.menu(menu, item);
     expect((await dialog()).includes(title), `no dialog for ${item}`);
     await s.press('Cerrar');
@@ -425,9 +425,8 @@ await group('right click on the map: new map and new layer', {}, async (s) => {
   expect((await items()) === 'Nuevo mapa…,Nueva capa…', `the ground offers "${await items()}"`);
   s.answers.push('Sótano');
   await s.press('Nueva capa…', '.context-menu');
-  await s.menu('Mapas', 'Capas…');
-  expect((await s.page.$eval('dialog[open]', (d) => d.textContent)).includes('Sótano'), 'no new layer');
-  await s.press('Cerrar');
+  expect((await s.text('.layers-panel')).includes('Sótano'), 'the new layer is not shown');
+  await s.press('Cerrar el panel', '.layers-panel');
   await s.menu('Mapas', 'Borrar…');
   expect((await maps()) === 0, 'the map is still there');
   await rightClick();
@@ -493,6 +492,118 @@ await group('review fixes: Ctrl+S in the matrix, held Enter, redo of a map, menu
   await s.menu('Mapas', 'Borrar…');
   await s.press('Ver', '.menu-bar');
   expect(await s.$('.menu button', (b) => b.getAttribute('aria-disabled') === 'true'), 'zoom is offered with no map');
+});
+
+await group('layers panel: maps, layers, order, eye, opacity and both modes', {}, async (s) => {
+  const panel = '.layers-panel';
+  const shown = () => s.$(panel, (e) => !e.hidden);
+  const maps = () => s.page.$$eval('.layers-panel .map-row .pick', (l) => l.map((e) => e.textContent));
+  const layers = () => s.page.$$eval('.layers-panel .layer-row label', (l) => l.map((e) => e.textContent));
+  const more = async (of, item) => {
+    await s.press(`Más acciones: ${of}`, panel);
+    await s.press(item, '.context-menu');
+  };
+  const focused = () => s.page.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent);
+  await s.tab('places');
+  expect(!(await shown()), 'open from the start');
+  await s.press('Capas', '#places');
+  expect(await shown(), 'the button does not open it');
+  expect((await layers()).join() === 'Capa 1' && (await maps()).join() === 'Posada del Cruce', `it shows ${await layers()} of ${await maps()}`);
+
+  s.answers.push('Alta');
+  await s.press('Añadir capa', panel);
+  expect((await layers()).join() === 'Alta,Capa 1', `after adding: ${await layers()}`);
+  await s.press('Bajar la capa Alta', panel);
+  expect((await layers()).join() === 'Capa 1,Alta', 'not moved down');
+  await s.undo();
+  expect((await layers()).join() === 'Alta,Capa 1', 'undo did not move it back');
+  s.answers.push('Azotea');
+  await more('capa Alta', 'Renombrar…');
+  expect((await layers())[0] === 'Azotea', 'not renamed');
+  await more('capa Azotea', 'Borrar');
+  expect((await layers()).join() === 'Capa 1', 'not deleted');
+  await s.press('Más acciones: capa Capa 1', panel);
+  const off = await s.page.$$eval('.context-menu button[aria-disabled=true]', (l) => l.map((b) => b.textContent).join());
+  expect(off === 'Quitar fondo,Borrar', `disabled: ${off}`);
+  await s.page.keyboard.press('Escape');
+
+  // Opacity and the eye change what is painted, and are kept.
+  const ink = async () => (await wait(300), s.$('#places canvas', (c) => {
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let sum = 0;
+    for (let i = 3; i < d.length; i += 4) sum += d[i];
+    return sum;
+  }));
+  const full = await ink();
+  const slider = '.layers-panel input[type=range]';
+  await s.$(slider, (i) => (i.dataset.same = '1'));
+  await s.page.focus(slider);
+  await s.page.keyboard.press('Home');
+  await wait();
+  expect((await s.$(slider, (i) => i.value + i.dataset.same + (document.activeElement === i))) === '101true', 'the slider was rebuilt, lost the focus or did not reach 10 %');
+  const faint = await ink();
+  expect(faint < full * 0.5, `opacity 10 % painted ${faint} of ${full}`);
+  await s.press('Ver capa Capa 1', panel);
+  expect((await ink()) < faint, 'hiding the layer changed nothing');
+  await s.press('Ver capa Capa 1', panel);
+  await s.page.focus(slider);
+  await s.page.keyboard.press('End');
+
+  // Maps: a new one, their order, and choosing one shows it.
+  const chosen = () => s.$('#places .map-select', (e) => e.selectedOptions[0]?.textContent);
+  s.answers.push('Cueva');
+  await s.press('Nuevo mapa', panel);
+  expect((await maps()).join() === 'Posada del Cruce,Cueva' && (await chosen()) === 'Cueva', `maps: ${await maps()}, on screen ${await chosen()}`);
+  await s.press('Subir el mapa Cueva', panel);
+  expect((await maps()).join() === 'Cueva,Posada del Cruce', 'the map did not go up');
+  await s.press('Posada del Cruce', panel);
+  expect((await chosen()) === 'Posada del Cruce', 'choosing a map did not show it');
+  s.answers.push('Gruta');
+  await more('mapa Cueva', 'Renombrar…');
+  expect((await maps())[0] === 'Gruta', 'map not renamed');
+  await more('mapa Gruta', 'Borrar');
+  expect((await maps()).join() === 'Posada del Cruce', 'map not deleted');
+
+  // Dropdown: Esc closes it and gives the focus back.
+  await s.press('Cerrar el panel', panel);
+  await s.page.focus('.map-float button[aria-pressed]');
+  await s.page.keyboard.press('Enter');
+  await wait();
+  await s.page.keyboard.press('Escape');
+  await wait();
+  expect(!(await shown()) && (await focused()) === 'Capas', `after Esc the focus is on "${await focused()}"`);
+  await s.menu('Ver', 'Panel de capas');
+  expect(await shown(), '"Ver" does not open it');
+  await s.press('Cerrar el panel', panel);
+
+  // Fixed: its own column, open after a reload.
+  const width = () => s.$('#places canvas', (c) => c.clientWidth);
+  const wide = await width();
+  await s.menu('Mapas', 'Capas…');
+  await s.press('Fijar', panel);
+  await wait(300);
+  expect((await width()) < wide - 200, 'the fixed panel did not take its own column');
+  await s.page.reload();
+  await s.ready();
+  await s.tab('places');
+  expect((await shown()) && !(await s.page.$('.layers-panel [aria-label="Cerrar el panel"]:not([hidden])')), 'not fixed after a reload');
+  await s.press('Vista de jugadores', '#places');
+  expect(await s.$(panel, (e) => e.offsetParent === null), 'the players see the panel');
+  await s.press('Salir de la vista de jugadores', '.player-bar');
+  await s.menu('Archivo', 'Opciones…');
+  await s.page.select('#options-layers', 'dropdown');
+  await s.press('Cerrar');
+  expect(!(await shown()), 'the option did not turn it back into a dropdown');
+
+  await s.page.setViewport({ width: 360, height: 700 });
+  await wait(300);
+  await s.press('Capas', '#places');
+  expect((await s.page.evaluate(() => document.documentElement.scrollWidth)) <= 360, 'sideways scroll at 360 px');
+  const under = await s.page.evaluate(() => {
+    const [map, panel] = ['#places .map-stage', '.layers-panel'].map((e) => document.querySelector(e).getBoundingClientRect());
+    return panel.top >= map.bottom - 1 && panel.width > 340;
+  });
+  expect(under, 'on a narrow screen the panel is not under the map, across it');
 });
 
 await group('theme is remembered and the relation map exports', {}, async (s) => {

@@ -16,7 +16,7 @@ import { GROUP_RADIUS, boardEdges, buildBoard, exportArea, matchSequence, missio
 import { openGroup } from './groups.js';
 import { applyToLater } from './applyDialog.js';
 import { RoleError } from '../model/role.js';
-import { openLayers } from './layers.js';
+import { createLayersPanel } from './layersPanel.js';
 import { openContextMenu } from './contextMenu.js';
 import { openHidden, openOccupants, openPutIn, removeFromMap, reveal } from './characterDialogs.js';
 import { standingOn, addToGroup, createGroup, locationOf, moveGroup, placeCharacter } from '../model/placement.js';
@@ -249,11 +249,12 @@ export function mountPlaces(el, store, { loading, search, changes }) {
 
   const select = make('select', {});
   select.setAttribute('aria-label', 'Mapa activo');
-  select.addEventListener('change', () => {
-    mapId = select.value;
+  select.addEventListener('change', () => showMap(select.value));
+  function showMap(id) {
+    mapId = id;
     selectedId = null;
     render();
-  });
+  }
 
   function run(fn) {
     try {
@@ -264,7 +265,8 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     }
   }
 
-  const current = () => store.activeRole().maps.find((m) => m.id === mapId);
+  const mapOf = (id) => store.activeRole().maps.find((m) => m.id === id);
+  const current = () => mapOf(mapId);
   select.className = 'map-select';
 
   // What the "Mapas" and "Ver" menus do. The focus is on the menu's title when one of them runs.
@@ -282,16 +284,18 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     if (name === null || !name.trim()) return;
     let layer;
     run((role) => (layer = addLayer(role, mapId, name)));
-    if (layer) store.setMapView(mapId, { activeLayerId: layer.id });
+    if (!layer) return;
+    store.setMapView(mapId, { activeLayerId: layer.id });
+    panel.show({ from: canvas, focus: true });
   }
-  function renameCurrent() {
-    const map = current();
+  function renameOne(id) {
+    const map = mapOf(id);
     const name = window.prompt('Nuevo nombre del mapa:', map.name);
     if (name === null || !name.trim() || name.trim() === map.name) return;
     run((role) => renameMap(role, map.id, name));
   }
-  function deleteCurrent() {
-    const map = current();
+  function deleteOne(id) {
+    const map = mapOf(id);
     const placed = standingOn(store.activeRole(), map.id);
     const warning = placed === 0 ? '' : placed === 1 ? ' 1 personaje quedará sin colocar.' : ` ${placed} personajes quedarán sin colocar.`;
     if (!window.confirm(`¿Borrar el mapa "${map.name}" de todas las escenas?${warning}`)) return;
@@ -447,10 +451,21 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     placeControls();
     render();
   }
+  const panel = createLayersPanel(store, {
+    loading,
+    mapId: () => mapId,
+    showMap,
+    newMap,
+    renameMap: renameOne,
+    deleteMap: deleteOne,
+    onToggle: () => layersButton.setAttribute('aria-pressed', String(panel.isOpen())),
+  });
+  const layersButton = button('Capas', () => panel.toggle(layersButton));
+  layersButton.setAttribute('aria-pressed', String(panel.isOpen()));
   const playerButton = button('Vista de jugadores', () => enterPlayers());
   const missionButton = button('Misiones', () => openMissionList(store, { opener: missionButton }));
   // They float over the map: in any of the bars they would wrap them and move the map.
-  const floating = make('div', { className: 'map-float' }, missionButton, playerButton);
+  const floating = make('div', { className: 'map-float' }, missionButton, layersButton, playerButton);
   stage.append(floating);
   // The map selector, and "Niebla" while it is on, stay at hand in whichever bar is up.
   function placeControls() {
@@ -491,6 +506,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     playerBar.reset();
     placeControls();
     document.body.classList.add('players');
+    panel.setPlayers(true);
     store.restrictUndo(true); // draws the bars again
     // Now, not on the next frame: nothing unfiltered is ever painted in this view.
     cancelAnimationFrame(frame);
@@ -504,6 +520,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     fog.reset();
     placeControls();
     document.body.classList.remove('players');
+    panel.setPlayers(false);
     store.restrictUndo(false);
     render();
     playerButton.focus();
@@ -526,7 +543,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
 
   const status = make('p', { className: 'map-status' });
   status.setAttribute('role', 'status');
-  el.replaceChildren(playerBar.el, placeBar, fog.bar, draw_.bar, status, stage);
+  el.replaceChildren(playerBar.el, placeBar, fog.bar, draw_.bar, status, make('div', { className: 'map-row-area' }, stage, panel.el));
 
   function showTools() {
     fogButton.setAttribute('aria-pressed', String(mode === 'fog'));
@@ -960,6 +977,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     if (mapId && !layerShown()) tools.hide();
     if (selectedId && !role.characters.some((c) => c.id === selectedId)) selectedId = null;
     showTools();
+    panel.update();
     scheduleDraw();
   }
 
@@ -1098,9 +1116,12 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     showsAll: () => Boolean(mapId && viewOf().showAll),
     toggleShowAll: () => store.setMapView(mapId, { showAll: !viewOf().showAll }),
     newMap,
-    rename: renameCurrent,
-    remove: deleteCurrent,
-    layers: () => openLayers(store, { mapId, opener: opener(), loading }),
+    rename: () => renameOne(mapId),
+    remove: () => deleteOne(mapId),
+    layers: () => panel.show({ from: opener(), focus: true }),
+    panelOpen: () => panel.isOpen(),
+    togglePanel: () => panel.toggle(opener()),
+    panelMode: (mode) => panel.setMode(mode),
     places: listPlaces,
     missions: () => openMissionList(store, { opener: opener() }),
     apply: () => applyToLater(store, { mapId }),

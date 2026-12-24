@@ -28,6 +28,7 @@ export function createViewMenus({ map, places, onMaps, showMaps }) {
         items: [
           onTheMaps('Ver todas las relaciones', (m) => m.toggleShowAll(), { checked: places().menu.showsAll() }),
           onTheMaps('Ocultar personajes…', (m) => m.hidden()),
+          onTheMaps('Panel de capas', (m) => m.togglePanel(), { needsMap: false, checked: places().menu.panelOpen() }),
         ],
       },
       { title: 'Jugadores', items: [onTheMaps('Vista de jugadores', (m) => m.players())] },
