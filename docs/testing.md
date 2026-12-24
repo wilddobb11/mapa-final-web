@@ -219,7 +219,7 @@ Done by Claude and, separately, by an independent reviewer. Nothing approved was
 
 Marca cada línea al probarla y anota lo que viste cuando algo sea distinto.
 
-**Estado (2026-12-24):** secciones 1 a 5 y 7 comprobadas. La sección 6 se omitió.
+**Estado (2026-12-24):** secciones 1 a 5 y 7 comprobadas. La sección 6 se omitió. Las secciones 8 y 9 (interfaz nueva y panel de capas) están pendientes con el .exe nuevo.
 
 ### Antes de empezar
 
