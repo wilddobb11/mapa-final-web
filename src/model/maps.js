@@ -6,9 +6,13 @@ import { note } from './journal.js';
 import { isValidShape } from '../map/geometry.js';
 
 const DEFAULT_COLOR = '#777777';
+// A layer's opacity goes from here to 1; hiding it is something else. A layer of an older build that was
+// "Atenuada" is read at FADED_OPACITY.
+export const MIN_OPACITY = 0.1;
+export const FADED_OPACITY = 0.35;
 // All the backgrounds a list saves. Beyond this the file could pass the browser's limit for one text.
 const IMAGE_BUDGET = 300 * 1024 * 1024;
-const emptyView = () => ({ activeLayerId: null, layers: {}, hidden: [], showAll: false, always: [] });
+const emptyView = () => ({ activeLayerId: null, layers: {}, opacity: {}, hidden: [], showAll: false, always: [] });
 
 function validName(name, what) {
   const trimmed = typeof name === 'string' ? name.trim() : '';
@@ -101,6 +105,13 @@ export function deleteMap(role, mapId) {
       setBoard(role, scene, { fog });
     }
   }
+}
+
+export function moveMap(role, mapId, toIndex) {
+  const map = findMap(role, mapId);
+  const rest = role.maps.filter((m) => m !== map);
+  const maps = rest.toSpliced(Math.max(0, Math.min(toIndex, rest.length)), 0, map);
+  if (maps.some((m, i) => m !== role.maps[i])) setMaps(role, maps);
 }
 
 export function addLayer(role, mapId, name) {

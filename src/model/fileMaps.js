@@ -2,11 +2,11 @@
 // their index in the file; layers, places and groups keep their ids, so they still match across scenes.
 import { normalizeColor } from './role.js';
 import { isCoordinate, isValidShape } from '../map/geometry.js';
+import { FADED_OPACITY, MIN_OPACITY } from './maps.js';
 
 const IMAGE = /^data:image\/(png|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
 const ID = /^[A-Za-z0-9-]{1,64}$/; // keeps names like __proto__ out of the objects keyed by id
 const MAX_SIDE = 4096;
-const HIDDEN_STATES = ['faded', 'hidden'];
 
 const isObject = (x) => typeof x === 'object' && x !== null && !Array.isArray(x);
 const isIndex = (x, length) => Number.isInteger(x) && x >= 0 && x < length;
@@ -72,6 +72,7 @@ export function serializeMaps(role, characterIndex, drawings) {
       vista: {
         capaActiva: view.activeLayerId ?? null,
         capas: { ...view.layers },
+        opacidad: { ...view.opacity },
         ocultos: known(view.hidden ?? []),
         verTodas: view.showAll ?? false,
         siempre: known(view.always ?? []),
@@ -103,12 +104,17 @@ export function parseMaps(role, data, characterIds, fail, drawingOfLayer) {
     const map = { id: crypto.randomUUID(), name: m.nombre.trim() };
     const view = m.vista ?? {};
     const what = `La vista del mapa ${i + 1}`;
-    if (!isObject(view) || !isObject(view.capas ?? {})) fail(`${what} no es válida.`);
+    if (!isObject(view) || !isObject(view.capas ?? {}) || !isObject(view.opacidad ?? {})) fail(`${what} no es válida.`);
+    // Before version 7 a layer could also be "faded", and there was no opacity.
+    const states = data.version >= 7 ? ['hidden'] : ['faded', 'hidden'];
     const layers = Object.entries(view.capas ?? {});
-    if (!layers.every(([id, state]) => isId(id) && HIDDEN_STATES.includes(state))) fail(`${what} no es válida.`);
+    if (!layers.every(([id, state]) => isId(id) && states.includes(state))) fail(`${what} no es válida.`);
+    const opacity = data.version >= 7 ? Object.entries(view.opacidad ?? {}) : layers.filter(([, state]) => state === 'faded').map(([id]) => [id, FADED_OPACITY]);
+    if (!opacity.every(([id, value]) => isId(id) && typeof value === 'number' && value >= MIN_OPACITY && value <= 1)) fail(`${what} no es válida.`);
     role.mapViews[map.id] = {
       activeLayerId: isId(view.capaActiva) ? view.capaActiva : null,
-      layers: Object.fromEntries(layers),
+      layers: Object.fromEntries(layers.filter(([, state]) => state === 'hidden')),
+      opacity: Object.fromEntries(opacity),
       hidden: characters(view.ocultos ?? [], what),
       showAll: view.verTodas === true,
       always: characters(view.siempre ?? [], what),

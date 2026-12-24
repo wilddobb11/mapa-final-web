@@ -16,6 +16,8 @@ Windows executable: `npm run build:exe` (needs the .NET 10 SDK) builds `release/
 
 ## Use
 
+- The menu bar holds the actions: "Archivo" (lists, `.json`, CSV, PNG, "Opciones"), "Editar" (undo, redo), "Ver" (zoom, relations on maps, player view), "Mapas" (the physical map on screen) and "Ayuda" (tutorial). "Guardar", ↶ and ↷ are also beside it.
+- Ctrl+S saves, Ctrl+Z undoes, Ctrl+Y or Ctrl+Shift+Z redoes.
 - Each role (list) has its own characters. Set relations in the matrix, from -10 (rejection) to 10.
 - Each role has a timeline of scenes (bar at the bottom). A scene keeps its own relations and statuses; editing one never changes another. "Escenas" adds, copies, renames, moves and deletes them.
 - Statuses ("Muerto" and your own) are set per scene in the character editor and show by the name.
@@ -23,13 +25,13 @@ Windows executable: `npm run build:exe` (needs the .NET 10 SDK) builds `release/
 - "Generar mapa" draws the map; press it again after adding, hiding or showing characters.
 - The search box filters the list and lights up the map: a name or property (`magia`, `edad 30`), or a relation type with an optional name and value (`Ana enemigos`, `amigos 5`). Enter jumps between matches, Esc clears.
 - Right click a character and choose "Localizar en el mapa" (or use "Localizar" in its editor) to find it on the map.
-- "Guardar" downloads the active role, with all its scenes, as `.json`; "Cargar" adds it back as a new role.
-- "Importar CSV" adds characters to the active role. Column `nombre` is required, `color` (hex) is optional, other columns become properties.
-- "Exportar CSV" saves the active role's characters (name, color, properties) as a `.csv` that "Importar CSV" reads back.
+- "Guardar" downloads the active role, with all its scenes, as `.json`; "Archivo" > "Cargar…" adds it back as a new role.
+- "Archivo" > "Importar…" (CSV) adds characters to the active role. Column `nombre` is required, `color` (hex) is optional, other columns become properties.
+- "Archivo" > "Exportar…" (CSV) saves the active role's characters (name, color, properties) as a `.csv` that "Importar…" reads back.
 - "Exportar PNG" saves the map on screen as an image.
-- The "Mapas" tab holds physical maps: layers with an optional PNG background ("Capas"), places drawn as rectangles, circles, polygons or pins, and characters dragged from the list or placed with "Poner en…". Drag the background or use the arrow keys to move around. Characters can be grouped and show their relation lines on request. Every scene keeps its own maps and positions; "Aplicar … a las siguientes" copies a place, a layer or a map (with its drawing) to the later scenes, asking where they differ.
+- The "Mapas" tab holds physical maps: layers with an optional PNG background, places drawn as rectangles, circles, polygons or pins, and characters dragged from the list or placed with "Poner en…". Drag the background or use the arrow keys to move around; a right click on it offers a new map or a new layer. Characters can be grouped and show their relation lines on request. The "Capas" button opens the maps and layers panel (dropdown or fixed): reorder with ▲ ▼ or by dragging, show or hide, set the opacity, and, under "⋯", rename, set the background or delete. Every scene keeps its own maps and positions; "Aplicar … a las siguientes" copies a place, a layer or a map (with its drawing) to the later scenes, asking where they differ.
 - "Dibujar" draws each layer of a map by hand (brush, lines, shapes, text, eraser, background color or "Sin fondo"), scene by scene; "Seleccionar" moves or deletes what was drawn.
 - "Niebla" covers and uncovers each layer of a map, scene by scene. "Oculto para jugadores" (places, characters, statuses) and "Vista de jugadores" show the map without giving those away; "Salir" or Esc goes back.
 - "Misiones" notes something pending at a place: "❗" marks it, its card shows who stands there and meets what it asks, and it is closed as "Completada" or "Fallida". Players never see them.
-- "Modo oscuro" / "Modo claro" switches the theme; until you press it, the system setting is followed.
+- "Opciones" chooses the light or dark theme; until you choose, the system setting is followed.
 - Work is autosaved in the browser, but the `.json` file is the safe copy.

@@ -111,3 +111,5 @@ After an independent review of the design: deleting a layer leaves its character
 - The update asked for: documentation and appearance. Old documents in one without losing information, the important ones apart in `docs/`; a simpler, friendlier interface.
 - The user approved the document structure; done on branch `docs-cleanup`, approved, merged into `master` and pushed.
 - For the interface the user wants the top bar actions grouped in several drop-down menus, not one, after research on how to group them; dark mode can go in "Opciones".
+- The interface was designed (a classic menu bar ordered by what each thing touches, undo and a new redo) and built on branch `interface` in 4 phases, each approved. During the review the user asked for a right click for a new map or layer, and to have a failing browser check reproduced, fixed and verified (it was the check itself).
+- The user asked for a panel on the right with the maps and their layers (order, hide, opacity), dropdown or fixed: one map on screen at a time, the panel replaces the "Capas" window. Built on branch `layers` in 4 phases, each approved; `.exe` rebuilt.

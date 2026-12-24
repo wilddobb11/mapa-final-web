@@ -13,15 +13,16 @@ import { mountPlaces } from './ui/places.js';
 import { mountTimeline } from './ui/timeline.js';
 import { createChangeView } from './ui/changeView.js';
 import { createSearch, mountSearch } from './ui/search.js';
+import { createViewMenus } from './ui/viewMenus.js';
 import { exportPng } from './ui/exportPng.js';
 import { createExampleRole } from './ui/example.js';
 import { startTutorial, tutorialSeen } from './ui/tutorial.js';
-import { createThemeButton } from './ui/theme.js';
+import { createTheme } from './ui/theme.js';
 import { createLoading, withLoading } from './ui/loading.js';
 
 const MESSAGES = {
   kept: 'No se han podido recuperar los datos del autoguardado. Se ha guardado una copia sin modificar en el navegador.',
-  lostImages: 'No se ha encontrado alguno de los fondos de mapa guardados. Todo lo demás se ha cargado; vuelve a poner el fondo en «Capas».',
+  lostImages: 'No se ha encontrado alguno de los fondos de mapa guardados. Todo lo demás se ha cargado; vuelve a poner el fondo en «Mapas» › «Capas».',
   damaged: (names) =>
     `No se ha podido recuperar del autoguardado: ${names.map((n) => `«${n || 'sin nombre'}»`).join(', ')}. ` +
     'Las demás listas se han cargado y se ha guardado una copia sin modificar en el navegador.',
@@ -111,6 +112,8 @@ async function main() {
   const search = createSearch(store); // before the views, so they redraw with the query already reset
   const changes = createChangeView(store);
   let autosave = null; // created after startup; the Opciones dialog may change the interval before (or without) it
+  const onMaps = () => !document.getElementById('places').hidden;
+  const viewMenus = createViewMenus({ map: () => map, places: () => places, onMaps, showMaps: () => onMaps() || document.getElementById('tab-places').click() });
   mountTopbar(document.getElementById('topbar'), store, {
     // "Exportar PNG" exports the tab on screen.
     onExport: async () => {
@@ -123,18 +126,20 @@ async function main() {
         window.alert('No se ha podido crear la imagen PNG.');
       }
     },
+    viewMenu: viewMenus.view,
+    mapsMenu: viewMenus.maps,
     unsaved: document.getElementById('unsaved'),
-    themeButton: createThemeButton(() => {
+    theme: createTheme(() => {
       map.redraw();
       places.redraw();
     }), // only called after the map is mounted
+    onLayersPanelChange: (mode) => places.menu.panelMode(mode),
     loading,
     onSaved: () => autosave?.saveNow(),
     onAutosaveChange: () => autosave?.reschedule(),
     onChangeViewsChange: () => changes.refresh(),
   });
   // Enter in the search box and "Localizar" act on the tab on screen.
-  const onMaps = () => !document.getElementById('places').hidden;
   mountSearch(document.getElementById('search'), store, search, {
     onNext: () => (onMaps() ? places.nextMatch() : map.nextMatch()),
   });

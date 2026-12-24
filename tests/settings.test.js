@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { AUTOSAVE_CHOICES, DEFAULT_AUTOSAVE_MINUTES, getAutosaveMinutes, setAutosaveMinutes } from '../src/model/settings.js';
+import { AUTOSAVE_CHOICES, DEFAULT_AUTOSAVE_MINUTES, getAutosaveMinutes, setAutosaveMinutes, getLayersPanel, setLayersPanel } from '../src/model/settings.js';
 
 function fakeStorage(initial = {}) {
   const data = new Map(Object.entries(initial));
@@ -61,5 +61,27 @@ describe('settings', () => {
   it('returns 1 and false when storage throws', () => {
     expect(getAutosaveMinutes(throwing)).toBe(1);
     expect(setAutosaveMinutes(5, throwing)).toBe(false);
+  });
+});
+
+describe('layers panel', () => {
+  const memory = () => {
+    const data = new Map();
+    return { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) };
+  };
+
+  it('is a dropdown until it is fixed, and remembers it', () => {
+    const storage = memory();
+    expect(getLayersPanel(storage)).toBe('dropdown');
+    expect(setLayersPanel('fixed', storage)).toBe(true);
+    expect(getLayersPanel(storage)).toBe('fixed');
+  });
+
+  it('refuses anything else and keeps the other settings', () => {
+    const storage = memory();
+    setAutosaveMinutes(5, storage);
+    expect(setLayersPanel('floating', storage)).toBe(false);
+    setLayersPanel('fixed', storage);
+    expect([getLayersPanel(storage), getAutosaveMinutes(storage)]).toEqual(['fixed', 5]);
   });
 });

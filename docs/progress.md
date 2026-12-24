@@ -5,14 +5,16 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 ## Current state (2026-12-24)
 
 - Everything planned is complete, approved, checked by hand by the user and on `master` (pushed to GitHub): first version, optimization, search, locate and accessibility, timeline and statuses, physical maps, fog of war with the player view, drawing tools and missions.
-- The `.exe` was last rebuilt on 2026-12-24 with Vite 8.4.6; that build has not been run.
+- The `.exe` was last rebuilt on 2026-12-24 from branch `layers` (Vite 8.4.6); that build has not been run.
 - Where the work differs from its plans, it stays as approved (user, 2026-12-24).
 - Left aside (user, 2026-12-24): checks of touch, a second screen and accessibility with real tools. Phone layout postponed.
-- Documentation reorganized, approved and on `master`. Next: a simpler interface, being designed with the user.
+- Documentation reorganized, approved and on `master`.
+- The simpler interface (menu bar, redo) is complete and approved on branch `interface`, not yet on `master`; its design and plan are in history.md.
+- The maps and layers panel is complete and approved on branch `layers` (which holds the interface too), not yet on `master`; its design and plan are in history.md.
 
 ## Pending: looks, for a future update (user, 2026-12-23)
 
-1. With a place selected, the place bar takes a second row at 1366 px wide and the map moves down about 50 px.
+1. With a place selected, the hint line appears above the map and moves its content down about 30 px (the place buttons now float over the map and no longer do).
 2. At 1366 px wide and under about 450 px high the map has no height (older than the drawing tools).
 
 ## Pending: minor faults, not fixed (audit and reviews, 2026-12-23)
@@ -53,3 +55,55 @@ New work is recorded here, one short entry per phase, newest at the bottom.
 **Built:** `docs/project.md` (new) and `docs/history.md` (new: source specification, 10 designs, 8 plans, progress log and accessibility audit, kept whole); `test-guide.md` moved into `testing.md`; `CLAUDE.md` and the index point to the new places.
 **How:** the designs, plans, audit, test guide and specification were removed as separate files; `history.md` was generated from them, changing only heading levels.
 **Checks:** every line of the removed documents was looked for in the new ones.
+
+## Interface, phase 1: redo - 2026-12-24 - approved by user: yes
+
+**Built:** `src/model/journal.js` (`revert` returns the opposite step), `src/model/store.js` (`redo`, `canRedo`, a second stack of 60); tests `redo.test.js`, and the random campaigns also redo. No screen yet.
+**How:** a step keeps the scene it was made in and the one it ended in. In the player view redo reaches only what was undone there.
+**Checks:** `npm test` 48 files, 690 tests; random campaigns 20 times longer, no failure; `npm run test:browser` 19/19.
+
+## Interface, phase 2: top row and menu bar - 2026-12-24 - approved by user: yes
+
+**Built:** `src/ui/menuBar.js` (new); `topbar.js` (menus "Archivo", "Editar", "Ayuda", quick buttons, Ctrl+S, Ctrl+Y, Ctrl+Shift+Z); `theme.js` and `options.js` (the theme is chosen in "Opciones"); `styles.css` (one top row, lower rows in the left panel).
+**How:** as designed. The tutorial and the README still name the old places until phase 4.
+**Checks:** `npm test` 690 tests; `npm run test:browser` 20/20 (new group: menus by keyboard, redo, Ctrl+S). The missions check now zooms out instead of in: with the taller map, zooming in left its mark off screen. Screenshots at 1366 x 768 (8 characters in sight) and 360 px (the menu stays inside the window).
+
+## Interface, phase 3: "Ver", "Mapas" and the bars over the maps - 2026-12-24 - approved by user: yes
+
+**Built:** `src/ui/viewMenus.js` (new, the two menus); `places.js` (one bar per mode with the map selector, floating zoom and selection buttons), `map.js` (floating zoom), `playerView.js` ("Rehacer"), `drawTools.js`, `topbar.js`, `main.js`, `styles.css`.
+**How, apart from the design:** the button that deletes the selected drawing floats with the selection ones, as "Borrar trazo": in the drawing bar it wrapped the bar and moved the map under the pointer. The text of a list without maps says to create one by right click or from "Mapas". Asked by the user during the review: a right click on the ground of a map offers "Nuevo mapa…" and "Nueva capa…", and on a list without maps "Nuevo mapa…".
+**Checks:** `npm test` 690 tests; `npm run test:browser` 22/22 (new groups for every moved action and the right click); a matrix check that failed now and then was a fault of its own `click` helper (it found the cell and clicked it in two steps, and the grid was redrawn in between: 8 of 150 clicks, 0 of 150 in one step); screenshots at 1366 x 768 and 360 px, player view included.
+
+## Interface, phase 4: texts, independent review and closing - 2026-12-24 - approved by user: yes
+
+**Built:** tutorial, README, `docs/project.md` and the test guide name the new places (guide section 8 added); a tick in "Ver" now sits at the right; `.exe` rebuilt.
+**Independent review** (whole branch), fixed: Ctrl+S in the matrix editor saved the file without what was typed there and showed it as saved; holding Enter on a menu title ran its first item again and again; the right click offered the map menu in the middle of a shape and on a mission mark; a redone new map was not shown; a tap on another title closed the menu; an open menu stayed while the page scrolled; "Ver" offered zoom without a map.
+**Left as it is:** a right click on a place also offers "Nuevo mapa…" and "Nueva capa…" (a place can fill the whole map).
+**Checks:** `npm test` 690; `npm run test:browser` 23/23 (the new checks fail without their fixes; the touch fix has no check); axe in both themes, one known best-practice note (context menu outside a landmark).
+**Closing:** design and plan moved into `history.md`.
+
+## Layers panel, phase 1: data - 2026-12-24 - approved by user: yes
+
+**Built:** opacity per layer (10 to 100 %) in the map's view; `moveMap`; file format 7; "faded" is read as 35 % from older files and autosaves. The "Capas" window and the player view work as before on top of it.
+**How, apart from the design:** the autosave database keeps its version: an older build reads it and only ignores the opacity.
+**Checks:** `npm test` 702 (tests first: they failed before the code); random campaigns 20 times longer; `npm run test:browser` 23/23.
+
+## Layers panel, phase 2: the panel - 2026-12-24 - approved by user: yes
+
+**Built:** `src/ui/layersPanel.js` (new) in place of `layers.js` (removed); "Capas" button over the map, "Ver" > "Panel de capas", "Mapas" > "Capas…", "Fijar" / "Soltar" and "Opciones"; the context menu can show disabled items.
+**How:** as designed. A fixed panel narrows the map without changing its zoom: "Ajustar" centres it again. Dragging is phase 3; the tutorial and README are phase 4.
+**Checks:** `npm test` 704; `npm run test:browser` 24/24 (new group for the panel); screenshots at 1366 and 360 px.
+
+## Layers panel, phase 3: dragging - 2026-12-24 - approved by user: yes
+
+**Built:** in `layersPanel.js`, drag a layer by its name within its map, or a map among the maps; a line shows where it will go; Esc gives it up; ▲ ▼ remain for the keyboard and touch.
+**Fixed, from phase 2:** with the focus on a layer's radio button, Ctrl+Z and Ctrl+Y did nothing (taken for a text field).
+**Checks:** `npm test` 704; `npm run test:browser` 25/25, three runs (new group for dragging).
+
+## Layers panel, phase 4: texts, independent review and closing - 2026-12-24 - approved by user: yes
+
+**Built:** tutorial, README, `docs/project.md`, the test guide (section 9) and pending checks name the panel; `.exe` rebuilt.
+**Independent review**, fixed: removing the "Capas" window had also removed the styles its classes gave to other dialogs ("Lugares", "Misiones", "Poner en…" and others); "Capas…" and "Nueva capa…" did not show the layer of a collapsed map; Esc closed the dropdown only with the focus inside; Esc during a drag could still choose what was under the pointer; closing a panel that started fixed lost the focus; a drag now scrolls a long panel.
+**Left as it is:** moving the opacity slider redraws every view at each step (about 50 ms a step with 2000 characters).
+**Checks:** `npm test` 704; `npm run test:browser` 26/26 (the new checks fail without their fixes; the scrolling drag has no check); axe in both themes, one known best-practice note.
+**Closing:** design and plan moved into `history.md`.

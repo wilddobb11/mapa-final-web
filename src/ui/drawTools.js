@@ -80,7 +80,7 @@ export function createDrawTools({ store, mapId, view, center, redraw, onChange, 
   // True when the working layer can be drawn on; else says so.
   function ready() {
     if (shown()) return true;
-    window.alert('La capa de trabajo está oculta. Muéstrala en «Capas» o elige otra.');
+    window.alert('La capa de trabajo está oculta. Muéstrala en «Mapas» › «Capas» o elige otra.');
     return false;
   }
 
@@ -180,7 +180,8 @@ export function createDrawTools({ store, mapId, view, center, redraw, onChange, 
   const filled = make('input', { type: 'checkbox' });
   const grid = make('input', { type: 'checkbox' });
   for (const control of [color, size, filled, grid]) control.addEventListener('change', () => changed());
-  const removeButton = button('Borrar', () => removeSelected());
+  // Shown by the maps tab floating over the map: in the bar it would wrap it and move the map.
+  const removeButton = button('Borrar trazo', () => removeSelected());
   removeButton.className = 'danger';
   removeButton.hidden = true;
 
@@ -207,7 +208,6 @@ export function createDrawTools({ store, mapId, view, center, redraw, onChange, 
     size,
     field('Relleno', filled),
     field('Cuadrícula', grid),
-    removeButton,
     field('Fondo', background),
     noBackground,
     field('Capa', layers),
@@ -216,6 +216,7 @@ export function createDrawTools({ store, mapId, view, center, redraw, onChange, 
 
   return {
     bar,
+    removeButton,
     get tool() {
       return tool;
     },

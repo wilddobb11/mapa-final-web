@@ -61,7 +61,7 @@ export function createFogTools({ store, mapId, view, center, redraw, onChange, s
   // True when the working layer can be worked on; else says so.
   function ready() {
     if (shown()) return true;
-    window.alert('La capa de trabajo está oculta. Muéstrala en «Capas» o elige otra.');
+    window.alert('La capa de trabajo está oculta. Muéstrala en «Mapas» › «Capas» o elige otra.');
     return false;
   }
 

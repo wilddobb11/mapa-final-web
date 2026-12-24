@@ -6,7 +6,7 @@ import { createStore } from '../src/model/store.js';
 import { openStorage } from '../src/model/storage.js';
 import { RoleError, addCharacter, removeCharacter, updateCharacter, setRelation, setStatus, saveStatusDef, removeStatusDef } from '../src/model/role.js';
 import { newScene, duplicateScene, deleteScene, moveScene, showScene, DEAD_ID } from '../src/model/timeline.js';
-import { addMap, deleteMap, addLayer, deleteLayer, moveLayer, renameLayer, addPlace, removePlace, updatePlace, contentOf, addImage, setBackground } from '../src/model/maps.js';
+import { addMap, moveMap, deleteMap, addLayer, deleteLayer, moveLayer, renameLayer, addPlace, removePlace, updatePlace, contentOf, addImage, setBackground } from '../src/model/maps.js';
 import { placeCharacter, unplaceCharacter, createGroup, addToGroup, removeFromGroup, setSecret } from '../src/model/placement.js';
 import { addFog, coverAll, revealAll, applyFog, makeStroke } from '../src/model/fog.js';
 import { addMark, eraseMarks, moveMark, removeMark, setFill, drawingOf } from '../src/model/drawing.js';
@@ -77,6 +77,7 @@ function actions(rand) {
     (r) => moveScene(r, pick(r.scenes).id, int(r.scenes.length)),
     (r) => addMap(r, `M${int(100)}`),
     (r) => deleteMap(r, need(pick(r.maps)).id),
+    (r) => moveMap(r, need(pick(r.maps)).id, int(r.maps.length)),
     (r) => addLayer(r, need(pick(r.maps)).id, `C${int(100)}`),
     (r) => deleteLayer(r, place(r).mapId, place(r).layerId),
     (r) => {
@@ -248,9 +249,24 @@ describe('random campaigns', () => {
     expect(never, 'kinds of edit that never changed anything').toEqual([]);
   });
 
-  it.each(seeds(1, 8))('undo gives back each step (seed %i)', async (seed) => {
+  it.each(seeds(1, 8))('undo and redo give back each step (seed %i)', async (seed) => {
     await campaign(seed, 300, async (store, before) => {
-      for (let i = 0; i < 10 && before.length && store.undo(); i++) {
+      const after = []; // what each redo must give back
+      for (let i = 0; i < 10 && after.length < before.length && store.canUndo(); i++) {
+        after.push(snapshot(store.activeRole()));
+        store.undo();
+        expect(snapshot(store.activeRole())).toBe(before.at(-after.length));
+        sound(store.activeRole());
+      }
+      // There, back and there again; the campaign then goes on from the undone state, emptying "redo".
+      const redone = after.length;
+      for (let i = redone - 1; i >= 0; i--) {
+        expect(store.redo()).toBe(true);
+        expect(snapshot(store.activeRole())).toBe(after[i]);
+        sound(store.activeRole());
+      }
+      for (let i = 0; i < redone; i++) {
+        store.undo();
         expect(snapshot(store.activeRole())).toBe(before.pop());
         sound(store.activeRole());
       }
@@ -272,6 +288,9 @@ describe('random campaigns', () => {
     let storage = await openStorage({ name });
     let saved = null;
     await campaign(seed, 300, async (store) => {
+      // Saved in the middle of going back and forth.
+      for (let i = 0; i < 5; i++) store.undo();
+      for (let i = 0; i < 3; i++) store.redo();
       const { roles, activeId } = store.getState();
       await storage.save({ roles, activeId, dirtyIds: [], changedIds: [activeId] });
       storage.close();

@@ -114,6 +114,10 @@ export function createPlaceTools({ store, mapId, view, center, redraw, onChange,
       return notice || (tool === 'select' && !selectedId ? '' : TOOLS[tool][1]);
     },
     selected: () => (mapId() ? selected() : null),
+    // A shape is being drawn, or a place dragged.
+    get busy() {
+      return Boolean(draft || drag);
+    },
 
     // Another list, scene, map or layer: anything half done is dropped.
     sync(key) {

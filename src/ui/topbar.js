@@ -3,7 +3,8 @@ import { exportCharactersToCsv, importCharactersFromCsv, previewCsvImport, decod
 import { layoutIfUnplacedAsync } from '../layout/force.js';
 import { sanitizeFileName, downloadBlob } from './exportPng.js';
 import { startTutorial } from './tutorial.js';
-import { mountOptions } from './options.js';
+import { openOptions } from './options.js';
+import { createMenuBar } from './menuBar.js';
 import { isLoadingActive, withLoading } from './loading.js';
 
 // Files above this size show the loading overlay at once, so it can paint before the parse blocks the page; smaller ones keep the default delay and never flash it.
@@ -21,10 +22,14 @@ export function saveLoadingOptions(role) {
   return { message: 'Guardando archivo…', ...(large && { delay: 0 }) };
 }
 
-function button(label, onClick) {
+function button(label, onClick, title) {
   const b = document.createElement('button');
   b.type = 'button';
   b.textContent = label;
+  if (title) {
+    b.title = title;
+    b.setAttribute('aria-label', title);
+  }
   b.addEventListener('click', onClick);
   return b;
 }
@@ -33,7 +38,7 @@ function button(label, onClick) {
 function isTextField(target) {
   return (
     target instanceof HTMLElement &&
-    target.matches('input:not([type="checkbox"], [type="color"], [type="file"], [type="range"]), textarea, [contenteditable="true"]')
+    target.matches('input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [type="range"]), textarea, [contenteditable="true"]')
   );
 }
 
@@ -58,7 +63,7 @@ function filePicker(accept, onFile) {
   return input;
 }
 
-export function mountTopbar(el, store, { onExport, unsaved, themeButton, loading, onSaved, onAutosaveChange, onChangeViewsChange }) {
+export function mountTopbar(el, store, { onExport, viewMenu, mapsMenu, unsaved, theme, onLayersPanelChange, loading, onSaved, onAutosaveChange, onChangeViewsChange }) {
   async function save() {
     const role = store.activeRole();
     const name = window.prompt('Nombre del archivo:', role.name);
@@ -108,42 +113,66 @@ export function mountTopbar(el, store, { onExport, unsaved, themeButton, loading
   const select = document.createElement('select');
   select.setAttribute('aria-label', 'Lista activa');
   select.addEventListener('change', () => store.setActive(select.value));
+  const listLabel = document.createElement('label');
+  listLabel.className = 'list-select';
+  listLabel.append('Lista: ', select);
 
-  const optionsButton = button('Opciones', () => {});
-  mountOptions(optionsButton, { onAutosaveChange, onChangeViewsChange });
+  function newList() {
+    const n = store.getState().roles.length + 1;
+    const name = window.prompt('Nombre de la nueva lista:', `Rol ${n}`);
+    if (name === null) return;
+    store.addRole(name.trim() || `Rol ${n}`);
+  }
 
-  const undoButton = button('Deshacer', () => store.undo());
+  function renameList() {
+    const role = store.activeRole();
+    const name = window.prompt('Nuevo nombre de la lista:', role.name);
+    if (name === null || !name.trim()) return;
+    store.renameRole(role.id, name.trim());
+  }
 
-  el.replaceChildren(
-    select,
-    button('Nueva', () => {
-      const n = store.getState().roles.length + 1;
-      const name = window.prompt('Nombre de la nueva lista:', `Rol ${n}`);
-      if (name === null) return;
-      store.addRole(name.trim() || `Rol ${n}`);
-    }),
-    button('Renombrar', () => {
-      const role = store.activeRole();
-      const name = window.prompt('Nuevo nombre de la lista:', role.name);
-      if (name === null || !name.trim()) return;
-      store.renameRole(role.id, name.trim());
-    }),
-    Object.assign(button('Borrar', () => {
-      const role = store.activeRole();
-      if (window.confirm(`¿Borrar la lista "${role.name}" y todos sus personajes?`)) store.deleteRole(role.id);
-    }), { className: 'danger' }),
-    button('Tutorial', startTutorial),
-    undoButton,
-    button('Guardar', save),
-    button('Cargar', () => loadInput.click()),
-    button('Importar CSV', () => csvInput.click()),
-    button('Exportar CSV', exportCsv),
-    button('Exportar PNG', onExport),
-    optionsButton,
-    themeButton,
-    loadInput,
-    csvInput,
-  );
+  function deleteList() {
+    const role = store.activeRole();
+    if (window.confirm(`¿Borrar la lista "${role.name}" y todos sus personajes?`)) store.deleteRole(role.id);
+  }
+
+  const item = (label, run, more) => ({ label, run, ...more });
+  const menuBar = createMenuBar([
+    {
+      label: 'Archivo',
+      groups: () => [
+        { title: 'Lista', items: [item('Nueva…', newList), item('Renombrar…', renameList), item('Borrar…', deleteList, { danger: true })] },
+        { title: 'Copia en archivo', items: [item('Cargar…', () => loadInput.click()), item('Guardar…', save, { shortcut: 'Ctrl+S' })] },
+        { title: 'Personajes (CSV)', items: [item('Importar…', () => csvInput.click()), item('Exportar…', exportCsv)] },
+        { title: 'Imagen', items: [item('Exportar PNG…', onExport)] },
+        { title: 'Aplicación', items: [item('Opciones…', () => openOptions(document.activeElement, { theme, onLayersPanelChange, onAutosaveChange, onChangeViewsChange }))] },
+      ],
+    },
+    {
+      label: 'Editar',
+      groups: () => [
+        {
+          items: [
+            item('Deshacer', () => store.undo(), { shortcut: 'Ctrl+Z', disabled: !store.canUndo() }),
+            item('Rehacer', () => store.redo(), { shortcut: 'Ctrl+Y', disabled: !store.canRedo() }),
+          ],
+        },
+      ],
+    },
+    { label: 'Ver', groups: viewMenu },
+    { label: 'Mapas', groups: mapsMenu },
+    { label: 'Ayuda', groups: () => [{ items: [item('Tutorial', startTutorial)] }] },
+  ]);
+
+  const saveButton = button('Guardar', save);
+  saveButton.title = 'Guardar en archivo (Ctrl+S)';
+  const undoButton = button('↶', () => store.undo(), 'Deshacer');
+  const redoButton = button('↷', () => store.redo(), 'Rehacer');
+  const quick = document.createElement('div');
+  quick.className = 'quick-actions';
+  quick.append(saveButton, undoButton, redoButton);
+
+  el.replaceChildren(menuBar.el, quick, listLabel, loadInput, csvInput);
 
   function render() {
     const { roles, activeId } = store.getState();
@@ -157,20 +186,36 @@ export function mountTopbar(el, store, { onExport, unsaved, themeButton, loading
     );
     select.value = activeId;
     undoButton.disabled = !store.canUndo();
+    redoButton.disabled = !store.canRedo();
     // Invisible rather than removed, so the layout (and the map under the pointer) never jumps.
     unsaved.style.visibility = store.isDirty(activeId) ? 'visible' : 'hidden';
   }
 
+  // Behind a modal dialog (the tutorial) or the loading screen, a shortcut must not act on the app.
+  const blocked = () => Boolean(document.querySelector('dialog[open]')) || isLoadingActive();
+
   document.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
-      // A modal dialog (the tutorial) is open: the app behind it must not change.
-      // The loading screen is up: the shortcut would change data under a running operation.
-      if (isTextField(e.target) || document.querySelector('dialog[open]') || isLoadingActive()) return;
-      e.preventDefault();
-      store.undo();
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+    const key = e.key.toLowerCase();
+    if (key === 's' && !e.shiftKey) {
+      e.preventDefault(); // never the browser's own "save page"
+      // Not for players: the file name asked for is the name of the list.
+      if (e.repeat || blocked() || document.body.classList.contains('players')) return;
+      // Leaving the field first applies what was typed in it.
+      const field = document.activeElement;
+      field?.blur();
+      if (field?.isConnected) field.focus();
+      save();
+      return;
     }
+    const redo = (key === 'y' && !e.shiftKey) || (key === 'z' && e.shiftKey);
+    if (!redo && !(key === 'z' && !e.shiftKey)) return;
+    if (isTextField(e.target) || blocked()) return;
+    e.preventDefault();
+    store[redo ? 'redo' : 'undo']();
   });
 
+  store.subscribe(() => menuBar.close()); // its disabled items may no longer be right
   store.subscribe(render);
   render();
 }

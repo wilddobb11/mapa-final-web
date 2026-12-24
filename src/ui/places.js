@@ -1,7 +1,7 @@
 // The "Mapas" tab: the physical maps of the role, drawn for the scene on screen.
 import { centerOn, fitView, panBy, zoomAt } from '../map/viewport.js';
 import { bounds } from '../map/geometry.js';
-import { addMap, renameMap, deleteMap, activeLayerOf } from '../model/maps.js';
+import { addMap, addLayer, renameMap, deleteMap, activeLayerOf, contentOf } from '../model/maps.js';
 import { createPlaceTools } from './placeTools.js';
 import { createFogTools } from './fogTools.js';
 import { createDrawTools } from './drawTools.js';
@@ -16,7 +16,7 @@ import { GROUP_RADIUS, boardEdges, buildBoard, exportArea, matchSequence, missio
 import { openGroup } from './groups.js';
 import { applyToLater } from './applyDialog.js';
 import { RoleError } from '../model/role.js';
-import { openLayers } from './layers.js';
+import { createLayersPanel } from './layersPanel.js';
 import { openContextMenu } from './contextMenu.js';
 import { openHidden, openOccupants, openPutIn, removeFromMap, reveal } from './characterDialogs.js';
 import { standingOn, addToGroup, createGroup, locationOf, moveGroup, placeCharacter } from '../model/placement.js';
@@ -219,6 +219,7 @@ function drawGround(ctx, board, view, colors, images, imageOf, { shapeOf = (plac
 export function mountPlaces(el, store, { loading, search, changes }) {
   let roleId = store.getState().activeId;
   let mapId = null;
+  let gone = null; // { id, shown }: the map that went away and the one shown instead, so that redo returns to it
   const views = new Map(); // mapId -> view transform; a map without one is fitted on the next draw
   let press = null;
   let awaitingRemoval = false; // "Borrar lugar" was pressed: the focus goes to the map once the place is gone
@@ -248,11 +249,12 @@ export function mountPlaces(el, store, { loading, search, changes }) {
 
   const select = make('select', {});
   select.setAttribute('aria-label', 'Mapa activo');
-  select.addEventListener('change', () => {
-    mapId = select.value;
+  select.addEventListener('change', () => showMap(select.value));
+  function showMap(id) {
+    mapId = id;
     selectedId = null;
     render();
-  });
+  }
 
   function run(fn) {
     try {
@@ -263,45 +265,59 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     }
   }
 
-  const current = () => store.activeRole().maps.find((m) => m.id === mapId);
+  const mapOf = (id) => store.activeRole().maps.find((m) => m.id === id);
+  const current = () => mapOf(mapId);
+  select.className = 'map-select';
 
-  const addButton = button('Nuevo mapa', () => {
+  // What the "Mapas" and "Ver" menus do. The focus is on the menu's title when one of them runs.
+  const opener = () => document.activeElement;
+  function newMap() {
     const name = window.prompt('Nombre del nuevo mapa:', `Mapa ${store.activeRole().maps.length + 1}`);
     if (name === null || !name.trim()) return;
     let added;
     run((role) => (added = addMap(role, name)));
     if (added) mapId = added.id;
     render();
-  });
-  const renameButton = button('Renombrar', () => {
-    const map = current();
+  }
+  function newLayer() {
+    const name = window.prompt('Nombre de la capa:', `Capa ${contentOf(store.activeRole(), mapId).layers.length + 1}`);
+    if (name === null || !name.trim()) return;
+    let layer;
+    run((role) => (layer = addLayer(role, mapId, name)));
+    if (!layer) return;
+    store.setMapView(mapId, { activeLayerId: layer.id });
+    panel.show({ from: canvas, focus: true });
+  }
+  function renameOne(id) {
+    const map = mapOf(id);
     const name = window.prompt('Nuevo nombre del mapa:', map.name);
     if (name === null || !name.trim() || name.trim() === map.name) return;
     run((role) => renameMap(role, map.id, name));
-  });
-  const deleteButton = button('Borrar', () => {
-    const map = current();
+  }
+  function deleteOne(id) {
+    const map = mapOf(id);
     const placed = standingOn(store.activeRole(), map.id);
     const warning = placed === 0 ? '' : placed === 1 ? ' 1 personaje quedará sin colocar.' : ` ${placed} personajes quedarán sin colocar.`;
     if (!window.confirm(`¿Borrar el mapa "${map.name}" de todas las escenas?${warning}`)) return;
     run((role) => deleteMap(role, map.id));
-  });
-  deleteButton.className = 'danger';
-  const layersButton = button('Capas', () => openLayers(store, { mapId, opener: layersButton, loading }));
-  const hiddenButton = button('Ocultar personajes', () => openHidden(store, { mapId, returnFocus: hiddenButton }));
-  const zoomIn = button('+', () => zoomBy(1.25), 'Acercar');
-  const zoomOut = button('−', () => zoomBy(0.8), 'Alejar');
-  const fitButton = button('Ajustar', () => {
+  }
+  const zoomControls = make(
+    'div',
+    { className: 'map-zoom' },
+    button('+', () => zoomBy(1.25), 'Acercar'),
+    button('−', () => zoomBy(0.8), 'Alejar'),
+    button('Ajustar', () => fitAgain()),
+  );
+  function fitAgain() {
     views.delete(mapId);
     scheduleDraw();
-  });
+  }
 
-  const toolbar = make('div', { className: 'map-toolbar' }, select, addButton, renameButton, deleteButton, layersButton, hiddenButton, zoomIn, zoomOut, fitButton);
   const canvas = make('canvas', { className: 'map-canvas' });
   canvas.setAttribute('role', 'application');
   canvas.tabIndex = 0;
-  const hint = make('p', { className: 'map-message', textContent: 'Crea un mapa para empezar.' });
-  const stage = make('div', { className: 'map-stage' }, canvas, hint);
+  const hint = make('p', { className: 'map-message', textContent: 'Crea un mapa: clic derecho aquí o menú «Mapas».' });
+  const stage = make('div', { className: 'map-stage' }, canvas, hint, zoomControls);
 
   const tools = createPlaceTools({
     store,
@@ -317,7 +333,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
   const toolButtons = tools.buttons.map(({ name, label, use }) => {
     const b = button(label, () => {
       if (name !== 'select' && !layerShown()) {
-        return window.alert('La capa de trabajo está oculta. Muéstrala en «Capas» o elige otra.');
+        return window.alert('La capa de trabajo está oculta. Muéstrala en «Mapas» › «Capas» o elige otra.');
       }
       use();
       canvas.focus();
@@ -325,27 +341,26 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     b.dataset.tool = name;
     return b;
   });
-  const listButton = button('Lugares', () =>
+  function listPlaces() {
+    toPlaces();
     openPlaceList(store, {
       mapId,
-      opener: listButton,
+      opener: opener(),
       centre: centreOf,
       onSelect: (layerId, placeId) => {
         store.setMapView(mapId, { activeLayerId: layerId });
         tools.select(placeId);
         canvas.focus();
       },
-    }),
-  );
+    });
+  }
   const editButton = button('Editar lugar', () => tools.edit());
   const removeButton = button('Borrar lugar', () => tools.remove());
   removeButton.className = 'danger';
   // The button hides with the place it deletes; the focus stays on the map.
   removeButton.addEventListener('click', () => (awaitingRemoval = true));
-  const placeBar = make('div', { className: 'map-toolbar' }, ...toolButtons, listButton, editButton, removeButton);
+  const placeBar = make('div', { className: 'map-toolbar' }, ...toolButtons);
   const viewOf = () => store.activeRole().mapViews[mapId] ?? {};
-  const allCheck = make('input', { type: 'checkbox' });
-  allCheck.addEventListener('change', () => store.setMapView(mapId, { showAll: allCheck.checked }));
   const alwaysCheck = make('input', { type: 'checkbox' });
   alwaysCheck.addEventListener('change', () => {
     const always = (viewOf().always ?? []).filter((id) => id !== selectedId);
@@ -353,17 +368,18 @@ export function mountPlaces(el, store, { loading, search, changes }) {
   });
   const selectedName = make('strong', {});
   const selectedBar = make('span', { className: 'selected-bar' }, 'Relaciones de ', selectedName, make('label', { className: 'check-row' }, alwaysCheck, 'Mostrar siempre sus relaciones'));
-  const applyMapButton = button('Aplicar mapa a las siguientes', () => applyToLater(store, { mapId }));
   const applyPlaceButton = button('Aplicar lugar a las siguientes', () => {
     const place = tools.selected();
     if (place) applyToLater(store, { mapId, layerId: activeLayerOf(store.activeRole(), mapId).id, placeId: place.id });
   });
-  const relationBar = make('div', { className: 'map-toolbar relation-bar' }, make('label', { className: 'check-row' }, allCheck, 'Ver todas las relaciones'), selectedBar, applyPlaceButton, applyMapButton);
+  // Floats over the map, so that selecting something never moves it.
+  const contextBar = make('div', { className: 'map-context' }, editButton, removeButton, applyPlaceButton, selectedBar);
+  stage.append(contextBar);
 
-  function showRelationBar() {
+  function showContextBar() {
     const character = store.activeRole().characters.find((c) => c.id === selectedId);
-    relationBar.hidden = !mapId || mode !== 'places';
-    allCheck.checked = Boolean(mapId && viewOf().showAll);
+    const nothing = mode === 'places' ? !character && !tools.selected() : mode !== 'draw' || draw_.removeButton.hidden;
+    contextBar.hidden = !mapId || nothing;
     selectedBar.hidden = !character;
     selectedName.textContent = character?.name ?? '';
     alwaysCheck.checked = Boolean(character && viewOf().always?.includes(selectedId));
@@ -371,7 +387,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
 
   function showLinesOf(id) {
     selectedId = id;
-    showRelationBar();
+    showContextBar();
     scheduleDraw();
   }
 
@@ -391,7 +407,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     fog.reset();
     tools.hide();
     selectedId = null;
-    placeFogButton();
+    placeControls();
     fogButton.focus();
     render();
   });
@@ -406,11 +422,13 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     focusMap: () => canvas.focus({ preventScroll: true }),
     leave: () => stopDrawing(),
   });
+  contextBar.append(draw_.removeButton);
   const drawButton = button('Dibujar', () => {
     mode = 'draw';
     draw_.reset();
     tools.hide();
     selectedId = null;
+    placeControls();
     render();
     canvas.focus({ preventScroll: true });
   });
@@ -419,17 +437,47 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     mode = 'places';
     press = null;
     draw_.reset();
+    placeControls();
     render();
     if (focus) drawButton.focus();
   }
+  // Back to places from the fog or drawing tools, for what only makes sense there.
+  function toPlaces() {
+    if (mode === 'places') return;
+    mode = 'places';
+    press = null;
+    fog.reset();
+    draw_.reset();
+    placeControls();
+    render();
+  }
+  const panel = createLayersPanel(store, {
+    loading,
+    mapId: () => mapId,
+    showMap,
+    newMap,
+    renameMap: renameOne,
+    deleteMap: deleteOne,
+    onToggle: () => layersButton.setAttribute('aria-pressed', String(panel.isOpen())),
+    home: () => layersButton,
+  });
+  const layersButton = button('Capas', () => panel.toggle(layersButton));
+  layersButton.setAttribute('aria-pressed', String(panel.isOpen()));
   const playerButton = button('Vista de jugadores', () => enterPlayers());
   const missionButton = button('Misiones', () => openMissionList(store, { opener: missionButton }));
   // They float over the map: in any of the bars they would wrap them and move the map.
-  const floating = make('div', { className: 'map-float' }, missionButton, playerButton);
+  const floating = make('div', { className: 'map-float' }, missionButton, layersButton, playerButton);
   stage.append(floating);
-  // It stays at hand in whichever bar is up; in the top one it would push it to a second line.
-  const placeFogButton = () => (mode === 'fog' ? fog.bar.prepend(fogButton) : placeBar.append(fogButton, drawButton));
-  placeFogButton();
+  // The map selector, and "Niebla" while it is on, stay at hand in whichever bar is up.
+  function placeControls() {
+    if (mode === 'fog') fog.bar.prepend(select, fogButton);
+    else if (mode === 'draw') draw_.bar.prepend(select);
+    else {
+      placeBar.prepend(select);
+      placeBar.append(fogButton, drawButton);
+    }
+  }
+  placeControls();
   const playerBar = createPlayerBar(store, {
     mapId: () => mapId,
     showMap: (id) => {
@@ -437,10 +485,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
       render();
     },
     zoom: (factor) => zoomBy(factor),
-    fit: () => {
-      views.delete(mapId);
-      scheduleDraw();
-    },
+    fit: () => fitAgain(),
     redraw: () => scheduleDraw(),
     leave: () => leavePlayers(),
   });
@@ -460,8 +505,9 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     fog.reset();
     tools.hide();
     playerBar.reset();
-    placeFogButton();
+    placeControls();
     document.body.classList.add('players');
+    panel.setPlayers(true);
     store.restrictUndo(true); // draws the bars again
     // Now, not on the next frame: nothing unfiltered is ever painted in this view.
     cancelAnimationFrame(frame);
@@ -473,8 +519,9 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     players = false;
     mode = fogBefore ? 'fog' : 'places';
     fog.reset();
-    placeFogButton();
+    placeControls();
     document.body.classList.remove('players');
+    panel.setPlayers(false);
     store.restrictUndo(false);
     render();
     playerButton.focus();
@@ -497,7 +544,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
 
   const status = make('p', { className: 'map-status' });
   status.setAttribute('role', 'status');
-  el.replaceChildren(playerBar.el, toolbar, placeBar, fog.bar, draw_.bar, relationBar, status, stage);
+  el.replaceChildren(playerBar.el, placeBar, fog.bar, draw_.bar, status, make('div', { className: 'map-row-area' }, stage, panel.el));
 
   function showTools() {
     fogButton.setAttribute('aria-pressed', String(mode === 'fog'));
@@ -517,11 +564,11 @@ export function mountPlaces(el, store, { loading, search, changes }) {
       b.setAttribute('aria-pressed', String(mapId !== null && b.dataset.tool === tools.tool));
       b.disabled = !mapId;
     }
-    listButton.disabled = !mapId;
     const place = tools.selected();
     editButton.hidden = !place;
     removeButton.hidden = !place;
     applyPlaceButton.hidden = !place;
+    showContextBar();
     if (awaitingRemoval && !place) {
       awaitingRemoval = false;
       canvas.focus({ preventScroll: true });
@@ -762,9 +809,17 @@ export function mountPlaces(el, store, { loading, search, changes }) {
 
   canvas.addEventListener('contextmenu', (e) => {
     e.preventDefault();
-    const found = mapId && mode === 'places' && hit(localPoint(e));
+    if (mode !== 'places') return;
+    const point = localPoint(e);
+    const found = mapId && hit(point);
     if (found?.node) characterMenu(found.node.id, e.clientX, e.clientY);
     else if (found?.group) showGroup(found.group.id);
+    else if (!found && !tools.busy && !(mapId && markAt(point))) {
+      // The ground of the map, or the space of a list without maps.
+      const items = [{ label: 'Nuevo mapa…', run: newMap }];
+      if (mapId) items.push({ label: 'Nueva capa…', run: newLayer });
+      openContextMenu({ x: e.clientX, y: e.clientY, items, returnFocus: canvas });
+    }
   });
 
   // Working on an empty map fixes its view, so what is being drawn never jumps under the pointer.
@@ -855,7 +910,10 @@ export function mountPlaces(el, store, { loading, search, changes }) {
       e.preventDefault();
       const step = PAN_STEP * (e.shiftKey ? 5 : 1);
       moveView((view) => panBy(view, -arrow[0] * step, -arrow[1] * step));
-    } else if (e.key === 'Escape' && selectedId) showLinesOf(null);
+    } else if (e.key === 'Escape' && selectedId) {
+      e.preventDefault(); // used: the layers panel stays
+      showLinesOf(null);
+    }
   });
 
   canvas.addEventListener('keyup', (e) => {
@@ -887,16 +945,30 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     if (role.id !== roleId) {
       roleId = role.id;
       mapId = null;
+      gone = null;
       selectedId = null;
       views.clear();
       images.clear();
       fogs.clear();
       drawings.clear();
     }
-    if (!role.maps.some((m) => m.id === mapId)) mapId = role.maps[0]?.id ?? null;
+    const has = (id) => role.maps.some((m) => m.id === id);
+    if (gone && mapId === gone.shown && has(gone.id)) {
+      mapId = gone.id;
+      gone = null;
+    } else if (!has(mapId)) {
+      const id = mapId;
+      mapId = role.maps[0]?.id ?? null;
+      if (id) gone = { id, shown: mapId };
+    }
     select.replaceChildren(...role.maps.map((m) => make('option', { value: m.id, textContent: m.name })));
     select.value = mapId ?? '';
-    for (const control of [select, renameButton, deleteButton, layersButton, fogButton, drawButton, hiddenButton, zoomIn, zoomOut, fitButton]) control.disabled = !mapId;
+    for (const control of [select, fogButton, drawButton, ...zoomControls.children]) control.disabled = !mapId;
+    // The last map went away with the drawing or fog tools up: nothing is left to work on.
+    if (!mapId && mode !== 'places') {
+      mode = 'places';
+      placeControls();
+    }
     hint.hidden = mapId !== null;
     canvas.setAttribute('aria-label', mapId ? `Mapa físico «${current().name}»` : 'Sin mapas');
     // Ctrl+Z can change what is on screen while something is held: it is dropped, never put elsewhere.
@@ -909,7 +981,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     if (mapId && !layerShown()) tools.hide();
     if (selectedId && !role.characters.some((c) => c.id === selectedId)) selectedId = null;
     showTools();
-    showRelationBar();
+    panel.update();
     scheduleDraw();
   }
 
@@ -1042,5 +1114,26 @@ export function mountPlaces(el, store, { loading, search, changes }) {
   // The items of the list's menu that only make sense with the map on screen.
   const menuItems = (id, returnFocus) => (el.hidden ? [] : characterItems(id, returnFocus));
 
-  return { redraw: scheduleDraw, stopDrawing: () => stopDrawing({ focus: false }), canDrop, drop, putIn, locate, nextMatch, menuItems, exportCanvas, exportName };
+  const menu = {
+    hasMap: () => mapId !== null,
+    hasMissions: () => store.activeRole().missions.length > 0,
+    showsAll: () => Boolean(mapId && viewOf().showAll),
+    toggleShowAll: () => store.setMapView(mapId, { showAll: !viewOf().showAll }),
+    newMap,
+    rename: () => renameOne(mapId),
+    remove: () => deleteOne(mapId),
+    layers: () => panel.show({ from: opener(), focus: true }),
+    panelOpen: () => panel.isOpen(),
+    togglePanel: () => panel.toggle(opener()),
+    panelMode: (mode) => panel.setMode(mode),
+    places: listPlaces,
+    missions: () => openMissionList(store, { opener: opener() }),
+    apply: () => applyToLater(store, { mapId }),
+    hidden: () => openHidden(store, { mapId, returnFocus: opener() }),
+    players: enterPlayers,
+    zoom: zoomBy,
+    fit: fitAgain,
+  };
+
+  return { menu, redraw: scheduleDraw, stopDrawing: () => stopDrawing({ focus: false }), canDrop, drop, putIn, locate, nextMatch, menuItems, exportCanvas, exportName };
 }

@@ -3,7 +3,7 @@ import { createRole, RoleError } from '../src/model/role.js';
 import { newScene, showScene, renameScene } from '../src/model/timeline.js';
 import { createJournal, recordInto, revert } from '../src/model/journal.js';
 import {
-  addMap, renameMap, deleteMap, contentOf, addLayer, renameLayer, moveLayer, deleteLayer,
+  addMap, renameMap, moveMap, deleteMap, contentOf, addLayer, renameLayer, moveLayer, deleteLayer,
   addImage, setBackground, addPlace, updatePlace, removePlace, setMapView, activeLayerOf,
 } from '../src/model/maps.js';
 
@@ -121,7 +121,7 @@ describe('layers and places', () => {
   it('keeps view settings apart from edits', () => {
     const { role, map } = setup();
     setMapView(role, map.id, { showAll: true });
-    expect(role.mapViews[map.id]).toEqual({ activeLayerId: null, layers: {}, hidden: [], showAll: true, always: [] });
+    expect(role.mapViews[map.id]).toEqual({ activeLayerId: null, layers: {}, opacity: {}, hidden: [], showAll: true, always: [] });
   });
 });
 
@@ -176,5 +176,36 @@ describe('edits that change nothing', () => {
     store.commit((r) => placement.renameGroup(r, group.id, 'G'), { ifChanged: true });
     expect(store.canUndo()).toBe(false);
     expect(model.contentOf(store.activeRole(), mapId).layers[0].places[0].color).toBe('#aa0000');
+  });
+});
+
+describe('order of the maps', () => {
+  const names = (role) => role.maps.map((m) => m.name);
+
+  it('moves a map within the list, and undo brings the order back', () => {
+    const { role, map } = setup();
+    addMap(role, 'Cueva');
+    addMap(role, 'Torre');
+    const undo = journalled(role, (r) => moveMap(r, map.id, 2));
+    expect(names(role)).toEqual(['Cueva', 'Torre', 'Ciudad']);
+    undo();
+    expect(names(role)).toEqual(['Ciudad', 'Cueva', 'Torre']);
+  });
+
+  it('keeps the position inside the list and refuses an unknown map', () => {
+    const { role, map } = setup();
+    addMap(role, 'Cueva');
+    moveMap(role, map.id, 99);
+    expect(names(role)).toEqual(['Cueva', 'Ciudad']);
+    moveMap(role, map.id, -5);
+    expect(names(role)).toEqual(['Ciudad', 'Cueva']);
+    expect(() => moveMap(role, 'nope', 0)).toThrow(RoleError);
+  });
+
+  it('adds no undo step when the map stays where it was', () => {
+    const { role, map } = setup();
+    const journal = createJournal();
+    recordInto(journal, () => moveMap(role, map.id, 0));
+    expect(journal.entries).toHaveLength(0);
   });
 });

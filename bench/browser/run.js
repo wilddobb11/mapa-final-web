@@ -286,7 +286,7 @@ async function undo(page) {
     await saveEdit(page);
     await checkEditorClosed(page);
     await waitIdle(page);
-    return timedInPage(page, () => [...document.querySelectorAll('#topbar button')].find((b) => b.textContent === 'Deshacer').click());
+    return timedInPage(page, () => [...document.querySelectorAll('#topbar button')].find((b) => b.getAttribute('aria-label') === 'Deshacer').click());
   });
   return describeRuns(results);
 }

@@ -24,7 +24,7 @@ It is delivered as a single `dist/index.html` that opens by double click, and as
 
 **Statuses.** "Muerto" is fixed (the character turns gray); others have a name, symbol and color.
 
-**Physical maps.** Maps with layers (shown, faded or hidden), an optional PNG background per layer (up to 20 MB, reduced to 4096 px per side, 300 MB per list), places (polygon, rectangle, circle, pin) that nest, characters placed on them, groups, and relation lines on request. A full zone shows a counter. "Aplicar ... a las siguientes" copies a place, a layer or a map to the later scenes and asks where they differ.
+**Physical maps.** Maps in an order the user chooses, with layers (shown or hidden, each with an opacity from 10 to 100 %), an optional PNG background per layer (up to 20 MB, reduced to 4096 px per side, 300 MB per list), places (polygon, rectangle, circle, pin) that nest, characters placed on them, groups, and relation lines on request. A full zone shows a counter. "Aplicar ... a las siguientes" copies a place, a layer or a map to the later scenes and asks where they differ.
 
 **Drawing.** Per layer and scene: brush, line, rectangle, circle, polygon, text, eraser, select, background color or none, and a guide grid.
 
@@ -32,9 +32,25 @@ It is delivered as a single `dist/index.html` that opens by double click, and as
 
 **Missions.** A reminder at a place of a map, with requirements on character properties ("al menos", "igual a"). Its card shows who stands there in the scene on screen and who meets each requirement; it is closed by hand as completed or failed, keeping who was there and a note. Missions are not tied to a scene and players never see them.
 
-**Files.** "Guardar" downloads one list as `.json` (format version 6; older versions load). CSV import and export of characters. PNG export of the map on screen, always with the light palette.
+**Files.** "Guardar" downloads one list as `.json` (format version 7; older versions load). CSV import and export of characters. PNG export of the map on screen, always with the light palette.
 
-**Also.** Undo (60 steps per list, Ctrl+Z), dark mode, a tutorial and an example list on the first run.
+**Also.** Undo and redo (60 steps per list; Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z), dark mode, a tutorial and an example list on the first run.
+
+## The screen
+
+One top row: the title (with "Sin guardar en archivo" under it), the menu bar, the quick buttons "Guardar", ↶ and ↷, and the list selector. The menu bar works with mouse and keyboard.
+
+| Menu | Holds |
+| --- | --- |
+| Archivo | New, rename, delete list; load and save `.json` (Ctrl+S); CSV import and export; PNG export; "Opciones" (theme, autosave, "Ver cambios") |
+| Editar | "Deshacer", "Rehacer" |
+| Ver | Zoom of the tab on screen; "Ver todas las relaciones", "Ocultar personajes…"; "Vista de jugadores" |
+| Mapas | New, rename, delete map; layers, places, missions; apply the map to the later scenes |
+| Ayuda | Tutorial |
+
+Over a physical map there is one bar (map selector, place tools, "Niebla", "Dibujar"). Zoom buttons and the actions of what is selected float over the map; "Misiones", "Capas" and "Vista de jugadores" stay at its top right. A right click on the ground of a map offers a new map or a new layer.
+
+The "Mapas y capas" panel, at the right of the map, lists the maps and their layers (the top one drawn over the others): choose, reorder with ▲ ▼ or by dragging with the mouse, show or hide, set the opacity, and under "⋯" rename, set or remove the background, apply to later scenes and delete. It is a dropdown or a fixed column, as chosen there or in "Opciones"; below 900 px it goes under the map. The player view never shows it.
 
 ## Where the data lives
 

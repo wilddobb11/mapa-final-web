@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { resolveTheme, readChoice, saveChoice, createThemeButton, MAP_PALETTE } from '../src/ui/theme.js';
+import { resolveTheme, readChoice, saveChoice, createTheme, MAP_PALETTE } from '../src/ui/theme.js';
 import { valueShade } from '../src/ui/matrix.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -55,23 +55,24 @@ describe('theme chosen in another tab', () => {
     const storage = memory({ 'friends:theme': 'light' });
     const listeners = {};
     const root = { dataset: {} };
-    const button = { addEventListener() {} };
     vi.stubGlobal('localStorage', storage);
-    vi.stubGlobal('document', { documentElement: root, createElement: () => button });
+    vi.stubGlobal('document', { documentElement: root });
     vi.stubGlobal('window', {
       matchMedia: () => ({ matches: false, addEventListener() {} }),
       addEventListener: (type, listener) => (listeners[type] = listener),
     });
     let redraws = 0;
-    createThemeButton(() => redraws++);
+    const theme = createTheme(() => redraws++);
 
     storage.setItem('friends:theme', 'dark');
     listeners.storage({ key: 'friends:roles' });
     expect(root.dataset.theme).toBe('light');
     listeners.storage({ key: 'friends:theme' });
     expect(root.dataset.theme).toBe('dark');
-    expect(button.textContent).toBe('Modo claro');
+    expect(theme.current()).toBe('dark');
     expect(redraws).toBe(1);
+    theme.set('light');
+    expect([root.dataset.theme, readChoice(), redraws]).toEqual(['light', 'light', 2]);
   });
 });
 

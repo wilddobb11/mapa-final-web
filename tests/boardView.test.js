@@ -24,9 +24,9 @@ describe('buildBoard', () => {
     expect([board.nodes, board.counters, board.groups, board.edges]).toEqual([[], [], [], []]);
   });
 
-  it('leaves hidden layers out and fades the faded ones', () => {
+  it('leaves hidden layers out and draws each with its opacity', () => {
     const { role, mapId, streets, cellar } = setup();
-    setMapView(role, mapId, { layers: { [streets.id]: 'hidden', [cellar.id]: 'faded' } });
+    setMapView(role, mapId, { layers: { [streets.id]: 'hidden' }, opacity: { [cellar.id]: 0.35 } });
     expect(buildBoard(role, mapId).layers.map((l) => [l.name, l.opacity])).toEqual([['Sótano', 0.35]]);
   });
 
@@ -289,7 +289,7 @@ describe('missionMarks', () => {
     closeMission(role, mission('A', zone), 'done', '');
     expect(missionMarks(role, mapId)).toEqual([]);
     mission('B', pin);
-    setMapView(role, mapId, { layers: { [layerId]: 'faded' } });
+    setMapView(role, mapId, { opacity: { [layerId]: 0.35 } });
     expect(missionMarks(role, mapId)[0].opacity).toBe(0.35);
     setMapView(role, mapId, { layers: { [layerId]: 'hidden' } });
     expect(missionMarks(role, mapId)).toEqual([]);

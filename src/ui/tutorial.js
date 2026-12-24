@@ -39,9 +39,9 @@ const STEPS = [
   {
     title: 'Crear una lista',
     body: () => [
-      p('Cada lista tiene sus propios personajes y relaciones. Pulsa «Nueva», en la barra superior, y escribe su nombre.'),
-      p('Con el selector cambias de lista; «Renombrar» y «Borrar» actúan sobre la que está activa.'),
-      p('«Deshacer» revierte los últimos cambios de la lista activa, pero no cambia su nombre ni deshace crear o borrar listas. Ctrl+Z hace lo mismo si no estás escribiendo en un campo.'),
+      p('Cada lista tiene sus propios personajes y relaciones. En el menú «Archivo», elige «Nueva…» y escribe su nombre.'),
+      p('Con el selector «Lista» cambias de lista; «Renombrar…» y «Borrar…», también en «Archivo», actúan sobre la activa.'),
+      p('Los botones ↶ y ↷, o el menú «Editar», deshacen y rehacen los últimos cambios de la lista activa (Ctrl+Z y Ctrl+Y, si no estás escribiendo en un campo). No cambian su nombre ni deshacen crear o borrar listas.'),
     ],
   },
   {
@@ -49,7 +49,7 @@ const STEPS = [
     body: () => [
       p('En la pestaña «Personajes», escribe un nombre y pulsa «Añadir personaje» (o Intro).'),
       p('Pulsa un personaje de la lista para cambiar su nombre y su color, usar «Añadir propiedad» o «Borrar personaje». La casilla junto al nombre decide si sale en el mapa de relaciones.'),
-      p('«Importar CSV» añade varios a la vez desde un archivo con una columna «nombre». «Exportar CSV» guarda la lista de personajes en un archivo que puedes abrir en Excel.'),
+      p('En «Archivo», «Personajes (CSV)»: «Importar…» añade varios a la vez desde un archivo con una columna «nombre», y «Exportar…» guarda los personajes en un archivo que puedes abrir en Excel.'),
     ],
   },
   {
@@ -71,7 +71,7 @@ const STEPS = [
   {
     title: 'Explorar el mapa',
     body: () => [
-      p('Usa la rueda del ratón o los botones «+» y «−» para el zoom, y «Ajustar» para verlo entero.'),
+      p('Usa la rueda del ratón, los botones «+» y «−» de la esquina o el menú «Ver» para el zoom, y «Ajustar» para verlo entero.'),
       p('Arrastra el fondo para moverte y arrastra un personaje para recolocarlo.'),
       p('Pulsa un personaje para resaltar sus conexiones, con su valor y tipo. Pulsa el fondo para quitar el resaltado.'),
       p('El buscador encuentra por nombre, propiedad o relación («Ana enemigos», «amigos 5»). Para ver dónde está alguien, haz clic derecho en la lista y elige «Localizar en el mapa».'),
@@ -88,19 +88,19 @@ const STEPS = [
   {
     title: 'Mapas',
     body: () => [
-      p('La pestaña «Mapas» dibuja dónde está cada uno. «Nuevo mapa» crea un mapa, «Capas» sus plantas y su imagen de fondo (PNG), y con «Rectángulo», «Círculo», «Polígono» o «Chincheta» marcas lugares.'),
+      p('La pestaña «Mapas» dibuja dónde está cada uno. En el menú «Mapas», «Nuevo…» crea un mapa. El botón «Capas» abre el panel «Mapas y capas»: sus plantas, en el orden en que se dibujan (cámbialo con ▲ ▼ o arrastrando), si se ven, su opacidad y, en «⋯», su imagen de fondo (PNG). Puedes dejarlo fijo. Con «Rectángulo», «Círculo», «Polígono» o «Chincheta» marcas lugares. El clic derecho en el fondo crea un mapa o una capa.'),
       p('Arrastra el fondo, o usa las flechas, para moverte. Arrastra personajes desde la lista, o haz clic derecho y elige «Poner en…». Puedes agruparlos con «Iniciar grupo» y ver sus líneas con «Ver relaciones».'),
-      p('Cada escena tiene su propio mapa y sus posiciones. «Aplicar … a las siguientes» copia lo dibujado hacia adelante, preguntando si algo es distinto.'),
+      p('Cada escena tiene su propio mapa y sus posiciones. «Aplicar … a las siguientes» (el mapa, en el menú «Mapas») copia lo dibujado hacia adelante, preguntando si algo es distinto.'),
       p('«Dibujar» sirve para hacer el mapa a mano, capa por capa: pincel, líneas, figuras, texto y goma, con color de fondo o «Sin fondo». «Seleccionar» mueve o borra lo dibujado; sal con «Listo» o Esc.'),
       p('«Niebla» tapa y destapa cada capa: «Cubrir todo» y luego pincel, rectángulo, polígono o un lugar. «Vista de jugadores» muestra el mapa sin lo cubierto ni lo marcado como «Oculto para jugadores»; sal con «Salir» o Esc.'),
-      p('«Misiones» apunta algo pendiente en un lugar: muestra quién está allí y cumple lo que pide, y se cierra como «Completada» o «Fallida».'),
+      p('«Misiones», en el mapa o en el menú «Mapas», apunta algo pendiente en un lugar: muestra quién está allí y cumple lo que pide, y se cierra como «Completada» o «Fallida».'),
     ],
   },
   {
     title: 'Guardar, cargar y exportar',
     body: () => [
-      p('El navegador autoguarda tu trabajo, pero la copia segura es el archivo: «Guardar» descarga la lista activa en un .json.'),
-      p('«Cargar» abre un .json y lo añade como una lista nueva. «Exportar PNG» crea una imagen del mapa que estás viendo.'),
+      p('El navegador autoguarda tu trabajo, pero la copia segura es el archivo: «Guardar» (o Ctrl+S) descarga la lista activa en un .json.'),
+      p('En «Archivo», «Cargar…» abre un .json y lo añade como una lista nueva, y «Exportar PNG…» crea una imagen del mapa que estás viendo. «Opciones…» tiene el tema claro u oscuro y el autoguardado.'),
       p('El aviso «Sin guardar en archivo» indica que la lista tiene cambios que no están en ningún .json.'),
     ],
   },

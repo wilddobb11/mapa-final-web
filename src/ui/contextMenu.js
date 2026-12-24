@@ -20,12 +20,14 @@ export function openContextMenu({ x, y, items, returnFocus }) {
   };
   const onAway = () => close();
 
-  for (const { label, run } of items) {
+  for (const { label, run, disabled } of items) {
     const item = document.createElement('button');
     item.type = 'button';
     item.setAttribute('role', 'menuitem');
     item.textContent = label;
+    if (disabled) item.setAttribute('aria-disabled', 'true'); // still focusable, so the arrows do not jump
     item.addEventListener('click', () => {
+      if (disabled) return;
       close(true);
       run();
     });

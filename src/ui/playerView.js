@@ -28,7 +28,6 @@ export function createPlayerBar(store, { mapId, showMap, zoom, fit, redraw, leav
   layer.addEventListener('change', () => store.setMapView(mapId(), { activeLayerId: layer.value }));
   const visible = make('span', { className: 'player-layers' });
   let layerKey = ''; // the checkboxes are rebuilt only when the layers change, so a focused one stays
-  const shownAs = new Map(); // layerId -> the state it last had while shown, to give it back
 
   const step = (by) => {
     const { scenes, sceneId } = store.activeRole();
@@ -41,6 +40,7 @@ export function createPlayerBar(store, { mapId, showMap, zoom, fit, redraw, leav
   const previous = button('◀', () => step(-1), 'Escena anterior');
   const next = button('▶', () => step(1), 'Escena siguiente');
   const undo = button('Deshacer', () => store.undo());
+  const redo = button('Rehacer', () => store.redo());
   const relations = make('input', { type: 'checkbox' });
   relations.addEventListener('change', redraw);
   const exit = button('Salir', leave, 'Salir de la vista de jugadores');
@@ -59,13 +59,13 @@ export function createPlayerBar(store, { mapId, showMap, zoom, fit, redraw, leav
     previous,
     next,
     undo,
+    redo,
     make('label', { className: 'check-row' }, relations, 'Mostrar relaciones a los jugadores'),
   );
 
   function setVisible(layerId, on) {
     const states = { ...store.activeRole().mapViews[mapId()]?.layers };
-    if (on && shownAs.get(layerId)) states[layerId] = shownAs.get(layerId);
-    else if (on) delete states[layerId];
+    if (on) delete states[layerId];
     else states[layerId] = 'hidden';
     store.setMapView(mapId(), { layers: states });
   }
@@ -100,15 +100,12 @@ export function createPlayerBar(store, { mapId, showMap, zoom, fit, redraw, leav
         );
       }
       layer.value = activeLayerOf(role, id).id;
-      for (const check of visible.querySelectorAll('input')) {
-        const state = role.mapViews[id]?.layers?.[check.dataset.layer];
-        check.checked = state !== 'hidden';
-        if (check.checked) shownAs.set(check.dataset.layer, state);
-      }
+      for (const check of visible.querySelectorAll('input')) check.checked = role.mapViews[id]?.layers?.[check.dataset.layer] !== 'hidden';
       const at = role.scenes.findIndex((s) => s.id === role.sceneId);
       setEnabled(previous, at > 0);
       setEnabled(next, at < role.scenes.length - 1);
       setEnabled(undo, store.canUndo());
+      setEnabled(redo, store.canRedo());
     },
   };
 }

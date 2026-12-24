@@ -21,7 +21,7 @@ function roleWithMaps() {
   placeCharacter(role, ana, { mapId, layerId, x: 500, y: 500 });
   placeCharacter(role, beto, { mapId, layerId, x: 700, y: 700 });
   createGroup(role, 'Guardias', beto);
-  setMapView(role, mapId, { activeLayerId: layerId, layers: { [layerId]: 'faded' }, hidden: [ana], showAll: true, always: [beto] });
+  setMapView(role, mapId, { activeLayerId: layerId, opacity: { [layerId]: 0.6 }, hidden: [ana], showAll: true, always: [beto] });
   newScene(role);
   newScene(role);
   const cellar = addLayer(role, mapId, 'Sótano');
@@ -30,10 +30,48 @@ function roleWithMaps() {
   return role;
 }
 
+describe('layer opacity in the file', () => {
+  const withView = (change) => {
+    const data = serializeRole(roleWithMaps());
+    change(data);
+    return data;
+  };
+  const viewOf = (role) => role.mapViews[role.maps[0].id];
+  const layerId = (data) => data.contenidos[0].capas[0].id;
+
+  it('is written beside the hidden layers and read back', () => {
+    const data = serializeRole(roleWithMaps());
+    expect(data.mapas[0].vista.opacidad).toEqual({ [layerId(data)]: 0.6 });
+    expect(viewOf(parseRole(JSON.parse(JSON.stringify(data)))).opacity).toEqual({ [layerId(data)]: 0.6 });
+  });
+
+  it('reads a faded layer of an older file at 35 %', () => {
+    const data = withView((d) => {
+      d.version = 6;
+      delete d.mapas[0].vista.opacidad;
+      d.mapas[0].vista.capas = { [layerId(d)]: 'faded' };
+    });
+    const view = viewOf(parseRole(JSON.parse(JSON.stringify(data))));
+    expect([view.opacity, view.layers]).toEqual([{ [layerId(data)]: 0.35 }, {}]);
+  });
+
+  it.each([['a text', '0.5'], ['too low', 0.05], ['above 1', 2], ['null', null]])('refuses an opacity that is %s', (_, value) => {
+    const data = withView((d) => (d.mapas[0].vista.opacidad = { [layerId(d)]: value }));
+    expect(() => parseRole(JSON.parse(JSON.stringify(data)))).toThrow(/vista/);
+  });
+
+  it('refuses opacities that are not an object, or under a name every object has', () => {
+    for (const opacidad of [[0.5], 5, { constructor: 0.5 }]) {
+      const data = withView((d) => (d.mapas[0].vista.opacidad = opacidad));
+      expect(() => parseRole(JSON.parse(JSON.stringify(data)))).toThrow(/vista/);
+    }
+  });
+});
+
 describe('maps in the file', () => {
   it('writes each content and image in use once', () => {
     const data = serializeRole(roleWithMaps());
-    expect(data.version).toBe(6);
+    expect(data.version).toBe(7);
     expect(data.contenidos).toHaveLength(2);
     expect(data.imagenes).toEqual([{ datos: PNG, ancho: 4, alto: 2 }]);
     expect(data.escenas[0].mapas).toEqual({ 0: 0 });
