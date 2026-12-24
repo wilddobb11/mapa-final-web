@@ -162,12 +162,14 @@ export function mountMatrix(el, store, { changes }) {
   // Editor: built once per opened pair, so typing is never interrupted by store notifications.
   let hint = null;
   let syncEditor = null; // brings the open editor up to date with the model
+  let applyTyped = null; // saves what was typed in it and not saved yet; false if it was refused
   function closeEditor() {
     const was = open;
     const hadFocus = editor.contains(document.activeElement);
     open = null;
     hint = null;
     syncEditor = null;
+    applyTyped = null;
     editor.replaceChildren();
     if (was && hadFocus) cellAt(was.fromId, was.toId)?.focus({ preventScroll: true });
   }
@@ -218,11 +220,15 @@ export function mountMatrix(el, store, { changes }) {
         store.commit((r) => setRelation(r, a, b, { value: val, type: typ }, mutual.checked), { ifChanged: true });
         status.textContent = '';
         closeEditor();
+        return true;
       } catch (error) {
         if (!(error instanceof RoleError)) throw error;
         status.textContent = error.message;
+        return false;
       }
     };
+    // Untouched, it saves nothing: "Igual en ambos sentidos" must not rewrite the other direction.
+    applyTyped = () => (value.valueAsNumber === shown.v && type.value === shown.t ? true : save(value.valueAsNumber, type.value));
     const saveButton = make('button', { type: 'button', textContent: 'Guardar' });
     saveButton.addEventListener('click', () => save(value.valueAsNumber, type.value));
     const removeButton = make('button', { type: 'button', className: 'danger', textContent: 'Quitar relación' });
@@ -245,6 +251,14 @@ export function mountMatrix(el, store, { changes }) {
     value.focus();
     editor.scrollIntoView({ block: 'nearest' }); // its buttons can be below the fold
   }
+
+  // Ctrl+S saves to file (topbar.js): what is typed here goes in first, and if it is refused nothing is saved.
+  editor.addEventListener('keydown', (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 's' || !applyTyped) return;
+    if (applyTyped()) return;
+    e.preventDefault();
+    e.stopPropagation();
+  });
 
   cellLayer.addEventListener('keydown', (e) => {
     if ((e.key !== 'Enter' && e.key !== ' ') || !e.target.dataset.from) return;

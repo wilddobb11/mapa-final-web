@@ -22,7 +22,7 @@ import { createLoading, withLoading } from './ui/loading.js';
 
 const MESSAGES = {
   kept: 'No se han podido recuperar los datos del autoguardado. Se ha guardado una copia sin modificar en el navegador.',
-  lostImages: 'No se ha encontrado alguno de los fondos de mapa guardados. Todo lo demás se ha cargado; vuelve a poner el fondo en «Capas».',
+  lostImages: 'No se ha encontrado alguno de los fondos de mapa guardados. Todo lo demás se ha cargado; vuelve a poner el fondo en «Mapas» › «Capas».',
   damaged: (names) =>
     `No se ha podido recuperar del autoguardado: ${names.map((n) => `«${n || 'sin nombre'}»`).join(', ')}. ` +
     'Las demás listas se han cargado y se ha guardado una copia sin modificar en el navegador.',

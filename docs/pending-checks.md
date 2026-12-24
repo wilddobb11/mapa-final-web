@@ -43,6 +43,17 @@ Steps to follow, with sample files: [the test guide](testing.md#guía-de-pruebas
 - [x] A place deleted or missing in a scene: "lugar no presente".
 - [x] The note of a pending card is kept after "Cerrar" or Esc (checked 2026-12-24).
 
+## New interface (menus and redo)
+
+Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 8.
+
+- [ ] The five menus, by mouse and keyboard.
+- [ ] ↶ ↷, Ctrl+Z, Ctrl+Y, Ctrl+S (also while typing).
+- [ ] Theme in "Opciones".
+- [ ] Right click on a map; buttons of a selected place or drawing over the map.
+- [ ] "Rehacer" in the player view.
+- [ ] The rebuilt `.exe` opens, keeps your lists and saves and loads files.
+
 ## Devices and accessibility
 
 The user chose to skip the unticked ones (2026-12-23) and to leave them aside (2026-12-24): not pending.

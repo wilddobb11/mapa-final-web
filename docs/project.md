@@ -34,7 +34,21 @@ It is delivered as a single `dist/index.html` that opens by double click, and as
 
 **Files.** "Guardar" downloads one list as `.json` (format version 6; older versions load). CSV import and export of characters. PNG export of the map on screen, always with the light palette.
 
-**Also.** Undo (60 steps per list, Ctrl+Z), dark mode, a tutorial and an example list on the first run.
+**Also.** Undo and redo (60 steps per list; Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z), dark mode, a tutorial and an example list on the first run.
+
+## The screen
+
+One top row: the title (with "Sin guardar en archivo" under it), the menu bar, the quick buttons "Guardar", ↶ and ↷, and the list selector. The menu bar works with mouse and keyboard.
+
+| Menu | Holds |
+| --- | --- |
+| Archivo | New, rename, delete list; load and save `.json` (Ctrl+S); CSV import and export; PNG export; "Opciones" (theme, autosave, "Ver cambios") |
+| Editar | "Deshacer", "Rehacer" |
+| Ver | Zoom of the tab on screen; "Ver todas las relaciones", "Ocultar personajes…"; "Vista de jugadores" |
+| Mapas | New, rename, delete map; layers, places, missions; apply the map to the later scenes |
+| Ayuda | Tutorial |
+
+Over a physical map there is one bar (map selector, place tools, "Niebla", "Dibujar"). Zoom buttons and the actions of what is selected float over the map; "Misiones" and "Vista de jugadores" stay at its top right. A right click on the ground of a map offers a new map or a new layer.
 
 ## Where the data lives
 

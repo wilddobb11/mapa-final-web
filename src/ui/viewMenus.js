@@ -18,10 +18,10 @@ export function createViewMenus({ map, places, onMaps, showMaps }) {
       {
         title: 'Zoom',
         items: [
-          { label: 'Acercar', run: () => zoomed().zoom(1.25) },
-          { label: 'Alejar', run: () => zoomed().zoom(0.8) },
-          { label: 'Ajustar', run: () => zoomed().fit() },
-        ],
+          ['Acercar', () => zoomed().zoom(1.25)],
+          ['Alejar', () => zoomed().zoom(0.8)],
+          ['Ajustar', () => zoomed().fit()],
+        ].map(([label, run]) => ({ label, run, disabled: onMaps() && !places().menu.hasMap() })),
       },
       {
         title: 'En los mapas',

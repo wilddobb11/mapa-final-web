@@ -111,10 +111,10 @@ input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent);
 .menu-group { display: flex; flex-direction: column; }
 .menu-group + .menu-group { margin-top: 4px; border-top: 1px solid var(--border); padding-top: 4px; }
 .menu-title { padding: 0.25rem 0.75rem; font-size: 13px; font-weight: 600; color: var(--muted); }
-.menu button { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; flex: none; min-height: 36px; border: 0; background: none; text-align: left; white-space: nowrap; }
-.menu button[data-shortcut]::after { content: attr(data-shortcut); font-size: 13px; color: var(--muted); }
-.menu button[aria-checked]::before { content: '✓'; margin-right: -1rem; visibility: hidden; }
-.menu button[aria-checked='true']::before { visibility: visible; }
+.menu button { display: flex; align-items: center; gap: 1.5rem; flex: none; min-height: 36px; border: 0; background: none; text-align: left; white-space: nowrap; }
+.menu button[data-shortcut]::after { content: attr(data-shortcut); margin-left: auto; font-size: 13px; color: var(--muted); }
+.menu button[aria-checked]::after { content: '✓'; margin-left: auto; visibility: hidden; }
+.menu button[aria-checked='true']::after { visibility: visible; }
 .menu button[aria-disabled='true']:hover { background: none; }
 .unsaved { display: block; font-size: 14px; line-height: 1.2; color: var(--warning); }
 

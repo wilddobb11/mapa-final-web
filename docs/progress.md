@@ -9,7 +9,8 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 - Where the work differs from its plans, it stays as approved (user, 2026-12-24).
 - Left aside (user, 2026-12-24): checks of touch, a second screen and accessibility with real tools. Phone layout postponed.
 - Documentation reorganized, approved and on `master`.
-- In progress on branch `interface`: a simpler interface with a menu bar, and redo (design and plan in `superpowers/`, 4 phases). Phase 1 approved; phases 1 and 2 approved; phases 1 to 3 approved; phase 4 in progress. To decide at the end (user, 2026-12-24): after "Nueva capa…" from the right click nothing on screen shows the new layer; it is only listed in "Mapas" > "Capas…" (offered: open that window, add "Capas…" to the right-click menu, or a layer selector over the map).
+- The simpler interface (menu bar, redo) is complete and approved on branch `interface`, not yet on `master`; its design and plan are in history.md.
+- Next, asked by the user on 2026-12-24: a panel on the right with the maps and their layers (order, hide, opacity), dropdown or fixed as chosen in the settings. In design.
 
 ## Pending: looks, for a future update (user, 2026-12-23)
 
@@ -72,3 +73,11 @@ New work is recorded here, one short entry per phase, newest at the bottom.
 **Built:** `src/ui/viewMenus.js` (new, the two menus); `places.js` (one bar per mode with the map selector, floating zoom and selection buttons), `map.js` (floating zoom), `playerView.js` ("Rehacer"), `drawTools.js`, `topbar.js`, `main.js`, `styles.css`.
 **How, apart from the design:** the button that deletes the selected drawing floats with the selection ones, as "Borrar trazo": in the drawing bar it wrapped the bar and moved the map under the pointer. The text of a list without maps says to create one by right click or from "Mapas". Asked by the user during the review: a right click on the ground of a map offers "Nuevo mapa…" and "Nueva capa…", and on a list without maps "Nuevo mapa…".
 **Checks:** `npm test` 690 tests; `npm run test:browser` 22/22 (new groups for every moved action and the right click); a matrix check that failed now and then was a fault of its own `click` helper (it found the cell and clicked it in two steps, and the grid was redrawn in between: 8 of 150 clicks, 0 of 150 in one step); screenshots at 1366 x 768 and 360 px, player view included.
+
+## Interface, phase 4: texts, independent review and closing - 2026-12-24 - approved by user: yes
+
+**Built:** tutorial, README, `docs/project.md` and the test guide name the new places (guide section 8 added); a tick in "Ver" now sits at the right; `.exe` rebuilt.
+**Independent review** (whole branch), fixed: Ctrl+S in the matrix editor saved the file without what was typed there and showed it as saved; holding Enter on a menu title ran its first item again and again; the right click offered the map menu in the middle of a shape and on a mission mark; a redone new map was not shown; a tap on another title closed the menu; an open menu stayed while the page scrolled; "Ver" offered zoom without a map.
+**Left as it is:** a right click on a place also offers "Nuevo mapa…" and "Nueva capa…" (a place can fill the whole map).
+**Checks:** `npm test` 690; `npm run test:browser` 23/23 (the new checks fail without their fixes; the touch fix has no check); axe in both themes, one known best-practice note (context menu outside a landmark).
+**Closing:** design and plan moved into `history.md`.

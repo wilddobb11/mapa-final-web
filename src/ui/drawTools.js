@@ -80,7 +80,7 @@ export function createDrawTools({ store, mapId, view, center, redraw, onChange, 
   // True when the working layer can be drawn on; else says so.
   function ready() {
     if (shown()) return true;
-    window.alert('La capa de trabajo está oculta. Muéstrala en «Capas» o elige otra.');
+    window.alert('La capa de trabajo está oculta. Muéstrala en «Mapas» › «Capas» o elige otra.');
     return false;
   }
 

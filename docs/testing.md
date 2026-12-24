@@ -34,6 +34,7 @@ Until the audit of 2026-12-23, the browser checks of each screen were one-off sc
 | 2026-12-24 | Interface, phase 1: redo | 690 | 19 browser groups; random campaigns 20 times longer. |
 | 2026-12-24 | Interface, phase 2: menu bar | 690 | 20 browser groups; screenshots at 1366 and 360 px. |
 | 2026-12-24 | Interface, phase 3: "Ver" and "Mapas" | 690 | 22 browser groups; screenshots at 1366 and 360 px. |
+| 2026-12-24 | Interface, phase 4: review and closing | 690 | 23 browser groups (12 full runs after fixing a flaky matrix check); axe in both themes; independent review. |
 
 ## Final stress tests, 2026-12-22
 
@@ -224,13 +225,13 @@ El nuevo `.exe` usa los mismos datos que el anterior y los actualiza. Después, 
 2. Elige cada una de tus listas y pulsa **Guardar**. Conserva esos archivos `.json` en un lugar seguro.
 3. Haz las pruebas con los archivos de ejemplo, no con tus listas.
 
-Archivos de ejemplo: `prueba-mapa.json` (se abre con **Cargar**) y `prueba-personajes.csv` (se abre con **Importar CSV**).
+Archivos de ejemplo: `prueba-mapa.json` (se abre con **Archivo › Cargar**) y `prueba-personajes.csv` (se abre con **Archivo › Importar**).
 
 ### 1. Los cuatro fallos recién corregidos
 
-- [x] **Localizar en una zona llena.** **Cargar** `prueba-mapa.json`, abre la pestaña **Mapas**, clic derecho en «Guardia 2» en la lista, **Localizar en el mapa**. Esperado: una ventana muestra los cinco guardias.
+- [x] **Localizar en una zona llena.** **Archivo › Cargar** `prueba-mapa.json`, abre la pestaña **Mapas**, clic derecho en «Guardia 2» en la lista, **Localizar en el mapa**. Esperado: una ventana muestra los cinco guardias.
 - [x] **Guardar y cerrar.** Añade un personaje, pulsa **Guardar**, cierra la aplicación enseguida y ábrela de nuevo. Esperado: el personaje sigue ahí y no aparece «Sin guardar en archivo». (El autoguardado debe estar activado en **Opciones**.)
-- [x] **CSV dos veces.** Pulsa **Nueva** y luego **Importar CSV** con `prueba-personajes.csv`. Esperado: 5 personajes, llamados Íñigo Peña, -5, =Sombra, @Corvus y Marta. Pulsa **Exportar CSV** e importa el archivo que acabas de exportar. Esperado: 0 añadidos.
+- [x] **CSV dos veces.** Pulsa **Archivo › Nueva** y luego **Archivo › Importar** con `prueba-personajes.csv`. Esperado: 5 personajes, llamados Íñigo Peña, -5, =Sombra, @Corvus y Marta. Pulsa **Archivo › Exportar** (CSV) e importa el archivo que acabas de exportar. Esperado: 0 añadidos.
 - Un autoguardado dañado no se puede provocar a mano; se comprobó solo en el navegador.
 
 ### 2. El `.exe`
@@ -245,7 +246,7 @@ Archivos de ejemplo: `prueba-mapa.json` (se abre con **Cargar**) y `prueba-perso
 - [x] Arrastra un personaje de un lugar a otro; **Deshacer** lo devuelve.
 - [x] **◀ ▶** cambian de escena. En «La alarma» un guardia aparece muerto.
 - [x] **Ver cambios** rodea a quienes cambiaron respecto a la escena anterior.
-- [x] En la primera escena mueve un lugar y pulsa **Aplicar mapa a las siguientes**. Esperado: pregunta antes de sobrescribir, y un solo **Deshacer** lo revierte todo.
+- [x] En la primera escena mueve un lugar y pulsa **Mapas › Aplicar mapa a las siguientes**. Esperado: pregunta antes de sobrescribir, y un solo **Deshacer** lo revierte todo.
 - [x] Borra un lugar y acepta borrarlo también en las escenas siguientes.
 - [x] **Exportar PNG** en las dos pestañas: la imagen muestra lo que se ve en pantalla.
 
@@ -263,7 +264,7 @@ Archivos de ejemplo: `prueba-mapa.json` (se abre con **Cargar**) y `prueba-perso
 - [x] Un color de fondo, y **Sin fondo** para ver la capa de abajo. En una capa sin fondo, pulsar **Sin fondo** le pone el color de la casilla (así se consigue el blanco).
 - [x] El dibujo se ve en la vista de jugadores, se oculta bajo la niebla y sale en el PNG.
 - [x] Con mucho dibujado, mover el mapa y cambiar de escena sigue fluido.
-- [x] Pon como fondo una imagen de un mapa real en **Capas**.
+- [x] Pon como fondo una imagen de un mapa real en **Mapas › Capas**.
 
 ### 6. Otros dispositivos (si los tienes)
 
@@ -278,3 +279,11 @@ Archivos de ejemplo: `prueba-mapa.json` (se abre con **Cargar**) y `prueba-perso
 - [x] «❗» en el mapa abre la ficha; no se ve en la vista de jugadores ni en el PNG.
 - [x] Con el lugar borrado, o en una escena que no lo tiene, dice «lugar no presente».
 - [x] Escribe una nota y cierra con **Cerrar** o Esc sin marcar resultado. Esperado: al volver a abrir, la nota sigue ahí.
+
+### 8. La nueva interfaz (menús y rehacer)
+
+- [ ] Los menús **Archivo, Editar, Ver, Mapas y Ayuda** se abren con el ratón y con el teclado (flechas, Intro, Esc), y cada opción hace lo que dice.
+- [ ] **↶ ↷**, Ctrl+Z y Ctrl+Y deshacen y rehacen. **Ctrl+S** guarda, también mientras escribes en un campo.
+- [ ] **Archivo › Opciones**: cambiar entre tema claro y oscuro.
+- [ ] En **Mapas**: clic derecho en el fondo crea un mapa o una capa; al seleccionar un lugar o un trazo sus botones aparecen sobre el mapa.
+- [ ] Vista de jugadores: **Rehacer** devuelve lo deshecho, y Ctrl+S no hace nada.

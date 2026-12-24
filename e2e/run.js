@@ -414,6 +414,13 @@ await group('right click on the map: new map and new layer', {}, async (s) => {
   };
   const maps = () => s.count('#places .map-select option');
   await s.tab('places');
+  // Not in the middle of a shape: a new layer would drop the points.
+  await s.press('Polígono', '#places');
+  const box = await s.canvasBox();
+  await s.page.mouse.click(box.x + 40, box.y + box.height - 60);
+  await rightClick();
+  expect((await s.count('.context-menu')) === 0, 'the menu opened with a polygon half drawn');
+  await s.press('Seleccionar', '#places');
   await rightClick();
   expect((await items()) === 'Nuevo mapa…,Nueva capa…', `the ground offers "${await items()}"`);
   s.answers.push('Sótano');
@@ -428,6 +435,64 @@ await group('right click on the map: new map and new layer', {}, async (s) => {
   s.answers.push('Cueva');
   await s.press('Nuevo mapa…', '.context-menu');
   expect((await maps()) === 1, 'no new map');
+});
+
+await group('review fixes: Ctrl+S in the matrix, held Enter, redo of a map, menus', {}, async (s) => {
+  const ctrl = async (k) => {
+    await s.page.keyboard.down('Control');
+    await s.page.keyboard.press(k);
+    await s.page.keyboard.up('Control');
+    await wait();
+  };
+  const downloads = () => s.page.evaluate(() => window.__downloads.length);
+  // Ctrl+S in the relation editor applies what was typed, or saves nothing.
+  await s.tab('matrix');
+  await s.click('#matrix .matrix-cell[data-from]');
+  await s.$('.matrix-editor input[type=number]', (i) => (i.focus(), i.select()));
+  await s.page.keyboard.type('11');
+  const none = await downloads();
+  await ctrl('s');
+  expect((await downloads()) === none, 'a file was saved with a refused value in the editor');
+  await s.$('.matrix-editor input[type=number]', (i) => (i.focus(), i.select()));
+  await s.page.keyboard.type('-9');
+  await s.page.type('.matrix-editor input[type=text]', 'zzz');
+  await ctrl('s');
+  expect((await downloads()) === none + 1 && (await s.lastText()).includes('zzz'), 'what was typed is not in the file');
+
+  await s.tab('characters');
+  // Holding Enter on a title must not run its items.
+  await s.add('Uno');
+  await s.page.focus('.menu-bar > button:nth-child(2)');
+  await s.page.keyboard.down('Enter');
+  for (let i = 0; i < 4; i++) await s.page.keyboard.down('Enter');
+  await s.page.keyboard.up('Enter');
+  await wait();
+  expect((await s.names()).includes('Uno'), 'holding Enter ran "Deshacer"');
+  await s.page.keyboard.press('Escape');
+
+  // Redoing a new map shows it again.
+  const chosen = () => s.$('#places .map-select', (e) => e.selectedOptions[0]?.textContent);
+  s.answers.push('Dos');
+  await s.menu('Mapas', 'Nuevo…');
+  await s.undo();
+  await s.press('Rehacer', '#topbar');
+  expect((await chosen()) === 'Dos', `after redo the map on screen is "${await chosen()}"`);
+
+  // Scrolling the page closes an open menu.
+  await s.page.setViewport({ width: 600, height: 700 });
+  await wait(300);
+  await s.press('Archivo', '.menu-bar');
+  await s.page.evaluate(() => window.scrollBy(0, 200));
+  await wait(300);
+  expect((await s.count('.menu')) === 0, 'the menu stayed while the page scrolled');
+
+  // Without maps, the zoom of the "Ver" menu is off.
+  await s.page.setViewport({ width: 1366, height: 768 });
+  await wait(300); // the resize closes menus
+  await s.menu('Mapas', 'Borrar…');
+  await s.menu('Mapas', 'Borrar…');
+  await s.press('Ver', '.menu-bar');
+  expect(await s.$('.menu button', (b) => b.getAttribute('aria-disabled') === 'true'), 'zoom is offered with no map');
 });
 
 await group('theme is remembered and the relation map exports', {}, async (s) => {

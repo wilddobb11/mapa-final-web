@@ -20,8 +20,9 @@ export function createMenuBar(menus) {
     title.setAttribute('aria-haspopup', 'menu');
     title.setAttribute('aria-expanded', 'false');
     title.addEventListener('click', () => (open?.index === index ? close(true) : show(index)));
-    title.addEventListener('pointerenter', () => {
-      if (open && open.index !== index) show(index);
+    title.addEventListener('pointerenter', (e) => {
+      // A tap enters and then clicks: switching here would make the click close the menu.
+      if (e.pointerType !== 'touch' && open && open.index !== index) show(index);
     });
     title.addEventListener('keydown', (e) => onTitleKey(e, index));
     return title;
@@ -39,6 +40,12 @@ export function createMenuBar(menus) {
     if (!open.menu.contains(e.target) && !el.contains(e.target)) close();
   };
   const onAway = () => close();
+  // The page moved under the menu (not the menu's own list).
+  const onScroll = (e) => {
+    if (e.target !== open.menu) close();
+  };
+  // Held down, Enter would open a menu, run its first item and start again.
+  const held = (e) => e.repeat && (e.key === 'Enter' || e.key === ' ');
 
   // With `focusBack`, or when the focus is inside the menu, it goes to the menu's title.
   function close(focusBack = false) {
@@ -49,6 +56,7 @@ export function createMenuBar(menus) {
     window.removeEventListener('pointerdown', onOutside, true);
     window.removeEventListener('blur', onAway);
     window.removeEventListener('resize', onAway);
+    window.removeEventListener('scroll', onScroll, true);
     menu.remove();
     titles[index].setAttribute('aria-expanded', 'false');
     if (refocus) focusTitle(index);
@@ -103,6 +111,7 @@ export function createMenuBar(menus) {
     window.addEventListener('pointerdown', onOutside, true);
     window.addEventListener('blur', onAway);
     window.addEventListener('resize', onAway);
+    window.addEventListener('scroll', onScroll, true);
     const all = [...menu.querySelectorAll('button')];
     all.at(last ? -1 : 0).focus();
   }
@@ -110,6 +119,7 @@ export function createMenuBar(menus) {
   const around = (index) => (index + titles.length) % titles.length;
 
   function onTitleKey(e, index) {
+    if (held(e)) return e.preventDefault();
     const to = SIDE[e.key] ? around(index + SIDE[e.key]) : e.key === 'Home' ? 0 : e.key === 'End' ? titles.length - 1 : null;
     if (to !== null) {
       e.preventDefault();
@@ -122,6 +132,7 @@ export function createMenuBar(menus) {
   }
 
   function onMenuKey(e) {
+    if (held(e)) return e.preventDefault();
     const all = [...open.menu.querySelectorAll('button')];
     const at = all.indexOf(document.activeElement);
     const to = STEP[e.key] ? at + STEP[e.key] : e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : null;

@@ -219,6 +219,7 @@ function drawGround(ctx, board, view, colors, images, imageOf, { shapeOf = (plac
 export function mountPlaces(el, store, { loading, search, changes }) {
   let roleId = store.getState().activeId;
   let mapId = null;
+  let gone = null; // { id, shown }: the map that went away and the one shown instead, so that redo returns to it
   const views = new Map(); // mapId -> view transform; a map without one is fitted on the next draw
   let press = null;
   let awaitingRemoval = false; // "Borrar lugar" was pressed: the focus goes to the map once the place is gone
@@ -328,7 +329,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
   const toolButtons = tools.buttons.map(({ name, label, use }) => {
     const b = button(label, () => {
       if (name !== 'select' && !layerShown()) {
-        return window.alert('La capa de trabajo está oculta. Muéstrala en «Capas» o elige otra.');
+        return window.alert('La capa de trabajo está oculta. Muéstrala en «Mapas» › «Capas» o elige otra.');
       }
       use();
       canvas.focus();
@@ -791,10 +792,11 @@ export function mountPlaces(el, store, { loading, search, changes }) {
   canvas.addEventListener('contextmenu', (e) => {
     e.preventDefault();
     if (mode !== 'places') return;
-    const found = mapId && hit(localPoint(e));
+    const point = localPoint(e);
+    const found = mapId && hit(point);
     if (found?.node) characterMenu(found.node.id, e.clientX, e.clientY);
     else if (found?.group) showGroup(found.group.id);
-    else if (!found) {
+    else if (!found && !tools.busy && !(mapId && markAt(point))) {
       // The ground of the map, or the space of a list without maps.
       const items = [{ label: 'Nuevo mapa…', run: newMap }];
       if (mapId) items.push({ label: 'Nueva capa…', run: newLayer });
@@ -922,13 +924,22 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     if (role.id !== roleId) {
       roleId = role.id;
       mapId = null;
+      gone = null;
       selectedId = null;
       views.clear();
       images.clear();
       fogs.clear();
       drawings.clear();
     }
-    if (!role.maps.some((m) => m.id === mapId)) mapId = role.maps[0]?.id ?? null;
+    const has = (id) => role.maps.some((m) => m.id === id);
+    if (gone && mapId === gone.shown && has(gone.id)) {
+      mapId = gone.id;
+      gone = null;
+    } else if (!has(mapId)) {
+      const id = mapId;
+      mapId = role.maps[0]?.id ?? null;
+      if (id) gone = { id, shown: mapId };
+    }
     select.replaceChildren(...role.maps.map((m) => make('option', { value: m.id, textContent: m.name })));
     select.value = mapId ?? '';
     for (const control of [select, fogButton, drawButton, ...zoomControls.children]) control.disabled = !mapId;
