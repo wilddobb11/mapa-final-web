@@ -743,3 +743,11 @@ Reported by the reviewers and not rechecked by Claude unless said:
 **Deferred:** a very long scribble of the eraser over a layer of 1000 marks takes up to 0.8 s on release (5000 marks: 3.7 s); short erases take under 10 ms.
 **Checks:** `npm test` -> 44 files, 598 tests passed; `npm run build` OK; `npm run bench` and `npm run bench:browser`, no errors; axe on the drawing bar in both themes, no violations; earlier browser checks rerun (three scripts of mine adjusted to the new example), no page errors.
 **Not tried:** the `.exe`, touch, a screen reader, a real screen: [pending-checks.md](pending-checks.md).
+
+## Missions, Phase 1: model and file — 2026-12-23 — approved by user: yes (2026-12-23)
+
+**Built:** `src/model/missions.js` (missions, requirements, who is there, close and reopen), `src/model/fileMissions.js`; `src/model/{fileFormat,fileMaps,journal,timeline}.js`; tests `missions`, `fileMissions`, one autosave case in `storageMaps`. No screen yet.
+**How:** `role.missions` is of the whole list, replaced and never mutated. File format version 6 (`misiones`); a build from before cannot open it. The autosave needed no change: the missions travel in the role record.
+**Public interfaces:** as in the plan.
+**Checks:** `npm test` -> 47 files, 666 tests passed; `npm run build` OK (209 kB); `npm run test:browser` 18/18 groups.
+**Pending / notes:** nothing to try by hand yet. The second reviewer comes at the end of Phase 3.

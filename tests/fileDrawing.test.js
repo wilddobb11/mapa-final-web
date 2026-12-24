@@ -29,7 +29,7 @@ describe('drawings in the file', () => {
     eraseMarks(role, mapId, layerId, { r: 10, points: [[50, 0]] });
     moveMark(role, mapId, layerId, drawingOf(role, mapId, layerId).marks[0].id, 7, -3);
     const file = saved(role);
-    expect(file.version).toBe(5);
+    expect(file.version).toBe(6);
     const loaded = parseRole(file);
     expect(clean(layersOf(loaded, 0)[0].drawing)).toEqual(clean(drawingOf(role, mapId, layerId)));
   });

@@ -1,0 +1,154 @@
+import { describe, it, expect } from 'vitest';
+import { createRole, addCharacter, removeCharacter, RoleError } from '../src/model/role.js';
+import { newScene, showScene } from '../src/model/timeline.js';
+import { createJournal, recordInto, revert } from '../src/model/journal.js';
+import { addMap, contentOf, addLayer, addPlace, updatePlace, removePlace, deleteMap, setMapView } from '../src/model/maps.js';
+import { placeCharacter, createGroup } from '../src/model/placement.js';
+import {
+  addMission, updateMission, deleteMission, closeMission, reopenMission, missionSite, presentAt, meets, propertyKeys,
+} from '../src/model/missions.js';
+
+const rect = { type: 'rect', x: 0, y: 0, w: 200, h: 200 };
+
+// "Bodega" with a pin inside it; Ana in the zone, Beto on the pin, Caro outside.
+function setup() {
+  const role = createRole('R');
+  const add = (name, properties = []) => addCharacter(role, { name, properties });
+  const ana = add('Ana', [{ key: 'Fuerza', value: '4' }]);
+  const beto = add('Beto', [{ key: 'fuerza', value: '2' }]);
+  const caro = add('Caro');
+  const mapId = addMap(role, 'Ciudad').id;
+  const layerId = contentOf(role, mapId).layers[0].id;
+  const zone = addPlace(role, mapId, layerId, { name: 'Bodega', color: '#aa0000', shape: rect });
+  addPlace(role, mapId, layerId, { name: 'Barril', color: '#aa0000', shape: { type: 'pin', x: 100, y: 100 } });
+  const put = (c, x, y, layer = layerId) => placeCharacter(role, c.id, { mapId, layerId: layer, x, y });
+  put(ana, 25, 25);
+  put(beto, 100, 100);
+  put(caro, 900, 900);
+  const fields = { name: 'Rescate', description: '', mapId, placeId: zone.id, requirements: [] };
+  return { role, ana, beto, caro, mapId, layerId, zone, fields, put };
+}
+
+const withProps = (...list) => ({ properties: list.map(([key, value]) => ({ key, value })) });
+const min = (value) => ({ key: 'Fuerza', op: 'min', value });
+
+describe('requirements', () => {
+  it('reads names and text ignoring case and spaces', () => {
+    const { ana, beto } = setup();
+    expect(meets(ana, { key: 'FUERZA ', op: 'min', value: '3' })).toBe(true);
+    expect(meets(beto, min('3'))).toBe(false);
+    expect(meets(withProps(['Tribu', 'fianna ']), { key: 'tribu', op: 'equals', value: 'Fianna' })).toBe(true);
+    expect(meets(withProps(), min('1'))).toBe(false);
+  });
+
+  it('reads numbers, not text, and any repetition that meets counts', () => {
+    expect(meets(withProps(['Fuerza', ' 4,5 ']), min('4'))).toBe(true);
+    expect(meets(withProps(['Fuerza', 'alto']), min('4'))).toBe(false);
+    expect(meets(withProps(['Fuerza', '']), min('-1'))).toBe(false);
+    expect(meets(withProps(['Fuerza', '1'], ['Fuerza', '5']), min('4'))).toBe(true);
+  });
+
+  it('lists the property names of the list once', () => {
+    expect(propertyKeys(setup().role)).toEqual(['Fuerza']);
+  });
+});
+
+describe('missions', () => {
+  it('keeps what was asked, trimmed, with the names of its place and map', () => {
+    const { role, fields } = setup();
+    const mission = addMission(role, { ...fields, name: ' Rescate ', requirements: [{ key: ' Fuerza ', op: 'min', value: ' 3 ' }] });
+    expect(mission).toMatchObject({
+      name: 'Rescate', mapName: 'Ciudad', placeName: 'Bodega', status: 'pending', note: '', participants: [],
+      requirements: [{ key: 'Fuerza', op: 'min', value: '3' }],
+    });
+    expect(role.missions).toEqual([mission]);
+  });
+
+  it('refuses a mission without a name, a place or a usable requirement', () => {
+    const { role, fields } = setup();
+    const refuse = (patch, message) => expect(() => addMission(role, { ...fields, ...patch })).toThrow(new RoleError(message));
+    refuse({ name: '  ' }, 'El nombre de la misión no puede estar vacío.');
+    refuse({ placeId: 'nada' }, 'Elige un lugar para la misión.');
+    refuse({ requirements: [{ key: '', op: 'min', value: '1' }] }, 'Cada requisito necesita una propiedad y un valor.');
+    refuse({ requirements: [{ key: 'Fuerza', op: 'equals', value: ' ' }] }, 'Cada requisito necesita una propiedad y un valor.');
+    refuse({ requirements: [min('mucha')] }, '«al menos» necesita un número.');
+    expect(() => deleteMission(role, 'nada')).toThrow('La misión no existe.');
+    expect(role.missions).toEqual([]);
+  });
+
+  it('reads everyone inside the shape, nested places included', () => {
+    const { role, ana, beto, fields } = setup();
+    expect(presentAt(role, addMission(role, fields))).toEqual([ana.id, beto.id]);
+  });
+
+  it('counts group members and hidden characters, not those on another layer', () => {
+    const { role, ana, beto, caro, mapId, fields, put } = setup();
+    createGroup(role, 'G', ana.id);
+    setMapView(role, mapId, { hidden: [beto.id] });
+    put(caro, 50, 50, addLayer(role, mapId, 'Sótano').id);
+    expect(presentAt(role, addMission(role, fields))).toEqual([ana.id, beto.id]);
+  });
+
+  it('closes keeping the names, and reopens keeping the note', () => {
+    const { role, ana, fields } = setup();
+    const { id } = addMission(role, fields);
+    closeMission(role, id, 'done', ' bien ');
+    removeCharacter(role, ana.id);
+    expect(role.missions[0]).toMatchObject({ status: 'done', note: 'bien', participants: ['Ana', 'Beto'] });
+    reopenMission(role, id);
+    expect(role.missions[0]).toMatchObject({ status: 'pending', note: 'bien', participants: [] });
+  });
+
+  it('stays when its place or map is gone, and reads nobody', () => {
+    const { role, mapId, layerId, zone, fields } = setup();
+    const mission = addMission(role, fields);
+    removePlace(role, mapId, layerId, zone.id);
+    expect(missionSite(role, mission)).toEqual({ present: false, mapName: 'Ciudad', placeName: 'Bodega', layerId: null });
+    expect(presentAt(role, mission)).toEqual([]);
+    updateMission(role, mission.id, { ...fields, name: 'Otro nombre' });
+    expect(role.missions[0].name).toBe('Otro nombre');
+    deleteMap(role, mapId);
+    expect(missionSite(role, role.missions[0])).toMatchObject({ present: false, mapName: 'Ciudad', placeName: 'Bodega' });
+  });
+
+  it('shows the latest name any scene has for a place gone from this one', () => {
+    const { role, mapId, layerId, zone, fields } = setup();
+    const mission = addMission(role, fields);
+    const first = role.sceneId;
+    updatePlace(role, mapId, layerId, zone.id, { name: 'Cava' });
+    expect(missionSite(role, mission)).toEqual({ present: true, mapName: 'Ciudad', placeName: 'Cava', layerId });
+    newScene(role);
+    removePlace(role, mapId, layerId, zone.id);
+    expect(missionSite(role, mission).placeName).toBe('Cava');
+    showScene(role, first);
+    expect(missionSite(role, mission).present).toBe(true);
+  });
+
+  it('is undone edit by edit', () => {
+    const { role, fields } = setup();
+    const undoable = (fn) => {
+      const before = structuredClone(role.missions);
+      const journal = createJournal();
+      recordInto(journal, fn);
+      expect(role.missions).not.toEqual(before);
+      const after = role.missions;
+      revert(role, journal.entries);
+      expect(role.missions).toEqual(before);
+      role.missions = after;
+    };
+    undoable(() => addMission(role, fields));
+    const { id } = role.missions[0];
+    undoable(() => updateMission(role, id, { ...fields, name: 'B' }));
+    undoable(() => closeMission(role, id, 'failed', ''));
+    undoable(() => reopenMission(role, id));
+    undoable(() => deleteMission(role, id));
+  });
+
+  it('records nothing for an update that changes nothing', () => {
+    const { role, fields } = setup();
+    const { id } = addMission(role, fields);
+    const journal = createJournal();
+    recordInto(journal, () => updateMission(role, id, fields));
+    expect(journal.entries).toEqual([]);
+  });
+});

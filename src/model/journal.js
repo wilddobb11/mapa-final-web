@@ -77,6 +77,9 @@ function revertEntry(role, entry) {
     case 'mapList':
       role.maps = entry.maps;
       break;
+    case 'missions':
+      role.missions = entry.missions;
+      break;
     case 'scenes':
       role.scenes = entry.scenes;
       showScene(role, entry.sceneId);
