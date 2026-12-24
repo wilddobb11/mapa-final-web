@@ -5,12 +5,12 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 ## Current state (2026-12-24)
 
 - Everything planned is complete, approved, checked by hand by the user and on `master` (pushed to GitHub): first version, optimization, search, locate and accessibility, timeline and statuses, physical maps, fog of war with the player view, drawing tools and missions.
-- The `.exe` was last rebuilt on 2026-12-24 from branch `layers` (Vite 8.4.6); that build has not been run.
+- The `.exe` was last rebuilt on 2026-12-24 with the new interface and the panel (Vite 8.4.6); that build has not been run.
 - Where the work differs from its plans, it stays as approved (user, 2026-12-24).
 - Left aside (user, 2026-12-24): checks of touch, a second screen and accessibility with real tools. Phone layout postponed.
 - Documentation reorganized, approved and on `master`.
-- The simpler interface (menu bar, redo) is complete and approved on branch `interface`, not yet on `master`; its design and plan are in history.md.
-- The maps and layers panel is complete and approved on branch `layers` (which holds the interface too), not yet on `master`; its design and plan are in history.md.
+- The simpler interface (menu bar, redo) is complete, approved and on `master`; its design and plan are in history.md.
+- The maps and layers panel is complete, approved and on `master` (pushed to GitHub); its design and plan are in history.md.
 
 ## Pending: looks, for a future update (user, 2026-12-23)
 
