@@ -6,7 +6,7 @@ import { createJournal, recordInto, revert } from '../src/model/journal.js';
 import { addMap, contentOf, addLayer, addPlace, updatePlace, removePlace, renameMap, deleteMap, setMapView } from '../src/model/maps.js';
 import { placeCharacter, createGroup } from '../src/model/placement.js';
 import {
-  addMission, updateMission, deleteMission, closeMission, reopenMission, missionSite, presentAt, meets, propertyKeys,
+  addMission, updateMission, deleteMission, closeMission, setMissionNote, reopenMission, missionSite, presentAt, meets, propertyKeys,
 } from '../src/model/missions.js';
 
 const rect = { type: 'rect', x: 0, y: 0, w: 200, h: 200 };
@@ -193,5 +193,22 @@ describe('names of a place or map that is gone', () => {
     const { store, mapId } = stored();
     store.commit((r) => renameMap(r, mapId, 'Ciudad'), { ifChanged: true });
     expect(store.canUndo()).toBe(false);
+  });
+});
+
+describe('setMissionNote', () => {
+  it('keeps the note, trimmed, and leaves the mission pending', () => {
+    const { role, fields } = setup();
+    const { id } = addMission(role, fields);
+    setMissionNote(role, id, '  a medias ');
+    expect(role.missions[0]).toMatchObject({ note: 'a medias', status: 'pending', participants: [] });
+  });
+
+  it('changes nothing when the note is the same', () => {
+    const { role, fields } = setup();
+    const { id } = addMission(role, fields);
+    const before = role.missions;
+    setMissionNote(role, id, ' ');
+    expect(role.missions).toBe(before);
   });
 });

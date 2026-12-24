@@ -553,6 +553,21 @@ await group('missions: create, read who is there, close, reopen, undo', {}, asyn
   await type('input[name=name]', '<b>Otra</b>');
   await s.press('Aceptar');
   expect((await dialog()).includes('<b>Otra</b>') && (await s.count('dialog[open] b')) === 0, 'the name became markup');
+  // A note is kept however the card is closed, without recording an outcome.
+  const noteShown = () => s.page.$eval('dialog[open] textarea[name=note]', (t) => t.value);
+  const reopenCard = async () => {
+    await s.press('Misiones', '#places');
+    await s.press('Abrir <b>Otra</b>');
+  };
+  await type('textarea[name=note]', 'a medias');
+  await s.press('Cerrar');
+  await reopenCard();
+  expect((await noteShown()) === 'a medias', `the note was lost on Cerrar: "${await noteShown()}"`);
+  await type('textarea[name=note]', 'casi');
+  await s.page.keyboard.press('Escape');
+  await wait();
+  await reopenCard();
+  expect((await noteShown()) === 'casi', `the note was lost on Esc: "${await noteShown()}"`);
   await s.press('Cerrar');
   await s.press('Misiones', '#places');
   await s.press('Borrar <b>Otra</b>');

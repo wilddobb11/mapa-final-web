@@ -2,7 +2,7 @@
 
 What has been built, phase by phase, and how. Read this first to know the current state of the project. First plan: `docs/superpowers/plans/2026-12-15-friends-implementation.md`; later plans are beside it.
 
-**Current state (2026-12-23):** Everything planned so far is complete, approved, checked by hand by the user and on `master` (pushed to GitHub): the first plan (Phases 0-8), optimization, search, locate and accessibility, timeline and statuses (delivery 1 of 3), physical maps (delivery 2), and delivery 3 (fog of war with the player view, drawing tools). Audited on 2026-12-23; the four faults found are fixed (`docs/testing.md`) and the `.exe` was rebuilt afterwards. Not checked, skipped by the user: touch, a second screen, accessibility with real tools. **In progress:** missions, on branch `missions` (built, reviewed and approved; in a pull request, not merged into `master`). Not started: phone layout. Open minor points: the two "Pending" sections about looks and minor faults below, and `docs/accessibility-audit.md`.
+**Current state (2026-12-23):** Everything planned so far is complete, approved, checked by hand by the user and on `master` (pushed to GitHub): the first plan (Phases 0-8), optimization, search, locate and accessibility, timeline and statuses (delivery 1 of 3), physical maps (delivery 2), and delivery 3 (fog of war with the player view, drawing tools). Audited on 2026-12-23; the four faults found are fixed (`docs/testing.md`) and the `.exe` was rebuilt afterwards. Not checked, skipped by the user: touch, a second screen, accessibility with real tools. Missions are complete, tried by the user and on `master` (PR #2). The note of a mission is also kept on closing (merged 2026-12-24). No work is in progress. Not started: phone layout. Open minor points: the two "Pending" sections about looks and minor faults below, and `docs/accessibility-audit.md`.
 
 ## Entry template
 
@@ -766,3 +766,9 @@ Reported by the reviewers and not rechecked by Claude unless said:
 **How:** the random campaigns' fog-apply edit now reveals before applying and counts only when a later scene changed; it happened too rarely to be sure of.
 **Checks:** `npm test` -> 47 files, 678 tests; `npm run build` OK; `npm run test:browser` 19/19; `RANDOM_SCALE=50` on the random campaigns (before the fixes) and 20 (after), no failure.
 **Pending (minor, not fixed):** a note typed on a pending card is lost on "Cerrar" or Esc; very long words overflow the mission dialogs, as in "Lugares"; a hand-edited file can hold a non-number "al menos"; focus goes to the page after deleting the last mission in a list with no maps; marks cost about 2 ms a frame at 2000 characters even without missions.
+
+## Missions: note kept on closing — 2026-12-24 — approved by user: yes (2026-12-24)
+
+**Asked by the user** after trying missions (everything checked and approved, merged by PR #2): the note must be saved whether or not an outcome is recorded.
+**Built:** on branch `mission-note`: closing a pending card ("Cerrar" or Esc) keeps the note, as one undo step (`setMissionNote`). Text typed and not yet closed is lost if the whole app is closed with the card open.
+**Checks:** `npm test` 47 files, 680 tests; `npm run test:browser` 19/19; random campaigns 20 times longer, no failure. The `.exe` was rebuilt with it (not yet tried).

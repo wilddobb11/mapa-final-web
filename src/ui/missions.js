@@ -1,7 +1,7 @@
 // Dialogs of the missions: the list, the form and the card with who is in the place.
 import { RoleError } from '../model/role.js';
 import { contentOf } from '../model/maps.js';
-import { addMission, closeMission, deleteMission, meets, missionSite, presentAt, propertyKeys, reopenMission, updateMission } from '../model/missions.js';
+import { addMission, closeMission, deleteMission, meets, missionSite, presentAt, propertyKeys, reopenMission, setMissionNote, updateMission } from '../model/missions.js';
 
 const STATES = { pending: 'Pendiente', done: 'Completada', failed: 'Fallida' };
 const OPS = { min: 'al menos', equals: 'igual a' };
@@ -248,7 +248,11 @@ export function openMissionCard(store, missionId, { returnFocus }) {
 
   const dialog = openDialog('', returnFocus, body, make('div', { className: 'tutorial-actions' }, close));
   const unsubscribe = store.subscribe(render);
-  dialog.addEventListener('close', unsubscribe);
+  dialog.addEventListener('close', () => {
+    unsubscribe();
+    // Closed without an outcome: what was typed is kept. The field of an ended mission is not on screen.
+    if (find(store, missionId)?.status === 'pending') commit(store, (r) => setMissionNote(r, missionId, note.value));
+  });
   render();
   close.focus();
 }

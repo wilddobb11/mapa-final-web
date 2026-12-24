@@ -36,10 +36,11 @@ Steps to follow, with sample files: [test-guide.md](test-guide.md).
 
 ## Missions
 
-- [ ] "Misiones": create, edit, delete; "Nueva misión" from "Lugares".
-- [ ] The card: who is there and who meets each requirement; "Completada", "Fallida", "Reabrir".
-- [ ] "❗" on the map: it opens the card; not seen by players nor in the PNG.
-- [ ] A place deleted or missing in a scene: "lugar no presente".
+- [x] "Misiones": create, edit, delete; "Nueva misión" from "Lugares".
+- [x] The card: who is there and who meets each requirement; "Completada", "Fallida", "Reabrir".
+- [x] "❗" on the map: it opens the card; not seen by players nor in the PNG.
+- [x] A place deleted or missing in a scene: "lugar no presente".
+- [ ] The note of a pending card is kept after "Cerrar" or Esc (added after the check above).
 
 ## Devices and accessibility
 
