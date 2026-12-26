@@ -1,13 +1,7 @@
 // The bar of the player view: what the master may do while the players look. It names maps and layers,
 // which are needed to choose, but no character, place or scene.
 import { activeLayerOf, contentOf } from '../model/maps.js';
-
-function make(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  Object.assign(node, props);
-  node.append(...children);
-  return node;
-}
+import { make } from './dom.js';
 
 function button(label, onClick, title) {
   const b = make('button', { type: 'button', textContent: label });

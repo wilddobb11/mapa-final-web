@@ -5,13 +5,7 @@ import { zoneOccupants } from '../model/placement.js';
 import { openOccupants } from './characterDialogs.js';
 import { removePlaceAsking } from './applyDialog.js';
 import { openMissionEditor } from './missions.js';
-
-function make(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  Object.assign(node, props);
-  node.append(...children);
-  return node;
-}
+import { make, modal } from './dom.js';
 
 function button(label, onClick, title) {
   const b = make('button', { type: 'button', textContent: label, className: label === 'Borrar' ? 'danger' : '' });
@@ -20,15 +14,7 @@ function button(label, onClick, title) {
   return b;
 }
 
-function openDialog(title, ...children) {
-  const heading = make('h2', { id: 'place-dialog-title', textContent: title });
-  const dialog = make('dialog', { className: 'layers' }, heading, ...children);
-  dialog.setAttribute('aria-labelledby', heading.id);
-  dialog.addEventListener('close', () => dialog.remove());
-  document.body.append(dialog);
-  dialog.showModal();
-  return dialog;
-}
+const openDialog = (title, ...children) => modal({ id: 'place-dialog-title', title }, ...children);
 
 // Asks the name and color of a place; resolves to them, or to null when cancelled.
 export function askPlace(title, { name = '', color = '#a0522d', secret = false } = {}) {

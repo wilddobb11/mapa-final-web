@@ -12,7 +12,7 @@ import { createPlayerBar } from './playerView.js';
 import { fogOf } from '../model/fog.js';
 import { openPlaceList } from './placeList.js';
 import { openMissionCard, openMissionList } from './missions.js';
-import { GROUP_RADIUS, boardEdges, buildBoard, exportArea, matchSequence, missionMarks, markCentre, MARK_RADIUS } from '../model/boardView.js';
+import { GROUP_RADIUS, boardEdges, buildBoard, matchSequence, missionMarks, markCentre, MARK_RADIUS } from '../model/boardView.js';
 import { openGroup } from './groups.js';
 import { applyToLater } from './applyDialog.js';
 import { RoleError } from '../model/role.js';
@@ -20,35 +20,23 @@ import { createLayersPanel } from './layersPanel.js';
 import { openContextMenu } from './contextMenu.js';
 import { openHidden, openOccupants, openPutIn, removeFromMap, reveal } from './characterDialogs.js';
 import { standingOn, addToGroup, createGroup, locationOf, moveGroup, placeCharacter } from '../model/placement.js';
-import { EXPORT_MAX_AREA, EXPORT_MAX_SIDE, drawEdgeLabel, drawLabel, edgeMatches, nextMatchNode, strokeEdges } from './map.js';
+import { drawEdgeLabel, edgeMatches, nextMatchNode, strokeEdges } from './map.js';
 import { MAP_PALETTE } from './theme.js';
+import { exportMapImage } from './placesExport.js';
+import { COUNTER_HEIGHT, DIM_ALPHA, NAME_FONT, counterBox, drawChanged, drawCounter, drawGround, drawGroup, drawMark, drawNode, onScreen } from './placesPaint.js';
+import { ARROWS, make } from './dom.js';
 
 const FIT_MARGIN = 60;
 const CLICK_SLOP = 4; // pixels a press may move and still count as a click
 const PAN_STEP = 40; // pixels per arrow press; five times that with Shift
-const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const TOUCH_SLOP = 10;
 const FIT_MAX_SCALE = 1.5;
 const START_VIEW = { x: 40, y: 40, scale: 1 };
-const PIN_DOT = 6; // pixels
-const PLACE_ALPHA = 0.25;
-const NAME_FONT = '13px system-ui, sans-serif';
-const DEAD_FILL = '#808080';
 const MIN_HIT_RADIUS = 10; // pixels
-const COUNTER_HEIGHT = 26;
-const DIM_ALPHA = 0.12;
 const EDGE_LABEL_FONT = '12px system-ui, sans-serif';
 const PULSE_MS = 700;
 const PULSE_SPREAD = 40; // pixels the ring of a located character travels
 const FOG_ALPHA = 0.55; // for the master, who sees what is under it
-const SECRET_ALPHA = 0.5; // what is hidden from players, on the master's map
-
-function make(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  Object.assign(node, props);
-  node.append(...children);
-  return node;
-}
 
 function button(label, onClick, title) {
   const b = make('button', { type: 'button', textContent: label });
@@ -58,162 +46,6 @@ function button(label, onClick, title) {
   }
   b.addEventListener('click', onClick);
   return b;
-}
-
-const onScreen = (view, x, y) => [x * view.scale + view.x, y * view.scale + view.y];
-
-function tracePlace(ctx, shape, view) {
-  ctx.beginPath();
-  if (shape.type === 'polygon') {
-    shape.points.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](...onScreen(view, x, y)));
-    ctx.closePath();
-  } else if (shape.type === 'rect') {
-    ctx.rect(...onScreen(view, shape.x, shape.y), shape.w * view.scale, shape.h * view.scale);
-  } else if (shape.type === 'circle') {
-    ctx.arc(...onScreen(view, shape.x, shape.y), shape.r * view.scale, 0, Math.PI * 2);
-  } else {
-    ctx.arc(...onScreen(view, shape.x, shape.y), PIN_DOT, 0, Math.PI * 2);
-  }
-}
-
-function drawPlace(ctx, place, view, colors, layerOpacity) {
-  const { shape } = place;
-  const opacity = place.secret ? layerOpacity * SECRET_ALPHA : layerOpacity;
-  tracePlace(ctx, shape, view);
-  ctx.fillStyle = place.color;
-  ctx.globalAlpha = opacity * (shape.type === 'pin' ? 1 : PLACE_ALPHA);
-  ctx.fill();
-  ctx.globalAlpha = opacity;
-  ctx.strokeStyle = place.color;
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  // A zone is named in its upper part, leaving the middle for the characters.
-  const box = bounds(shape);
-  const [x, y] = onScreen(view, box.x + box.w / 2, box.y);
-  ctx.fillStyle = colors.text;
-  ctx.fillText(place.name, x, y + (shape.type === 'pin' ? 18 : 12));
-  ctx.globalAlpha = 1;
-}
-
-// With a search, `match` says whether this one is among the results.
-function drawNode(ctx, node, view, colors, match) {
-  const [x, y] = onScreen(view, node.x, node.y);
-  const r = node.r * view.scale;
-  const opacity = node.secret ? node.opacity * SECRET_ALPHA : node.opacity;
-  ctx.globalAlpha = match === false ? opacity * DIM_ALPHA : opacity;
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fillStyle = node.dead ? DEAD_FILL : node.color;
-  ctx.fill();
-  ctx.strokeStyle = colors.outline;
-  ctx.lineWidth = 1;
-  ctx.stroke();
-  if (match) {
-    ctx.beginPath();
-    ctx.arc(x, y, Math.max(r + 4, 6), 0, Math.PI * 2);
-    ctx.strokeStyle = colors.selected;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-  }
-  drawLabel(ctx, node, x, y + r + 11, 1, colors);
-  ctx.globalAlpha = 1;
-}
-
-// "Sala (5)", in place of the circles that do not fit.
-function counterBox(ctx, counter, view) {
-  const text = counter.label;
-  const [x, y] = onScreen(view, counter.x, counter.y);
-  const width = ctx.measureText(text).width + 16;
-  return { text, x, y, left: x - width / 2, top: y - COUNTER_HEIGHT / 2, width };
-}
-
-function drawCounter(ctx, counter, view, colors, match) {
-  const box = counterBox(ctx, counter, view);
-  ctx.globalAlpha = match === false ? counter.opacity * DIM_ALPHA : counter.opacity;
-  ctx.fillStyle = colors.labelBg;
-  ctx.fillRect(box.left, box.top, box.width, COUNTER_HEIGHT);
-  ctx.strokeStyle = colors.selected;
-  ctx.lineWidth = match ? 4 : 2;
-  ctx.strokeRect(box.left, box.top, box.width, COUNTER_HEIGHT);
-  ctx.fillStyle = colors.text;
-  ctx.fillText(box.text, box.x, box.y);
-  ctx.globalAlpha = 1;
-}
-
-// A circle standing for several characters, with their number inside and the name below.
-function drawGroup(ctx, group, view, colors, match) {
-  const [x, y] = onScreen(view, group.x, group.y);
-  const r = GROUP_RADIUS * view.scale;
-  ctx.globalAlpha = match === false ? group.opacity * DIM_ALPHA : group.opacity;
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fillStyle = colors.labelBg;
-  ctx.fill();
-  ctx.strokeStyle = colors.selected;
-  ctx.lineWidth = match ? 5 : 2;
-  ctx.stroke();
-  ctx.fillStyle = colors.text;
-  ctx.fillText(String(group.ids.length), x, y);
-  drawLabel(ctx, { name: group.label }, x, y + r + 11, 1, colors);
-  ctx.globalAlpha = 1;
-}
-
-// A pending mission on a place.
-function drawMark(ctx, mark, view) {
-  const [x, y] = markCentre(mark, view);
-  ctx.globalAlpha = mark.opacity;
-  ctx.beginPath();
-  ctx.arc(x, y, MARK_RADIUS, 0, Math.PI * 2);
-  ctx.fillStyle = '#fff';
-  ctx.fill();
-  ctx.strokeStyle = '#b00020';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  ctx.fillStyle = '#b00020';
-  ctx.fillText('❗', x, y);
-  ctx.globalAlpha = 1;
-}
-
-// A dashed ring around what moved or changed status since the scene before.
-function drawChanged(ctx, at, radius, view, colors) {
-  const [x, y] = onScreen(view, at.x, at.y);
-  ctx.beginPath();
-  ctx.arc(x, y, Math.max(radius * view.scale + 7, 9), 0, Math.PI * 2);
-  ctx.strokeStyle = colors.change;
-  ctx.lineWidth = 3;
-  ctx.setLineDash([5, 3]);
-  ctx.stroke();
-  ctx.setLineDash([]);
-}
-
-// Draws the ground of a board: each layer's background color, image, drawing and places. `shapeOf` follows
-// a place being dragged, `drawingOver` paints a layer's marks and `fogOver` draws its fog over it and
-// everything under it.
-function drawGround(ctx, board, view, colors, images, imageOf, { shapeOf = (place) => place.shape, drawingOver, fogOver } = {}) {
-  ctx.font = NAME_FONT;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  for (const layer of board.layers) {
-    if (layer.drawing?.fill) {
-      // A background color has no edges: it covers all that is on screen.
-      ctx.save();
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.globalAlpha = layer.opacity;
-      ctx.fillStyle = layer.drawing.fill;
-      ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-      ctx.restore();
-    }
-    const image = layer.imageId && imageOf(layer.imageId);
-    if (image) {
-      const { width, height } = images[layer.imageId];
-      ctx.globalAlpha = layer.opacity;
-      ctx.drawImage(image, view.x, view.y, width * view.scale, height * view.scale);
-      ctx.globalAlpha = 1;
-    }
-    if (layer.drawing?.marks.length) drawingOver(layer);
-    for (const place of layer.places) drawPlace(ctx, { ...place, shape: shapeOf(place) }, view, colors, layer.opacity);
-    fogOver?.(layer);
-  }
 }
 
 // Builds the tab: state (map on screen, view per map, mode "places", "fog" or "draw"), the canvas,
@@ -1049,57 +881,11 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     scheduleDraw();
   });
 
-  // The whole map on screen as an image: visible layers, places and characters, with the lines the view
-  // asks for. Null when the map is empty. Searching, selecting and "Ver cambios" do not show in it.
+  // The map on screen as an image, or null when there is nothing to show.
   async function exportCanvas() {
     if (!mapId) return null;
-    const role = store.activeRole();
-    const board = buildBoard(role, mapId);
-    // Backgrounds not drawn yet are decoded first.
-    for (const { imageId } of board.layers) {
-      if (!imageId || imageOf(imageId)) continue;
-      await images.get(imageId).decode();
-    }
-    const out = document.createElement('canvas');
-    let ctx = out.getContext('2d');
-    ctx.font = NAME_FONT;
-    const withName = (item, name) => ({ ...item, half: Math.max(item.r ?? GROUP_RADIUS, ctx.measureText(name).width / 2) });
-    const named = {
-      layers: board.layers.map((l) => ({ ...l, places: l.places.map((place) => withName({ shape: place.shape, r: 0 }, place.name)) })),
-      nodes: board.nodes.map((n) => withName(n, n.name)),
-      groups: board.groups.map((g) => withName(g, g.label)),
-      counters: board.counters.map((c) => ({ ...c, half: counterBox(ctx, c, { x: 0, y: 0, scale: 1 }).width / 2 })),
-    };
-    const area = exportArea(named, role.images);
-    if (!area) return null;
-    const ratio = Math.min(2, EXPORT_MAX_SIDE / Math.max(area.width, area.height), Math.sqrt(EXPORT_MAX_AREA / (area.width * area.height)));
-    out.width = Math.floor(area.width * ratio);
-    out.height = Math.floor(area.height * ratio);
-    ctx = out.getContext('2d');
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(0, 0, out.width, out.height);
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    const view = { x: -area.x, y: -area.y, scale: 1 };
-    const colors = MAP_PALETTE.light;
-    // The marks are painted apart, at the size of the image, and laid over their layer.
-    const sheet = document.createElement('canvas');
-    drawGround(ctx, board, view, colors, role.images, imageOf, {
-      drawingOver: (layer) => {
-        paintDrawing(sheet, layer.drawing.marks, { x: -area.x * ratio, y: -area.y * ratio, scale: ratio }, [out.width, out.height]);
-        ctx.save();
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.globalAlpha = layer.opacity;
-        ctx.drawImage(sheet, 0, 0);
-        ctx.restore();
-      },
-    });
-    const edges = boardEdges(role, board.nodes, { showAll: role.mapViews[mapId]?.showAll, always: role.mapViews[mapId]?.always });
-    strokeEdges(ctx, edges, view, colors);
-    ctx.font = NAME_FONT;
-    for (const group of board.groups) drawGroup(ctx, group, view, colors);
-    for (const node of board.nodes) drawNode(ctx, node, view, colors);
-    for (const counter of board.counters) drawCounter(ctx, counter, view, colors);
-    return out;
+    const decode = (id) => images.get(id).decode();
+    return exportMapImage({ role: store.activeRole(), mapId, imageOf, decode });
   }
 
   changes.subscribe(scheduleDraw);

@@ -8,6 +8,7 @@ import { pairEdges } from '../model/edges.js';
 import { MAP_PALETTE } from './theme.js';
 import { statusesOf, isDead } from '../model/statusView.js';
 import { withLoading, describeFailure, isMemoryFailure } from './loading.js';
+import { make } from './dom.js';
 
 const NAME_MIN_SCALE = 0.5; // names are hidden below this zoom, except for the selected node
 const FIT_MAX_SCALE = 1.5; // keeps a map with very few nodes from being blown up
@@ -30,13 +31,6 @@ const PULSE_MS = 700;
 const PULSE_SPREAD = 40; // pixels the ring of a located node travels
 const nameFont = (size) => `${size}px system-ui, sans-serif`;
 const LABEL_FONT = '12px system-ui, sans-serif';
-
-function make(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  Object.assign(node, props);
-  node.append(...children);
-  return node;
-}
 
 // Drawn graph: the characters that have a position, and one edge per related pair.
 export function buildModel(role) {

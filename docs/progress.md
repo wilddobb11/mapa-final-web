@@ -28,7 +28,12 @@ Phase 2, on the same branch, committed:
 - Reviewed by a subagent; three small faults it found are fixed.
 - Checks: `npm test` 48 files, 711 tests passed; `npm run test:browser` 28/28 groups; `dotnet build desktop` without warnings; a temporary copy of the `.exe`, with its own data folder, marked a list saved after its download. `release/` not rebuilt.
 
-Next: the two maintenance notes.
+Phase 3, on the same branch:
+
+- S1 and S2 done: `ui/placesPaint.js`, `ui/placesExport.js` and `ui/dom.js`. Nothing should look or work differently.
+- Checks: `npm test` 48 files, 711 tests passed; `npm run test:browser` 28/28 groups; same pixels and dialog HTML as before on a test map; no undefined names (eslint, run outside the project).
+
+Every finding of the review is dealt with. Merged into `master` (user, 2026-12-25).
 
 ## Pending: looks, for a future update (user, 2026-12-23)
 

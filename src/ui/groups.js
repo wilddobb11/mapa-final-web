@@ -2,13 +2,7 @@
 import { addToGroup, removeFromGroup, renameGroup } from '../model/placement.js';
 import { RoleError } from '../model/role.js';
 import { openPutIn, reveal } from './characterDialogs.js';
-
-function make(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  Object.assign(node, props);
-  node.append(...children);
-  return node;
-}
+import { make } from './dom.js';
 
 function button(label, onClick, title) {
   const b = make('button', { type: 'button', textContent: label });

@@ -4,10 +4,10 @@ import { activeLayerOf, contentOf } from '../model/maps.js';
 import { RoleError } from '../model/role.js';
 import { MAX_TEXT, addMark, drawingOf, eraseMarks, hitMark, markBounds, markFrom, moveMark, removeMark, setFill } from '../model/drawing.js';
 import { paintDrawing } from './drawPaint.js';
+import { ARROWS, make } from './dom.js';
 
 const GRAB = 10; // pixels around the first point of a polygon, or around a mark to pick it
 const KEY_STEP = 10; // pixels per arrow press; five times that with Shift
-const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const INK = '#808080'; // reads on the light and the dark map
 // Line width and eraser radius, or the size of a text.
 const WIDTHS = [['fine', 'Fino', 3, 10, 'Pequeño', 16], ['medium', 'Medio', 8, 25, 'Mediano', 28], ['thick', 'Grueso', 20, 60, 'Grande', 48]];
@@ -26,13 +26,6 @@ const TOOLS = {
   erase: ['Goma', 'Arrastra para borrar, o usa las flechas e Intro en cada giro (dos veces para terminar).'],
 };
 const FREEHAND = ['brush', 'erase']; // keep every point they pass
-
-function make(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  Object.assign(node, props);
-  node.append(...children);
-  return node;
-}
 
 function button(label, onClick) {
   const b = make('button', { type: 'button', textContent: label });

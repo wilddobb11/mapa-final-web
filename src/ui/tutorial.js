@@ -1,12 +1,7 @@
 // Nine-step tutorial in a modal dialog. Button and tab names must match the rest of the UI.
-const SEEN_KEY = 'friends:tutorial-seen';
 
-function make(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  Object.assign(node, props);
-  node.append(...children);
-  return node;
-}
+import { make } from './dom.js';
+const SEEN_KEY = 'friends:tutorial-seen';
 
 const p = (text) => make('p', { textContent: text });
 

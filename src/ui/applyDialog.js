@@ -1,13 +1,7 @@
 // The screen of "Aplicar a las escenas siguientes": one question per conflict, then a single change.
 import { applyChanges, decide, planApply, planPlaceDeletion } from '../model/apply.js';
 import { removePlace } from '../model/maps.js';
-
-function make(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  Object.assign(node, props);
-  node.append(...children);
-  return node;
-}
+import { make } from './dom.js';
 
 function button(label, onClick) {
   const b = make('button', { type: 'button', textContent: label, className: label === 'Borrar' ? 'danger' : '' });

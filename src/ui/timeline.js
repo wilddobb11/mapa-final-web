@@ -1,13 +1,7 @@
 // The bar under the app that moves along the scenes, and the dialog with the scene list and its actions.
 import { newScene, duplicateScene, renameScene, moveScene, deleteScene, currentScene } from '../model/timeline.js';
 import { stepScene, sceneCaption } from '../model/sceneNav.js';
-
-function make(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  Object.assign(node, props);
-  node.append(...children);
-  return node;
-}
+import { make } from './dom.js';
 
 function button(label, onClick, title) {
   const b = make('button', { type: 'button', textContent: label });

@@ -1,15 +1,9 @@
 // Status symbols as they show in the page, and the dialog that edits the list of statuses of a role.
 import { RoleError, saveStatusDef, isSameStatusDef, removeStatusDef } from '../model/role.js';
 import { DEAD_ID } from '../model/timeline.js';
+import { make } from './dom.js';
 
 const NEW_COLOR = '#cc3333';
-
-function make(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  Object.assign(node, props);
-  node.append(...children);
-  return node;
-}
 
 // The symbols, each underlined in its color. Decorative: the names go in the accessible name of the owner.
 export function statusBadges(statuses) {

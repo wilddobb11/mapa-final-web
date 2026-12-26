@@ -4,10 +4,10 @@ import { CELL, contains, handles, isValidShape, moveShape, placeAt, resizeShape,
 import { activeLayerOf, addPlace, updatePlace } from '../model/maps.js';
 import { RoleError } from '../model/role.js';
 import { askPlace, confirmRemovePlace, editPlace } from './placeList.js';
+import { ARROWS } from './dom.js';
 
 const GRAB = 10; // pixels around a handle or the first point of a polygon
 const KEY_STEP = 10; // pixels per arrow press; five times that with Shift
-const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const TOOLS = {
   select: ['Seleccionar', 'Pulsa un lugar para seleccionarlo. Seleccionado: arrástralo o usa las flechas; Espacio elige un punto para cambiar la forma.'],
   polygon: ['Polígono', 'Pulsa para añadir puntos; pulsa el primero o Intro para cerrar. Esc cancela.'],

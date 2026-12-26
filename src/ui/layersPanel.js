@@ -9,13 +9,7 @@ import { checkImageFile, readBackground } from './imageImport.js';
 import { withLoading } from './loading.js';
 import { applyToLater } from './applyDialog.js';
 import { openContextMenu } from './contextMenu.js';
-
-function make(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  Object.assign(node, props);
-  node.append(...children);
-  return node;
-}
+import { make } from './dom.js';
 
 // `key` finds the control again after a redraw; `name` is what it is called when its text does not say it.
 function button(text, key, onClick, name) {

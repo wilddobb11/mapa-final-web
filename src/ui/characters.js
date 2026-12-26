@@ -7,6 +7,7 @@ import { statusBadges, openStatusDialog } from './statuses.js';
 import { openContextMenu } from './contextMenu.js';
 import { locationOf } from '../model/placement.js';
 import { removeFromMap } from './characterDialogs.js';
+import { make } from './dom.js';
 
 const DRAG_SLOP = 6; // pixels before a press on a row becomes a drag
 
@@ -15,13 +16,6 @@ const LOCATE_PROBLEMS = {
   hidden: 'Ese personaje está oculto: marca su casilla y pulsa «Generar mapa».',
   unplaced: 'Ese personaje aún no está en el mapa: pulsa «Generar mapa».',
 };
-
-function make(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  Object.assign(node, props);
-  node.append(...children);
-  return node;
-}
 
 // `maps` acts on physical maps: { canDrop(), drop(id, x, y), putIn(id, returnFocus), menuItems(id, returnFocus) }.
 export function mountCharacters(el, store, { search, changes, onLocate, maps }) {
