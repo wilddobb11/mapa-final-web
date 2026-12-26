@@ -6,12 +6,12 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 
 - Everything planned is complete, approved and on `master`: first version, optimization, search, locate and accessibility, timeline and statuses, physical maps, fog of war with the player view, drawing tools, missions, the simpler interface (menu bar, redo) and the maps and layers panel. The user checked it by hand, the interface and the panel included (confirmed 2026-12-25).
 - The code review of 2026-12-25 and all its fixes are on `master`; report in [code-review.md](code-review.md), entries below.
-- Untried by the user: the items under "Review fixes", "Attributes", "Search suggestions" and "Fading far lines" in [pending-checks.md](pending-checks.md).
-- `release/` was rebuilt on 2026-12-26 with attributes, the search suggestions and the fading of far lines; that build has not been run. The desktop zip holds the same build and the test guide with sections 11 to 13.
+- Untried by the user: the items under "Review fixes", "Attributes", "Search suggestions", "Fading far lines" and "Drawing interface" in [pending-checks.md](pending-checks.md).
+- `release/` was rebuilt on 2026-12-26 with attributes, the search suggestions, the fading of far lines and the drawing interface; that build has not been run. The desktop zip holds the same build and the test guide with sections 11 to 14.
 - Attributes with colored categories (part 1 of 4), with the ticks of the color box, are on `master` and pushed (2026-12-26).
 - Search suggestions (part 2 of 4) are finished, approved, on `master` and pushed (2026-12-26).
 - Fading far lines (part 3 of 4) is finished, approved, on `master` and pushed (2026-12-26).
-- In progress, on branch `draw-interface`: 4) drawing interface, plan approved (2026-12-26), phase 1 approved, phase 2 built and waiting for the user's review.
+- In progress, on branch `draw-interface`: 4) drawing interface, plan approved (2026-12-26), all 3 phases built, the closing waiting for the user's review.
 - Where the work differs from its plans, it stays as approved (user, 2026-12-24).
 - Left aside (user, 2026-12-24): checks of touch, a second screen and accessibility with real tools. Phone layout postponed.
 
@@ -55,6 +55,11 @@ From the review of the fading of far lines (2026-12-26):
 
 15. In some narrow windows (seen at 480 and 900 px) ticking "Atenuar lejanas" in "Relaciones" adds a line to the bar and moves the map 36 px.
 16. With ten or more towns of the same size, all related, the shortest lines between towns do not fade; with one big town and a single far character, the longest lines inside the town fade like theirs. Both follow from the agreed measure.
+
+From the drawing interface review (2026-12-26):
+
+17. In windows about 900 to 1000 px wide and 500 px high, the map is too low for the toolbox: at 900 x 500 almost none of it shows.
+18. Holding Enter down on "Dibujar" or on "Salir (Esc)" enters the mode again and can leave brush marks (older than this work).
 
 ## Pending: accessibility gaps
 
@@ -241,3 +246,9 @@ New work is recorded here, one short entry per phase, newest at the bottom.
 **Built:** `src/ui/drawToolbox.js`: the nine tools as icons in two columns, the color and a slider for the size, floating at the left of the map. The bar keeps the layer, its background, "Relleno" and "Cuadrícula", on one line at 1366 px.
 **How:** brush and shapes (1 to 60), eraser (5 to 100) and text (10 to 96) remember their own size until the app closes, and start at the middle ones of before. While the slider moves, a sample at the center of the map shows the real size at that zoom. On a low map the toolbox scrolls. "Borrar trazo" goes at its right.
 **Checks:** `npm test` 819 tests; browser groups 56/56, seven new: the toolbox (names, thickness against the sample, sizes remembered, a stroke that passes under it, the keyboard) and six window sizes where nothing covers anything. Existing drawing checks moved to a free part of the map, since the toolbox covers where they drew. Screenshots in both themes.
+
+## Drawing interface, phase 3: closing - 2026-12-26 - approved by user: yes
+
+**Built:** tutorial, README, `docs/project.md`, test guide section 14 and pending checks; `release/` and the desktop zip rebuilt.
+**Independent review** (one subagent, whole branch): nothing critical. Fixed: with its scroll bar, the toolbox met "Borrar trazo" and scrolled sideways (the checks ran without scroll bars; now they have them); Esc left the mode with the "Capas" list still open over the map, or while typing in a text field or dragging a character from the list; the slider was too short to choose every size, now it takes the whole width. Tests seen failing first, but for the drag, which has none. Left: pending faults 17 and 18.
+**Checks:** `npm test` 819 tests; browser groups 57/57. The page inside the `.exe` is the current `dist/index.html`, and the zip holds that `.exe`; it has not been run.

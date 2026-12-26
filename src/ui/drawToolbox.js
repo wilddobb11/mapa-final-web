@@ -59,7 +59,7 @@ export function createToolbox(tools, { ink, onTool, onColor, onSize }) {
   });
 
   return {
-    el: make('div', { className: 'draw-tools', hidden: true }, ...buttons, color, make('div', { className: 'draw-size' }, slider, number)),
+    el: make('div', { className: 'draw-tools', hidden: true }, ...buttons, color, make('div', { className: 'draw-size' }, number, slider)),
     get color() {
       return color.value;
     },

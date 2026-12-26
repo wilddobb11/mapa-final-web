@@ -113,3 +113,11 @@ Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 
 - [ ] "Atenuar lejanas" in "Relaciones", with a strong and a weak long line.
 - [ ] The same on a physical map, the player view and the PNG.
 - [ ] The `.exe` rebuilt with it opens your lists.
+
+## Drawing interface
+
+Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 14.
+
+- [ ] The frame, "Salir (Esc)" and Esc in "Dibujar" and in "Niebla".
+- [ ] The toolbox: every tool, the color and the slider with its sample.
+- [ ] The `.exe` rebuilt with it opens your lists and your drawings.

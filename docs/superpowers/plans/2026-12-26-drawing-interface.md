@@ -41,11 +41,11 @@ Files: create `src/ui/drawToolbox.js` (icons, buttons, color, size); modify `src
 
 ## Phase 3: closing
 
-- [ ] Adjust icons, colors and order with the user, if they ask after trying it.
-- [ ] Tutorial, README, `docs/project.md` (code map included), test guide (section 5 corrected, new section 14), `pending-checks.md`, `testing.md`, `conversations.md`.
-- [ ] One reviewer subagent over the whole branch; fix what matters, tests first.
-- [ ] `.exe` and desktop zip rebuilt; the page inside checked against `dist/index.html`.
-- [ ] Entry, stop. After approval: commit, archive the design and this plan in `history.md`, `master` when the user says so.
+- [x] Adjust icons, colors and order with the user, if they ask after trying it.
+- [x] Tutorial, README, `docs/project.md` (code map included), test guide (section 5 corrected, new section 14), `pending-checks.md`, `testing.md`, `conversations.md`.
+- [x] One reviewer subagent over the whole branch; fix what matters, tests first.
+- [x] `.exe` and desktop zip rebuilt; the page inside checked against `dist/index.html`.
+- [x] Entry, stop. After approval: commit, archive the design and this plan in `history.md`, `master` when the user says so.
 
 ## Review focus
 

@@ -404,6 +404,12 @@ export function createLayersPanel(store, { loading, mapId, showMap, newMap, rena
     setMode,
     toggle: (from) => (open ? hide() : show({ from, focus: mode === 'dropdown' })),
     isOpen: () => open,
+    // Closes the dropdown; false when there was none open.
+    dismiss() {
+      if (!open || mode !== 'dropdown') return false;
+      hide();
+      return true;
+    },
     // Never up for the players.
     setPlayers(on) {
       players = on;

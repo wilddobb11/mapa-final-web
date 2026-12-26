@@ -30,7 +30,7 @@ It is delivered as a single `dist/index.html` that opens by double click, and as
 
 **Physical maps.** Maps in an order the user chooses, with layers (shown or hidden, each with an opacity from 10 to 100 %), an optional PNG background per layer (up to 20 MB, reduced to 4096 px per side, 300 MB per list), places (polygon, rectangle, circle, pin) that nest, characters placed on them, groups, and relation lines on request. A full zone shows a counter. "Aplicar ... a las siguientes" copies a place, a layer or a map to the later scenes and asks where they differ.
 
-**Drawing.** Per layer and scene: brush, line, rectangle, circle, polygon, text, eraser, select, background color or none, and a guide grid.
+**Drawing.** Per layer and scene: brush, line, rectangle, circle, polygon, text, eraser, select, background color or none, and a guide grid. The size goes from 1 to 60 for brush and shapes, 5 to 100 for the eraser (its radius) and 10 to 96 for text, each remembered until the app closes; while the slider moves, a sample shows it on the map.
 
 **Fog of war and player view.** Fog per layer and scene: cover or reveal with brush, rectangle, polygon or a place. "Oculto para jugadores" marks places, characters and statuses. "Vista de jugadores" shows the map without the fogged or hidden things; undo there cannot go back past entering it. Applying fog to later scenes spreads only revealed areas.
 
@@ -52,7 +52,7 @@ One top row: the title (with "Sin guardar en archivo" under it), the menu bar, t
 | Mapas | New, rename, delete map; layers, places, missions; apply the map to the later scenes |
 | Ayuda | Tutorial |
 
-Over a physical map there is one bar (map selector, place tools, "Niebla", "Dibujar"). Zoom buttons, the "Colores" box (foldable; not with the fog or drawing tools) and the actions of what is selected float over the map; "Misiones", "Capas" and "Vista de jugadores" stay at its top right. A right click on the ground of a map offers a new map or a new layer.
+Over a physical map there is one bar (map selector, place tools, "Niebla", "Dibujar"). Zoom buttons, the "Colores" box (foldable; not with the fog or drawing tools) and the actions of what is selected float over the map; "Misiones", "Capas" and "Vista de jugadores" stay at its top right. While drawing or in the fog, a colored frame surrounds the map and a strip at its top left names the mode and leaves it, as Esc does once nothing is in progress; the drawing tools are in a toolbox under it. Players see none of it. A right click on the ground of a map offers a new map or a new layer.
 
 The "Mapas y capas" panel, at the right of the map, lists the maps and their layers (the top one drawn over the others): choose, reorder with ▲ ▼ or by dragging with the mouse, show or hide, set the opacity, and under "⋯" rename, set or remove the background, apply to later scenes and delete. It is a dropdown or a fixed column, as chosen there or in "Opciones"; below 900 px it goes under the map. The player view never shows it.
 

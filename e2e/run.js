@@ -24,7 +24,7 @@ function expect(condition, what) {
 // `init` runs in the page before it loads; with `broken` the page is not expected to start.
 async function open({ width = 1366, height = 768, fresh = false, init, broken = false } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'friends-e2e-'));
-  const browser = await puppeteer.launch({ executablePath: CHROME, userDataDir: join(dir, 'profile') });
+  const browser = await puppeteer.launch({ executablePath: CHROME, userDataDir: join(dir, 'profile'), ignoreDefaultArgs: ['--hide-scrollbars'] }); // scroll bars take room, as for the user
   const page = await browser.newPage();
   await page.setViewport({ width, height });
   const errors = [];
@@ -1033,6 +1033,25 @@ await group('maps: the frame and the exit of the drawing and fog modes', {}, asy
   await s.press('Capas', '#places');
   await esc();
   await is('Modo niebla', 'after closing the layers panel');
+  const panelShown = () => s.$('#places .layers-panel', (e) => e.offsetParent !== null);
+  for (const button of ['Niebla', 'Dibujar']) {
+    if (button === 'Dibujar') {
+      await s.press('Salir (Esc)', '.mode-strip');
+      await s.press('Dibujar', '#places');
+    }
+    const name = await strip();
+    await s.press('Capas', '#places');
+    await page.focus('#places canvas');
+    await esc();
+    expect(!(await panelShown()), `${name}: Esc on the map did not close the panel`);
+    await is(name, 'after closing the panel from the map');
+  }
+  // An Esc in a text field is of the field.
+  await page.focus('.add-row input');
+  await esc();
+  await is('Modo dibujo', 'after Esc in a text field');
+  await s.press('Salir (Esc)', '.mode-strip');
+  await s.press('Niebla', '#places');
 
   // The players see neither; leaving their view goes back to the fog, not further.
   await s.press('Vista de jugadores', '#places');
@@ -1123,6 +1142,8 @@ await group('maps: the toolbox of the drawing mode', {}, async (s) => {
   expect(await s.redAt([60, 200]), 'the stroke is cut at the toolbox');
   await s.undo();
 
+  expect((await s.$(slider, (i) => i.clientWidth)) >= 85, 'the slider is too short to choose a size');
+
   // The arrows on the slider change it and nothing else.
   await page.focus(slider);
   await page.keyboard.press('ArrowRight');
@@ -1130,7 +1151,7 @@ await group('maps: the toolbox of the drawing mode', {}, async (s) => {
   expect(await page.evaluate((q) => document.activeElement.matches(q), slider), 'the slider lost the focus');
 });
 
-for (const [width, height, fixed] of [[1366, 768, false], [1366, 768, true], [1366, 450, false], [1100, 700, true], [900, 700, true], [360, 700, false]]) {
+for (const [width, height, fixed] of [[1366, 768, false], [1366, 768, true], [1366, 600, false], [1366, 450, false], [1100, 700, true], [900, 700, true], [360, 700, false]]) {
   await group(`maps: the toolbox is clear of the rest at ${width} x ${height}${fixed ? ', panel fixed' : ''}`, { width, height, init: fixed ? () => localStorage.setItem('friends:settings', '{"layersPanel":"fixed"}') : undefined }, async (s) => {
     await s.tab('places');
     await s.press('Dibujar', '#places');
@@ -1146,6 +1167,8 @@ for (const [width, height, fixed] of [[1366, 768, false], [1366, 768, true], [13
       const meet = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
       const pairs = names.flatMap((a, i) => names.slice(i + 1).filter((b) => meet(parts[a], parts[b])).map((b) => `${a} meets ${b}`));
       const tools = parts['.draw-tools'];
+      const box = document.querySelector('.draw-tools');
+      if (box.offsetHeight - box.clientHeight > 4) pairs.push('the toolbox scrolls sideways');
       if (tools.bottom > stage.bottom || tools.height < 60) pairs.push(`toolbox of ${Math.round(tools.height)} px`);
       return pairs;
     });

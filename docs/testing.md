@@ -234,6 +234,12 @@ Done by Claude and, separately, by an independent reviewer. Nothing approved was
 - Time to draw a frame with every line, off and on, 200 characters all related and 1000 x 20: at most 5 % more.
 - The `.exe` rebuilt with it has not been run.
 
+## Drawing interface (2026-12-26)
+
+- `npm test`: 53 files, 819 tests; browser groups 57/57, nine new: frame, exit and Esc in both modes; the toolbox; and seven window sizes where nothing covers anything. All groups now run with visible scroll bars, as a user has them.
+- A subagent reviewed the whole branch.
+- The `.exe` rebuilt with it has not been run.
+
 ## Not tested (as of 2026-12-26)
 
 - A real screen reader, Windows high contrast, 200 % text-only zoom.
@@ -246,7 +252,7 @@ Done by Claude and, separately, by an independent reviewer. Nothing approved was
 
 Marca cada línea al probarla y anota lo que viste cuando algo sea distinto.
 
-**Estado (2026-12-26):** secciones 1 a 5 y 7 a 9 comprobadas. La sección 6 se omitió. La sección 10 (arreglos de la revisión), la 11 (atributos y colores), la 12 (sugerencias del buscador) y la 13 (atenuar las líneas lejanas) están pendientes con el `.exe` reconstruido.
+**Estado (2026-12-26):** secciones 1 a 5 y 7 a 9 comprobadas. La sección 6 se omitió. La sección 10 (arreglos de la revisión), la 11 (atributos y colores), la 12 (sugerencias del buscador), la 13 (atenuar las líneas lejanas) y la 14 (la nueva interfaz de dibujo) están pendientes con el `.exe` reconstruido.
 
 ### Antes de empezar
 
@@ -367,3 +373,14 @@ Guarda tus listas antes: lo que guardes con esta versión no lo abre una anterio
 - [ ] En «Mapas», elige «Ver» › «Ver todas las relaciones» y marca «Atenuar lejanas», abajo a la izquierda: se atenúan las líneas entre lugares alejados, también las de 10.
 - [ ] Entra en «Vista de jugadores» y marca «Mostrar relaciones a los jugadores»: se ven igual de atenuadas. En «Exportar PNG…», también.
 - [ ] Cierra la aplicación y ábrela: cada casilla sigue como la dejaste.
+
+### 14. La nueva interfaz de dibujo
+
+- [ ] En «Mapas», pulsa **Dibujar**: el mapa tiene un marco azul y pone «Modo dibujo». Sal con **Salir (Esc)**, y otra vez con la tecla Esc.
+- [ ] Pulsa **Niebla**: el marco es naranja. Elige **Polígono**, marca un punto y pulsa Esc tres veces: cancela, suelta la herramienta y sale.
+- [ ] En **Dibujar**, pasa el ratón por los iconos: sale el nombre de cada uno. Prueba los nueve.
+- [ ] Mueve el deslizador del grosor: sale una muestra en el centro del mapa. Dibuja: el trazo tiene ese grosor.
+- [ ] Cambia el tamaño de la **Goma** y el del **Texto**, y vuelve al **Pincel**: cada uno recuerda el suyo.
+- [ ] Dibuja un trazo largo que pase por debajo de la caja de herramientas: no se corta.
+- [ ] Entra en **Vista de jugadores** desde los dos modos: no se ven ni el marco ni las herramientas.
+- [ ] Tus dibujos de antes se ven igual que siempre.

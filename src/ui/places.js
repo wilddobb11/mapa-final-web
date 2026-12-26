@@ -382,11 +382,13 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     e.preventDefault(); // the fog the master may go back to stays
     if (!fog.key(e)) leavePlayers();
   });
-  // The same Esc leaves the drawing or the fog, once nothing is in progress.
+  // The same Esc leaves the drawing or the fog, once nothing is in progress and the panel is not over the map.
+  // In a text field, or while a character is dragged from the list, it is not for the mode.
   document.addEventListener('keydown', (e) => {
     if (mode === 'places' || players || el.hidden || e.key !== 'Escape' || e.defaultPrevented || e.repeat || document.querySelector('dialog[open]')) return;
+    if (document.body.classList.contains('dragging') || e.target.closest?.('textarea, input:not([type="checkbox"], [type="range"], [type="color"])')) return;
     e.preventDefault();
-    if (!active().key(e)) leaveMode();
+    if (!active().key(e) && !panel.dismiss()) leaveMode();
   });
   // Whichever tools the canvas works with now.
   const active = () => ({ places: tools, fog, draw: draw_ })[mode];
