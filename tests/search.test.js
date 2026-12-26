@@ -232,10 +232,19 @@ describe('attributes', () => {
     expect(find('enemigos -3')).toEqual(['Ana,Carl', 1]);
   });
 
-  it('a free property named like a relation type is still read as the relation', () => {
+  it('a free property, or a name, with the same word as a relation type is found too', () => {
     const { role, ids } = sample();
-    addCharacter(role, { name: 'Eva', properties: [prop('trato', 'enemigo')] });
-    expect([...searchRole(role, 'enemigo').ids].sort()).toEqual([ids.Ana, ids.Carl].sort());
+    ids.Eva = addCharacter(role, { name: 'Eva', properties: [prop('trato', 'enemigo'), prop('enemigos', 'muchos')] }).id;
+    ids.Rey = addCharacter(role, { name: 'Rey Enemigo' }).id;
+    const find = (text) => {
+      const { ids: found, relations } = searchRole(role, text);
+      return [Object.keys(ids).filter((name) => found.has(ids[name])).join(), relations.size];
+    };
+    expect(find('enemigo')).toEqual(['Ana,Carl,Eva,Rey', 1]);
+    expect(find('enemigos')).toEqual(['Ana,Carl,Eva', 1]); // a property name alone does not hide the relations
+    expect(find('trato: enemigo')).toEqual(['Eva', 0]);
+    expect(find('rey enemigo')).toEqual(['Rey', 0]);
+    expect(find('ana enemigos')).toEqual(['Ana,Carl', 1]);
   });
 
   it('also say whose relation is wanted', () => {

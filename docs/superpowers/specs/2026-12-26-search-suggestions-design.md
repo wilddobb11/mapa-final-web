@@ -31,6 +31,7 @@ A) List visible as soon as the box is pressed. B) Only while typing: less in the
 ## Calls of Claude, to check
 
 - A value contained in a longer one matches both ("Chile" also finds "Chile Norte"), as the search does today.
+- Agreed with the user (2026-12-26): free properties with the same word as a relation type are found too, as attributes are, so that no suggestion comes out empty.
 - Suggestions come from the scene on screen for relation types, as the search does.
 
 ## How (builder)

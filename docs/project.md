@@ -86,7 +86,7 @@ Every file starts with a comment that says what it does; this is the index to fi
 | --- | --- |
 | Start | `src/main.js` (startup, wires the views), `index.html`, `src/styles.css` |
 | State and undo | `model/store.js`, `journal.js`, `history.js` |
-| Characters and relations | `model/role.js`, `attributes.js`, `edges.js`, `statusView.js`, `search.js`, `csv.js` |
+| Characters and relations | `model/role.js`, `attributes.js`, `edges.js`, `statusView.js`, `search.js`, `suggestions.js`, `csv.js` |
 | Scenes | `model/timeline.js`, `sceneNav.js`, `changes.js`, `apply.js` |
 | Physical maps | `model/maps.js`, `placement.js`, `boardView.js`, `fog.js`, `drawing.js`, `missions.js` |
 | Saving | `model/storage.js` and `autosave.js` (IndexedDB), `fileFormat.js` with `fileMaps.js`, `fileFog.js`, `fileDrawing.js`, `fileMissions.js`, `fileAttributes.js` (`.json`), `migrate.js`, `legacyStorage.js`, `settings.js` |

@@ -1,6 +1,6 @@
 // Search over characters (name, properties, attributes) and relations (type, value). Pure: it never changes a role.
 import { MIN_VALUE, MAX_VALUE } from './role.js';
-import { categoriesOf, withAttributes } from './attributes.js';
+import { propertiesOf, withAttributes } from './attributes.js';
 
 const MIN_TYPE_WORD = 3; // "de", "en"... are not relation words
 const CONNECTORS = ['de', 'del', 'con']; // "amigo de Ana"
@@ -77,24 +77,21 @@ function readQuery(words, types) {
   return { wanted, values: [...values], rest: wanted.length ? rest.filter((w) => !filler(w)) : rest };
 }
 
-// For words that are also a relation type ("enemigo"): who is in a category with that name. `only` when the
-// words name the attribute too ("bando enemigo"), so that no relation is meant.
-function inCategory(role, words) {
-  const ids = new Set();
-  let only = false;
-  for (const character of role.characters) {
-    const properties = categoriesOf(role, character);
-    if (!properties.length || !matchCharacter({ name: character.name, properties }, words)) continue;
-    // Not by the name alone: that is no category.
-    if (words.every((w) => fold(character.name).includes(w))) continue;
-    ids.add(character.id);
-    only ||= properties.some((p) => {
-      const [key, value] = [fold(p.key), fold(p.value)];
-      return words.every((w) => key.includes(w) || value.includes(w)) && !words.every((w) => value.includes(w));
-    });
-  }
-  return { ids, only };
+// Whether a relation type written in full finds its relations: "de", or "hijo de 5", would not.
+export function findsType(type, types) {
+  const { wanted, values, rest } = readQuery(parseQuery(type), types);
+  return wanted.length > 0 && !values.length && !rest.length;
 }
+
+// Whether the words are the name and the value of a property of someone, both needed ("bando enemigo").
+// Then no relation is meant, even when a word is also a relation type.
+const namesProperty = (role, words) =>
+  role.characters.some((character) =>
+    propertiesOf(role, character).some((p) => {
+      const [key, value] = [fold(p.key), fold(p.value)];
+      return words.every((w) => key.includes(w) || value.includes(w)) && !words.every((w) => key.includes(w)) && !words.every((w) => value.includes(w));
+    }),
+  );
 
 // null for an empty query; else the matching character ids and the matching "from|to" relation keys.
 export function searchRole(role, text, types = typeWords(role)) {
@@ -108,14 +105,9 @@ export function searchRole(role, text, types = typeWords(role)) {
 
   const matching = (list) => role.characters.filter((c) => matchCharacter(withAttributes(role, c), list)).map((c) => c.id);
   const whose = byType && rest.length > 0 ? new Set(matching(rest)) : null;
-  if (!byType) {
-    for (const id of matching(words)) ids.add(id);
-    if (lone === null) return { ids, relations };
-  } else {
-    const members = inCategory(role, words);
-    for (const id of members.ids) ids.add(id);
-    if (members.only) return { ids, relations };
-  }
+  // Also with a relation type: a name or a property may hold the same word ("enemigo").
+  for (const id of matching(words)) ids.add(id);
+  if (byType ? namesProperty(role, words) : lone === null) return { ids, relations };
 
   if (values.length > 1) return { ids, relations }; // one relation cannot have two values
   const value = byType ? (values[0] ?? null) : lone;

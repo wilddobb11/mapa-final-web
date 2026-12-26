@@ -22,7 +22,7 @@ A) Vertical toolbox at the left of the map, as in drawing programs. B) Small but
 
 ## Behavior
 
-- **Drawing and fog modes:** a colored frame around the map and a strip "Modo dibujo" or "Modo niebla" with "Salir (Esc)". It replaces "Listo". Esc works as today: first it cancels what is in progress.
+- **Drawing and fog modes:** a colored frame around the map and a strip "Modo dibujo" or "Modo niebla" with "Salir (Esc)". It replaces "Listo". Esc first cancels what is in progress or lets go of the tool, then leaves the mode: as today in drawing, new in fog (user, 2026-12-26). The frame and the strip are never shown in the player view.
 - **Toolbox (drawing):** the nine current tools as icons, each with its name as tooltip and accessible name, then color and size. The chosen tool is clearly marked.
 - **Size:** a slider with a preview of the thickness. Brush and shapes, eraser and text each remember their own, until the app closes, as tool settings do today.
 - **Small top row:** layer, background, "Sin fondo", fill, grid and map selector.

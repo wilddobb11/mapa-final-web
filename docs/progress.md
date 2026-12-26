@@ -8,7 +8,8 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 - The code review of 2026-12-25 and all its fixes are on `master`; report in [code-review.md](code-review.md), entries below.
 - Untried by the user: the items under "Review fixes" and "Attributes" in [pending-checks.md](pending-checks.md).
 - `release/` was rebuilt on 2026-12-26 with attributes and the ticks of the color box; the page inside it is the one of the current code. The desktop zip holds the same build and the test guide with section 11.
-- In progress, on branch `attributes` (designs in `superpowers/specs/`): 1) attributes with colored categories, all 5 phases and the ticks of the color box done and approved, not on `master` nor pushed; then 2) search suggestions, 3) fading long lines, 4) drawing interface, each designed and approved, plan still to write.
+- Attributes with colored categories (part 1 of 4), with the ticks of the color box, are on `master` and pushed (2026-12-26).
+- In progress, on branch `suggestions` (designs in `superpowers/specs/`): 2) search suggestions, phase 1 of 3 done, phase 2 built and waiting for the user's review; then 3) fading long lines and 4) drawing interface, designed and approved, plans still to write.
 - Where the work differs from its plans, it stays as approved (user, 2026-12-24).
 - Left aside (user, 2026-12-24): checks of touch, a second screen and accessibility with real tools. Phone layout postponed.
 
@@ -180,3 +181,10 @@ New work is recorded here, one short entry per phase, newest at the bottom.
 **Asked by the user:** turn off the color of a category from the "Colores" box. Asked what the characters should look like, the user chose transparent, like those without category, not gone from the map.
 **Built:** a tick by each category (none for "Sin categoría"); `role.uncolored` in the model, `sinColorear` in the file (still version 8; the builds of that version made before it ignore it). A view setting, like "Colorear por": saved with the list, not an undo step. Search, missions, CSV and counts do not change.
 **Checks:** tests first; `npm test` 789; browser groups 36/36. `.exe` and desktop zip rebuilt with it.
+
+## Search suggestions, phase 1: data - 2026-12-26 - approved by user: yes
+
+**Built:** `src/model/suggestions.js`: what the search box will offer for a text (attributes, property names and relation types when empty; the values of a chosen name; values, types and characters while typing), at most 50 of each group. No screen yet.
+**Changed in the search:** a free property or a character name with the same word as a relation type is found too, besides the relations; naming the property and its value ("facción aliados") asks for that alone, as with attributes. Names were not in the plan: without them, choosing the character "Rey Enemigo" could find nobody.
+**How:** tests first. Names and values that differ only in accents or capitals are one. An attribute or category with nobody is not offered. The decisions on lines and fog are written in their designs.
+**Checks:** `npm test` 800 tests, one of them trying thousands of suggestions of random lists: all find someone; browser groups 36/36.
