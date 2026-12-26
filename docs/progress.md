@@ -12,6 +12,18 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 - The simpler interface (menu bar, redo) is complete, approved and on `master`; its design and plan are in history.md.
 - The maps and layers panel is complete, approved and on `master` (pushed to GitHub); its design and plan are in history.md.
 
+## Code review (2026-12-25)
+
+Report in [code-review.md](code-review.md): two medium findings, four low, two maintenance notes.
+
+The user asked for all of them to be fixed, medium first. Phase 1, on branch `review-fixes`, committed:
+
+- M1 fixed: mission numbers read `1.000` as one thousand; "igual a" matches equal numbers.
+- M2 fixed in part: an unchanged damaged autosave is not copied again. The user decided not to add a way to download the copies.
+- Checks: `npm test` 48 files, 707 tests passed; `npm run test:browser` 26/26 groups.
+
+Next: the four low findings, then the two maintenance notes.
+
 ## Pending: looks, for a future update (user, 2026-12-23)
 
 1. With a place selected, the hint line appears above the map and moves its content down about 30 px (the place buttons now float over the map and no longer do).

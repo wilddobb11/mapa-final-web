@@ -49,6 +49,26 @@ describe('requirements', () => {
     expect(meets(withProps(['Fuerza', '1'], ['Fuerza', '5']), min('4'))).toBe(true);
   });
 
+  it('reads a dot before three digits as a thousands separator', () => {
+    const has = (value, wanted) => meets(withProps(['Fuerza', value]), min(wanted));
+    expect(has('500', '1.000')).toBe(false);
+    expect(has('2', '1.000')).toBe(false);
+    expect(has('1.500', '100')).toBe(true);
+    expect(has('1.500,5', '1')).toBe(true);
+    expect(has('1.000.000', '999999')).toBe(true);
+    expect(has('1.5', '2')).toBe(false); // any other dot is still a decimal mark
+    expect(has('0.125', '1')).toBe(false);
+  });
+
+  it('compares two numbers by value for "igual a"', () => {
+    const equals = (value, wanted) => meets(withProps(['Fuerza', value]), { key: 'Fuerza', op: 'equals', value: wanted });
+    expect(equals('1,5', '1.5')).toBe(true);
+    expect(equals('1000', '1.000')).toBe(true);
+    expect(equals('1', '1.000')).toBe(false);
+    expect(equals('alto', 'Alto ')).toBe(true);
+    expect(equals('alto', 'bajo')).toBe(false);
+  });
+
   it('lists the property names of the list once', () => {
     expect(propertyKeys(setup().role)).toEqual(['Fuerza']);
   });

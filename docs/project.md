@@ -30,7 +30,7 @@ It is delivered as a single `dist/index.html` that opens by double click, and as
 
 **Fog of war and player view.** Fog per layer and scene: cover or reveal with brush, rectangle, polygon or a place. "Oculto para jugadores" marks places, characters and statuses. "Vista de jugadores" shows the map without the fogged or hidden things; undo there cannot go back past entering it. Applying fog to later scenes spreads only revealed areas.
 
-**Missions.** A reminder at a place of a map, with requirements on character properties ("al menos", "igual a"). Its card shows who stands there in the scene on screen and who meets each requirement; it is closed by hand as completed or failed, keeping who was there and a note. Missions are not tied to a scene and players never see them.
+**Missions.** A reminder at a place of a map, with requirements on character properties ("al menos", "igual a"; numbers as written in Spanish, `1.000` is a thousand and `1,5` has decimals). Its card shows who stands there in the scene on screen and who meets each requirement; it is closed by hand as completed or failed, keeping who was there and a note. Missions are not tied to a scene and players never see them.
 
 **Files.** "Guardar" downloads one list as `.json` (format version 7; older versions load). CSV import and export of characters. PNG export of the map on screen, always with the light palette.
 

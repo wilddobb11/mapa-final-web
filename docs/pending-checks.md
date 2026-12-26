@@ -80,3 +80,7 @@ The user chose to skip the unticked ones (2026-12-23) and to leave them aside (2
 - [x] "Localizar" on a character of a full zone opens its list.
 - [x] After "Guardar" and closing at once, the app reopens with what was saved.
 - [x] A CSV exported by the app and imported again adds nothing.
+
+## Review fixes
+
+- [ ] In a mission, ask "al menos" `1.000`: a character with 500 does not meet it, one with `1.500` does.

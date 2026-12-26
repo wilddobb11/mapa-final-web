@@ -7,6 +7,7 @@
 | [conversations.md](conversations.md) | What was asked and decided in each working session. |
 | [testing.md](testing.md) | Tests carried out, what has not been tested, and the guide to try the app (in Spanish), with sample files in `samples/`. |
 | [pending-checks.md](pending-checks.md) | What the user has checked by hand and what is still untried. |
+| [code-review.md](code-review.md) | Code review of the whole repository (2026-12-25): findings and which are fixed. |
 | [history.md](history.md) | Finished documents, whole: source specification, designs, plans, progress log and accessibility audit. |
 
 Also: [README](../README.md) (build and use) and [CLAUDE.md](../CLAUDE.md) (project rules).

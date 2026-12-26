@@ -125,7 +125,7 @@ describe('storage', () => {
     const b = await open(name);
     expect(await b.load()).toEqual({ status: 'unreadable' });
     expect(await b.backupUnreadable()).toBe('kept');
-    expect(await b.backupUnreadable()).toBe('kept');
+    expect(await b.backupUnreadable()).toBe('kept'); // the same data: not copied again
     const fresh = [createRole('fresh')];
     expect(await b.save(state(fresh))).toBe('saved');
 
@@ -141,9 +141,28 @@ describe('storage', () => {
         req.onerror = () => reject(req.error);
       };
     });
-    expect(check.length).toBe(2);
+    expect(check.length).toBe(1);
     expect(check[0].roles).toEqual([{ id: good.id, name: 5 }]);
     expect((await (await open(name)).load()).roles).toEqual(fresh);
+  });
+
+  it('copies again once the stored data has changed, keeping the earlier copy', async () => {
+    const name = freshName();
+    const a = await open(name);
+    await a.load();
+    await a.save(state([createRole('A')]));
+    expect(await a.backupUnreadable()).toBe('kept');
+    await a.save(state([createRole('B')]));
+    expect(await a.backupUnreadable()).toBe('kept');
+    expect(await a.backupUnreadable()).toBe('kept');
+    const copies = await new Promise((resolve) => {
+      const r = indexedDB.open(name);
+      r.onsuccess = () => {
+        const req = r.result.transaction('backup').objectStore('backup').getAll();
+        req.onsuccess = () => (r.result.close(), resolve(req.result));
+      };
+    });
+    expect(copies.map((c) => c.roles[0].name)).toEqual(['A', 'B']);
   });
 
   it('clear empties roles and meta but keeps backups', async () => {
