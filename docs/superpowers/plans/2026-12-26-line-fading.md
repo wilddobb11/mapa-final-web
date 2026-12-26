@@ -36,14 +36,14 @@ Files: create `src/model/fading.js`, `src/ui/fadeControl.js`, `tests/fading.test
 
 Files: modify `src/ui/places.js`, `src/ui/placesExport.js`, `src/model/boardView.js`, `tests/boardView.test.js`, `e2e/run.js`.
 
-- [ ] The same control in the bar of the physical maps, with its own setting. Only distance counts (`byStrength: false`).
-- [ ] The scale uses all the lines between the characters drawn on that map, even those not shown, so "Mostrar siempre sus relaciones" does not change how the others look. Kept until the list, the map or the player view changes.
-- [ ] Failing tests of the scale: the same with one or all characters showing lines; hiding a layer updates it; no lines, no error.
-- [ ] The opacity multiplies that of the layers, as now. Same exceptions as in phase 1.
-- [ ] The player view and "Exportar PNG" follow the setting of the physical maps. The player bar gets no control.
-- [ ] Browser check: two groups far apart; near lines in full, far ones fainter, a 10 included; player view and image the same; at 1366 px with the panel fixed the bar does not grow taller than today by more than one line.
-- [ ] Time per frame with 200 characters all related and 1000 x 20, fading on and off, on both maps. If it adds more than a third, reduce the opacity steps.
-- [ ] Tests, entry, stop.
+- [x] The same control on the physical maps, with its own setting (floating at the bottom left: the bar had no room at 1366 px). Only distance counts (`byStrength: false`).
+- [x] The scale uses all the lines between the characters drawn on that map, even those not shown, so "Mostrar siempre sus relaciones" does not change how the others look. Kept until the list, the map or the player view changes.
+- [x] Failing tests of the scale: the same with one or all characters showing lines; hiding a layer updates it; no lines, no error.
+- [x] The opacity multiplies that of the layers, as now. Same exceptions as in phase 1.
+- [x] The player view and "Exportar PNG" follow the setting of the physical maps. The player bar gets no control.
+- [x] Browser check: two groups far apart; near lines in full, far ones fainter, a 10 included; player view and image the same; at 1366 px with the panel fixed the bar does not grow taller than today by more than one line.
+- [x] Time per frame with 200 characters all related and 1000 x 20, fading on and off, on both maps. If it adds more than a third, reduce the opacity steps.
+- [x] Tests, entry, stop.
 
 ## Phase 3: closing
 

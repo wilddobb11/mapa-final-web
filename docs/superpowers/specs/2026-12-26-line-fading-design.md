@@ -30,7 +30,7 @@ A) Fade by length only: cleanest, but the layout puts enemies far apart, so stro
 
 ## Calls of Claude, to check
 
-- Each map tab, "Relaciones" and the physical maps, has its own control in its bar, with its own tick and slider.
+- Each map tab, "Relaciones" and the physical maps, has its own control, with its own tick and slider: in the bar of "Relaciones", and floating at the bottom left of the physical maps, whose bar has no room at 1366 px.
 - The choice belongs to the app, not to each list, like the theme.
 - The PNG and the player view look like the screen.
 - A faded line never disappears completely.

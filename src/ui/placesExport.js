@@ -1,14 +1,15 @@
 // "Exportar PNG" of a physical map.
-import { boardEdges, buildBoard, exportArea, GROUP_RADIUS } from '../model/boardView.js';
+import { boardEdges, boardScale, buildBoard, exportArea, GROUP_RADIUS } from '../model/boardView.js';
+import { lineOpacity } from '../model/fading.js';
 import { paintDrawing } from './drawPaint.js';
-import { EXPORT_MAX_AREA, EXPORT_MAX_SIDE, strokeEdges } from './map.js';
+import { EXPORT_MAX_AREA, EXPORT_MAX_SIDE, strokeByOpacity, strokeEdges } from './map.js';
 import { NAME_FONT, counterBox, drawCounter, drawGround, drawGroup, drawNode } from './placesPaint.js';
 import { MAP_PALETTE } from './theme.js';
 
 // The whole map as an image: visible layers, places and characters, with the lines the view asks for.
 // Null when the map is empty. Searching, selecting and "Ver cambios" do not show in it. `imageOf` gives a
-// background already decoded and `decode` waits for one that is not.
-export async function exportMapImage({ role, mapId, imageOf, decode }) {
+// background already decoded and `decode` waits for one that is not; `fading` is "Atenuar lejanas".
+export async function exportMapImage({ role, mapId, imageOf, decode, fading }) {
   const board = buildBoard(role, mapId);
   // Backgrounds not drawn yet are decoded first.
   for (const { imageId } of board.layers) {
@@ -49,7 +50,9 @@ export async function exportMapImage({ role, mapId, imageOf, decode }) {
     },
   });
   const edges = boardEdges(role, board.nodes, { showAll: role.mapViews[mapId]?.showAll, always: role.mapViews[mapId]?.always });
-  strokeEdges(ctx, edges, view, colors);
+  const scale = fading.on && edges.length ? boardScale(role, board.nodes) : null;
+  if (scale) strokeByOpacity(ctx, edges, (e) => lineOpacity(e, scale, { amount: fading.amount, byStrength: false }), view, colors, true);
+  else strokeEdges(ctx, edges, view, colors);
   ctx.font = NAME_FONT;
   for (const group of board.groups) drawGroup(ctx, group, view, colors);
   for (const node of board.nodes) drawNode(ctx, node, view, colors);

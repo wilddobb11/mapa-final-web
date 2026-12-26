@@ -123,7 +123,7 @@ export function changedPairs({ relations, removed }) {
   return pairs;
 }
 
-const pairOf = (edge) => (edge.a.id < edge.b.id ? `${edge.a.id}|${edge.b.id}` : `${edge.b.id}|${edge.a.id}`);
+export const pairOf = (edge) => (edge.a.id < edge.b.id ? `${edge.a.id}|${edge.b.id}` : `${edge.b.id}|${edge.a.id}`);
 
 // Changed pairs without a line: `bare` still have a relation (only a type, value 0), `gone` have none.
 export function unlinedChanges(relations, pairs, edges) {
@@ -203,15 +203,17 @@ export function relationFade(edges, fading, pairs) {
   return (e) => (pairs?.has(pairOf(e)) ? 1 : lineOpacity(e, scale, { amount: fading.amount, byStrength: true }));
 }
 
-// Strokes the lines from the faintest up, so that those in full stay on top.
-export function strokeByOpacity(ctx, edges, opacityOf, view, colors) {
+// Strokes the lines in groups of the same opacity; `faintFirst` leaves those in full on top.
+export function strokeByOpacity(ctx, edges, opacityOf, view, colors, faintFirst) {
   const groups = new Map();
   for (const e of edges) {
     const opacity = opacityOf(e);
     if (!groups.has(opacity)) groups.set(opacity, []);
     groups.get(opacity).push(e);
   }
-  for (const [opacity, group] of [...groups].sort(([a], [b]) => a - b)) {
+  const order = [...groups];
+  if (faintFirst) order.sort(([a], [b]) => a - b);
+  for (const [opacity, group] of order) {
     ctx.globalAlpha = opacity;
     strokeEdges(ctx, group, view, colors);
   }
@@ -323,7 +325,7 @@ function drawMap(ctx, model, view, options = {}) {
   ctx.globalAlpha = 1;
   if (pairs) markEdges(ctx, lit, pairs, view, colors);
   const fade = near ? null : relationFade(model.edges, fading, pairs);
-  if (fade) strokeByOpacity(ctx, lit, fade, view, colors);
+  if (fade) strokeByOpacity(ctx, lit, fade, view, colors, true);
   else strokeEdges(ctx, lit, view, colors);
   if (pairs) {
     const isDim = (a, b) => near !== null && !(near.has(a) && near.has(b));

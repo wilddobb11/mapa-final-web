@@ -3,6 +3,7 @@ import { currentScene, DEAD_ID } from './timeline.js';
 import { statusesOf, isDead } from './statusView.js';
 import { bounds, enclosing, placeAt, placeCells } from '../map/geometry.js';
 import { pairEdges } from './edges.js';
+import { lineScale } from './fading.js';
 import { isCovered } from './fog.js';
 import { drawingBounds } from './drawing.js';
 import { isSecret } from './placement.js';
@@ -47,6 +48,10 @@ export function boardEdges(role, nodes, { selectedId = null, showAll = false, al
   const wanted = new Set(selectedId ? [selectedId] : always);
   return edges.filter((e) => wanted.has(e.a.id) || wanted.has(e.b.id));
 }
+
+// What counts as far on the map: measured on all the lines between the drawn characters, shown or not, so
+// that showing those of one more character does not change how the others look.
+export const boardScale = (role, nodes) => lineScale(boardEdges(role, nodes, { showAll: true }));
 
 // The rectangle an image of the whole board needs, margin included; null when there is nothing on it.
 // `images` gives the size of each background; a node, group, counter or place may carry `half`, half the

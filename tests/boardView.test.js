@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { createRole, addCharacter, updateCharacter, setStatus, setRelation } from '../src/model/role.js';
 import { placeCharacter, placeInto, locationOf, createGroup, addToGroup, removeFromGroup } from '../src/model/placement.js';
 import { addMap, contentOf, addLayer, addPlace, setMapView } from '../src/model/maps.js';
-import { buildBoard, boardEdges, exportArea, matchSequence, missionMarks, markCentre, MARK_RADIUS } from '../src/model/boardView.js';
+import { buildBoard, boardEdges, boardScale, exportArea, matchSequence, missionMarks, markCentre, MARK_RADIUS } from '../src/model/boardView.js';
 import { addMission, closeMission } from '../src/model/missions.js';
 import { addAttribute, addCategory, assign, setColorBy } from '../src/model/attributes.js';
 import { newScene } from '../src/model/timeline.js';
@@ -137,6 +137,39 @@ function cast() {
   for (const [from, to] of [[a, b], [b, c], [c, d]]) setRelation(role, from, to, { value: 3, type: '' });
   return { role, mapId, streets, a, b, c, d };
 }
+
+describe('boardScale', () => {
+  // Two pairs far from each other, each on its own layer, all related.
+  const far = () => {
+    const { role, mapId, streets, cellar } = setup();
+    const spots = [[streets, 0], [streets, 50], [cellar, 5000], [cellar, 5050]];
+    const ids = spots.map(([layer, x], i) => {
+      const { id } = addCharacter(role, { name: `P${i}` });
+      placeCharacter(role, id, { mapId, layerId: layer.id, x, y: 0 });
+      return id;
+    });
+    ids.forEach((a, i) => ids.slice(i + 1).forEach((b) => setRelation(role, a, b, { value: 10, type: '' })));
+    return { role, mapId, cellar };
+  };
+  const scale = (role, mapId) => boardScale(role, buildBoard(role, mapId).nodes);
+
+  it('counts every line between the drawn characters, shown or not', () => {
+    const { role, mapId } = far();
+    expect(boardEdges(role, buildBoard(role, mapId).nodes, {})).toEqual([]);
+    expect(scale(role, mapId)).toEqual({ near: 50, far: 5050 });
+  });
+
+  it('leaves out the characters of a hidden layer', () => {
+    const { role, mapId, cellar } = far();
+    setMapView(role, mapId, { layers: { [cellar.id]: 'hidden' } });
+    expect(scale(role, mapId)).toEqual({ near: 50, far: 50 });
+  });
+
+  it('is null without lines', () => {
+    const { role, mapId } = setup();
+    expect(scale(role, mapId)).toBe(null);
+  });
+});
 
 describe('boardEdges', () => {
   const pairs = (role, mapId, options) =>

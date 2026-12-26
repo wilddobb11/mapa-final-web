@@ -10,7 +10,7 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 - `release/` was rebuilt on 2026-12-26 with attributes and the search suggestions; that build has not been run. The desktop zip holds the same build and the test guide with sections 11 and 12.
 - Attributes with colored categories (part 1 of 4), with the ticks of the color box, are on `master` and pushed (2026-12-26).
 - Search suggestions (part 2 of 4) are finished, approved, on `master` and pushed (2026-12-26).
-- In progress, on branch `fading`: 3) fading far lines, plan approved (2026-12-26), phase 1 built and waiting for the user's review. Then 4) drawing interface, designed and approved, plan still to write.
+- In progress, on branch `fading`: 3) fading far lines, plan approved (2026-12-26), phase 1 approved, phase 2 built and waiting for the user's review. Then 4) drawing interface, designed and approved, plan still to write.
 - Where the work differs from its plans, it stays as approved (user, 2026-12-24).
 - Left aside (user, 2026-12-24): checks of touch, a second screen and accessibility with real tools. Phone layout postponed.
 
@@ -211,3 +211,9 @@ New work is recorded here, one short entry per phase, newest at the bottom.
 **Built:** `src/model/fading.js` (how faint a line is), `src/ui/fadeControl.js` (tick "Atenuar lejanas" and slider), in the bar of "Relaciones"; the choice is kept in the settings, apart for each map tab. The exported image follows it.
 **How:** far is measured between the short and the long lines of the same map; the stronger direction protects a line, and 10 or -10 never fades. Lines of a selected character, found by a search or changed ("Ver cambios") are in full.
 **Checks:** `npm test` 812 tests; browser groups 39/39, one new. With it off, the map is drawn as on `master` (compared pixel by pixel in both themes). Screenshots in both themes; the bar keeps its height, also at 360 px.
+
+## Fading far lines, phase 2: the physical maps - 2026-12-26 - approved by user: yes
+
+**Built:** the same tick and slider on the physical maps, with their own choice. Only the distance counts: a 10 fades too. The player view and the exported image follow it.
+**How:** far is measured on all the lines between the characters drawn on the map, shown or not. Lines of a character picked with "Ver relaciones", found by a search or changed ("Ver cambios") are in full. Differs from the plan: the control floats at the bottom left of the map, because in the bar it took a second line at 1366 px; it hides with the fog and drawing tools and in the player view.
+**Checks:** `npm test` 815 tests; browser groups 40/40, one new (two towns with every relation at 10: image, search, players, selection, changes). Time to draw a frame with every line shown, off and on: 200 characters all related, 74 and 76 ms; 1000 x 20, 75 and 78 ms; on "Relaciones", 55 and 57, 58 and 60.

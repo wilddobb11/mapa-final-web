@@ -20,6 +20,9 @@ export function createFadeControl(tab, onChange) {
   slider.addEventListener('input', change);
   return {
     el: make('span', { className: 'fade-control' }, make('label', {}, tick, 'Atenuar lejanas'), slider),
+    set disabled(off) {
+      tick.disabled = slider.disabled = off;
+    },
     get value() {
       return value;
     },

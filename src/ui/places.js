@@ -10,9 +10,10 @@ import { drawingBounds } from '../model/drawing.js';
 import { createFogCache } from './fogPaint.js';
 import { createPlayerBar } from './playerView.js';
 import { fogOf } from '../model/fog.js';
+import { lineOpacity } from '../model/fading.js';
 import { openPlaceList } from './placeList.js';
 import { openMissionCard, openMissionList } from './missions.js';
-import { GROUP_RADIUS, boardEdges, buildBoard, matchSequence, missionMarks, markCentre, MARK_RADIUS } from '../model/boardView.js';
+import { GROUP_RADIUS, boardEdges, boardScale, buildBoard, matchSequence, missionMarks, markCentre, MARK_RADIUS } from '../model/boardView.js';
 import { openGroup } from './groups.js';
 import { applyToLater } from './applyDialog.js';
 import { RoleError } from '../model/role.js';
@@ -20,11 +21,12 @@ import { createLayersPanel } from './layersPanel.js';
 import { openContextMenu } from './contextMenu.js';
 import { openHidden, openOccupants, openPutIn, removeFromMap, reveal } from './characterDialogs.js';
 import { standingOn, addToGroup, createGroup, locationOf, moveGroup, placeCharacter } from '../model/placement.js';
-import { drawEdgeLabel, edgeMatches, nextMatchNode, strokeEdges } from './map.js';
+import { changedPairs, drawEdgeLabel, edgeMatches, nextMatchNode, pairOf, strokeByOpacity } from './map.js';
 import { MAP_PALETTE } from './theme.js';
 import { exportMapImage } from './placesExport.js';
 import { COUNTER_HEIGHT, DIM_ALPHA, NAME_FONT, counterBox, drawChanged, drawCounter, drawGround, drawGroup, drawMark, drawNode, onScreen } from './placesPaint.js';
 import { createColorBox } from './colorBox.js';
+import { createFadeControl } from './fadeControl.js';
 import { ARROWS, make } from './dom.js';
 
 const FIT_MARGIN = 60;
@@ -153,7 +155,8 @@ export function mountPlaces(el, store, { loading, search, changes }) {
   canvas.tabIndex = 0;
   const hint = make('p', { className: 'map-message', textContent: 'Crea un mapa: clic derecho aquí o menú «Mapas».' });
   const colorBox = createColorBox(store);
-  const stage = make('div', { className: 'map-stage' }, canvas, hint, colorBox, zoomControls);
+  const fadeControl = createFadeControl('places', () => scheduleDraw());
+  const stage = make('div', { className: 'map-stage' }, canvas, hint, colorBox, fadeControl.el, zoomControls); // in the bar the control would wrap it and move the map
 
   const tools = createPlaceTools({
     store,
@@ -389,6 +392,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     // Missions whose map was deleted are still listed.
     missionButton.hidden = mode !== 'places';
     colorBox.hidden = mode !== 'places';
+    fadeControl.el.hidden = mode !== 'places';
     missionButton.disabled = !mapId && !store.activeRole().missions.length;
     playerBar.el.hidden = !players;
     if (players) playerBar.sync();
@@ -443,6 +447,21 @@ export function mountPlaces(el, store, { loading, search, changes }) {
 
   const putIn = (id, returnFocus = canvas) => openPutIn(store, { id, mapId, centre: centreOf, returnFocus });
 
+  // What gives the opacity of each line for being far, whatever its strength; null when nothing fades. Those
+  // of a selected character, found by a search or changed ("Ver cambios") stay in full.
+  let lastScale = {}; // kept until the list, the map or who looks at it changes
+  function fadeOf(nodes, matches, differs) {
+    const { on, amount } = fadeControl.value;
+    if (!on || selectedId) return null;
+    const role = store.activeRole();
+    const key = `${role.id} ${store.revisionOf(role.id)} ${mapId} ${players}`;
+    if (lastScale.key !== key) lastScale = { key, scale: boardScale(role, nodes) };
+    const { scale } = lastScale;
+    if (!scale) return null;
+    const changed = differs && changedPairs(differs);
+    return (e) => ((matches && edgeMatches(e, search.relations())) || changed?.has(pairOf(e)) ? 1 : lineOpacity(e, scale, { amount, byStrength: false }));
+  }
+
   // Redraws the whole map: layers in order with their places, drawings, fog and characters.
   function draw() {
     frame = 0;
@@ -490,20 +509,17 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     // Players see lines only if asked, and never those of a character picked with "Ver relaciones".
     const edges = players && !playerBar.relations ? [] : boardEdges(store.activeRole(), nodes, { selectedId, showAll, always });
     const matches = players ? null : search.ids();
-    // A line is as faint as the fainter of its two ends, and fainter still when a search passes it by.
-    const faint = (e) => Math.min(e.a.opacity, e.b.opacity) * (matches && !edgeMatches(e, search.relations()) ? DIM_ALPHA : 1);
-    for (const opacity of new Set(edges.map(faint))) {
-      ctx.globalAlpha = opacity;
-      strokeEdges(ctx, edges.filter((e) => faint(e) === opacity), view, colors);
-    }
-    ctx.globalAlpha = 1;
+    const differs = players ? null : changes.of('places');
+    const fade = edges.length ? fadeOf(board.nodes, matches, differs) : null;
+    // A line is as faint as the fainter of its two ends, and fainter still when a search passes it by or it is far.
+    const faint = (e) => Math.min(e.a.opacity, e.b.opacity) * (matches && !edgeMatches(e, search.relations()) ? DIM_ALPHA : 1) * (fade?.(e) ?? 1);
+    strokeByOpacity(ctx, edges, faint, view, colors, Boolean(fade));
     const lit = (ids) => (matches ? ids.some((id) => matches.has(id)) : undefined);
     for (const group of board.groups) drawGroup(ctx, dragged(group), view, colors, lit(group.ids));
     for (const node of nodes) drawNode(ctx, node, view, colors, lit([node.id]));
     for (const counter of board.counters) drawCounter(ctx, counter, view, colors, lit(counter.ids));
     // Only for the master at work on places: not with the fog or drawing tools, nor for players.
     if (mode === 'places') for (const mark of missionMarks(store.activeRole(), mapId)) drawMark(ctx, mark, view);
-    const differs = players ? null : changes.of('places');
     if (differs) {
       const did = (id) => differs.moved.has(id) || differs.characters.has(id);
       for (const node of nodes) if (did(node.id)) drawChanged(ctx, node, node.r, view, colors);
@@ -803,7 +819,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     }
     select.replaceChildren(...role.maps.map((m) => make('option', { value: m.id, textContent: m.name })));
     select.value = mapId ?? '';
-    for (const control of [select, fogButton, drawButton, ...zoomControls.children]) control.disabled = !mapId;
+    for (const control of [select, fogButton, drawButton, ...zoomControls.children, fadeControl]) control.disabled = !mapId;
     // The last map went away with the drawing or fog tools up: nothing is left to work on.
     if (!mapId && mode !== 'places') {
       mode = 'places';
@@ -888,7 +904,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
   async function exportCanvas() {
     if (!mapId) return null;
     const decode = (id) => images.get(id).decode();
-    return exportMapImage({ role: store.activeRole(), mapId, imageOf, decode });
+    return exportMapImage({ role: store.activeRole(), mapId, imageOf, decode, fading: fadeControl.value });
   }
 
   changes.subscribe(scheduleDraw);

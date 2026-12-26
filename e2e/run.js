@@ -5,9 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
-import { createRole, addCharacter } from '../src/model/role.js';
+import { createRole, addCharacter, setRelation } from '../src/model/role.js';
 import { addMap, addPlace, contentOf } from '../src/model/maps.js';
-import { placeInto } from '../src/model/placement.js';
+import { duplicateScene } from '../src/model/timeline.js';
+import { placeCharacter, placeInto } from '../src/model/placement.js';
 import { serializeRole } from '../src/model/fileFormat.js';
 
 const PAGE = pathToFileURL(fileURLToPath(new URL('../dist/index.html', import.meta.url))).href;
@@ -803,6 +804,73 @@ await group('far lines fade on the relation map', { init: watchLines }, async (s
     }),
   );
   expect(found.includes(1) && found.every((o) => o === 1 || o === 0.12), `with a search: ${found}`);
+});
+
+await group('far lines fade on the physical maps, strong ones too', { init: watchLines }, async (s) => {
+  const { page } = s;
+  // Two towns of 3, everyone related with a 10.
+  const role = createRole('Pueblos');
+  const map = addMap(role, 'Comarca');
+  const layerId = contentOf(role, map.id).layers[0].id;
+  const ids = [0, 60, 120, 3000, 3060, 3120].map((x, i) => {
+    const { id } = addCharacter(role, { name: `P${i}` });
+    placeCharacter(role, id, { mapId: map.id, layerId, x, y: 0 });
+    return id;
+  });
+  ids.forEach((a, i) => ids.slice(i + 1).forEach((b) => setRelation(role, a, b, { value: 10, type: 'amigos' })));
+  // A second scene, the one on screen, where every relation between the towns changes.
+  duplicateScene(role, role.sceneId);
+  for (const a of ids.slice(0, 3)) for (const b of ids.slice(3)) setRelation(role, a, b, { value: 9, type: 'amigos' });
+  await s.upload('.json', 'towns.json', JSON.stringify(serializeRole(role)));
+  const tick = () => s.click('#places .fade-control input[type=checkbox]');
+  const zoom = () => s.press('Acercar', '#places .map-zoom');
+  const barHeight = () => s.$('#places .map-toolbar:not([hidden]):not(.player-bar)', (b) => b.offsetHeight);
+  const is = (lines, wanted, what) => expect(String(lines) === String(wanted), `${what}: ${lines}`);
+
+  await s.tab('places');
+  await s.menu('Ver', 'Ver todas las relaciones');
+  is(await linesOf(s, 'places', zoom), [1], 'with it off');
+  const height = await barHeight();
+  is(await linesOf(s, 'places', tick), [0.3, 1], 'with it on');
+  expect((await barHeight()) === height, 'the bar grows and moves the map');
+  const most = await linesOf(s, 'places', () => slideFade(s, 'places', '90'));
+  expect(most[0] === 0.1 && most.at(-1) === 1 && most.slice(0, -1).every((o) => o <= 0.2), `at the most: ${most}`);
+  is(await linesOf(s, 'image', () => s.download('Archivo', 'Exportar PNG…')), most, 'in the image');
+  expect(!(await s.$('#map .fade-control input[type=checkbox]', (i) => i.checked)), 'the relation map fades too');
+
+  const found = await linesOf(s, 'places', () =>
+    s.$('#search input', (i) => {
+      i.value = 'amigos';
+      i.dispatchEvent(new Event('input'));
+    }),
+  );
+  is(found, [1], 'found by the search');
+  await linesOf(s, 'places', () =>
+    s.$('#search input', (i) => {
+      i.value = '';
+      i.dispatchEvent(new Event('input'));
+    }),
+  );
+
+  await s.press('Vista de jugadores', '#places');
+  is(await linesOf(s, 'places', () => s.click('.player-bar > .check-row input')), most, 'for the players');
+  await page.keyboard.press('Escape');
+  await wait(300);
+
+  // Selected, all the lines of a character are in full.
+  await s.click('.character-list .name');
+  await s.press('Localizar', '#characters');
+  const at = await s.canvasBox();
+  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2, { button: 'right' });
+  await wait(1000); // the rings of "Localizar" end
+  is(await linesOf(s, 'places', () => s.press('Ver relaciones')), [1], 'of a selected character');
+
+  // Without a selection again: what changed since the scene before is in full with "Ver cambios".
+  await page.reload();
+  await s.ready();
+  await s.tab('places');
+  is(await linesOf(s, 'places', zoom), most, 'after a reload');
+  is(await linesOf(s, 'places', () => s.press('Ver cambios', '#timeline')), [1], 'that changed');
 });
 
 await group('maps: put a character in a place and take it off', {}, async (s) => {

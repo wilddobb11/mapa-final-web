@@ -176,6 +176,8 @@ html { scroll-padding-bottom: 8rem; }
 @media (max-width: 899.98px) {
   #board:has(> #places:not([hidden])) { height: auto; }
   #places .map-stage { flex: none; height: max(320px, 55vh); }
+  /* Its slider goes under the tick there: the buttons of what is selected move up. */
+  #places .fade-control:has(:checked) ~ .map-context { bottom: 6rem; }
   /* The panel goes under the map. */
   #places .map-row-area { flex: none; flex-direction: column; }
   #places .layers-panel { position: static; width: auto; max-width: none; border-width: 1px 0 0; box-shadow: none; }
@@ -346,6 +348,8 @@ body.dragging { user-select: none; cursor: grabbing; }
 .selected-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .map-zoom, .map-context { position: absolute; bottom: 0.5rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .map-zoom { right: 0.5rem; }
+/* On the physical maps, whose bar is full: beside the zoom buttons, which it never covers. */
+.map-stage .fade-control { position: absolute; bottom: 0.5rem; left: 0.5rem; flex-wrap: wrap; box-sizing: border-box; min-height: 44px; max-width: calc(100% - 12.5rem); padding: 0.25rem 0.6rem; border: 1px solid var(--control-border); border-radius: 6px; background: var(--surface); }
 .map-zoom button { min-width: 44px; }
 /* Over the zoom buttons, so that the two never cover each other. */
 .map-context { left: 0.5rem; bottom: 3.75rem; max-width: calc(100% - 1rem); }
