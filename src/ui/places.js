@@ -25,7 +25,8 @@ import { changedPairs, drawEdgeLabel, edgeMatches, nextMatchNode, pairOf, stroke
 import { MAP_PALETTE } from './theme.js';
 import { exportMapImage } from './placesExport.js';
 import { COUNTER_HEIGHT, DIM_ALPHA, NAME_FONT, counterBox, drawChanged, drawCounter, drawGround, drawGroup, drawMark, drawNode, onScreen } from './placesPaint.js';
-import { createColorBox } from './colorBox.js';
+import { createAspectBox } from './aspectBox.js';
+import { iconButton } from './drawToolbox.js';
 import { createFadeControl } from './fadeControl.js';
 import { createModeFrame } from './modeFrame.js';
 import { ARROWS, make } from './dom.js';
@@ -40,6 +41,7 @@ const MIN_HIT_RADIUS = 10; // pixels
 const EDGE_LABEL_FONT = '12px system-ui, sans-serif';
 const PULSE_MS = 700;
 const PULSE_SPREAD = 40; // pixels the ring of a located character travels
+const UNCOVER_MARGIN = 24; // pixels left between a character and the sheet
 const FOG_ALPHA = 0.55; // for the master, who sees what is under it
 
 function button(label, onClick, title) {
@@ -54,7 +56,9 @@ function button(label, onClick, title) {
 
 // Builds the tab: state (map on screen, view per map, mode "places", "fog" or "draw"), the canvas,
 // and the tools of the other ui modules. Returns what main.js and the menus call.
-export function mountPlaces(el, store, { loading, search, changes }) {
+// `sheet` is the character's one, which can lie over the right of the map; `onPanelMode(mode)` runs when
+// "Fijar" is pressed in the layers panel.
+export function mountPlaces(el, store, { loading, search, changes, sheet, onPanelMode }) {
   let roleId = store.getState().activeId;
   let mapId = null;
   let gone = null; // { id, shown }: the map that went away and the one shown instead, so that redo returns to it
@@ -70,7 +74,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
   const fogs = createFogCache();
   const drawings = createFogCache(paintDrawing);
   let fogMapId = null; // the map whose fog is cached
-  let mode = 'places'; // which bar is up: 'places' (with the relations one), 'fog' or 'draw'
+  let mode = 'places'; // which tools are up: 'places', 'fog' or 'draw'
   let players = false; // the player view is up; never saved
 
   // The decoded image, or null while it loads; images never change under an id.
@@ -155,10 +159,9 @@ export function mountPlaces(el, store, { loading, search, changes }) {
   canvas.setAttribute('role', 'application');
   canvas.tabIndex = 0;
   const hint = make('p', { className: 'map-message', textContent: 'Crea un mapa: clic derecho aquí o menú «Mapas».' });
-  const colorBox = createColorBox(store);
   const fadeControl = createFadeControl('places', () => scheduleDraw());
-  const modeFrame = createModeFrame({ leave: () => leaveMode() });
-  const stage = make('div', { className: 'map-stage' }, canvas, modeFrame.el, hint, colorBox, fadeControl.el, zoomControls); // in the bar the control would wrap it and move the map
+  const aspect = createAspectBox(store, fadeControl.el);
+  const stage = make('div', { className: 'map-stage' }, canvas, hint);
 
   const tools = createPlaceTools({
     store,
@@ -172,15 +175,13 @@ export function mountPlaces(el, store, { loading, search, changes }) {
   // Whether the layer being worked on is on screen.
   const layerShown = () => viewOf().layers?.[activeLayerOf(store.activeRole(), mapId).id] !== 'hidden';
   const toolButtons = tools.buttons.map(({ name, label, use }) => {
-    const b = button(label, () => {
+    return iconButton(name, label, () => {
       if (name !== 'select' && !layerShown()) {
         return window.alert('La capa de trabajo está oculta. Muéstrala en «Mapas» › «Capas» o elige otra.');
       }
       use();
       canvas.focus();
     });
-    b.dataset.tool = name;
-    return b;
   });
   function listPlaces() {
     toPlaces();
@@ -200,7 +201,6 @@ export function mountPlaces(el, store, { loading, search, changes }) {
   removeButton.className = 'danger';
   // The button hides with the place it deletes; the focus stays on the map.
   removeButton.addEventListener('click', () => (awaitingRemoval = true));
-  const placeBar = make('div', { className: 'map-toolbar' }, ...toolButtons);
   const viewOf = () => store.activeRole().mapViews[mapId] ?? {};
   const alwaysCheck = make('input', { type: 'checkbox' });
   alwaysCheck.addEventListener('change', () => {
@@ -213,9 +213,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     const place = tools.selected();
     if (place) applyToLater(store, { mapId, layerId: activeLayerOf(store.activeRole(), mapId).id, placeId: place.id });
   });
-  // Floats over the map, so that selecting something never moves it.
   const contextBar = make('div', { className: 'map-context' }, editButton, removeButton, applyPlaceButton, selectedBar);
-  stage.append(contextBar);
 
   function showContextBar() {
     const character = store.activeRole().characters.find((c) => c.id === selectedId);
@@ -244,14 +242,12 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     focusMap: () => canvas.focus({ preventScroll: true }),
   });
   const fogButton = button('Niebla', () => {
-    if (mode === 'fog') return leaveMode();
     mode = 'fog';
     fog.reset();
     tools.hide();
     selectedId = null;
-    placeControls();
-    fogButton.focus();
     render();
+    canvas.focus({ preventScroll: true });
   });
   const draw_ = createDrawTools({
     store,
@@ -264,13 +260,11 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     focusMap: () => canvas.focus({ preventScroll: true }),
   });
   contextBar.append(draw_.removeButton);
-  contextBar.before(draw_.toolbox);
   const drawButton = button('Dibujar', () => {
     mode = 'draw';
     draw_.reset();
     tools.hide();
     selectedId = null;
-    placeControls();
     render();
     canvas.focus({ preventScroll: true });
   });
@@ -279,7 +273,6 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     mode = 'places';
     press = null;
     draw_.reset();
-    placeControls();
     render();
     if (focus) drawButton.focus();
   }
@@ -296,7 +289,6 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     press = null;
     fog.reset();
     draw_.reset();
-    placeControls();
     render();
   }
   const panel = createLayersPanel(store, {
@@ -307,25 +299,30 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     renameMap: renameOne,
     deleteMap: deleteOne,
     onToggle: () => layersButton.setAttribute('aria-pressed', String(panel.isOpen())),
+    onShow: () => sheet.close(),
+    onMode: onPanelMode,
     home: () => layersButton,
   });
   const layersButton = button('Capas', () => panel.toggle(layersButton));
   layersButton.setAttribute('aria-pressed', String(panel.isOpen()));
   const playerButton = button('Vista de jugadores', () => enterPlayers());
   const missionButton = button('Misiones', () => openMissionList(store, { opener: missionButton }));
-  // They float over the map: in any of the bars they would wrap them and move the map.
-  const floating = make('div', { className: 'map-float' }, missionButton, layersButton, playerButton);
-  stage.append(floating);
-  // The map selector, and "Niebla" while it is on, stay at hand in whichever bar is up.
-  function placeControls() {
-    if (mode === 'fog') fog.bar.prepend(select, fogButton);
-    else if (mode === 'draw') draw_.bar.prepend(select);
-    else {
-      placeBar.prepend(select);
-      placeBar.append(fogButton, drawButton);
-    }
-  }
-  placeControls();
+  const floating = make('div', { className: 'map-float' }, missionButton, layersButton, playerButton, aspect.button);
+  const placeTools = make('div', { className: 'toolbox place-tools' }, ...toolButtons, fogButton, drawButton);
+  const status = make('p', { className: 'map-status' });
+  status.setAttribute('role', 'status');
+  const modeFrame = createModeFrame({ leave: () => leaveMode(), bars: [fog.bar, draw_.bar] });
+  // Everything floats over the map in three rows, so that no tool or selection ever moves it.
+  stage.append(
+    modeFrame.el,
+    make(
+      'div',
+      { className: 'map-overlay' },
+      make('div', { className: 'map-top' }, make('div', { className: 'map-lead' }, select, modeFrame.strip), floating),
+      make('div', { className: 'map-middle' }, placeTools, fog.toolbox, draw_.toolbox, aspect.el),
+      make('div', { className: 'map-bottom' }, contextBar, status, zoomControls),
+    ),
+  );
   const playerBar = createPlayerBar(store, {
     mapId: () => mapId,
     showMap: (id) => {
@@ -354,7 +351,6 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     fog.reset();
     tools.hide();
     playerBar.reset();
-    placeControls();
     document.body.classList.add('players');
     panel.setPlayers(true);
     store.restrictUndo(true); // draws the bars again
@@ -368,7 +364,6 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     players = false;
     mode = fogBefore ? 'fog' : 'places';
     fog.reset();
-    placeControls();
     document.body.classList.remove('players');
     panel.setPlayers(false);
     store.restrictUndo(false);
@@ -388,28 +383,24 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     if (mode === 'places' || players || el.hidden || e.key !== 'Escape' || e.defaultPrevented || e.repeat || document.querySelector('dialog[open]')) return;
     if (document.body.classList.contains('dragging') || e.target.closest?.('textarea, input:not([type="checkbox"], [type="range"], [type="color"])')) return;
     e.preventDefault();
-    if (!active().key(e) && !panel.dismiss()) leaveMode();
+    if (!active().key(e) && !panel.dismiss() && !sheet.dismiss()) leaveMode();
   });
   // Whichever tools the canvas works with now.
   const active = () => ({ places: tools, fog, draw: draw_ })[mode];
 
-  const status = make('p', { className: 'map-status' });
-  status.setAttribute('role', 'status');
-  el.replaceChildren(playerBar.el, placeBar, fog.bar, draw_.bar, status, make('div', { className: 'map-row-area' }, stage, panel.el));
+  el.replaceChildren(playerBar.el, make('div', { className: 'map-row-area' }, stage, panel.el));
 
   function showTools() {
-    fogButton.setAttribute('aria-pressed', String(mode === 'fog'));
     playerButton.disabled = !mapId;
     // Missions whose map was deleted are still listed.
     missionButton.hidden = mode !== 'places';
-    colorBox.hidden = mode !== 'places';
-    fadeControl.el.hidden = mode !== 'places';
+    aspect.offer(mode === 'places' && !players);
     missionButton.disabled = !mapId && !store.activeRole().missions.length;
     playerBar.el.hidden = !players;
     if (players) playerBar.sync();
-    modeFrame.set(players || !mapId || mode === 'places' ? null : mode);
-    placeBar.hidden = mode !== 'places';
-    fog.bar.hidden = mode !== 'fog' || !mapId;
+    modeFrame.set(!mapId || mode === 'places' ? null : players ? 'players' : mode);
+    placeTools.hidden = mode !== 'places';
+    fog.bar.hidden = fog.toolbox.hidden = mode !== 'fog' || !mapId;
     draw_.bar.hidden = draw_.toolbox.hidden = mode !== 'draw' || !mapId;
     const key = mapId ? `${store.activeRole().id}|${store.activeRole().sceneId}|${mapId}|${activeLayerOf(store.activeRole(), mapId).id}` : '';
     fog.sync(key);
@@ -449,6 +440,9 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     const view = fitView(Object.fromEntries(corners.map((c, i) => [i, c])), size, FIT_MARGIN);
     return view.scale > FIT_MAX_SCALE ? zoomAt(view, [size[0] / 2, size[1] / 2], FIT_MAX_SCALE / view.scale) : view;
   }
+
+  // The part of the map that the sheet leaves in sight.
+  const seen = () => [Math.max(0, stage.clientWidth - sheet.covered()), stage.clientHeight];
 
   // Where a character goes when no place is chosen.
   function centreOf(id) {
@@ -493,7 +487,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const board = buildBoard(store.activeRole(), mapId, { players });
     // A map fitted while it was empty is fitted again once it has something, unless the user moved it.
-    if (!views.has(mapId) || views.get(mapId) === START_VIEW) views.set(mapId, fit(board, size));
+    if (!views.has(mapId) || views.get(mapId) === START_VIEW) views.set(mapId, fit(board, seen()));
     const view = views.get(mapId);
     const colors = MAP_PALETTE[document.documentElement.dataset.theme];
     if (fogMapId !== mapId) {
@@ -665,7 +659,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     openContextMenu({
       x,
       y,
-      items: [...characterItems(id, canvas), { label: 'Poner en…', run: () => putIn(id) }, { label: 'Quitar del mapa', run: () => removeFromMap(store, id) }],
+      items: [{ label: 'Ver ficha', run: () => sheet.show(id, { focus: true }) }, ...characterItems(id, canvas), { label: 'Poner en…', run: () => putIn(id) }, { label: 'Quitar del mapa', run: () => removeFromMap(store, id) }],
       returnFocus: canvas,
     });
   }
@@ -746,7 +740,10 @@ export function mountPlaces(el, store, { loading, search, changes }) {
       const group = to && groupAt(localPoint(e));
       if (group) run((r) => addToGroup(r, group.id, id));
       else if (to) run((r) => placeCharacter(r, id, { mapId, layerId, x: to.x, y: to.y }));
-      else characterMenu(id, e.clientX, e.clientY);
+      else {
+        sheet.follow(id);
+        characterMenu(id, e.clientX, e.clientY);
+      }
       scheduleDraw();
     } else if (found?.group) {
       const { id, layerId } = found.group;
@@ -835,8 +832,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     // The last map went away with the drawing or fog tools up: nothing is left to work on.
     if (!mapId && mode !== 'places') {
       mode = 'places';
-      placeControls();
-    }
+      }
     hint.hidden = mapId !== null;
     canvas.setAttribute('aria-label', mapId ? `Mapa físico «${current().name}»` : 'Sin mapas');
     // Ctrl+Z can change what is on screen while something is held: it is dropped, never put elsewhere.
@@ -887,7 +883,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     el.scrollIntoView({ block: 'nearest' }); // narrow windows stack the map below the list
     const board = buildBoard(store.activeRole(), mapId);
     const target = shown(board, id) ?? role.spots[id] ?? role.groups.find((g) => g.members.includes(id));
-    const size = [stage.clientWidth, stage.clientHeight];
+    const size = seen();
     views.set(mapId, centerOn(views.get(mapId) ?? fit(board, size), [target.x, target.y], size));
     pulse = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? null : { id, start: performance.now() };
     scheduleDraw();
@@ -895,6 +891,16 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     if (target.label && !target.placeId) showGroup(target.id, returnFocus);
     else if (target.ids) openOccupants(store, { title: target.name, ids: target.ids, mapId, centre: centreOf, returnFocus });
     return 'ok';
+  }
+
+  // Moves the map just enough to take a character out from under the sheet.
+  function uncover(id) {
+    const view = views.get(mapId);
+    const at = view && sheet.covered() && shown(buildBoard(store.activeRole(), mapId), id);
+    if (!at) return;
+    const x = onScreen(view, at.x, at.y)[0] + (at.r ?? GROUP_RADIUS) * view.scale + UNCOVER_MARGIN;
+    if (x <= seen()[0] || x > stage.clientWidth + UNCOVER_MARGIN) return; // in sight, or already out of the map
+    moveView((v) => panBy(v, seen()[0] - x, 0));
   }
 
   // Goes to the next placed character that matches the search.
@@ -947,7 +953,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     layers: () => panel.show({ from: opener(), focus: true }),
     panelOpen: () => panel.isOpen(),
     togglePanel: () => panel.toggle(opener()),
-    panelMode: (mode) => panel.setMode(mode),
+    panelMode: (mode, options) => panel.setMode(mode, options),
     places: listPlaces,
     missions: () => openMissionList(store, { opener: opener() }),
     apply: () => applyToLater(store, { mapId }),
@@ -957,5 +963,5 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     fit: fitAgain,
   };
 
-  return { menu, redraw: scheduleDraw, stopDrawing: () => stopDrawing({ focus: false }), canDrop, drop, putIn, locate, nextMatch, menuItems, exportCanvas, exportName };
+  return { menu, redraw: scheduleDraw, stopDrawing: () => stopDrawing({ focus: false }), canDrop, drop, putIn, locate, uncover, coverPanel: (on) => panel.setCovered(on), nextMatch, menuItems, exportCanvas, exportName };
 }

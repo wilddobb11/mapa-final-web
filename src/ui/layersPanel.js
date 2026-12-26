@@ -4,7 +4,7 @@
 import { MIN_OPACITY, activeLayerOf, addImage, addLayer, contentOf, deleteLayer, moveLayer, moveMap, renameLayer, setBackground } from '../model/maps.js';
 import { placedOn } from '../model/placement.js';
 import { RoleError } from '../model/role.js';
-import { getLayersPanel, setLayersPanel } from '../model/settings.js';
+import { getLayersPanel } from '../model/settings.js';
 import { checkImageFile, readBackground } from './imageImport.js';
 import { withLoading } from './loading.js';
 import { applyToLater } from './applyDialog.js';
@@ -32,11 +32,13 @@ const DRAG_SLOP = 5; // pixels a press on a name may wander and still be a click
 const SCROLL_EDGE = 40; // pixels from the top or bottom of the panel where a drag scrolls it
 const SCROLL_STEP = 12;
 
+// `onShow` runs before it opens and `onMode(mode)` when "Fijar" is pressed.
 // `mapId` is the map on screen, `showMap` puts another there, and the map actions are those of the "Mapas" menu.
-export function createLayersPanel(store, { loading, mapId, showMap, newMap, renameMap, deleteMap, onToggle, home }) {
+export function createLayersPanel(store, { loading, mapId, showMap, newMap, renameMap, deleteMap, onToggle, onShow, onMode, home }) {
   let mode = getLayersPanel();
   let open = mode === 'fixed';
   let players = false;
+  let covered = false; // the character sheet is in its place
   let opener = null; // gets the focus back when the dropdown closes
   let roleId = null;
   let shownMap = null; // the map on screen at the last redraw: its layers are opened when it changes
@@ -197,7 +199,7 @@ export function createLayersPanel(store, { loading, mapId, showMap, newMap, rena
   }
 
   const title = make('h2', { id: 'layers-panel-title', textContent: 'Mapas y capas' });
-  const pin = button('', 'pin', () => setMode(mode === 'fixed' ? 'dropdown' : 'fixed', { keepOpen: true }));
+  const pin = button('', 'pin', () => onMode(mode === 'fixed' ? 'dropdown' : 'fixed'));
   const close = button('×', 'close', () => hide(), 'Cerrar el panel');
   const list = make('ul', { className: 'map-list' });
   const add = button('Nuevo mapa', 'new-map', () => newMap());
@@ -348,7 +350,7 @@ export function createLayersPanel(store, { loading, mapId, showMap, newMap, rena
       shownMap = mapId();
       if (shownMap) expanded.add(shownMap);
     }
-    el.hidden = !open || players;
+    el.hidden = !open || players || covered;
     el.classList.toggle('dropdown', mode === 'dropdown');
     pin.textContent = mode === 'fixed' ? 'Soltar' : 'Fijar';
     close.hidden = mode === 'fixed';
@@ -373,6 +375,7 @@ export function createLayersPanel(store, { loading, mapId, showMap, newMap, rena
   }
 
   function show({ from = document.activeElement, focus = false } = {}) {
+    onShow();
     if (!open) opener = from;
     open = true;
     if (focus && mapId()) expanded.add(mapId()); // to reach the layer worked on
@@ -391,7 +394,6 @@ export function createLayersPanel(store, { loading, mapId, showMap, newMap, rena
 
   function setMode(next, { keepOpen = false } = {}) {
     mode = next;
-    setLayersPanel(mode);
     if (!keepOpen) open = mode === 'fixed';
     update();
     onToggle();
@@ -402,13 +404,20 @@ export function createLayersPanel(store, { loading, mapId, showMap, newMap, rena
     update,
     show,
     setMode,
-    toggle: (from) => (open ? hide() : show({ from, focus: mode === 'dropdown' })),
-    isOpen: () => open,
+    toggle: (from) => (open && !covered ? hide() : show({ from, focus: mode === 'dropdown' })),
+    isOpen: () => open && !covered,
     // Closes the dropdown; false when there was none open.
     dismiss() {
-      if (!open || mode !== 'dropdown') return false;
+      if (!open || covered || mode !== 'dropdown') return false;
       hide();
       return true;
+    },
+    // The character sheet comes over it, or goes.
+    setCovered(on) {
+      if (on && mode === 'dropdown' && open) hide();
+      covered = on;
+      update();
+      onToggle();
     },
     // Never up for the players.
     setPlayers(on) {

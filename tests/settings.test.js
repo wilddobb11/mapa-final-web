@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { AUTOSAVE_CHOICES, DEFAULT_AUTOSAVE_MINUTES, getAutosaveMinutes, setAutosaveMinutes, getLayersPanel, setLayersPanel, getColorBoxFolded, setColorBoxFolded, getFading, setFading } from '../src/model/settings.js';
+import { AUTOSAVE_CHOICES, DEFAULT_AUTOSAVE_MINUTES, getAutosaveMinutes, setAutosaveMinutes, getLayersPanel, setLayersPanel, getAspectOpen, setAspectOpen, getPanelFolded, setPanelFolded, getFading, setFading } from '../src/model/settings.js';
 
 function fakeStorage(initial = {}) {
   const data = new Map(Object.entries(initial));
@@ -64,13 +64,16 @@ describe('settings', () => {
   });
 });
 
-describe('color box', () => {
-  it('is unfolded until it is folded, and remembers it', () => {
+describe('the "Aspecto" box and the list of characters', () => {
+  it.each([
+    ['open', getAspectOpen, setAspectOpen],
+    ['folded', getPanelFolded, setPanelFolded],
+  ])('is not %s until it is asked for, and remembers it', (_, get, set) => {
     const s = fakeStorage();
-    expect(getColorBoxFolded(s)).toBe(false);
-    expect(setColorBoxFolded(true, s)).toBe(true);
-    expect(getColorBoxFolded(s)).toBe(true);
-    expect([getColorBoxFolded(throwing), setColorBoxFolded(true, throwing)]).toEqual([false, false]);
+    expect(get(s)).toBe(false);
+    expect(set(true, s)).toBe(true);
+    expect(get(s)).toBe(true);
+    expect([get(throwing), set(true, throwing)]).toEqual([false, false]);
   });
 });
 

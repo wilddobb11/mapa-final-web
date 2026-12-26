@@ -1,8 +1,10 @@
-// The fog bar of the maps tab: covering and uncovering the working layer, by pointer and by keyboard.
+// The fog tools of the maps tab, with their toolbox and bar: covering and uncovering the working layer, by pointer and by keyboard.
 // Coordinates: `screen` is in CSS pixels of the canvas, `world` in map units.
 import { activeLayerOf } from '../model/maps.js';
 import { RoleError } from '../model/role.js';
 import { addFog, applyFog, coverAll, fogOf, fogShape, revealAll } from '../model/fog.js';
+import { openContextMenu } from './contextMenu.js';
+import { iconButton } from './drawToolbox.js';
 import { ARROWS, make } from './dom.js';
 
 const GRAB = 10; // pixels around the first point of a polygon
@@ -96,11 +98,7 @@ export function createFogTools({ store, mapId, view, center, redraw, onChange, s
     focusMap();
   }
 
-  const toolButtons = Object.entries(TOOLS).map(([name, [label]]) => {
-    const b = button(label, () => setTool(name));
-    b.dataset.tool = name;
-    return b;
-  });
+  const toolButtons = Object.entries(TOOLS).map(([name, [label]]) => iconButton(name, label, () => setTool(name)));
   const modes = [[false, 'Destapar'], [true, 'Cubrir']].map(([value, label]) => {
     const b = button(label, () => {
       cover = value;
@@ -125,33 +123,31 @@ export function createFogTools({ store, mapId, view, center, redraw, onChange, s
     b.className = 'fog-whole';
     return b;
   };
-  const apply = (label, oneLayer) => {
-    const b = button(label, () => {
-      const id = mapId();
-      const target = { mapId: id, layerId: oneLayer ? layer().id : undefined };
-      let count = 0;
-      commit((r) => (count = applyFog(r, target)));
-      changed(count ? 'Niebla aplicada a las escenas siguientes.' : 'No había nada que destapar en las siguientes.');
+  function apply(oneLayer) {
+    const id = mapId();
+    const target = { mapId: id, layerId: oneLayer ? layer().id : undefined };
+    let count = 0;
+    commit((r) => (count = applyFog(r, target)));
+    changed(count ? 'Niebla aplicada a las escenas siguientes.' : 'No había nada que destapar en las siguientes.');
+  }
+  const applyButton = button('Aplicar a las siguientes ▾', () => {
+    const box = applyButton.getBoundingClientRect();
+    openContextMenu({
+      x: box.left,
+      y: box.bottom + 2,
+      items: [{ label: 'La niebla de esta capa', run: () => apply(true) }, { label: 'La niebla de todo el mapa', run: () => apply(false) }],
+      returnFocus: applyButton,
     });
-    b.className = 'fog-apply'; // not offered in the player view
-    b.title = `${label} a las siguientes`;
-    b.setAttribute('aria-label', b.title);
-    return b;
-  };
-  const applyButtons = [apply('Aplicar niebla de la capa', true), apply('Aplicar niebla del mapa', false)];
-  const bar = make(
-    'div',
-    { className: 'map-toolbar fog-bar' },
-    ...modes,
-    ...toolButtons,
-    size,
-    whole('Cubrir todo', coverAll),
-    whole('Destapar todo', revealAll),
-    ...applyButtons,
-  );
+  });
+  applyButton.className = 'fog-apply'; // not offered in the player view
+  applyButton.setAttribute('aria-label', 'Aplicar niebla a las siguientes');
+  applyButton.setAttribute('aria-haspopup', 'menu');
+  const toolbox = make('div', { className: 'toolbox fog-tools', hidden: true }, ...modes, ...toolButtons, size);
+  const bar = make('div', { className: 'mode-bar fog-bar', hidden: true }, whole('Cubrir todo', coverAll), whole('Destapar todo', revealAll), applyButton);
 
   return {
     bar,
+    toolbox,
     get tool() {
       return tool;
     },

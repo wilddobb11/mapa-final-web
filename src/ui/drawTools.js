@@ -210,7 +210,7 @@ export function createDrawTools({ store, mapId, view, center, redraw, onChange, 
   const field = (text, control) => make('label', { className: 'draw-field' }, text, control);
   const bar = make(
     'div',
-    { className: 'map-toolbar draw-bar' },
+    { className: 'mode-bar draw-bar', hidden: true },
     field('Capa', layers),
     field('Fondo', background),
     noBackground,

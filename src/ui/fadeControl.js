@@ -1,4 +1,4 @@
-// "Atenuar lejanas": the tick and slider in the bar of a map tab. Each tab has its own, kept in the settings.
+// "Atenuar lejanas": the tick and slider in the "Aspecto" box of a map tab. Each tab has its own, kept in the settings.
 import { getFading, MAX_FADING, MIN_FADING, setFading } from '../model/settings.js';
 import { make } from './dom.js';
 
@@ -19,7 +19,7 @@ export function createFadeControl(tab, onChange) {
   tick.addEventListener('change', change);
   slider.addEventListener('input', change);
   return {
-    el: make('span', { className: 'fade-control' }, make('label', {}, tick, 'Atenuar lejanas'), slider),
+    el: make('div', { className: 'fade-control' }, make('label', {}, tick, 'Atenuar lejanas'), slider),
     set disabled(off) {
       tick.disabled = slider.disabled = off;
     },

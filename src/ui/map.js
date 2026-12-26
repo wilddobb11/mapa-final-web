@@ -10,7 +10,8 @@ import { MAP_PALETTE } from './theme.js';
 import { colorOf } from '../model/attributes.js';
 import { statusesOf, isDead } from '../model/statusView.js';
 import { withLoading, describeFailure, isMemoryFailure } from './loading.js';
-import { createColorBox } from './colorBox.js';
+import { createAspectBox } from './aspectBox.js';
+import { openContextMenu } from './contextMenu.js';
 import { createFadeControl } from './fadeControl.js';
 import { make } from './dom.js';
 
@@ -34,6 +35,7 @@ const MAX_LABEL = 100; // longer names (from files) would ruin the export bounds
 const MATCH_NAMES_MAX = 50; // up to this many matches show their names at any zoom
 const PULSE_MS = 700;
 const PULSE_SPREAD = 40; // pixels the ring of a located node travels
+const UNCOVER_MARGIN = 24; // pixels left between a character and the sheet
 const nameFont = (size) => `${size}px system-ui, sans-serif`;
 const LABEL_FONT = '12px system-ui, sans-serif';
 
@@ -381,7 +383,8 @@ function drawMap(ctx, model, view, options = {}) {
 }
 
 // Builds the tab and returns what the rest of the app can ask of it.
-export function mountMap(el, store, { loading, search, changes }) {
+// `sheet` is the character's one (characterSheet.js), which can lie over the right of the map.
+export function mountMap(el, store, { loading, search, changes, sheet }) {
   let lastRoleId = store.getState().activeId;
   const tracker = createModelTracker(store);
   let model = tracker.model;
@@ -407,7 +410,8 @@ export function mountMap(el, store, { loading, search, changes }) {
   const generateButton = button('Generar mapa', () => generate());
   const reseedButton = button('Reorganizar', () => generate(true));
   const fadeControl = createFadeControl('map', () => scheduleDraw());
-  const toolbar = make('div', { className: 'map-toolbar' }, generateButton, reseedButton, fadeControl.el);
+  const toolbar = make('div', { className: 'map-toolbar' }, generateButton, reseedButton);
+  const aspect = createAspectBox(store, fadeControl.el);
   const zoomControls = make(
     'div',
     { className: 'map-zoom' },
@@ -421,13 +425,23 @@ export function mountMap(el, store, { loading, search, changes }) {
   }
   const canvas = make('canvas', { className: 'map-canvas' });
   canvas.setAttribute('role', 'img');
-  canvas.setAttribute('aria-label', 'Mapa de relaciones. La misma información está en las pestañas Personajes y Matriz.');
+  canvas.setAttribute('aria-label', 'Mapa de relaciones. La misma información está en la lista de personajes y en la vista Matriz.');
   const hint = make('p', { className: 'map-message' });
-  const stage = make('div', { className: 'map-stage' }, canvas, hint, createColorBox(store), zoomControls);
-  el.replaceChildren(toolbar, stage);
+  const overlay = make(
+    'div',
+    { className: 'map-overlay' },
+    make('div', { className: 'map-top' }, toolbar, make('div', { className: 'map-float' }, aspect.button)),
+    make('div', { className: 'map-middle' }, aspect.el),
+    make('div', { className: 'map-bottom' }, zoomControls),
+  );
+  const stage = make('div', { className: 'map-stage' }, canvas, hint, overlay);
+  el.replaceChildren(stage);
+
+  // The part of the map that the sheet leaves in sight.
+  const seen = () => [Math.max(0, stage.clientWidth - sheet.covered()), stage.clientHeight];
 
   function fit() {
-    const size = [stage.clientWidth, stage.clientHeight];
+    const size = seen();
     if (!size[0] || !size[1]) return;
     needsFit = false;
     const positions = Object.fromEntries(model.nodes.map((n) => [n.id, [n.x, n.y]]));
@@ -548,7 +562,18 @@ export function mountMap(el, store, { loading, search, changes }) {
 
   function center(node) {
     needsFit = false;
-    view = centerOn(view, [node.x, node.y], [stage.clientWidth, stage.clientHeight]);
+    view = centerOn(view, [node.x, node.y], seen());
+    scheduleDraw();
+  }
+
+  // Moves the map just enough to take a character out from under the sheet.
+  function uncover(id) {
+    const node = model.byId.get(id);
+    if (!node || !sheet.covered()) return;
+    const x = node.x * view.scale + view.x + node.r * view.scale + UNCOVER_MARGIN;
+    if (x <= seen()[0] || x > stage.clientWidth + UNCOVER_MARGIN) return; // in sight, or already out of the map
+    needsFit = false;
+    view = panBy(view, seen()[0] - x, 0);
     scheduleDraw();
   }
 
@@ -617,10 +642,19 @@ export function mountMap(el, store, { loading, search, changes }) {
     canvas.style.cursor = 'grab';
     if (!moved) {
       selectedId = node?.id ?? null;
+      sheet.follow(selectedId);
       scheduleDraw();
     } else if (node) {
       store.commit((r) => setPosition(r, node.id, [node.x, node.y]));
     }
+  });
+
+  // The way to the sheet from the map, also with the list folded.
+  canvas.addEventListener('contextmenu', (e) => {
+    const node = nodeAt(localPoint(e));
+    if (!node) return;
+    e.preventDefault();
+    openContextMenu({ x: e.clientX, y: e.clientY, items: [{ label: 'Ver ficha', run: () => sheet.show(node.id, { focus: true }) }] });
   });
 
   // pointercancel, or the capture lost without a pointerup: revert.
@@ -749,5 +783,5 @@ export function mountMap(el, store, { loading, search, changes }) {
   updateHint();
   scheduleDraw();
 
-  return { generate, exportCanvas, nextMatch, locate, redraw: scheduleDraw, zoom: zoomBy, fit: fitAgain };
+  return { generate, exportCanvas, nextMatch, locate, uncover, redraw: scheduleDraw, zoom: zoomBy, fit: fitAgain };
 }

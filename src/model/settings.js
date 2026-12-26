@@ -1,4 +1,4 @@
-// User settings kept in localStorage under one key: the autosave interval, where "Ver cambios" highlights, how the layers panel shows, whether the color box is folded and the fading of far lines.
+// User settings kept in localStorage under one key: the autosave interval, where "Ver cambios" highlights, how the panels at the right show, whether the list of characters is folded and "Aspecto" open, and the fading of far lines.
 const KEY = 'friends:settings';
 
 // Minutes between autosaves; 0 means disabled.
@@ -45,6 +45,7 @@ export function setChangeView(view, on, storage) {
   return CHANGE_VIEWS.includes(view) && writeSettings({ changeViews: { ...getChangeViews(storage), [view]: on } }, storage);
 }
 
+// The panels at the right, layers and character sheet: over the map or in a column of their own.
 const LAYERS_PANEL = ['dropdown', 'fixed'];
 
 export function getLayersPanel(storage) {
@@ -56,12 +57,22 @@ export function setLayersPanel(mode, storage) {
   return LAYERS_PANEL.includes(mode) && writeSettings({ layersPanel: mode }, storage);
 }
 
-export function getColorBoxFolded(storage) {
-  return readSettings(storage).colorBoxFolded === true;
+// Whether the "Aspecto" box over the maps is open.
+export function getAspectOpen(storage) {
+  return readSettings(storage).aspectOpen === true;
 }
 
-export function setColorBoxFolded(on, storage) {
-  return writeSettings({ colorBoxFolded: on }, storage);
+export function setAspectOpen(on, storage) {
+  return writeSettings({ aspectOpen: on }, storage);
+}
+
+// Whether the panel with the characters is folded.
+export function getPanelFolded(storage) {
+  return readSettings(storage).panelFolded === true;
+}
+
+export function setPanelFolded(on, storage) {
+  return writeSettings({ panelFolded: on }, storage);
 }
 
 export const MIN_FADING = 0.1;

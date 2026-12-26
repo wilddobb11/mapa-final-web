@@ -1,4 +1,4 @@
-// "Opciones" dialog: the theme, the layers panel, the autosave interval and where "Ver cambios" highlights. Same dialog markup and keyboard behavior as the tutorial.
+// "Opciones" dialog: the theme, the panels at the right, the autosave interval and where "Ver cambios" highlights. Same dialog markup and keyboard behavior as the tutorial.
 import { AUTOSAVE_CHOICES, getAutosaveMinutes, setAutosaveMinutes, getChangeViews, setChangeView, getLayersPanel } from '../model/settings.js';
 import { make } from './dom.js';
 
@@ -27,8 +27,8 @@ export function openOptions(returnFocus, { theme, onLayersPanelChange, onAutosav
   const panelSelect = make(
     'select',
     { id: 'options-layers' },
-    make('option', { value: 'dropdown', textContent: 'Desplegable' }),
-    make('option', { value: 'fixed', textContent: 'Fijo' }),
+    make('option', { value: 'dropdown', textContent: 'Sobre el mapa' }),
+    make('option', { value: 'fixed', textContent: 'Fijos, al lado' }),
   );
   panelSelect.value = getLayersPanel();
   panelSelect.addEventListener('change', () => onLayersPanelChange(panelSelect.value));
@@ -57,7 +57,7 @@ export function openOptions(returnFocus, { theme, onLayersPanelChange, onAutosav
     { className: 'options' },
     title,
     make('div', { className: 'options-row' }, make('label', { htmlFor: themeSelect.id, textContent: 'Tema' }), themeSelect),
-    make('div', { className: 'options-row' }, make('label', { htmlFor: panelSelect.id, textContent: 'Panel de capas' }), panelSelect),
+    make('div', { className: 'options-row' }, make('label', { htmlFor: panelSelect.id, textContent: 'Paneles de la derecha' }), panelSelect),
     make('div', { className: 'options-row' }, make('label', { htmlFor: select.id, textContent: 'Autoguardar cada' }), select),
     make('p', {
       className: 'hint',

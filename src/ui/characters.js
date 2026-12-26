@@ -1,46 +1,49 @@
-// The "Personajes" panel: the character list and the editor of the selected one.
+// The list of characters at the left, with the field for a new one. A click opens the sheet (characterSheet.js).
 
-import { RoleError, addCharacter, updateCharacter, removeCharacter, normalizeColor, setStatus } from '../model/role.js';
+import { RoleError, addCharacter, updateCharacter } from '../model/role.js';
 import { colorOf } from '../model/attributes.js';
 import { statusesOf, isDead, nameWithStatuses } from '../model/statusView.js';
-import { isSecret, setSecret } from '../model/placement.js';
-import { statusBadges, openStatusDialog } from './statuses.js';
-import { attributeFields } from './attributes.js';
+import { statusBadges } from './statuses.js';
 import { openContextMenu } from './contextMenu.js';
 import { locationOf } from '../model/placement.js';
+import { locateProblem } from './characterSheet.js';
 import { removeFromMap } from './characterDialogs.js';
 import { make } from './dom.js';
 
 const DRAG_SLOP = 6; // pixels before a press on a row becomes a drag
 
-const LOCATE_PROBLEMS = {
-  nowhere: 'Ese personaje no está colocado en ningún mapa.', // on the maps tab
-  hidden: 'Ese personaje está oculto: marca su casilla y pulsa «Generar mapa».',
-  unplaced: 'Ese personaje aún no está en el mapa: pulsa «Generar mapa».',
-};
-
 // `maps` acts on physical maps: { canDrop(), drop(id, x, y), putIn(id, returnFocus), menuItems(id, returnFocus) }.
-export function mountCharacters(el, store, { search, changes, onLocate, maps }) {
-  let selectedId = null;
+// `actions` is where the "+" button goes. Returns what gives the focus back to the list.
+export function mountCharacters(el, store, { search, changes, onLocate, maps, sheet, actions }) {
+  let adding = false; // the field for a new character was asked for
   let lastRoleId = store.getState().activeId;
   let message = '';
 
   const status = make('p', { className: 'status', role: 'alert' });
   const counter = make('p', { className: 'counter' });
   const list = make('ul', { className: 'character-list' });
-  const editor = make('div', { className: 'editor' });
   const nameInput = make('input', { type: 'text', placeholder: 'Nombre del personaje', maxLength: 100 });
   nameInput.setAttribute('aria-label', 'Nombre del nuevo personaje');
-  const addButton = make('button', { type: 'button', textContent: 'Añadir personaje' });
+  const addButton = make('button', { type: 'button', textContent: 'Añadir' });
   const addRow = make('div', { className: 'add-row' }, nameInput, addButton);
-  el.replaceChildren(status, counter, addRow, list, editor);
+  const addToggle = make('button', { type: 'button', className: 'icon', textContent: '+', title: 'Añadir personaje' });
+  addToggle.setAttribute('aria-label', 'Añadir personaje');
+  addToggle.addEventListener('click', () => showField(addRow.hidden));
+  actions.append(addToggle);
+  el.replaceChildren(status, addRow, counter, list);
+
+  // An empty list always shows the field.
+  function showField(on) {
+    adding = on;
+    render();
+    if (addRow.hidden) addToggle.focus();
+    else nameInput.focus();
+  }
 
   function setMessage(text) {
     message = text;
     status.textContent = text;
   }
-
-  let forceSync = false;
 
   // Run a role edit; show RoleError as a message, rethrow anything else.
   function run(fn) {
@@ -51,15 +54,9 @@ export function mountCharacters(el, store, { search, changes, onLocate, maps }) 
     } catch (error) {
       if (!(error instanceof RoleError)) throw error;
       setMessage(error.message);
-      forceSync = true; // revert the field that failed, even though it has focus
-      render();
-      forceSync = false;
+      render(); // the box that failed goes back
       return false;
     }
-  }
-
-  function selected() {
-    return store.activeRole().characters.find((c) => c.id === selectedId);
   }
 
   function addNew() {
@@ -70,11 +67,16 @@ export function mountCharacters(el, store, { search, changes, onLocate, maps }) 
   }
   addButton.addEventListener('click', addNew);
   nameInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.isComposing) addNew(); // Enter also ends IME composition
+    if (e.isComposing) return; // Enter also ends IME composition
+    if (e.key === 'Enter') addNew();
+    else if (e.key === 'Escape') {
+      e.preventDefault();
+      showField(false);
+    }
   });
 
   function locate(id) {
-    setMessage(LOCATE_PROBLEMS[onLocate(id)] ?? '');
+    setMessage(locateProblem(onLocate(id)));
   }
 
   let closeMenu = () => {};
@@ -120,18 +122,17 @@ export function mountCharacters(el, store, { search, changes, onLocate, maps }) 
   // Rows are reused while the list of ids is unchanged, so focus and in-flight clicks survive edits.
   let rowRefs = new Map();
   function buildRow(c) {
-    const check = make('input', { type: 'checkbox' });
+    const check = make('input', { type: 'checkbox', className: 'eye', title: 'Mostrar en el mapa de relaciones' });
     check.addEventListener('click', (e) => e.stopPropagation());
     check.addEventListener('change', () => run((r) => updateCharacter(r, c.id, { visible: check.checked })));
     const swatch = make('span', { className: 'swatch' });
-    // A button, so the editor can be opened with the keyboard; its click bubbles to the row.
+    // A button, so the sheet can be opened with the keyboard; its click bubbles to the row.
     const nameSpan = make('button', { type: 'button', className: 'name' });
     const badges = make('span', { className: 'row-badges' });
-    const row = make('li', {}, check, swatch, nameSpan, badges);
-    row.addEventListener('click', () => {
-      selectedId = c.id;
+    const row = make('li', {}, swatch, nameSpan, badges, check);
+    row.addEventListener('click', (e) => {
       setMessage('');
-      render();
+      sheet.show(c.id, { focus: e.detail === 0 }); // by keyboard, the focus goes along
     });
     // Right click, and the keyboard Menu key or Shift+F10 on the name.
     row.addEventListener('contextmenu', (e) => {
@@ -166,6 +167,7 @@ export function mountCharacters(el, store, { search, changes, onLocate, maps }) 
     }
     const matches = search.ids();
     const changed = changes.of('list')?.characters;
+    const selectedId = sheet.shownId();
     for (const c of role.characters) {
       const ref = rowRefs.get(c.id);
       ref.row.hidden = matches !== null && !matches.has(c.id);
@@ -190,163 +192,34 @@ export function mountCharacters(el, store, { search, changes, onLocate, maps }) 
     }
   }
 
-  function propertyRow(character, index) {
-    const cur = () => store.activeRole().characters.find((c) => c.id === character.id);
-    const prop = character.properties[index];
-    const key = make('input', { type: 'text', value: prop.key ?? '', placeholder: 'Clave' });
-    const value = make('input', { type: 'text', value: prop.value ?? '', placeholder: 'Valor' });
-    key.setAttribute('aria-label', 'Clave de la propiedad');
-    value.setAttribute('aria-label', 'Valor de la propiedad');
-    const save = () => {
-      const now = cur()?.properties[index];
-      if (key.value === (now?.key ?? '') && value.value === (now?.value ?? '')) return;
-      run((r) => {
-        const props = r.characters.find((c) => c.id === character.id).properties.map((p) => ({ ...p }));
-        props[index] = { key: key.value, value: value.value };
-        updateCharacter(r, character.id, { properties: props });
-      });
-    };
-    key.addEventListener('change', save);
-    value.addEventListener('change', save);
-    const remove = make('button', { type: 'button', textContent: 'Quitar' });
-    remove.addEventListener('click', () => {
-      run((r) => updateCharacter(r, character.id, { properties: r.characters.find((c) => c.id === character.id).properties.filter((_, i) => i !== index) }));
-      editorRefs?.addProp.focus(); // the row that held the focus is gone
-    });
-    return { node: make('div', { className: 'prop-row' }, key, value, remove), refs: { key, value } };
-  }
-
-  // The statuses of the character in the scene on screen. The checkboxes are rebuilt only when the
-  // list of statuses changes, so a focused one keeps the focus.
-  function statusSection() {
-    const options = make('div', { className: 'status-options' });
-    const edit = make('button', { type: 'button', textContent: 'Editar estados…' });
-    edit.addEventListener('click', () => openStatusDialog(store, edit));
-    let defs = null;
-    let checks = [];
-    // "Oculto para jugadores", of the character and of each status it has.
-    const hidden = make('input', { type: 'checkbox' });
-    const own = make('label', { className: 'check-row' }, hidden, 'Oculto para jugadores');
-    let characterId = null;
-    hidden.addEventListener('change', () => run((r) => setSecret(r, characterId, hidden.checked)));
-    const sync = (character) => {
-      const role = store.activeRole();
-      characterId = character.id;
-      hidden.checked = isSecret(role, character.id);
-      if (role.statusDefs !== defs) {
-        defs = role.statusDefs;
-        checks = defs.map((def) => {
-          const check = make('input', { type: 'checkbox' });
-          check.addEventListener('change', () => run((r) => setStatus(r, character.id, def.id, check.checked)));
-          const secret = make('input', { type: 'checkbox' });
-          secret.setAttribute('aria-label', `Oculto para jugadores: ${def.name}`);
-          secret.addEventListener('change', () => run((r) => setSecret(r, character.id, secret.checked, def.id)));
-          return { def, check, secret, secretLabel: make('label', { className: 'check-row secret-status' }, secret, 'Oculto') };
-        });
-        options.replaceChildren(
-          ...checks.flatMap(({ def, check, secretLabel }) => [make('label', { className: 'check-row' }, check, statusBadges([def]), ` ${def.name}`), secretLabel]),
-        );
-      }
-      for (const { def, check, secret, secretLabel } of checks) {
-        check.checked = role.statuses[character.id]?.includes(def.id) ?? false;
-        secret.checked = isSecret(role, character.id, def.id);
-        secretLabel.hidden = !check.checked;
-      }
-    };
-    return { nodes: [own, make('h3', { textContent: 'Estados en esta escena' }), options, edit], sync };
-  }
-
-  // Where the character stands on the physical maps in this scene; nothing while there are no maps.
-  function locationText(role, id) {
-    if (!role.maps.length) return '';
-    const at = locationOf(role, id);
-    const map = at && role.maps.find((m) => m.id === at.mapId);
-    return `Ubicación: ${at ? (at.place ? `${at.place.name} (${map.name})` : map.name) : 'sin colocar'}`;
-  }
-
-  let editorKey = null;
-  let editorRefs = null;
-  function renderEditor(character) {
-    if (!character) {
-      editorKey = null;
-      editor.replaceChildren();
-      return;
-    }
-    const key = `${character.id}:${character.properties.length}`;
-    if (key === editorKey) {
-      // Same structure: sync values in place so focus is never lost.
-      const { name, color, props, statuses, attributes, location } = editorRefs;
-      statuses.sync(character);
-      attributes.sync(character);
-      location.textContent = locationText(store.activeRole(), character.id);
-      if (name.value !== character.name && (forceSync || document.activeElement !== name)) name.value = character.name;
-      color.value = normalizeColor(character.color) ?? '#888888';
-      character.properties.forEach((p, i) => {
-        if (forceSync || document.activeElement !== props[i].key) props[i].key.value = p.key ?? '';
-        if (forceSync || document.activeElement !== props[i].value) props[i].value.value = p.value ?? '';
-      });
-      return;
-    }
-    editorKey = key;
-    const name = make('input', { type: 'text', value: character.name, maxLength: 100 });
-    name.setAttribute('aria-label', 'Nombre');
-    name.addEventListener('change', () => run((r) => updateCharacter(r, character.id, { name: name.value })));
-    const color = make('input', { type: 'color', value: normalizeColor(character.color) ?? '#888888' });
-    color.setAttribute('aria-label', 'Color');
-    color.addEventListener('change', () => run((r) => updateCharacter(r, character.id, { color: color.value })));
-    const addProp = make('button', { type: 'button', textContent: 'Añadir propiedad' });
-    addProp.addEventListener('click', () => {
-      if (run((r) => updateCharacter(r, character.id, { properties: [...r.characters.find((c) => c.id === character.id).properties, { key: '', value: '' }] }))) {
-        editorRefs.props.at(-1)?.key.focus();
-      }
-    });
-    const locateButton = make('button', { type: 'button', textContent: 'Localizar' });
-    locateButton.title = 'Localizar en el mapa';
-    locateButton.addEventListener('click', () => locate(character.id));
-    const del = make('button', { type: 'button', className: 'danger', textContent: 'Borrar personaje' });
-    del.addEventListener('click', () => {
-      if (!window.confirm(`¿Borrar a "${store.activeRole().characters.find((c) => c.id === character.id)?.name}"?`)) return;
-      run((r) => removeCharacter(r, character.id));
-      nameInput.focus(); // the editor that held the focus is gone
-    });
-    const rows = character.properties.map((_, i) => propertyRow(character, i));
-    const statuses = statusSection();
-    statuses.sync(character);
-    const attributes = attributeFields(store, run);
-    attributes.sync(character);
-    const location = make('p', { className: 'hint', textContent: locationText(store.activeRole(), character.id) });
-    editorRefs = { name, color, statuses, attributes, location, addProp, props: rows.map((r) => r.refs) };
-    editor.replaceChildren(
-      make('h2', { textContent: 'Editar personaje' }),
-      make('div', { className: 'edit-row' }, name, color),
-      location,
-      ...statuses.nodes,
-      ...attributes.nodes,
-      make('h3', { textContent: 'Propiedades' }),
-      ...rows.map((r) => r.node),
-      make('div', { className: 'editor-actions' }, addProp, locateButton, del),
-    );
-  }
-
   function render() {
     const role = store.activeRole();
     if (role.id !== lastRoleId) {
       lastRoleId = role.id;
-      selectedId = null;
+      adding = false;
       setMessage('');
     }
-    if (selectedId && !role.characters.some((c) => c.id === selectedId)) selectedId = null;
     const n = role.characters.length;
     const total = n === 1 ? '1 personaje' : `${n} personajes`;
     counter.textContent = search.ids() ? `${search.count()} de ${total}` : total;
     status.textContent = message;
     renderList(role);
-    renderEditor(selected());
+    addRow.hidden = !adding && n > 0;
+    addToggle.setAttribute('aria-expanded', String(!addRow.hidden));
   }
 
   store.subscribe(() => closeMenu()); // its character may be gone or changed
   store.subscribe(render);
   search.subscribe(render);
   changes.subscribe(render);
+  sheet.subscribe(render);
   render();
+
+  return {
+    // The row of that character, or "+" when it is not there.
+    focusRow(id) {
+      const ref = rowRefs.get(id);
+      (ref && !ref.row.hidden ? ref.nameSpan : addToggle).focus();
+    },
+  };
 }

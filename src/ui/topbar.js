@@ -1,5 +1,5 @@
-// The top row: title, menus "Archivo", "Editar" and "Ayuda", quick buttons, list selector and
-// file actions (.json, CSV).
+// The top row: menus "Archivo", "Editar" and "Ayuda", quick buttons, the views (made in index.html),
+// list selector and file actions (.json, CSV).
 
 import { serializeRole, parseRoleFile, FileFormatError } from '../model/fileFormat.js';
 import { exportCharactersToCsv, importCharactersFromCsv, previewCsvImport, decodeCsv, formatImportSummary, CsvError } from '../model/csv.js';
@@ -68,7 +68,7 @@ function filePicker(accept, onFile) {
   return input;
 }
 
-export function mountTopbar(el, store, { onExport, viewMenu, mapsMenu, unsaved, theme, onLayersPanelChange, loading, onSaved, onAutosaveChange, onChangeViewsChange }) {
+export function mountTopbar(el, store, { onExport, viewMenu, mapsMenu, unsaved, views, theme, onLayersPanelChange, loading, onSaved, onAutosaveChange, onChangeViewsChange }) {
   // Inside the .exe the window tells when a download has ended, so a list counts as saved only then. A
   // browser does not tell: there it counts as soon as the download starts.
   const host = window.chrome?.webview;
@@ -196,7 +196,7 @@ export function mountTopbar(el, store, { onExport, viewMenu, mapsMenu, unsaved, 
   quick.className = 'quick-actions';
   quick.append(saveButton, undoButton, redoButton);
 
-  el.replaceChildren(menuBar.el, quick, listLabel, loadInput, csvInput);
+  el.replaceChildren(menuBar.el, quick, unsaved, views, listLabel, loadInput, csvInput);
 
   function render() {
     const { roles, activeId } = store.getState();

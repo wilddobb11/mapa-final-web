@@ -23,30 +23,30 @@
   </head>
   <body>
     <header id="topbar-wrap">
-      <div>
-        <h1>Mapa de relaciones</h1>
-        <span id="unsaved" class="unsaved" role="status" style="visibility: hidden">Sin guardar en archivo</span>
-      </div>
+      <h1 class="offscreen">Mapa de relaciones</h1>
+      <!-- Filled by topbar.js, which puts the notice and the views in its row. -->
       <div id="topbar"></div>
+      <span id="unsaved" class="unsaved" title="Sin guardar en archivo" role="status" style="visibility: hidden">Sin guardar en archivo</span>
+      <div id="views" role="tablist" aria-label="Vista">
+        <button type="button" role="tab" id="tab-map" aria-selected="true" aria-controls="map">Relaciones</button>
+        <button type="button" role="tab" id="tab-places" tabindex="-1" aria-selected="false" aria-controls="places">Mapas</button>
+        <button type="button" role="tab" id="tab-matrix" tabindex="-1" aria-selected="false" aria-controls="matrix">Matriz</button>
+      </div>
     </header>
     <main id="layout">
-      <aside id="panel">
-        <div id="search"></div>
-        <div class="tabs" role="tablist">
-          <button type="button" role="tab" id="tab-characters" aria-selected="true" aria-controls="characters">Personajes</button>
-          <button type="button" role="tab" id="tab-matrix" tabindex="-1" aria-selected="false" aria-controls="matrix">Matriz</button>
+      <aside id="panel" aria-label="Personajes">
+        <div class="panel-top">
+          <div id="search"></div>
+          <div id="panel-actions"></div>
         </div>
-        <section id="characters" role="tabpanel" aria-labelledby="tab-characters"></section>
-        <section id="matrix" role="tabpanel" aria-labelledby="tab-matrix" hidden></section>
+        <section id="characters" aria-label="Lista de personajes"></section>
       </aside>
       <div id="board">
-        <div class="tabs" role="tablist">
-          <button type="button" role="tab" id="tab-map" aria-selected="true" aria-controls="map">Relaciones</button>
-          <button type="button" role="tab" id="tab-places" tabindex="-1" aria-selected="false" aria-controls="places">Mapas</button>
-        </div>
         <section id="map" role="tabpanel" aria-labelledby="tab-map"></section>
         <section id="places" role="tabpanel" aria-labelledby="tab-places" hidden></section>
+        <section id="matrix" role="tabpanel" aria-labelledby="tab-matrix" hidden></section>
       </div>
+      <aside id="sheet" hidden></aside>
     </main>
     <footer id="timeline" aria-label="Línea de tiempo"></footer>
     <script type="module" src="/src/main.js"></script>

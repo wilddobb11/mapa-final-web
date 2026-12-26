@@ -1,5 +1,7 @@
 // End-to-end checks of the built page in headless Chrome, each group on a temporary profile.
 // `npm run test:browser` builds and runs them. CHROME overrides where Chrome is.
+// `node e2e/run.js 2/4` runs the second of four parts, which can run at the same time; `node e2e/run.js text`
+// runs only the groups with that text in the name.
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -16,6 +18,9 @@ const CHROME = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application
 const wait = (ms = 150) => new Promise((r) => setTimeout(r, ms));
 
 const results = [];
+const wanted = process.argv[2] ?? '1/1';
+const part = /^(\d+)\/(\d+)$/.exec(wanted)?.slice(1).map(Number);
+let groups = 0;
 function expect(condition, what) {
   if (!condition) throw new Error(what);
 }
@@ -105,8 +110,9 @@ async function open({ width = 1366, height = 768, fresh = false, init, broken = 
       await wait();
     },
     add: async (name) => {
+      if (await page.$eval('.add-row', (e) => e.hidden)) await press('Añadir personaje', '#panel');
       await page.$eval('.add-row input', (i, v) => (i.value = v), name);
-      await press('Añadir personaje', '#characters');
+      await press('Añadir', '#characters');
     },
     undo: async () => press('Deshacer', '#topbar'),
     // An item of a menu of the top bar.
@@ -187,6 +193,7 @@ async function open({ width = 1366, height = 768, fresh = false, init, broken = 
 
 // One group of checks on one page; a failure is recorded and the next group goes on.
 async function group(name, options, fn) {
+  if (part ? groups++ % part[1] !== part[0] - 1 : !name.includes(wanted)) return;
   const s = await open(options);
   const started = Date.now();
   try {
@@ -339,7 +346,7 @@ await group('menu bar by keyboard, redo and Ctrl+S', {}, async (s) => {
 
   // Ctrl+S saves what is still being typed in a field.
   await s.page.click('.character-list li .name');
-  await s.page.click('.editor input[aria-label="Nombre"]', { clickCount: 3 });
+  await s.page.click('#sheet input[aria-label="Nombre"]', { count: 3 });
   await s.page.keyboard.type('Renombrada');
   const before = await s.page.evaluate(() => window.__downloads.length);
   await key('s', 'Control');
@@ -464,7 +471,6 @@ await group('review fixes: Ctrl+S in the matrix, held Enter, redo of a map, menu
   await ctrl('s');
   expect((await downloads()) === none + 1 && (await s.lastText()).includes('zzz'), 'what was typed is not in the file');
 
-  await s.tab('characters');
   // Holding Enter on a title must not run its items.
   await s.add('Uno');
   await s.page.focus('.menu-bar > button:nth-child(2)');
@@ -775,6 +781,7 @@ await group('far lines fade on the relation map', { init: watchLines }, async (s
   const sliderHidden = () => s.$(slider, (i) => i.offsetParent === null);
   const image = () => linesOf(s, 'image', () => s.download('Archivo', 'Exportar PNG…'));
   const zoom = () => s.press('Acercar', '#map');
+  await s.click('#map .aspect-button');
 
   expect(await sliderHidden(), 'the slider shows while it is off');
   expect(String(await linesOf(s, 'map', zoom)) === '1', 'lines are not all in full with it off');
@@ -795,7 +802,7 @@ await group('far lines fade on the relation map', { init: watchLines }, async (s
 
   // With a selected character or a search, the lines are in full or dimmed (0.12) as without fading.
   await s.click('.character-list .name');
-  const selected = await linesOf(s, 'map', () => s.press('Localizar', '#characters'));
+  const selected = await linesOf(s, 'map', () => s.press('Localizar', '#sheet'));
   expect(selected.includes(1) && selected.every((o) => o === 1 || o === 0.12), `with a selected character: ${selected}`);
   const found = await linesOf(s, 'map', () =>
     s.$('#search input', (i) => {
@@ -824,15 +831,16 @@ await group('far lines fade on the physical maps, strong ones too', { init: watc
   await s.upload('.json', 'towns.json', JSON.stringify(serializeRole(role)));
   const tick = () => s.click('#places .fade-control input[type=checkbox]');
   const zoom = () => s.press('Acercar', '#places .map-zoom');
-  const barHeight = () => s.$('#places .map-toolbar:not([hidden]):not(.player-bar)', (b) => b.offsetHeight);
+  const place = async () => JSON.stringify(await s.canvasBox());
   const is = (lines, wanted, what) => expect(String(lines) === String(wanted), `${what}: ${lines}`);
 
   await s.tab('places');
   await s.menu('Ver', 'Ver todas las relaciones');
   is(await linesOf(s, 'places', zoom), [1], 'with it off');
-  const height = await barHeight();
+  const before = await place();
+  await s.click('#places .aspect-button');
   is(await linesOf(s, 'places', tick), [0.3, 1], 'with it on');
-  expect((await barHeight()) === height, 'the bar grows and moves the map');
+  expect((await place()) === before, 'the box moves the map');
   const most = await linesOf(s, 'places', () => slideFade(s, 'places', '90'));
   expect(most[0] === 0.1 && most.at(-1) === 1 && most.slice(0, -1).every((o) => o <= 0.2), `at the most: ${most}`);
   is(await linesOf(s, 'image', () => s.download('Archivo', 'Exportar PNG…')), most, 'in the image');
@@ -866,9 +874,10 @@ await group('far lines fade on the physical maps, strong ones too', { init: watc
 
   // Selected, all the lines of a character are in full.
   await s.click('.character-list .name');
-  await s.press('Localizar', '#characters');
+  await s.press('Localizar', '#sheet');
   const at = await s.canvasBox();
-  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2, { button: 'right' });
+  const free = await s.$('#sheet', (e) => e.getBoundingClientRect().left - 8); // the sheet lies over the rest
+  await page.mouse.click((at.x + free) / 2, at.y + at.height / 2, { button: 'right' });
   await wait(1000); // the rings of "Localizar" end
   is(await linesOf(s, 'places', () => s.press('Ver relaciones')), [1], 'of a selected character');
 
@@ -882,24 +891,27 @@ await group('far lines fade on the physical maps, strong ones too', { init: watc
 
 // With the panel fixed the map is narrow in a window that is not.
 for (const [width, fixed] of [[360, false], [320, false], [900, true], [960, true], [1000, true], [1100, true], [1200, true], [1366, true]]) {
-  await group(`far lines: the control is clear of the others at ${width} px`, { width, init: fixed ? () => localStorage.setItem('friends:settings', '{"layersPanel":"fixed","colorBoxFolded":true}') : undefined }, async (s) => {
+  await group(`far lines: the control is clear of the others at ${width} px`, { width, init: fixed ? () => localStorage.setItem('friends:settings', '{"layersPanel":"fixed","aspectOpen":true}') : () => localStorage.setItem('friends:settings', '{"aspectOpen":true}') }, async (s) => {
     await s.tab('places');
     if (fixed) expect(await s.count('#places .layers-panel:not([hidden])'), 'the panel is not fixed');
     await s.click('.character-list .name');
-    await s.press('Localizar', '#characters');
+    await s.press('Localizar', '#sheet');
     const at = await s.canvasBox();
     await s.page.mouse.click(at.x + at.width / 2, at.y + at.height / 2, { button: 'right' });
     await wait();
     await s.press('Ver relaciones');
+    await s.press('Cerrar la ficha');
     for (const on of [false, true]) {
       if (on) await s.click('#places .fade-control input');
       const wrong = await s.page.evaluate(() => {
         const box = (selector) => document.querySelector(`#places ${selector}`).getBoundingClientRect();
-        const [stage, fade] = [box('.map-stage'), box('.fade-control')];
+        const [stage, fade] = [box('.map-stage'), box('.aspect-box')];
         const covers = (b) => b.left < fade.right && b.right > fade.left && b.top < fade.bottom && b.bottom > fade.top;
-        const control = document.querySelector('#places .fade-control');
+        const control = document.querySelector('#places .aspect-box');
         return [
           covers(box('.map-zoom')) && 'the zoom buttons',
+          covers(box('.map-float')) && 'the buttons over it',
+          covers(box('.place-tools')) && 'the tools',
           covers(box('.map-context')) && 'the bar of the selection',
           (fade.right > stage.right || control.scrollWidth > control.clientWidth) && 'its own edge',
         ].filter(Boolean);
@@ -908,6 +920,162 @@ for (const [width, fixed] of [[360, false], [320, false], [900, true], [960, tru
     }
   });
 }
+
+await group('sheet: opens, commits, follows, fixes, closes', {}, async (s) => {
+  const { page } = s;
+  const shown = () => s.$('#sheet', (e) => e.offsetParent !== null);
+  const name = () => s.$('#sheet input[aria-label="Nombre"]', (i) => i.value);
+  const focused = () => page.evaluate(() => document.activeElement.textContent || document.activeElement.getAttribute('aria-label'));
+  const map = () => s.$('#map .map-stage', (e) => e.clientWidth);
+  const row = async (i) => {
+    await (await page.$$('.character-list .name'))[i].click();
+    await wait();
+  };
+  const type = async (text) => {
+    await page.click('#sheet input[aria-label="Nombre"]', { count: 3 });
+    await page.keyboard.type(text);
+  };
+  const width = await map();
+  expect(!(await shown()), 'the sheet is there before asking for it');
+  await row(2);
+  expect((await shown()) && (await name()) === 'Morwen' && (await map()) === width, 'a click does not open the sheet over the map');
+  // What is being typed is kept on going to another one, on closing and with Esc.
+  await type('Uno');
+  await row(3);
+  expect((await s.names())[2] === 'Uno' && (await name()) === 'Vex', 'going to another one lost what was typed');
+  await type('Dos');
+  await page.keyboard.press('Escape');
+  await wait();
+  expect(!(await shown()) && (await s.names())[3] === 'Dos', 'Esc did not close, or lost what was typed');
+  expect((await focused()) === 'Dos', `the focus went to ${await focused()}`);
+  // A refused name keeps the sheet, with the reason.
+  await page.keyboard.press('Enter');
+  await wait();
+  expect((await shown()) && (await focused()) === 'Nombre', 'by keyboard the focus does not go to the sheet');
+  await type('uno');
+  await s.press('Cerrar la ficha');
+  expect((await shown()) && (await s.text('#sheet [role=alert]')) !== '', 'a repeated name closes the sheet without a word');
+  expect((await name()) === 'Dos', 'the refused name was left in the field');
+  await s.press('Cerrar la ficha');
+  expect(!(await shown()), 'it does not close after a refusal');
+
+  // Fixed: beside the map, for the layers too; Esc does not close it; remembered.
+  await row(0);
+  await s.press('Fijar', '#sheet');
+  expect((await shown()) && (await map()) < width - 250, 'fixed, it does not leave the map its own room');
+  await page.keyboard.press('Escape');
+  await wait();
+  expect(await shown(), 'Esc closed the fixed sheet');
+  await s.tab('places');
+  await s.press('Capas', '#places');
+  expect(!(await shown()) && (await s.$('.layers-panel', (e) => e.offsetParent !== null)), 'fixed, "Capas" does not take the place of the sheet');
+  await row(0);
+  expect((await shown()) && (await s.$('.layers-panel', (e) => e.offsetParent === null)), 'both panels at once');
+  await s.press('Cerrar la ficha');
+  expect(await s.$('.layers-panel', (e) => e.offsetParent !== null), 'the fixed layers did not come back');
+  await s.press('Soltar', '#places');
+  // Over the map there is one at a time.
+  if (await s.$('.layers-panel', (e) => e.offsetParent === null)) await s.press('Capas', '#places');
+  await row(1);
+  expect((await shown()) && (await s.$('.layers-panel', (e) => e.offsetParent === null)), 'the sheet and the layers over each other');
+  await s.press('Capas', '#places');
+  expect(!(await shown()) && (await s.$('.layers-panel', (e) => e.offsetParent !== null)), '"Capas" does not take the place of the sheet');
+  await s.press('Capas', '#places');
+
+  // Not for the players; gone with its character; not in another list.
+  await row(1);
+  await s.press('Vista de jugadores', '#places');
+  expect(!(await shown()), 'players see the sheet');
+  await page.keyboard.press('Escape');
+  await wait();
+  await s.press('Borrar personaje', '#sheet');
+  expect(!(await shown()) && !(await s.names()).includes('Sela'), 'the sheet of a deleted character stays');
+  await row(1);
+  s.answers.push('Otra');
+  await s.menu('Archivo', 'Nueva…');
+  expect(!(await shown()), 'the sheet of another list stays');
+});
+
+await group('sheet: the map brings its character out from under it, and opens it', {}, async (s) => {
+  const { page } = s;
+  const name = () => s.$('#sheet', (e) => (e.offsetParent ? e.querySelector('input[aria-label="Nombre"]').value : null));
+  const menuAt = async (x, y) => {
+    await page.mouse.click(x, y, { button: 'right' });
+    await wait();
+    return s.count('.context-menu');
+  };
+  for (const tab of ['map', 'places']) {
+    await s.tab(tab);
+    for (let i = 0; i < 8; i++) {
+      await (await page.$$('.character-list .name'))[i].click();
+      await wait(60);
+    }
+    // Located with the sheet open, it is in the middle of what is left in sight.
+    await s.press('Localizar', '#sheet');
+    await wait(900);
+    const [x, y] = await page.evaluate((tab) => {
+      const stage = document.querySelector(`#${tab} .map-stage`).getBoundingClientRect();
+      const sheet = document.querySelector('#sheet').getBoundingClientRect();
+      return [(stage.left + sheet.left - 8) / 2, stage.top + stage.height / 2];
+    }, tab);
+    const who = await name();
+    await s.press('Cerrar la ficha');
+    expect((await menuAt(x, y)) === 1, `${tab}: the located character is not in the middle of what is in sight`);
+    await s.press('Ver ficha', '.context-menu');
+    expect((await name()) === who, `${tab}: "Ver ficha" shows ${await name()}, not ${who}`);
+    expect(await page.evaluate(() => document.activeElement.matches('#sheet input')), `${tab}: the focus is not in the sheet`);
+    await s.press('Cerrar la ficha');
+  }
+});
+
+await group('list: "+", folding, and "Localizar" from the matrix', {}, async (s) => {
+  const { page } = s;
+  const field = () => s.$('.add-row', (e) => e.offsetParent !== null);
+  const width = (id) => s.$(id, (e) => e.offsetWidth);
+  expect(!(await field()), 'the field for a new one shows before asking');
+  await s.press('Añadir personaje', '#panel');
+  await page.keyboard.type('Uno');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Dos');
+  await page.keyboard.press('Enter');
+  await wait();
+  expect((await field()) && (await s.names()).slice(-2).join() === 'Uno,Dos', 'two in a row were not added');
+  await page.keyboard.press('Escape');
+  await wait();
+  expect(!(await field()), 'Esc does not hide the field');
+  expect(await page.evaluate(() => document.activeElement.getAttribute('aria-label') === 'Añadir personaje'), 'the focus was lost');
+
+  const before = await width('#board');
+  await s.press('Plegar los personajes');
+  expect((await width('#panel')) < 60 && (await width('#board')) > before + 190, `folded: ${await width('#panel')} px`);
+  await page.reload();
+  await s.ready();
+  expect((await width('#panel')) < 60, 'folded was forgotten');
+  await s.press('Mostrar los personajes');
+  expect((await width('#board')) === before, 'it does not unfold');
+
+  // The matrix fills the view, and what is looked for shows on a map.
+  await s.tab('matrix');
+  expect(await s.$('#map', (e) => e.hidden), 'the relation map stays beside the matrix');
+  await s.click('.matrix-cell[data-from]');
+  expect((await width('.matrix-editor')) > 200, 'the relation has no editor');
+  await s.click('.character-list .name');
+  await s.press('Localizar', '#sheet');
+  expect(await s.$('#tab-map', (e) => e.getAttribute('aria-selected') === 'true'), '"Localizar" stays on the matrix');
+});
+
+await group('fog: "Aplicar a las siguientes"', {}, async (s) => {
+  await s.tab('places');
+  await s.press('Niebla', '#places');
+  await s.press('Cubrir todo', '.fog-bar');
+  await s.press('Aplicar niebla a las siguientes', '.fog-bar');
+  await s.press('La niebla de esta capa', '.context-menu');
+  await s.press('Aplicar niebla a las siguientes', '.fog-bar');
+  await s.press('La niebla de todo el mapa', '.context-menu');
+  expect(/Niebla aplicada|No había nada/.test(await s.text('#places .map-status')), `it says "${await s.text('#places .map-status')}"`);
+  await s.press('Vista de jugadores', '#places');
+  expect(await s.$('.fog-apply', (e) => e.offsetParent === null), 'players see it');
+});
 
 await group('maps: put a character in a place and take it off', {}, async (s) => {
   await s.tab('places');
@@ -954,11 +1122,11 @@ await group('maps: draw, erase, select, undo and export', {}, async (s) => {
   await s.press('Texto', '.draw-tools');
   s.answers.push(null);
   const box = await s.canvasBox();
-  await s.page.mouse.click(box.x + 130, box.y + 200);
+  await s.page.mouse.click(box.x + 600, box.y + 440);
   await wait();
   const without = await s.ink();
   s.answers.push('Rótulo');
-  await s.page.mouse.click(box.x + 130, box.y + 200);
+  await s.page.mouse.click(box.x + 600, box.y + 440);
   await wait();
   expect((await s.ink()) > without, 'no text');
   await s.download('Archivo', 'Exportar PNG…');
@@ -984,7 +1152,7 @@ await group('maps: the frame and the exit of the drawing and fog modes', {}, asy
   const { page } = s;
   await s.tab('places');
   // The mode the strip names while it shows, or null; the frame goes with it.
-  const strip = () => s.$('.mode-strip', (e) => (e.offsetParent ? e.querySelector('strong').textContent : null));
+  const strip = () => s.$('.mode-strip', (e) => (e.querySelector('strong').offsetParent ? e.querySelector('strong').textContent : null));
   const focused = () => page.evaluate(() => document.activeElement.textContent);
   const esc = async () => {
     await page.keyboard.press('Escape');
@@ -1009,11 +1177,11 @@ await group('maps: the frame and the exit of the drawing and fog modes', {}, asy
 
   // In the fog, Esc cancels the shape, then lets go of the tool, then leaves; held down it does one thing.
   await s.press('Niebla', '#places');
-  await s.press('Polígono', '.fog-bar');
+  await s.press('Polígono', '.fog-tools');
   const box = await s.canvasBox();
   await page.mouse.click(box.x + 300, box.y + 400);
   await wait();
-  const pressed = () => s.$('.fog-bar [data-tool="polygon"]', (b) => b.getAttribute('aria-pressed') === 'true');
+  const pressed = () => s.$('.fog-tools [data-tool="polygon"]', (b) => b.getAttribute('aria-pressed') === 'true');
   await page.keyboard.down('Escape');
   await page.keyboard.down('Escape');
   await page.keyboard.down('Escape');
@@ -1047,7 +1215,7 @@ await group('maps: the frame and the exit of the drawing and fog modes', {}, asy
     await is(name, 'after closing the panel from the map');
   }
   // An Esc in a text field is of the field.
-  await page.focus('.add-row input');
+  await page.focus('#search input');
   await esc();
   await is('Modo dibujo', 'after Esc in a text field');
   await s.press('Salir (Esc)', '.mode-strip');
@@ -1070,10 +1238,10 @@ await group('maps: the frame and the exit of the drawing and fog modes', {}, asy
 await group('maps: the toolbox of the drawing mode', {}, async (s) => {
   const { page } = s;
   await s.tab('places');
-  const bar = () => page.evaluate(() => [...document.querySelectorAll('#places .map-toolbar')].find((b) => b.offsetHeight).offsetHeight);
-  const height = await bar();
+  const map = async () => JSON.stringify(await s.canvasBox());
+  const before = await map();
   await s.press('Dibujar', '#places');
-  expect((await bar()) === height, 'the bar takes another line');
+  expect((await map()) === before, 'drawing moves the map');
   const names = await page.$$eval('.draw-tools button', (list) => list.map((b) => [b.title, b.getAttribute('aria-label')].join('=')));
   const wanted = ['Mover', 'Seleccionar', 'Pincel', 'Línea', 'Rectángulo', 'Círculo', 'Polígono', 'Texto', 'Goma'];
   expect(names.join() === wanted.map((n) => `${n}=${n}`).join(), `the tools are ${names}`);
@@ -1232,7 +1400,6 @@ await group('a large list: import, matrix, search', {}, async (s) => {
   expect((await s.count('#matrix .matrix-cell')) < 2000, 'the matrix draws every cell');
   await s.page.type('#search input', 'P999');
   await wait(600);
-  await s.tab('characters');
   expect((await s.names()).join() === 'P999', `search shows ${(await s.names()).slice(0, 5)}`);
 });
 
@@ -1586,7 +1753,7 @@ await group('missions: create, read who is there, close, reopen, undo', {}, asyn
   await s.download('Archivo', 'Exportar PNG…');
   expect(!(await s.page.evaluate(() => window.__markElsewhere)), 'the mark is in the exported image');
   expect((await painted(() => s.press('Niebla', '#places'))) === null, 'marked with the fog tools');
-  await s.press('Niebla', '#places');
+  await s.press('Salir (Esc)', '.mode-strip');
   expect((await painted(() => s.press('Dibujar', '#places'))) === null, 'marked while drawing');
   await s.press('Salir (Esc)', '.mode-strip');
   expect((await painted(() => s.press('Vista de jugadores', '#places'))) === null, 'players see the mark');
@@ -1653,7 +1820,7 @@ await group('attributes: create, assign, split, rename, undo', {}, async (s) => 
   await choose('Chileno');
 
   // Many at once, then split: the list says where each one is now.
-  await s.press('Editar atributos…', '#characters');
+  await s.press('Editar atributos…', '#sheet');
   await s.press('Personajes de Chileno');
   await check(second);
   await check(third);
@@ -1685,7 +1852,7 @@ await group('attributes: create, assign, split, rename, undo', {}, async (s) => 
   expect(JSON.stringify(await members()) === JSON.stringify({ [first]: 'Chileno', [second]: 'Chileno', [third]: 'Chileno' }), 'one "Deshacer" did not return both');
 
   // Accepting with no change, and cancelling, are not edits.
-  await s.press('Editar atributos…', '#characters');
+  await s.press('Editar atributos…', '#sheet');
   await s.press('Personajes de Chileno');
   await s.press('Aceptar');
   await s.press('Personajes de Chileno');
@@ -1697,7 +1864,7 @@ await group('attributes: create, assign, split, rename, undo', {}, async (s) => 
   expect(JSON.parse((await members(), await s.lastText())).atributos[0].categorias.length === 2, 'an edit that changed nothing left an undo step');
 
   // Deleting asks first.
-  await s.press('Editar atributos…', '#characters');
+  await s.press('Editar atributos…', '#sheet');
   await s.press('Borrar la categoría Chileno');
   expect(s.dialogs.at(-1).includes('Chileno') && s.dialogs.at(-1).includes('3'), `asked: ${s.dialogs.at(-1)}`);
   expect((await focused()) === 'Nueva categoría de nacionalidad', 'the focus was lost after deleting a category');
@@ -1808,7 +1975,7 @@ const countNear = () => {
   };
 };
 
-await group('color box: both maps, list, players, PNG, deleted attribute, folding', { init: countNear }, async (s) => {
+await group('aspect: both maps, list, players, PNG, deleted attribute, opening', { init: countNear }, async (s) => {
   const { page } = s;
   const NORTH = [255, 0, 255];
   const SOUTH = [0, 255, 255];
@@ -1822,17 +1989,18 @@ await group('color box: both maps, list, players, PNG, deleted attribute, foldin
       return window.__near(ctx.getImageData(0, 0, image.width, image.height).data, color);
     }, color);
   const choose = async (tab, text) => {
-    await s.$(`#${tab} .color-box select`, (e, text) => {
+    await s.$(`#${tab} .aspect-box select`, (e, text) => {
       e.value = [...e.options].find((o) => o.textContent === text).value;
       e.dispatchEvent(new Event('change'));
     }, text);
     await wait(300);
   };
-  const chosen = (tab) => s.$(`#${tab} .color-box select`, (e) => e.selectedOptions[0].textContent);
+  const chosen = (tab) => s.$(`#${tab} .aspect-box select`, (e) => e.selectedOptions[0].textContent);
   const shown = (selector) => s.$(selector, (e) => Boolean(e.offsetParent));
-  const rows = (tab) => page.$$eval(`#${tab} .color-box li`, (l) => l.map((e) => [...e.firstChild.children].map((x) => x.textContent).filter(Boolean).join(' ')));
+  const rows = (tab) => page.$$eval(`#${tab} .aspect-box li`, (l) => l.map((e) => [...e.firstChild.children].map((x) => x.textContent).filter(Boolean).join(' ')));
   const dot = (i) => page.$$eval('.character-list .swatch', (l, i) => [getComputedStyle(l[i]).backgroundColor, l[i].classList.contains('none')].join(), i);
 
+  await s.click('#map .aspect-button');
   expect((await chosen('map')) === 'Color propio' && !(await rows('map')).length, 'without attributes the box shows more than the own color');
   await withSides(s);
   await wait(300);
@@ -1853,18 +2021,18 @@ await group('color box: both maps, list, players, PNG, deleted attribute, foldin
   await s.press('Vista de jugadores', '#places');
   await wait(300);
   expect((await painted('places', NORTH)) > 100, 'the player view does not take the colors');
-  expect(!(await shown('#places .color-box')), 'players see the box');
+  expect(!(await shown('#places .aspect-box')), 'players see the box');
   await page.keyboard.press('Escape');
   await wait(300);
-  for (const [mode, leave] of [['Niebla', 'Niebla'], ['Dibujar', 'Salir (Esc)']]) {
+  for (const [mode, leave] of [['Niebla', 'Salir (Esc)'], ['Dibujar', 'Salir (Esc)']]) {
     await s.press(mode, '#places');
-    expect(!(await shown('#places .color-box')), `the box stays with "${mode}"`);
+    expect(!(await shown('#places .aspect-box')), `the box stays with "${mode}"`);
     await s.press(leave, '#places');
-    expect(await shown('#places .color-box'), `the box did not come back after "${mode}"`);
+    expect(await shown('#places .aspect-box'), `the box did not come back after "${mode}"`);
   }
 
   // A category unticked: its characters lose the color everywhere and stay on the map.
-  const box = '#places .color-box li input';
+  const box = '#places .aspect-box li input';
   expect((await page.$$(box)).length === 2, '"Sin categoría" has a box to tick');
   const discs = () => painted('places', NORTH);
   await page.focus(box);
@@ -1874,16 +2042,16 @@ await group('color box: both maps, list, players, PNG, deleted attribute, foldin
   expect((await dot(0)).endsWith(',true'), 'the list keeps the color of an unticked category');
   expect((await rows('places')).join() === 'Norte 2,Sur 1,Sin categoría 5', 'unticking changes the counts');
   expect(await s.$(box, (e) => document.activeElement === e && !e.checked), 'the box lost the focus or its state');
-  expect(!(await s.$('#map .color-box li input', (e) => e.checked)), 'the other tab keeps it ticked');
+  expect(!(await s.$('#map .aspect-box li input', (e) => e.checked)), 'the other tab keeps it ticked');
   await s.tab('map');
   expect((await painted('map', NORTH)) === 0, 'the relation map keeps the color');
   await s.tab('places');
-  await page.click('#places .color-box li label .color-name');
+  await page.click('#places .aspect-box li label .color-name');
   await wait(300);
   expect((await discs()) > 100, 'ticking it again does not bring the color back');
 
   // The chosen attribute deleted, and the deletion undone.
-  await s.press('Editar atributos…', '#places .color-box');
+  await s.press('Editar atributos…', '#places .aspect-box');
   await s.press('Borrar el atributo bando');
   await s.press('Cerrar');
   await wait(300);
@@ -1895,20 +2063,20 @@ await group('color box: both maps, list, players, PNG, deleted attribute, foldin
   await choose('places', 'Color propio');
   expect((await painted('places', NORTH)) === 0 && !(await rows('places')).length, 'the own color did not come back');
 
-  // Folded in both tabs, and after a reload.
-  await s.press('Colores', '#places');
-  expect(!(await shown('#places .color-box select')), 'the box does not fold');
+  // Closed in both tabs, and after a reload.
+  await s.click('#places .aspect-button');
+  expect(!(await shown('#places .aspect-box select')), 'the box does not close');
   await s.tab('map');
-  expect(!(await shown('#map .color-box select')), 'the other tab stays unfolded');
+  expect(!(await shown('#map .aspect-box select')), 'the other tab stays open');
   await page.reload();
   await s.ready();
-  expect(!(await shown('#map .color-box select')), 'the folded state was forgotten');
-  await s.press('Colores', '#map');
-  expect(await shown('#map .color-box select'), 'the box does not unfold');
+  expect(!(await shown('#map .aspect-box select')), 'the closed state was forgotten');
+  await s.click('#map .aspect-button');
+  expect(await shown('#map .aspect-box select'), 'the box does not open');
 });
 
 for (const [width, height] of [[1366, 768], [1000, 700], [360, 700]]) {
-  await group(`color box: many long categories at ${width} px`, { width, height }, async (s) => {
+  await group(`aspect: many long categories at ${width} px`, { width, height, init: () => localStorage.setItem('friends:settings', '{"aspectOpen":true}') }, async (s) => {
     await withSides(s, (file) => {
       for (let i = 0; i < 30; i++) file.atributos[0].categorias.push({ nombre: `${i} ${'W'.repeat(37)}`, color: '#123456' });
       file.colorearPor = 0;
@@ -1917,8 +2085,8 @@ for (const [width, height] of [[1366, 768], [1000, 700], [360, 700]]) {
       await s.tab(tab);
       const at = await s.page.evaluate((tab) => {
         const box = (selector) => document.querySelector(`#${tab} ${selector}`)?.getBoundingClientRect().toJSON();
-        const list = document.querySelector(`#${tab} .color-box`);
-        return { box: box('.color-box'), stage: box('.map-stage'), zoom: box('.map-zoom'), float: box('.map-float'), scrolls: list.scrollHeight > list.clientHeight, sideways: list.scrollWidth - list.clientWidth, page: document.documentElement.scrollWidth };
+        const list = document.querySelector(`#${tab} .aspect-box`);
+        return { box: box('.aspect-box'), stage: box('.map-stage'), zoom: box('.map-zoom'), float: box('.map-float'), scrolls: list.scrollHeight > list.clientHeight, sideways: list.scrollWidth - list.clientWidth, page: document.documentElement.scrollWidth };
       }, tab);
       const { box, stage } = at;
       const apart = (a, b) => !b || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
@@ -1982,7 +2150,7 @@ await group('attributes in the search, the missions and the CSV', {}, async (s) 
   const csv = await s.lastText();
   expect(csv.split('\r\n')[0].includes('nombre;color;bando;'), `header: ${csv.split('\r\n')[0]}`);
   await s.click('.character-list li .name');
-  await s.press('Borrar personaje', '#characters');
+  await s.press('Borrar personaje', '#sheet');
   expect(!(await s.names()).includes('Lira'), 'Lira was not deleted');
   await s.upload('.csv', 'in.csv', csv.replace(/^(Sela;[^;]*;)Norte/m, '$1Otro'));
   await s.download('Guardar');

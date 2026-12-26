@@ -7,9 +7,11 @@ import { openStorage } from './model/storage.js';
 import { readLegacy, backupLegacyUnreadable } from './model/legacyStorage.js';
 import { migrateLegacy } from './model/migrate.js';
 import { createAutosave } from './model/autosave.js';
-import { getAutosaveMinutes } from './model/settings.js';
+import { getAutosaveMinutes, setLayersPanel } from './model/settings.js';
 import { mountTopbar } from './ui/topbar.js';
 import { mountCharacters } from './ui/characters.js';
+import { mountSheet } from './ui/characterSheet.js';
+import { mountLeftPanel } from './ui/leftPanel.js';
 import { mountMatrix } from './ui/matrix.js';
 import { mountMap } from './ui/map.js';
 import { mountPlaces } from './ui/places.js';
@@ -119,9 +121,12 @@ async function main() {
   const changes = createChangeView(store);
   let autosave = null; // created after startup; the Opciones dialog may change the interval before (or without) it
   const onMaps = () => !document.getElementById('places').hidden;
-  const viewMenus = createViewMenus({ map: () => map, places: () => places, onMaps, showMaps: () => onMaps() || document.getElementById('tab-places').click() });
+  const onMatrix = () => !document.getElementById('matrix').hidden;
+  // What is found or located is seen on a map: from the matrix, on the one of relations.
+  const leaveMatrix = () => onMatrix() && document.getElementById('tab-map').click();
+  const viewMenus = createViewMenus({ map: () => map, places: () => places, onMaps, onMatrix, showMaps: () => onMaps() || document.getElementById('tab-places').click() });
   mountTopbar(document.getElementById('topbar'), store, {
-    // "Exportar PNG" exports the tab on screen.
+    // "Exportar PNG" exports the map on screen; from the matrix, the one of relations.
     onExport: async () => {
       if (document.getElementById('places').hidden) return exportPng(map.exportCanvas(), store.activeRole().name);
       try {
@@ -135,11 +140,12 @@ async function main() {
     viewMenu: viewMenus.view,
     mapsMenu: viewMenus.maps,
     unsaved: document.getElementById('unsaved'),
+    views: document.getElementById('views'),
     theme: createTheme(() => {
       map.redraw();
       places.redraw();
     }), // only called after the map is mounted
-    onLayersPanelChange: (mode) => places.menu.panelMode(mode),
+    onLayersPanelChange: (mode) => setPanels(mode),
     loading,
     onSaved: () => autosave?.saveNow(),
     onAutosaveChange: () => autosave?.reschedule(),
@@ -147,9 +153,31 @@ async function main() {
   });
   // Enter in the search box and "Localizar" act on the tab on screen.
   mountSearch(document.getElementById('search'), store, search, {
-    onNext: () => (onMaps() ? places.nextMatch() : map.nextMatch()),
+    onNext: () => {
+      leaveMatrix();
+      return onMaps() ? places.nextMatch() : map.nextMatch();
+    },
   });
-  mountCharacters(document.getElementById('characters'), store, {
+  const locate = (id) => {
+    leaveMatrix();
+    if (!onMaps()) return map.locate(id);
+    return places.locate(id) === 'unplaced' ? 'nowhere' : 'ok';
+  };
+  const actions = document.getElementById('panel-actions');
+  const sheet = mountSheet(document.getElementById('sheet'), store, {
+    onLocate: locate,
+    onMode: (mode) => setPanels(mode, { keepOpen: true }),
+    giveFocus: (id) => (leftPanel.isFolded() ? leftPanel.button.focus() : characters.focusRow(id)),
+  });
+  // The sheet and the layers panel are both over the map or both fixed at its side.
+  function setPanels(mode, options) {
+    setLayersPanel(mode);
+    sheet.setMode(mode);
+    places.menu.panelMode(mode, options);
+  }
+  const characters = mountCharacters(document.getElementById('characters'), store, {
+    sheet,
+    actions,
     search,
     changes,
     // The maps tab is mounted below; these are only called from user actions.
@@ -159,20 +187,28 @@ async function main() {
       putIn: (id, returnFocus) => places.putIn(id, returnFocus),
       menuItems: (id, returnFocus) => places.menuItems(id, returnFocus),
     },
-    onLocate: (id) => {
-      if (!onMaps()) return map.locate(id);
-      return places.locate(id) === 'unplaced' ? 'nowhere' : 'ok';
-    },
+    onLocate: locate,
   });
-  mountMatrix(document.getElementById('matrix'), store, { changes });
-  const map = mountMap(document.getElementById('map'), store, { loading, search, changes });
-  const places = mountPlaces(document.getElementById('places'), store, { loading, search, changes });
+  const leftPanel = mountLeftPanel(document.getElementById('panel'), actions);
+  mountMatrix(document.getElementById('matrix'), store, { changes, onEdit: () => sheet.close() });
+  const map = mountMap(document.getElementById('map'), store, { loading, search, changes, sheet });
+  const places = mountPlaces(document.getElementById('places'), store, {
+    loading,
+    search,
+    changes,
+    sheet,
+    onPanelMode: (mode) => setPanels(mode, { keepOpen: true }),
+  });
+  // One panel at the right at a time, and the character of the sheet in sight.
+  sheet.subscribe(() => {
+    const id = sheet.shownId();
+    places.coverPanel(id !== null);
+    if (id) (onMaps() ? places : map).uncover(id);
+  });
   mountTimeline(document.getElementById('timeline'), store, { changes });
 
   const tab = (name) => ({ button: document.getElementById(`tab-${name}`), panel: document.getElementById(name) });
-  wireTabs([tab('characters'), tab('matrix')]);
-  const boards = [tab('map'), tab('places')];
-  wireTabs(boards, (shown) => shown.panel.id === 'map' && places.stopDrawing());
+  wireTabs([tab('map'), tab('places'), tab('matrix')], (shown) => shown.panel.id !== 'places' && places.stopDrawing());
 
   // Deferred so the alert does not interrupt the event that caused it.
   const warn = (message) => setTimeout(() => window.alert(message), 0);

@@ -1,4 +1,4 @@
-// The "Matriz" tab: a grid of relations, drawn only where visible, with a cell editor.
+// The "Matriz" view: a grid of relations, drawn only where visible, with a cell editor beside it.
 
 import { RoleError, MIN_VALUE, MAX_VALUE, setRelation, getRelation } from '../model/role.js';
 import { visibleRange } from '../map/viewport.js';
@@ -6,7 +6,7 @@ import { statusesOf, isDead, nameWithStatuses } from '../model/statusView.js';
 import { statusBadges } from './statuses.js';
 import { make } from './dom.js';
 
-const CELL_W = 44;
+const CELL_W = 60;
 const CELL_H = 36;
 const HEADER_W = 120;
 const HEADER_H = 36;
@@ -33,7 +33,8 @@ export function valueShade(value) {
 }
 
 // Builds the tab.
-export function mountMatrix(el, store, { changes }) {
+// `onEdit` runs when a relation is opened.
+export function mountMatrix(el, store, { changes, onEdit }) {
   let open = null; // { roleId, sceneId, fromId, toId } while the editor is shown
   let lastRoleId = store.getState().activeId;
 
@@ -51,8 +52,8 @@ export function mountMatrix(el, store, { changes }) {
   sizer.append(colLayer, body);
   scroller.append(sizer);
   const editor = make('div', { className: 'matrix-editor' });
-  const empty = make('p', { className: 'empty', textContent: 'Aún no hay personajes. Añádelos en la pestaña «Personajes» para ver la matriz.' });
-  el.replaceChildren(status, empty, scroller, editor);
+  const empty = make('p', { className: 'empty', textContent: 'Aún no hay personajes. Añádelos con «+», junto al buscador, para ver la matriz.' });
+  el.replaceChildren(make('div', { className: 'matrix-main' }, status, empty, scroller), editor);
   place(corner, 0, 0, HEADER_W, HEADER_H);
 
   const find = (role, id) => role.characters.find((c) => c.id === id);
@@ -188,6 +189,7 @@ export function mountMatrix(el, store, { changes }) {
     const from = find(role, fromId);
     const to = find(role, toId);
     if (!from || !to || fromId === toId) return;
+    onEdit?.();
     open = { roleId: role.id, sceneId: role.sceneId, fromId, toId };
     const rel = getRelation(role, fromId, toId);
     const value = make('input', { type: 'number', min: MIN_VALUE, max: MAX_VALUE, step: 1, value: String(rel.v) });
@@ -248,6 +250,8 @@ export function mountMatrix(el, store, { changes }) {
     status.textContent = '';
     value.focus();
     editor.scrollIntoView({ block: 'nearest' }); // its buttons can be below the fold
+    // The editor takes room from the grid: the cell stays in sight.
+    cellAt(fromId, toId)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
   // Ctrl+S saves to file (topbar.js): what is typed here goes in first, and if it is refused nothing is saved.
