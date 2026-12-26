@@ -447,19 +447,19 @@ export function mountPlaces(el, store, { loading, search, changes }) {
 
   const putIn = (id, returnFocus = canvas) => openPutIn(store, { id, mapId, centre: centreOf, returnFocus });
 
-  // What gives the opacity of each line for being far, whatever its strength; null when nothing fades. Those
-  // of a selected character, found by a search or changed ("Ver cambios") stay in full.
+  // What gives the opacity of each line for being far, whatever its strength; null when nothing fades, as with
+  // a selected character or a search, which have their own light. Changed lines ("Ver cambios") stay in full.
   let lastScale = {}; // kept until the list, the map or who looks at it changes
   function fadeOf(nodes, matches, differs) {
     const { on, amount } = fadeControl.value;
-    if (!on || selectedId) return null;
+    if (!on || selectedId || matches) return null;
     const role = store.activeRole();
     const key = `${role.id} ${store.revisionOf(role.id)} ${mapId} ${players}`;
     if (lastScale.key !== key) lastScale = { key, scale: boardScale(role, nodes) };
     const { scale } = lastScale;
     if (!scale) return null;
     const changed = differs && changedPairs(differs);
-    return (e) => ((matches && edgeMatches(e, search.relations())) || changed?.has(pairOf(e)) ? 1 : lineOpacity(e, scale, { amount, byStrength: false }));
+    return (e) => (changed?.has(pairOf(e)) ? 1 : lineOpacity(e, scale, { amount, byStrength: false }));
   }
 
   // Redraws the whole map: layers in order with their places, drawings, fog and characters.

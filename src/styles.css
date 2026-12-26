@@ -176,8 +176,6 @@ html { scroll-padding-bottom: 8rem; }
 @media (max-width: 899.98px) {
   #board:has(> #places:not([hidden])) { height: auto; }
   #places .map-stage { flex: none; height: max(320px, 55vh); }
-  /* Its slider goes under the tick there: the buttons of what is selected move up. */
-  #places .fade-control:has(:checked) ~ .map-context { bottom: 6rem; }
   /* The panel goes under the map. */
   #places .map-row-area { flex: none; flex-direction: column; }
   #places .layers-panel { position: static; width: auto; max-width: none; border-width: 1px 0 0; box-shadow: none; }
@@ -382,6 +380,20 @@ body.players #board { height: 100vh; }
 /* Under the buttons at the right when both do not fit on one line. */
 @container (max-width: 40rem) {
   #places .color-box { top: 3.75rem; max-height: calc(100% - 11.25rem); }
+}
+/* On a narrow map the slider goes over the tick, and the bar of the selection and the box leave it room. */
+@container (max-width: 31rem) {
+  .map-stage .fade-control { flex-wrap: wrap-reverse; }
+  .fade-control:not([hidden]):has(:checked) ~ .map-context { bottom: 6rem; }
+  #places .map-stage:has(.fade-control:not([hidden]) :checked) .color-box { max-height: calc(100% - 13.5rem); }
+}
+/* On a narrower one the whole control goes over the zoom buttons. */
+@container (max-width: 22rem) {
+  .map-stage .fade-control { bottom: 3.75rem; max-width: calc(100% - 1rem); }
+  .fade-control:not([hidden]) ~ .map-context { bottom: 7rem; }
+  .fade-control:not([hidden]):has(:checked) ~ .map-context { bottom: 8.5rem; }
+  #places .map-stage:has(.fade-control:not([hidden])) .color-box { max-height: calc(100% - 14.5rem); }
+  #places .map-stage:has(.fade-control:not([hidden]) :checked) .color-box { max-height: calc(100% - 16rem); }
 }
 .map-float { position: absolute; top: 0.5rem; right: 0.5rem; display: flex; gap: 0.5rem; }
 .missions h3 { font-size: 1rem; margin: 1rem 0 0.5rem; }

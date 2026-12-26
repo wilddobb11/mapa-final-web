@@ -6,11 +6,11 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 
 - Everything planned is complete, approved and on `master`: first version, optimization, search, locate and accessibility, timeline and statuses, physical maps, fog of war with the player view, drawing tools, missions, the simpler interface (menu bar, redo) and the maps and layers panel. The user checked it by hand, the interface and the panel included (confirmed 2026-12-25).
 - The code review of 2026-12-25 and all its fixes are on `master`; report in [code-review.md](code-review.md), entries below.
-- Untried by the user: the items under "Review fixes", "Attributes" and "Search suggestions" in [pending-checks.md](pending-checks.md).
-- `release/` was rebuilt on 2026-12-26 with attributes and the search suggestions; that build has not been run. The desktop zip holds the same build and the test guide with sections 11 and 12.
+- Untried by the user: the items under "Review fixes", "Attributes", "Search suggestions" and "Fading far lines" in [pending-checks.md](pending-checks.md).
+- `release/` was rebuilt on 2026-12-26 with attributes, the search suggestions and the fading of far lines; that build has not been run. The desktop zip holds the same build and the test guide with sections 11 to 13.
 - Attributes with colored categories (part 1 of 4), with the ticks of the color box, are on `master` and pushed (2026-12-26).
 - Search suggestions (part 2 of 4) are finished, approved, on `master` and pushed (2026-12-26).
-- In progress, on branch `fading`: 3) fading far lines, plan approved (2026-12-26), phase 1 approved, phase 2 built and waiting for the user's review. Then 4) drawing interface, designed and approved, plan still to write.
+- In progress, on branch `fading`: 3) fading far lines, plan approved (2026-12-26), all 3 phases built, the closing waiting for the user's review. Then 4) drawing interface, designed and approved, plan still to write.
 - Where the work differs from its plans, it stays as approved (user, 2026-12-24).
 - Left aside (user, 2026-12-24): checks of touch, a second screen and accessibility with real tools. Phone layout postponed.
 
@@ -49,6 +49,11 @@ From the attributes review (2026-12-26):
 From the search suggestions review (2026-12-26):
 
 14. A change of the list while the suggestions are open unmarks the marked one; no ordinary way to reach it was found.
+
+From the review of the fading of far lines (2026-12-26):
+
+15. In some narrow windows (seen at 480 and 900 px) ticking "Atenuar lejanas" in "Relaciones" adds a line to the bar and moves the map 36 px.
+16. With ten or more towns of the same size, all related, the shortest lines between towns do not fade; with one big town and a single far character, the longest lines inside the town fade like theirs. Both follow from the agreed measure.
 
 ## Pending: accessibility gaps
 
@@ -217,3 +222,9 @@ New work is recorded here, one short entry per phase, newest at the bottom.
 **Built:** the same tick and slider on the physical maps, with their own choice. Only the distance counts: a 10 fades too. The player view and the exported image follow it.
 **How:** far is measured on all the lines between the characters drawn on the map, shown or not. Lines of a character picked with "Ver relaciones", found by a search or changed ("Ver cambios") are in full. Differs from the plan: the control floats at the bottom left of the map, because in the bar it took a second line at 1366 px; it hides with the fog and drawing tools and in the player view.
 **Checks:** `npm test` 815 tests; browser groups 40/40, one new (two towns with every relation at 10: image, search, players, selection, changes). Time to draw a frame with every line shown, off and on: 200 characters all related, 74 and 76 ms; 1000 x 20, 75 and 78 ms; on "Relaciones", 55 and 57, 58 and 60.
+
+## Fading far lines, phase 3: closing - 2026-12-26 - approved by user: yes
+
+**Built:** tutorial, README, `docs/project.md`, test guide section 13 and pending checks; `release/` and the desktop zip rebuilt.
+**Independent review** (one subagent, whole branch): nothing critical. Fixed, tests first: with the layers panel fixed and a window of 900 to 1170 px, the bar of the selection covered the control, or the control had no room; on the physical maps the lines passed by by a search were faded twice, almost to nothing. Left: pending faults 15 and 16.
+**Checks:** `npm test` 815 tests; browser groups 48/48; screenshots at 900, 1100 and 320 px. The page inside the `.exe` is the current `dist/index.html`, and the zip holds that `.exe`; it has not been run.

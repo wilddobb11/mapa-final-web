@@ -226,6 +226,14 @@ Done by Claude and, separately, by an independent reviewer. Nothing approved was
 - A subagent reviewed the whole branch, with 45,000 random suggestions and the list at five window sizes. 30,000 random searches were compared with the search of `master` after its fixes.
 - The `.exe` rebuilt with them has not been run.
 
+## Fading far lines (2026-12-26)
+
+- `npm test`: 52 files, 815 tests; browser groups 48/48, ten new: two by the opacity each line is stroked with (slider, zoom, reload, PNG, selection, search, players, "Ver cambios") and eight on the control not touching the others at window widths from 320 to 1366 px.
+- A subagent reviewed the whole branch, trying odd layouts, damaged settings and every way of changing scene, map and list.
+- With it off, both maps were compared pixel by pixel with the build before: the same.
+- Time to draw a frame with every line, off and on, 200 characters all related and 1000 x 20: at most 5 % more.
+- The `.exe` rebuilt with it has not been run.
+
 ## Not tested (as of 2026-12-26)
 
 - A real screen reader, Windows high contrast, 200 % text-only zoom.
@@ -238,7 +246,7 @@ Done by Claude and, separately, by an independent reviewer. Nothing approved was
 
 Marca cada línea al probarla y anota lo que viste cuando algo sea distinto.
 
-**Estado (2026-12-26):** secciones 1 a 5 y 7 a 9 comprobadas. La sección 6 se omitió. La sección 10 (arreglos de la revisión), la 11 (atributos y colores) y la 12 (sugerencias del buscador) están pendientes con el `.exe` reconstruido.
+**Estado (2026-12-26):** secciones 1 a 5 y 7 a 9 comprobadas. La sección 6 se omitió. La sección 10 (arreglos de la revisión), la 11 (atributos y colores), la 12 (sugerencias del buscador) y la 13 (atenuar las líneas lejanas) están pendientes con el `.exe` reconstruido.
 
 ### Antes de empezar
 
@@ -350,3 +358,12 @@ Guarda tus listas antes: lo que guardes con esta versión no lo abre una anterio
 - [ ] Con el teclado: ↓ y ↑ recorren la lista, Intro elige, Esc la cierra y otro Esc borra la búsqueda.
 - [ ] Escribe un nombre y pulsa Intro sin marcar nada: va a la siguiente coincidencia, como antes.
 - [ ] Da a un personaje la propiedad «facción» con un valor igual a un tipo de relación (en la lista de ejemplo, «aliados») y busca `facción aliados`: sale ese personaje.
+
+### 13. Atenuar las líneas lejanas
+
+- [ ] En «Relaciones», marca «Atenuar lejanas»: las líneas largas se ven más transparentes. Mueve el deslizador: cambia cuánto.
+- [ ] Pon un 10 en una relación entre dos personajes alejados: su línea se ve completa. Con un 2, se atenúa.
+- [ ] Pulsa un personaje: sus líneas se ven completas.
+- [ ] En «Mapas», elige «Ver» › «Ver todas las relaciones» y marca «Atenuar lejanas», abajo a la izquierda: se atenúan las líneas entre lugares alejados, también las de 10.
+- [ ] Entra en «Vista de jugadores» y marca «Mostrar relaciones a los jugadores»: se ven igual de atenuadas. En «Exportar PNG…», también.
+- [ ] Cierra la aplicación y ábrela: cada casilla sigue como la dejaste.

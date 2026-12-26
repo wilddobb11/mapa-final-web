@@ -147,3 +147,4 @@ After an independent review of the design: deleting a layer leaves its character
 - The user approved phase 3 of the search suggestions (committed) and had part 2 passed to `master`; its design and plan are archived. They asked for an evaluation of part 3 and its plan.
 - The user approved the plan of part 3 with its three changes (a control in each map tab, far measured between the short and long lines of the map, the stronger direction counts) and `master` was pushed. Phase 1 built.
 - The user approved phase 1 of the fading (committed) and asked for phase 2, the physical maps. Built.
+- The user approved phase 2 of the fading (committed, with the control floating over the map) and asked for phase 3, the closing: texts, independent review and its fixes, `.exe` and zip. Built.

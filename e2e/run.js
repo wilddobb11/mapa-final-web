@@ -845,6 +845,13 @@ await group('far lines fade on the physical maps, strong ones too', { init: watc
     }),
   );
   is(found, [1], 'found by the search');
+  const missed = await linesOf(s, 'places', () =>
+    s.$('#search input', (i) => {
+      i.value = 'nadie';
+      i.dispatchEvent(new Event('input'));
+    }),
+  );
+  is(missed, [0.12], 'passed by by the search');
   await linesOf(s, 'places', () =>
     s.$('#search input', (i) => {
       i.value = '';
@@ -872,6 +879,35 @@ await group('far lines fade on the physical maps, strong ones too', { init: watc
   is(await linesOf(s, 'places', zoom), most, 'after a reload');
   is(await linesOf(s, 'places', () => s.press('Ver cambios', '#timeline')), [1], 'that changed');
 });
+
+// With the panel fixed the map is narrow in a window that is not.
+for (const [width, fixed] of [[360, false], [320, false], [900, true], [960, true], [1000, true], [1100, true], [1200, true], [1366, true]]) {
+  await group(`far lines: the control is clear of the others at ${width} px`, { width, init: fixed ? () => localStorage.setItem('friends:settings', '{"layersPanel":"fixed","colorBoxFolded":true}') : undefined }, async (s) => {
+    await s.tab('places');
+    if (fixed) expect(await s.count('#places .layers-panel:not([hidden])'), 'the panel is not fixed');
+    await s.click('.character-list .name');
+    await s.press('Localizar', '#characters');
+    const at = await s.canvasBox();
+    await s.page.mouse.click(at.x + at.width / 2, at.y + at.height / 2, { button: 'right' });
+    await wait();
+    await s.press('Ver relaciones');
+    for (const on of [false, true]) {
+      if (on) await s.click('#places .fade-control input');
+      const wrong = await s.page.evaluate(() => {
+        const box = (selector) => document.querySelector(`#places ${selector}`).getBoundingClientRect();
+        const [stage, fade] = [box('.map-stage'), box('.fade-control')];
+        const covers = (b) => b.left < fade.right && b.right > fade.left && b.top < fade.bottom && b.bottom > fade.top;
+        const control = document.querySelector('#places .fade-control');
+        return [
+          covers(box('.map-zoom')) && 'the zoom buttons',
+          covers(box('.map-context')) && 'the bar of the selection',
+          (fade.right > stage.right || control.scrollWidth > control.clientWidth) && 'its own edge',
+        ].filter(Boolean);
+      });
+      expect(!wrong.length, `${on ? 'on' : 'off'}, it meets ${wrong}`);
+    }
+  });
+}
 
 await group('maps: put a character in a place and take it off', {}, async (s) => {
   await s.tab('places');

@@ -105,3 +105,11 @@ Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 
 
 - [ ] The list of the search box with the mouse and with the keyboard.
 - [ ] A property with the same word as a relation type.
+
+## Fading far lines
+
+Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 13.
+
+- [ ] "Atenuar lejanas" in "Relaciones", with a strong and a weak long line.
+- [ ] The same on a physical map, the player view and the PNG.
+- [ ] The `.exe` rebuilt with it opens your lists.
