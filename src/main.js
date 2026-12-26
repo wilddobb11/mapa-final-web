@@ -106,7 +106,8 @@ async function main() {
   let started;
   try {
     started = await withLoading(loading, { message: 'Cargando tus listas…' }, startup);
-  } catch {
+  } catch (error) {
+    console.error(error);
     started = { storage: null, initial: readLegacy(), alreadyStored: false, notice: 'unavailable' }; // read-only
   }
   const { storage, alreadyStored, notice } = started;
@@ -205,8 +206,14 @@ async function main() {
   });
 }
 
-main().catch(() => {
+main().catch((error) => {
+  console.error(error);
   // Never leave the loading overlay stuck.
   document.querySelector('.loading-overlay')?.remove();
   delete document.body.dataset.loading;
+  const message = document.createElement('p');
+  message.className = 'startup-error';
+  message.setAttribute('role', 'alert');
+  message.textContent = 'No se ha podido iniciar la aplicación. Ciérrala o recarga la página y vuelve a intentarlo.';
+  document.body.prepend(message);
 });

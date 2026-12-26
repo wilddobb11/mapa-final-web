@@ -4,7 +4,7 @@ Review of the whole local repository at commit `d8d2e36` (`master`, same as GitH
 
 ## Verdict
 
-The code is in good shape. No high-severity fault was found: saving, loading, the file format and the autosave are careful, and all checks pass. There are two medium findings, four low ones and two maintenance notes. The medium ones were fixed afterwards on branch `review-fixes` (M2 in part).
+The code is in good shape. No high-severity fault was found: saving, loading, the file format and the autosave are careful, and all checks pass. There are two medium findings, four low ones and two maintenance notes. The medium and low ones were fixed afterwards on branch `review-fixes` (M2 and L2 in part).
 
 ## Checks run
 
@@ -57,17 +57,25 @@ Suggested fix: keep only the newest copy or skip a copy equal to the last one, a
 
 `src/main.js:208`. `main().catch` removes the loading screen and discards the error: no message and nothing in the console. The `catch` around `startup()` in `main()` drops its error too. A failure in the field could not be diagnosed. Logging the error and showing one line would be enough.
 
+**Fixed (2026-12-25):** the error is logged and the page says it could not start.
+
 ### L2. "Guardar" marks the list as saved when the download starts, not when it ends (read, not reproduced)
 
 `src/ui/topbar.js:71-84`. If the download is cancelled or fails (a browser set to ask where to save, a full disk), "Sin guardar en archivo" is already gone and closing no longer warns. A page cannot know how a download ended; the `.exe` could, through WebView2's download events.
+
+**Fixed in part (2026-12-25):** in the `.exe` a list is marked saved only when its download completes. A browser does not tell the page, so there nothing changed.
 
 ### L3. Very large drawings overflow the call stack (reproduced)
 
 `drawingBounds` (`src/model/drawing.js:140`) spreads one value per mark into `Math.min` and `Math.max`; `exportArea` (`src/model/boardView.js:53`) does the same with its boxes. In Node, 100,000 marks in a layer work and 130,000 throw `RangeError`. Hand drawing will not get there; a generated or altered file could. `src/map/geometry.js` already uses a loop for this reason.
 
+**Fixed (2026-12-25):** the boxes are measured with loops, also the fog stroke box in `src/ui/fogPaint.js`.
+
 ### L4. Every `RangeError` is reported as "out of memory" (read)
 
 `isMemoryFailure`, `src/ui/loading.js:9`. A programming error such as the one in L3 would tell the user the memory ran out, which sends them looking in the wrong place.
+
+**Fixed (2026-12-25):** only errors worded as a failed allocation, and a full storage, are reported as memory.
 
 ## Maintenance
 
@@ -75,6 +83,15 @@ These change nothing for the user. They touch approved code, so they need the us
 
 - **S1.** `src/ui/places.js` has 1,144 lines and covers drawing on canvas, pointer and keyboard handling, the player view, export and the map actions. Canvas painting and export are the clearest parts to move out.
 - **S2.** The `make` element helper is written again in 18 files under `src/ui/`, `openDialog` in three, and the arrow-key table in three drawing tools. One shared module would remove the copies.
+
+## Review of the fixes (2026-12-25)
+
+A second reviewer (a subagent) went through every change against `d8d2e36`, looking for behavior altered beyond the fixes. No high or medium problem.
+
+- Fixed: a `NaN` in the stored data made every copy look new; "igual a" matched different numbers of more than about 15 digits; an empty fog stroke from a damaged autosave stopped the painting.
+- Left, found before the fixes: `drawn.push(...entries)` in `src/model/boardView.js` still overflows with about 200,000 characters on one pin.
+- Left, very unlikely: in the `.exe`, changing scene between "Guardar" and the end of the download leaves the list marked unsaved.
+- By design, worth knowing: `007` equals `7`; `1.500` and `3.141` are read as thousands, also in missions already saved.
 
 ## Already known
 

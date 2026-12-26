@@ -172,6 +172,12 @@ describe('groups on a map', () => {
 });
 
 describe('exportArea', () => {
+  it('takes more places than a call takes arguments', () => {
+    const places = Array.from({ length: 200000 }, (_, i) => ({ shape: { type: 'rect', x: i, y: 0, w: 1, h: 1 } }));
+    const board = { layers: [{ places }], nodes: [], counters: [], groups: [] };
+    expect(exportArea(board, {}).width).toBeGreaterThan(200000);
+  });
+
   it('covers backgrounds, places and characters, with a margin', () => {
     const board = {
       layers: [{ imageId: 'i', places: [{ shape: { type: 'rect', x: 500, y: 100, w: 100, h: 50 } }] }],

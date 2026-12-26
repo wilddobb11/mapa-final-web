@@ -67,6 +67,8 @@ describe('requirements', () => {
     expect(equals('1', '1.000')).toBe(false);
     expect(equals('alto', 'Alto ')).toBe(true);
     expect(equals('alto', 'bajo')).toBe(false);
+    // Too long to hold as a number: told apart as text.
+    expect(equals('12345678901234567890', '12345678901234567891')).toBe(false);
   });
 
   it('lists the property names of the list once', () => {

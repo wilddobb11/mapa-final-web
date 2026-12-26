@@ -20,6 +20,13 @@ function setup() {
   return { store, mapId, layerId, run, marks, fresh };
 }
 
+describe('a very large drawing', () => {
+  it('has its box measured without passing one argument per mark', () => {
+    const marks = Array.from({ length: 200000 }, (_, i) => box(i, -i, 10, 10));
+    expect(drawingBounds({ marks })).toEqual({ x: -2, y: -200001, w: 200013, h: 200013 });
+  });
+});
+
 describe('marks of a layer', () => {
   it('adds a mark and undoes it', () => {
     const { store, mapId, layerId, run, marks } = setup();

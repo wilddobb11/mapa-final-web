@@ -157,11 +157,17 @@ export function presentAt(role, mission) {
   return role.characters.filter((c) => there.has(c.id)).map((c) => c.id);
 }
 
+// Whether two texts are the same number. Beyond the safe integers different digits give one number.
+function sameNumber(a, b) {
+  const n = toNumber(a);
+  return n === toNumber(b) && Math.abs(n) <= Number.MAX_SAFE_INTEGER;
+}
+
 // Whether a character has a property that satisfies the requirement ("min" or equal). Equal means the same
 // text, or the same number however it is written.
 export function meets(character, { key, op, value }) {
   const satisfies = (held) =>
-    op === 'min' ? toNumber(held) >= toNumber(value) : same(held) === same(value) || toNumber(held) === toNumber(value);
+    op === 'min' ? toNumber(held) >= toNumber(value) : same(held) === same(value) || sameNumber(held, value);
   return character.properties.some((p) => same(p.key) === same(key) && satisfies(p.value));
 }
 

@@ -40,6 +40,7 @@ Until the audit of 2026-12-23, the browser checks of each screen were one-off sc
 | 2026-12-24 | Layers panel, phase 3: dragging | 704 | 25 browser groups, three runs. |
 | 2026-12-24 | Layers panel, phase 4: review and closing | 704 | 26 browser groups; axe in both themes; independent review. |
 | 2026-12-25 | Code review, fixes of the medium findings | 707 | 26/26 browser groups; see [code-review.md](code-review.md). |
+| 2026-12-25 | Code review, fixes of the low findings | 711 | 28/28 browser groups; "Guardar" tried in a temporary copy of the `.exe`; review by a subagent. |
 
 ## Final stress tests, 2026-12-22
 

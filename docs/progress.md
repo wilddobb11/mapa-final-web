@@ -22,7 +22,13 @@ The user asked for all of them to be fixed, medium first. Phase 1, on branch `re
 - M2 fixed in part: an unchanged damaged autosave is not copied again. The user decided not to add a way to download the copies.
 - Checks: `npm test` 48 files, 707 tests passed; `npm run test:browser` 26/26 groups.
 
-Next: the four low findings, then the two maintenance notes.
+Phase 2, on the same branch, committed:
+
+- L1, L3 and L4 fixed. L2 fixed in the `.exe` only.
+- Reviewed by a subagent; three small faults it found are fixed.
+- Checks: `npm test` 48 files, 711 tests passed; `npm run test:browser` 28/28 groups; `dotnet build desktop` without warnings; a temporary copy of the `.exe`, with its own data folder, marked a list saved after its download. `release/` not rebuilt.
+
+Next: the two maintenance notes.
 
 ## Pending: looks, for a future update (user, 2026-12-23)
 

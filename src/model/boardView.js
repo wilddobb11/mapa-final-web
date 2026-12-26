@@ -1,7 +1,7 @@
 // What a physical map shows in the scene on screen.
 import { currentScene, DEAD_ID } from './timeline.js';
 import { statusesOf, isDead } from './statusView.js';
-import { bounds, placeAt, placeCells } from '../map/geometry.js';
+import { bounds, enclosing, placeAt, placeCells } from '../map/geometry.js';
 import { pairEdges } from './edges.js';
 import { isCovered } from './fog.js';
 import { drawingBounds } from './drawing.js';
@@ -69,10 +69,11 @@ export function exportArea(board, images) {
   board.groups.forEach((g) => circle({ r: GROUP_RADIUS, ...g }));
   board.counters.forEach(({ x, y, half }) => circle({ x, y, r: NODE_RADIUS, half }));
   if (!boxes.length) return null;
-  const x = Math.min(...boxes.map((b) => b.x)) - EXPORT_MARGIN;
-  const y = Math.min(...boxes.map((b) => b.y)) - EXPORT_MARGIN;
-  const width = Math.max(...boxes.map((b) => b.x + b.w)) + EXPORT_MARGIN - x;
-  const height = Math.max(...boxes.map((b) => b.y + b.h)) + EXPORT_MARGIN - y;
+  const all = enclosing(boxes);
+  const x = all.x - EXPORT_MARGIN;
+  const y = all.y - EXPORT_MARGIN;
+  const width = all.w + 2 * EXPORT_MARGIN;
+  const height = all.h + 2 * EXPORT_MARGIN;
   return { x, y, width, height };
 }
 

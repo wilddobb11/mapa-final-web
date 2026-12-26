@@ -165,6 +165,25 @@ describe('storage', () => {
     expect(copies.map((c) => c.roles[0].name)).toEqual(['A', 'B']);
   });
 
+  it('takes unchanged data holding a NaN as unchanged', async () => {
+    const name = freshName();
+    const a = await open(name);
+    await a.load();
+    const role = createRole('A');
+    role.extra = NaN;
+    await a.save(state([role]));
+    expect(await a.backupUnreadable()).toBe('kept');
+    expect(await a.backupUnreadable()).toBe('kept');
+    const count = await new Promise((resolve) => {
+      const r = indexedDB.open(name);
+      r.onsuccess = () => {
+        const req = r.result.transaction('backup').objectStore('backup').count();
+        req.onsuccess = () => (r.result.close(), resolve(req.result));
+      };
+    });
+    expect(count).toBe(1);
+  });
+
   it('clear empties roles and meta but keeps backups', async () => {
     const name = freshName();
     const a = await open(name);

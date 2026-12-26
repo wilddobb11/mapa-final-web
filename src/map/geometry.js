@@ -103,6 +103,20 @@ export function bounds(shape) {
   }
 }
 
+// Box { x, y, w, h } around a non-empty list of boxes. A loop for the same reason as in `bounds`.
+export function enclosing(boxes) {
+  let { x, y } = boxes[0];
+  let right = x + boxes[0].w;
+  let bottom = y + boxes[0].h;
+  for (const box of boxes) {
+    if (box.x < x) x = box.x;
+    if (box.y < y) y = box.y;
+    if (box.x + box.w > right) right = box.x + box.w;
+    if (box.y + box.h > bottom) bottom = box.y + box.h;
+  }
+  return { x, y, w: right - x, h: bottom - y };
+}
+
 // The innermost place at a point: the smallest of those that contain it.
 export function placeAt(places, point) {
   let best = null;

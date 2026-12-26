@@ -48,6 +48,14 @@ describe('describeFailure', () => {
     expect(describeFailure(new Error('Out of memory'))).toBe(memory);
     expect(describeFailure(new Error('boom'))).toBe('No se ha podido completar la operación.');
   });
+
+  it('does not take a programming RangeError for a lack of memory', () => {
+    const other = 'No se ha podido completar la operación.';
+    expect(describeFailure(new RangeError('Maximum call stack size exceeded'))).toBe(other);
+    expect(describeFailure(new RangeError('toFixed() digits argument must be between 0 and 100'))).toBe(other);
+    expect(describeFailure(new RangeError('Invalid string length'))).toBe(memory);
+    expect(describeFailure(new RangeError('Array buffer allocation failed'))).toBe(memory);
+  });
 });
 
 describe('isLoadingActive', () => {

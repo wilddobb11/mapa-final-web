@@ -4,7 +4,7 @@
 import { contentOf, putLayer } from './maps.js';
 import { makeStroke, nearSegment, windsAround } from './fog.js';
 import { RoleError, normalizeColor } from './role.js';
-import { MAX_COORDINATE, bounds, contains, isCoordinate, isValidShape } from '../map/geometry.js';
+import { MAX_COORDINATE, bounds, contains, enclosing, isCoordinate, isValidShape } from '../map/geometry.js';
 
 export const MAX_TEXT = 200;
 const MAX_WIDTH = 1000;
@@ -139,10 +139,7 @@ export function markBounds(mark) {
 // Box around all the marks of a drawing, or null when it has none.
 export function drawingBounds(drawing) {
   if (!drawing?.marks.length) return null;
-  const boxes = drawing.marks.map(markBounds);
-  const x = Math.min(...boxes.map((b) => b.x));
-  const y = Math.min(...boxes.map((b) => b.y));
-  return { x, y, w: Math.max(...boxes.map((b) => b.x + b.w)) - x, h: Math.max(...boxes.map((b) => b.y + b.h)) - y };
+  return enclosing(drawing.marks.map(markBounds));
 }
 
 const nearPath = (point, points, reach) => points.some((a, i) => nearSegment(point, a, points[i + 1] ?? a, reach));

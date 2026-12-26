@@ -68,6 +68,23 @@ function filePicker(accept, onFile) {
 }
 
 export function mountTopbar(el, store, { onExport, viewMenu, mapsMenu, unsaved, theme, onLayersPanelChange, loading, onSaved, onAutosaveChange, onChangeViewsChange }) {
+  // Inside the .exe the window tells when a download has ended, so a list counts as saved only then. A
+  // browser does not tell: there it counts as soon as the download starts.
+  const host = window.chrome?.webview;
+  const downloading = new Map(); // download address -> the list and the version of it that was written
+  function saved(id, revision) {
+    // Changed since it was written: the file does not have that, so it stays unsaved.
+    if (store.revisionOf(id) === revision) store.markSaved(id);
+    onSaved();
+  }
+  host?.addEventListener('message', ({ data }) => {
+    const url = typeof data === 'string' && data.startsWith('downloaded ') ? data.slice('downloaded '.length) : null;
+    const file = downloading.get(url);
+    if (!file) return;
+    downloading.delete(url);
+    saved(file.id, file.revision);
+  });
+
   async function save() {
     const role = store.activeRole();
     const name = window.prompt('Nombre del archivo:', role.name);
@@ -75,9 +92,11 @@ export function mountTopbar(el, store, { onExport, viewMenu, mapsMenu, unsaved, 
     try {
       await withLoading(loading, saveLoadingOptions(role), async () => {
         const blob = new Blob([JSON.stringify(serializeRole(role))], { type: 'application/json' });
-        downloadBlob(blob, `${sanitizeFileName(name, 'json')}.json`);
-        store.markSaved(role.id);
-        onSaved();
+        const revision = store.revisionOf(role.id);
+        const url = downloadBlob(blob, `${sanitizeFileName(name, 'json')}.json`);
+        if (!host) return saved(role.id, revision);
+        downloading.set(url, { id: role.id, revision });
+        onSaved(); // the autosave does not wait for the file
       });
     } catch (error) {
       console.error(error);
