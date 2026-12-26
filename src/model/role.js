@@ -7,7 +7,7 @@ import { ensureTimeline, ownTable, touch, setBoard, withoutCharacter, DEAD_ID } 
 export const MIN_VALUE = -10;
 export const MAX_VALUE = 10;
 
-const DEFAULT_COLORS = ['#e76f51', '#f4a261', '#e9c46a', '#2a9d8f', '#4a90d9', '#9b72cf', '#d66ba0', '#6a994e'];
+export const DEFAULT_COLORS = ['#e76f51', '#f4a261', '#e9c46a', '#2a9d8f', '#4a90d9', '#9b72cf', '#d66ba0', '#6a994e'];
 
 // "#abc" or "#AABBCC" to "#aabbcc"; null when it is not a color.
 export function normalizeColor(color) {

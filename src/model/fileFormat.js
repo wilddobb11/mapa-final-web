@@ -1,6 +1,6 @@
 // The ".json" file of one role: writing it (serializeRole) and reading it with full validation
-// (parseRole), format versions 1 to 7. Keys in the file are in Spanish. Maps, fog, drawings and
-// missions have their own file*.js modules.
+// (parseRole), format versions 1 to 8. Keys in the file are in Spanish. Maps, fog, drawings,
+// missions and attributes have their own file*.js modules.
 
 import { MIN_VALUE, MAX_VALUE, RoleError, createRole, addCharacter, normalizeColor } from './role.js';
 import { DEAD_ID, makeScene, showScene } from './timeline.js';
@@ -8,10 +8,11 @@ import { serializeMaps, parseMaps } from './fileMaps.js';
 import { serializeFog, parseFog } from './fileFog.js';
 import { serializeDrawings, parseDrawings } from './fileDrawing.js';
 import { serializeMissions, parseMissions } from './fileMissions.js';
+import { serializeAttributes, parseAttributes } from './fileAttributes.js';
 
 const FORMAT = 'matriz-relaciones';
-// Version 7 gives each map layer an opacity, in place of "faded"; 6 adds missions; versions 1 (one matrix), 2 (timeline), 3 (maps), 4 (fog) and 5 (drawings) load too.
-const VERSION = 7;
+// Version 8 adds attributes; 7 gives each map layer an opacity, in place of "faded"; 6 adds missions; versions 1 (one matrix), 2 (timeline), 3 (maps), 4 (fog) and 5 (drawings) load too.
+const VERSION = 8;
 
 // A file that cannot be loaded; its message is shown to the user.
 export class FileFormatError extends Error {
@@ -32,6 +33,7 @@ export function serializeRole(role) {
   const drawings = serializeDrawings();
   const maps = serializeMaps(role, characterIndex, drawings);
   const fog = serializeFog(role, characterIndex, statusIndex);
+  const attributes = serializeAttributes(role);
   const scenes = role.scenes.map((scene) => {
     let index = tableIndex.get(scene.tableId);
     if (index === undefined) {
@@ -60,7 +62,9 @@ export function serializeRole(role) {
       color: c.color,
       visible: c.visible,
       propiedades: c.properties.map((p) => ({ clave: p.key, valor: p.value })),
+      ...attributes.character(c),
     })),
+    ...attributes.fields,
     posiciones: positions.some(Boolean) ? positions : [],
     estados: role.statusDefs.map((d) => ({
       nombre: d.name,
@@ -233,7 +237,7 @@ export function parseRole(data) {
   if (!isObject(data)) throw new FileFormatError('El archivo no tiene el formato esperado.');
   if (data.formato !== FORMAT) throw new FileFormatError('El archivo no es un mapa de relaciones válido.');
   const { version } = data;
-  if (![1, 2, 3, 4, 5, 6, VERSION].includes(version)) throw new FileFormatError(`Versión de archivo no soportada: ${version}.`);
+  if (![1, 2, 3, 4, 5, 6, 7, VERSION].includes(version)) throw new FileFormatError(`Versión de archivo no soportada: ${version}.`);
   if (typeof data.nombre !== 'string') throw new FileFormatError('El archivo no tiene nombre.');
   if (!Array.isArray(data.personajes)) throw new FileFormatError('El archivo no tiene lista de personajes.');
   if (version === 1) {
@@ -249,6 +253,7 @@ export function parseRole(data) {
     else parseTimeline(role, data, ids);
     parsePositions(role, data.posiciones, ids);
     if (version >= 6) role.missions = parseMissions(data.misiones, role.maps, fail);
+    if (version >= 8) parseAttributes(role, data, fail);
   } catch (error) {
     if (error instanceof RoleError) throw new FileFormatError(error.message);
     throw error;

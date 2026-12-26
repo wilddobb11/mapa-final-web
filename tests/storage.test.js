@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { openStorage, isStoredRole } from '../src/model/storage.js';
 import { createRole, addCharacter, setRelation } from '../src/model/role.js';
+import { addAttribute, addCategory, assign, setColorBy } from '../src/model/attributes.js';
 
 let counter = 0;
 const opened = [];
@@ -55,6 +56,30 @@ describe('storage', () => {
     const b = await open(name);
     const loaded = await b.load();
     expect(loaded).toEqual({ status: 'ok', roles, activeId: roles[1].id, dirtyIds: [roles[2].id] });
+  });
+
+  it('keeps attributes, assignments and the coloring', async () => {
+    const name = freshName();
+    const role = bigRole('A', 3);
+    const { id } = addAttribute(role, 'bando');
+    assign(role, [role.characters[1].id], id, addCategory(role, id, 'norte').id);
+    setColorBy(role, id);
+    const a = await open(name);
+    await a.load();
+    expect(await a.save(state([role]))).toBe('saved');
+    const [loaded] = (await (await open(name)).load()).roles;
+    expect(loaded).toEqual(role);
+    expect(loaded.colorBy).toBe(id);
+  });
+
+  it('a list stored before attributes loads with none', async () => {
+    const name = freshName();
+    const role = bigRole('A', 3);
+    delete role.attributes;
+    const a = await open(name);
+    await a.load();
+    await a.save(state([role]));
+    expect((await (await open(name)).load()).roles[0].attributes).toEqual([]);
   });
 
   it('save writes only changedIds', async () => {

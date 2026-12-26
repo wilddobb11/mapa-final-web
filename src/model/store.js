@@ -5,6 +5,7 @@ import { ensureTimeline, showScene } from './timeline.js';
 import { createHistory } from './history.js';
 import { createJournal, recordInto, revert } from './journal.js';
 import { setMapView } from './maps.js';
+import { setColorBy } from './attributes.js';
 import { missionNames, keepMissionNames } from './missions.js';
 
 const DEFAULT_ROLE_NAME = 'Rol 1';
@@ -121,9 +122,12 @@ export function createStore(initial) {
     // How a map is looked at: saved with the role, outside the undo history.
     setMapView(mapId, patch) {
       setMapView(activeRole(), mapId, patch);
-      bump(activeId);
-      dirty.add(activeId);
-      notify();
+      changed();
+    },
+    // The attribute that colors the maps (null for the own color): also a view setting.
+    setColorBy(attributeId) {
+      setColorBy(activeRole(), attributeId);
+      changed();
     },
     // With `ifChanged`, an edit that records nothing adds no undo step and leaves nothing to save.
     commit(fn, { ifChanged = false } = {}) {

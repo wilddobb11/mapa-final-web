@@ -71,7 +71,7 @@ describe('layer opacity in the file', () => {
 describe('maps in the file', () => {
   it('writes each content and image in use once', () => {
     const data = serializeRole(roleWithMaps());
-    expect(data.version).toBe(7);
+    expect(data.version).toBe(8);
     expect(data.contenidos).toHaveLength(2);
     expect(data.imagenes).toEqual([{ datos: PNG, ancho: 4, alto: 2 }]);
     expect(data.escenas[0].mapas).toEqual({ 0: 0 });

@@ -8,7 +8,7 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 - The code review of 2026-12-25 and all its fixes are on `master`; report in [code-review.md](code-review.md), entries below.
 - Untried by the user: the two items under "Review fixes" in [pending-checks.md](pending-checks.md).
 - `release/` and the desktop zip were rebuilt on 2026-12-26 with the review fixes; that build has not been run.
-- Nothing in progress.
+- In progress, on branch `attributes` (designs in `superpowers/specs/`): 1) attributes with colored categories, phase 1 of 5 done, phase 2 in progress; then 2) search suggestions, 3) fading long lines, 4) drawing interface, each designed and approved, plan still to write.
 - Where the work differs from its plans, it stays as approved (user, 2026-12-24).
 - Left aside (user, 2026-12-24): checks of touch, a second screen and accessibility with real tools. Phone layout postponed.
 
@@ -136,3 +136,10 @@ New work is recorded here, one short entry per phase, newest at the bottom.
 **Built:** `ui/placesPaint.js` and `ui/placesExport.js` (out of `places.js`), `ui/dom.js` (shared element, dialog and arrow helpers). Merged into `master`.
 **How:** code moved, no change in behavior.
 **Checks:** `npm test` 711; `npm run test:browser` 28/28, also after the merge; same pixels and dialog HTML as before on a test map; no undefined names (eslint, run outside the project).
+
+## Attributes, phase 1: data - 2026-12-26 - approved by user: yes
+
+**Built:** `model/attributes.js` (attributes, categories, assignment, counts, a character's color and its properties with attributes), `model/fileAttributes.js` (file version 8), undo in `journal.js`, `store.setColorBy`. No screen yet: the app looks the same.
+**How:** tests first. A new category takes a default color not used yet in its attribute. Deleting the attribute chosen for the coloring goes back to the own color, and undoing the deletion brings the coloring back. The autosave database keeps version 5.
+**Note:** a file saved from this branch is version 8 and does not open in the current `.exe`.
+**Checks:** `npm test` 763; `npm run test:browser` 28/28; random campaigns, now with attribute edits, 240 long ones.

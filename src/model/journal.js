@@ -103,6 +103,11 @@ function revertEntry(role, entry) {
       role.statusDefs = entry.prev;
       return { k: 'defs', prev };
     }
+    case 'attributes': {
+      const prev = role.attributes;
+      role.attributes = entry.prev;
+      return { k: 'attributes', prev };
+    }
     case 'board': {
       const prev = Object.fromEntries(Object.keys(entry.prev).map((key) => [key, entry.scene[key]]));
       Object.assign(entry.scene, entry.prev);

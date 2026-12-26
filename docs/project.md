@@ -32,7 +32,7 @@ It is delivered as a single `dist/index.html` that opens by double click, and as
 
 **Missions.** A reminder at a place of a map, with requirements on character properties ("al menos", "igual a"; numbers as written in Spanish, `1.000` is a thousand and `1,5` has decimals). Its card shows who stands there in the scene on screen and who meets each requirement; it is closed by hand as completed or failed, keeping who was there and a note. Missions are not tied to a scene and players never see them.
 
-**Files.** "Guardar" downloads one list as `.json` (format version 7; older versions load). The list then counts as saved: in the `.exe` once the download ends, in a browser as soon as it starts, since the page is not told more. CSV import and export of characters. PNG export of the map on screen, always with the light palette.
+**Files.** "Guardar" downloads one list as `.json` (format version 8; older versions load). The list then counts as saved: in the `.exe` once the download ends, in a browser as soon as it starts, since the page is not told more. CSV import and export of characters. PNG export of the map on screen, always with the light palette.
 
 **Also.** Undo and redo (60 steps per list; Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z), dark mode, a tutorial and an example list on the first run.
 
@@ -84,10 +84,10 @@ Every file starts with a comment that says what it does; this is the index to fi
 | --- | --- |
 | Start | `src/main.js` (startup, wires the views), `index.html`, `src/styles.css` |
 | State and undo | `model/store.js`, `journal.js`, `history.js` |
-| Characters and relations | `model/role.js`, `edges.js`, `statusView.js`, `search.js`, `csv.js` |
+| Characters and relations | `model/role.js`, `attributes.js`, `edges.js`, `statusView.js`, `search.js`, `csv.js` |
 | Scenes | `model/timeline.js`, `sceneNav.js`, `changes.js`, `apply.js` |
 | Physical maps | `model/maps.js`, `placement.js`, `boardView.js`, `fog.js`, `drawing.js`, `missions.js` |
-| Saving | `model/storage.js` and `autosave.js` (IndexedDB), `fileFormat.js` with `fileMaps.js`, `fileFog.js`, `fileDrawing.js`, `fileMissions.js` (`.json`), `migrate.js`, `legacyStorage.js`, `settings.js` |
+| Saving | `model/storage.js` and `autosave.js` (IndexedDB), `fileFormat.js` with `fileMaps.js`, `fileFog.js`, `fileDrawing.js`, `fileMissions.js`, `fileAttributes.js` (`.json`), `migrate.js`, `legacyStorage.js`, `settings.js` |
 | Geometry and layout | `map/geometry.js`, `map/viewport.js`, `layout/force.js` |
 | Screen: top and bars | `ui/topbar.js`, `menuBar.js`, `viewMenus.js`, `contextMenu.js`, `timeline.js`, `search.js`, `options.js`, `theme.js`, `tutorial.js`, `loading.js`, `example.js`, `dom.js` (shared element and dialog helpers) |
 | Screen: characters and relations | `ui/characters.js`, `characterDialogs.js`, `statuses.js`, `matrix.js`, `map.js`, `changeView.js` |

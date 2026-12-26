@@ -35,7 +35,7 @@ describe('missions in the file', () => {
   it('round-trips pending and closed missions, and one whose map is gone', () => {
     const role = roleWithMissions();
     const data = serializeRole(role);
-    expect(data.version).toBe(7);
+    expect(data.version).toBe(8);
     expect(data.misiones.map((m) => [m.estado, m.mapa])).toEqual([['pendiente', 0], ['cumplida', 0], ['fallida', null]]);
     const loaded = roundTrip(role);
     expect(loaded.missions.map(without)).toEqual(role.missions.map(without));

@@ -103,6 +103,7 @@ export function restoreTable(role, sceneId, tableId, relations) {
 // Gives a role without scenes (a new one, or one stored before timelines) its first scene.
 export function ensureTimeline(role) {
   role.statusDefs ??= [deadStatus()];
+  role.attributes ??= [];
   role.maps ??= [];
   role.missions ??= [];
   role.images ??= {};

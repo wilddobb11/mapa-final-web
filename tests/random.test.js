@@ -12,6 +12,7 @@ import { addFog, coverAll, revealAll, applyFog, makeStroke } from '../src/model/
 import { addMark, eraseMarks, moveMark, removeMark, setFill, drawingOf } from '../src/model/drawing.js';
 import { planApply, applyChanges } from '../src/model/apply.js';
 import { serializeRole, parseRole } from '../src/model/fileFormat.js';
+import { addAttribute, renameAttribute, removeAttribute, addCategory, updateCategory, removeCategory, assign } from '../src/model/attributes.js';
 import { addMission, updateMission, deleteMission, closeMission, reopenMission } from '../src/model/missions.js';
 
 function random(seed) {
@@ -57,6 +58,11 @@ function actions(rand) {
     return Array.from({ length: 1 + int(12) }, () => [(x += int(80) - 40), (y += int(80) - 40)]);
   };
   const apply = (role, target) => applyChanges(role, target, planApply(role, target).filter(() => some(0.8)));
+  const attribute = (r) => need(pick(r.attributes));
+  const category = (r) => {
+    const a = attribute(r);
+    return [a.id, need(pick(a.categories)).id];
+  };
   const mission = (r) => need(pick(r.missions)).id;
   // A mission needs a place of the scene on screen.
   const spot = (r) => {
@@ -176,6 +182,18 @@ function actions(rand) {
     (r) => closeMission(r, mission(r), pick(['done', 'failed']), pick(['', 'n'])),
     (r) => reopenMission(r, mission(r)),
     (r) => deleteMission(r, mission(r)),
+    (r) => addAttribute(r, `A${int(20)}`),
+    (r) => renameAttribute(r, attribute(r).id, `A${int(20)}`),
+    (r) => removeAttribute(r, attribute(r).id),
+    (r) => addCategory(r, attribute(r).id, `K${int(20)}`, some(0.5) ? color() : undefined),
+    (r) => updateCategory(r, ...category(r), some(0.5) ? { name: `K${int(20)}` } : { color: color() }),
+    (r) => removeCategory(r, ...category(r)),
+    (r) => assign(r, r.characters.filter(() => some(0.5)).map((c) => c.id), ...category(r)),
+    (r) => {
+      // Someone who has a category, so that there is one to take away.
+      const { id, categories } = need(pick(r.characters.filter((c) => Object.keys(c.categories ?? {}).length)));
+      assign(r, [id], pick(Object.keys(categories)), null);
+    },
   ];
 }
 
@@ -193,6 +211,8 @@ function sound(role) {
   const ids = new Set(role.characters.map((c) => c.id));
   const maps = new Set(role.maps.map((m) => m.id));
   expect(role.scenes.map((s) => s.id)).toContain(role.sceneId);
+  const categories = new Map(role.attributes.map((a) => [a.id, a.categories.map((c) => c.id)]));
+  for (const c of role.characters) for (const [id, categoryId] of Object.entries(c.categories ?? {})) expect(categories.get(id)).toContain(categoryId);
   for (const scene of role.scenes) {
     for (const [mapId, content] of Object.entries(scene.maps)) {
       expect(maps).toContain(mapId);

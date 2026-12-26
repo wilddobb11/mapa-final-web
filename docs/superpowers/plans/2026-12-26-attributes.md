@@ -1,6 +1,6 @@
 # Attributes with colored categories - implementation plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: use superpowers:executing-plans (the user chose inline implementation with one reviewer at the end). Steps use checkbox (`- [ ]`) syntax.
+> **For agentic workers:** REQUIRED SUB-SKILL: use superpowers:executing-plans (the user chose inline implementation with one reviewer at the end). Steps use checkbox (`- [x]`) syntax.
 
 **Goal:** lists get attributes with colored categories, and the maps can be colored by one of them.
 
@@ -43,10 +43,10 @@
 - `store.setColorBy(attributeId | null)`
 - Data: `role.attributes = [{id, name, categories: [{id, name, color}]}]`, `character.categories = {attributeId: categoryId}`, `role.colorBy`. Objects are replaced, never mutated. Errors are `RoleError` with Spanish text.
 
-- [ ] Write failing tests: empty or repeated name (ignoring case) throws; `colorOf` gives the own color with no or unknown `colorBy`, the category color, and `null` without category; removing a category or attribute leaves characters without it; bulk `assign` is one undo step; undo and redo of every edit; `setColorBy` adds no undo step, marks the list unsaved and bumps its revision.
-- [ ] `npx vitest run tests/attributes.test.js`: fails.
-- [ ] Implement. One journal kind `attributes` holds the previous list; assignments go through `updateCharacter`. Default colors cycle those of `role.js`.
-- [ ] Run again: passes. `npm test` passes.
+- [x] Write failing tests: empty or repeated name (ignoring case) throws; `colorOf` gives the own color with no or unknown `colorBy`, the category color, and `null` without category; removing a category or attribute leaves characters without it; bulk `assign` is one undo step; undo and redo of every edit; `setColorBy` adds no undo step, marks the list unsaved and bumps its revision.
+- [x] `npx vitest run tests/attributes.test.js`: fails.
+- [x] Implement. One journal kind `attributes` holds the previous list; assignments go through `updateCharacter`. Default colors cycle those of `role.js`.
+- [x] Run again: passes. `npm test` passes.
 
 ### Task 2: file and autosave
 
@@ -54,9 +54,9 @@
 
 **Interfaces:** file version 8: `atributos: [{nombre, categorias: [{nombre, color}]}]`, `personajes[i].categorias: {attributeIndex: categoryIndex}`, `colorearPor: attributeIndex` (absent for the own color).
 
-- [ ] Failing tests: a round trip keeps attributes, assignments and `colorearPor`; versions 1 to 7 load with `attributes` empty; unknown index, bad color and repeated name each throw `FileFormatError`; the autosave gives all three back after reload.
-- [ ] Run: fails. Implement; the autosave database keeps version 5 (the role record already carries the new fields).
-- [ ] `npm test` and `npm run build` pass. Extend the random campaigns of `tests/random.test.js` with attribute edits.
+- [x] Failing tests: a round trip keeps attributes, assignments and `colorearPor`; versions 1 to 7 load with `attributes` empty; unknown index, bad color and repeated name each throw `FileFormatError`; the autosave gives all three back after reload.
+- [x] Run: fails. Implement; the autosave database keeps version 5 (the role record already carries the new fields).
+- [x] `npm test` and `npm run build` pass. Extend the random campaigns of `tests/random.test.js` with attribute edits.
 
 ## Phase 2: editing
 

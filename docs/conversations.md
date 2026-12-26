@@ -129,3 +129,9 @@ After an independent review of the design: deleting a layer leaves its character
 - The user then asked for the two maintenance notes. Phase 3 committed and `review-fixes` merged into `master`.
 - The user approved pushing to GitHub and asked for a thorough check that all documents are in order and current. Fixed: stale state in `progress.md`, the test guide's sections 8 to 10, dates, and two behaviors missing from `project.md`.
 - The user had the `.exe` and the desktop zip rebuilt.
+
+## Session 9 - 2026-12-26: attributes, search, lines and drawing interface
+
+- The user asked for attributes with colored categories that color the maps, plus four improvements: fading far relation lines, showing clearly that drawing is on and how to leave it, small classic drawing tools with sizes, and a search that suggests what can be searched.
+- Four designs, discussed and approved one by one. Decisions of the user: a category is fixed per character; attributes are created apart, not from the free properties; the own color stays as one choice; dead characters stay gray and those without category look transparent; a color box over the map; lines fade by length but less the stronger the relation; a vertical toolbox; the exit strip also in fog mode.
+- The user accepted the attributes plan (5 phases) and asked to start phase 1. Built on branch `attributes`.
