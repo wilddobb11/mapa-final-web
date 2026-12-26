@@ -400,8 +400,23 @@ body.players #board { height: 100vh; }
 .mode-frame[data-mode='fog'] { --mode: #b45309; }
 .mode-strip { position: absolute; top: calc(0.5rem - 4px); left: calc(0.5rem - 4px); display: flex; align-items: center; gap: 0.75rem; padding: 0 0 0 0.75rem; border-radius: 6px; background: var(--mode); color: #ffffff; pointer-events: auto; }
 .mode-strip button { border-color: var(--mode); }
+/* The toolbox, under the strip; the buttons of a selection go at its right. */
+.draw-tools { position: absolute; top: 3.75rem; left: 0.5rem; display: grid; grid-template-columns: 44px 44px; gap: 4px; box-sizing: border-box; max-height: calc(100% - 4.25rem); padding: 4px; overflow-y: auto; border: 1px solid var(--control-border); border-radius: 6px; background: var(--surface); }
+.draw-tools button { height: 44px; padding: 0; }
+.draw-tools button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.draw-tools svg { display: block; width: 24px; height: 24px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.draw-tools input[type='color'] { box-sizing: border-box; width: 44px; height: 44px; }
+.draw-size { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px; min-height: 36px; }
+.draw-size input { flex: 1; min-width: 0; margin: 0; accent-color: var(--accent); }
+.draw-size output { width: 1.5rem; font-size: 14px; text-align: right; }
+.draw-tools:not([hidden]) ~ .map-context { left: 7.5rem; max-width: calc(100% - 8rem); }
 @container (max-width: 40rem) {
   .mode-strip { top: calc(3.75rem - 4px); }
+  .draw-tools { top: 7rem; max-height: calc(100% - 7.5rem); }
+}
+/* There the zoom buttons reach under it. */
+@container (max-width: 20rem) {
+  .draw-tools { max-height: calc(100% - 10.75rem); }
 }
 .map-float { position: absolute; top: 0.5rem; right: 0.5rem; display: flex; gap: 0.5rem; }
 .missions h3 { font-size: 1rem; margin: 1rem 0 0.5rem; }

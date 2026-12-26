@@ -95,7 +95,7 @@ Every file starts with a comment that says what it does; this is the index to fi
 | Geometry and layout | `map/geometry.js`, `map/viewport.js`, `layout/force.js` |
 | Screen: top and bars | `ui/topbar.js`, `menuBar.js`, `viewMenus.js`, `contextMenu.js`, `timeline.js`, `search.js`, `suggestions.js`, `fadeControl.js`, `modeFrame.js`, `options.js`, `theme.js`, `tutorial.js`, `loading.js`, `example.js`, `dom.js` (shared element and dialog helpers) |
 | Screen: characters and relations | `ui/characters.js`, `characterDialogs.js`, `statuses.js`, `attributes.js`, `matrix.js`, `map.js`, `colorBox.js`, `changeView.js` |
-| Screen: maps tab | `ui/places.js`, `placesPaint.js`, `placesExport.js`, `layersPanel.js`, `placeTools.js`, `placeList.js`, `groups.js`, `drawTools.js`, `drawPaint.js`, `fogTools.js`, `fogPaint.js`, `playerView.js`, `missions.js`, `applyDialog.js`, `imageImport.js`, `exportPng.js` |
+| Screen: maps tab | `ui/places.js`, `placesPaint.js`, `placesExport.js`, `layersPanel.js`, `placeTools.js`, `placeList.js`, `groups.js`, `drawTools.js`, `drawToolbox.js`, `drawPaint.js`, `fogTools.js`, `fogPaint.js`, `playerView.js`, `missions.js`, `applyDialog.js`, `imageImport.js`, `exportPng.js` |
 | Outside the web app | `desktop/` (.exe), `tests/` (one file per module or topic), `e2e/run.js`, `bench/` |
 
 ## Build and test

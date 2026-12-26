@@ -11,7 +11,7 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 - Attributes with colored categories (part 1 of 4), with the ticks of the color box, are on `master` and pushed (2026-12-26).
 - Search suggestions (part 2 of 4) are finished, approved, on `master` and pushed (2026-12-26).
 - Fading far lines (part 3 of 4) is finished, approved, on `master` and pushed (2026-12-26).
-- In progress, on branch `draw-interface`: 4) drawing interface, plan approved (2026-12-26), phase 1 built and waiting for the user's review.
+- In progress, on branch `draw-interface`: 4) drawing interface, plan approved (2026-12-26), phase 1 approved, phase 2 built and waiting for the user's review.
 - Where the work differs from its plans, it stays as approved (user, 2026-12-24).
 - Left aside (user, 2026-12-24): checks of touch, a second screen and accessibility with real tools. Phone layout postponed.
 
@@ -235,3 +235,9 @@ New work is recorded here, one short entry per phase, newest at the bottom.
 **Built:** `src/ui/modeFrame.js`: a frame over the map, blue in "Dibujar" and orange in "Niebla", and a strip with the name of the mode and "Salir (Esc)", which takes the place of "Listo".
 **How:** the strip floats at the top left, so that nothing moves. In the fog, Esc cancels the shape, then lets go of the tool, then leaves; held down it does one thing. Players see neither; the Esc that leaves their view goes back to the fog the master had, without leaving it too.
 **Checks:** `npm test` 815 tests; browser groups 49/49, one new. Screenshots in both themes, at 360 px and at 900 px with the panel fixed: the strip covers no button.
+
+## Drawing interface, phase 2: toolbox and size - 2026-12-26 - approved by user: yes
+
+**Built:** `src/ui/drawToolbox.js`: the nine tools as icons in two columns, the color and a slider for the size, floating at the left of the map. The bar keeps the layer, its background, "Relleno" and "Cuadrícula", on one line at 1366 px.
+**How:** brush and shapes (1 to 60), eraser (5 to 100) and text (10 to 96) remember their own size until the app closes, and start at the middle ones of before. While the slider moves, a sample at the center of the map shows the real size at that zoom. On a low map the toolbox scrolls. "Borrar trazo" goes at its right.
+**Checks:** `npm test` 819 tests; browser groups 56/56, seven new: the toolbox (names, thickness against the sample, sizes remembered, a stroke that passes under it, the keyboard) and six window sizes where nothing covers anything. Existing drawing checks moved to a free part of the map, since the toolbox covers where they drew. Screenshots in both themes.

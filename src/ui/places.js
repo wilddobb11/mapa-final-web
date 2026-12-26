@@ -264,6 +264,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     focusMap: () => canvas.focus({ preventScroll: true }),
   });
   contextBar.append(draw_.removeButton);
+  contextBar.before(draw_.toolbox);
   const drawButton = button('Dibujar', () => {
     mode = 'draw';
     draw_.reset();
@@ -407,7 +408,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     modeFrame.set(players || !mapId || mode === 'places' ? null : mode);
     placeBar.hidden = mode !== 'places';
     fog.bar.hidden = mode !== 'fog' || !mapId;
-    draw_.bar.hidden = mode !== 'draw' || !mapId;
+    draw_.bar.hidden = draw_.toolbox.hidden = mode !== 'draw' || !mapId;
     const key = mapId ? `${store.activeRole().id}|${store.activeRole().sceneId}|${mapId}|${activeLayerOf(store.activeRole(), mapId).id}` : '';
     fog.sync(key);
     draw_.sync(key);

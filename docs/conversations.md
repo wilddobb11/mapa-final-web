@@ -150,3 +150,4 @@ After an independent review of the design: deleting a layer leaves its character
 - The user approved phase 2 of the fading (committed, with the control floating over the map) and asked for phase 3, the closing: texts, independent review and its fixes, `.exe` and zip. Built.
 - The user approved phase 3 of the fading (committed); part 3 passed to `master` and pushed, its design and plan archived. The plan of part 4, the drawing interface, is written next.
 - The user approved the plan of part 4 with its five points (toolbox in two columns, floating strip and toolbox, preview on the map, a color for each mode, "Listo" replaced). Phase 1 built.
+- The user approved phase 1 of the drawing interface (committed) and asked for phase 2, the toolbox and the size. Built.

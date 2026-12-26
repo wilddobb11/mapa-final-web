@@ -931,33 +931,34 @@ await group('maps: put a character in a place and take it off', {}, async (s) =>
 await group('maps: draw, erase, select, undo and export', {}, async (s) => {
   await s.tab('places');
   await s.press('Dibujar', '#places');
-  await s.setColor('.draw-bar input[type=color]', '#ff0000');
-  await s.press('Línea', '.draw-bar');
+  await s.setColor('.draw-tools input[type=color]', '#ff0000');
+  await s.press('Línea', '.draw-tools');
   expect((await s.ink()) === 0, 'red on the map before drawing');
-  const gap = [170, 250];
-  const rest = [100, 250];
-  await s.drag([40, 250], [300, 250]);
+  // Under the toolbox, where the example has nothing.
+  const gap = [110, 440];
+  const rest = [50, 440];
+  await s.drag([20, 440], [160, 440]);
   expect((await s.redAt(gap)) && (await s.redAt(rest)), 'no line');
-  await s.press('Goma', '.draw-bar');
-  await s.drag([170, 230], [170, 270]);
+  await s.press('Goma', '.draw-tools');
+  await s.drag([110, 420], [110, 460]);
   expect(!(await s.redAt(gap)) && (await s.redAt(rest)), 'the eraser did not open a gap');
   await s.undo();
   expect(await s.redAt(gap), 'undo did not close the gap');
-  await s.press('Seleccionar', '.draw-bar');
-  await s.drag(rest, [100, 220]);
-  expect((await s.redAt([100, 220])) && !(await s.redAt(gap)), 'the mark did not move');
+  await s.press('Seleccionar', '.draw-tools');
+  await s.drag(rest, [50, 410]);
+  expect((await s.redAt([50, 410])) && !(await s.redAt(gap)), 'the mark did not move');
   await s.page.keyboard.press('Delete');
   await wait();
   expect((await s.ink()) === 0, 'the mark was not deleted');
   await s.undo();
-  await s.press('Texto', '.draw-bar');
+  await s.press('Texto', '.draw-tools');
   s.answers.push(null);
   const box = await s.canvasBox();
-  await s.page.mouse.click(box.x + 60, box.y + 100);
+  await s.page.mouse.click(box.x + 130, box.y + 200);
   await wait();
   const without = await s.ink();
   s.answers.push('Rótulo');
-  await s.page.mouse.click(box.x + 60, box.y + 100);
+  await s.page.mouse.click(box.x + 130, box.y + 200);
   await wait();
   expect((await s.ink()) > without, 'no text');
   await s.download('Archivo', 'Exportar PNG…');
@@ -1047,6 +1048,111 @@ await group('maps: the frame and the exit of the drawing and fog modes', {}, asy
   await is(null, 'back from the player view, the drawing left');
 });
 
+await group('maps: the toolbox of the drawing mode', {}, async (s) => {
+  const { page } = s;
+  await s.tab('places');
+  const bar = () => page.evaluate(() => [...document.querySelectorAll('#places .map-toolbar')].find((b) => b.offsetHeight).offsetHeight);
+  const height = await bar();
+  await s.press('Dibujar', '#places');
+  expect((await bar()) === height, 'the bar takes another line');
+  const names = await page.$$eval('.draw-tools button', (list) => list.map((b) => [b.title, b.getAttribute('aria-label')].join('=')));
+  const wanted = ['Mover', 'Seleccionar', 'Pincel', 'Línea', 'Rectángulo', 'Círculo', 'Polígono', 'Texto', 'Goma'];
+  expect(names.join() === wanted.map((n) => `${n}=${n}`).join(), `the tools are ${names}`);
+  const on = () => page.$$eval('.draw-tools button[aria-pressed=true]', (list) => list.map((b) => b.title).join());
+  expect((await on()) === 'Pincel', `at first ${await on()}`);
+
+  const slider = '.draw-size input';
+  const size = (value) =>
+    s.$(slider, (i, v) => {
+      i.value = v;
+      i.dispatchEvent(new Event('input'));
+    }, String(value));
+  const now = () => s.$(slider, (i) => (i.disabled ? null : i.value));
+  // How many red pixels there are down that column of the map.
+  const thick = (x) =>
+    s.$('#places canvas', (c, x) => {
+      const d = c.getContext('2d').getImageData(Math.round((x * c.width) / c.clientWidth), 0, 1, c.height).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i] > 240 && d[i + 1] < 20 && d[i + 2] < 20) n++;
+      return n;
+    }, x);
+  await s.setColor('.draw-tools input[type=color]', '#ff0000');
+  await s.press('Línea', '.draw-tools');
+  expect((await on()) === 'Línea', 'the chosen tool is not marked');
+  expect(await page.evaluate(() => document.activeElement.matches('#places canvas')), 'the focus is not on the map');
+
+  // The sample in the middle, gone by itself.
+  const middle = await s.$('#places canvas', (c) => c.clientWidth / 2);
+  await size(60);
+  await wait(100);
+  const sample = await thick(middle);
+  await wait(1200);
+  expect(sample > 20 && (await thick(middle)) === 0, `the sample: ${sample}, then ${await thick(middle)}`);
+
+  // Thick and thin lines; the sample was as thick as the line, but for its thin outline.
+  await s.drag([20, 440], [160, 440]);
+  const wide = await thick(90);
+  expect(Math.abs(wide - sample) <= 5, `the sample ${sample} and the line ${wide}`);
+  await s.undo();
+  await size(1);
+  await s.drag([20, 440], [160, 440]);
+  const thin = await thick(90);
+  expect(thin <= 3 && (await s.redAt([90, 440])) === thin > 0, `the thin line: ${thin}`);
+  await s.undo();
+
+  // Each kind remembers its own, also after leaving.
+  expect((await now()) === '1', 'the size of the line changed by itself');
+  await s.press('Goma', '.draw-tools');
+  expect((await now()) === '25', `the eraser starts at ${await now()}`);
+  await size(100);
+  await s.press('Texto', '.draw-tools');
+  expect((await now()) === '28', `the text starts at ${await now()}`);
+  await s.press('Mover', '.draw-tools');
+  expect((await now()) === null, 'moving the map has a size');
+  await s.press('Salir (Esc)', '.mode-strip');
+  expect(await s.$('.draw-tools', (e) => e.offsetParent === null), 'the toolbox stays');
+  await s.press('Dibujar', '#places');
+  await s.press('Goma', '.draw-tools');
+  expect((await now()) === '100', 'the eraser forgot its size');
+  await s.press('Pincel', '.draw-tools');
+  expect((await now()) === '1', 'the brush does not take the size of the lines');
+
+  // A stroke that passes under the toolbox goes on.
+  await size(20);
+  await s.drag([160, 440], [60, 200]);
+  expect(await s.redAt([60, 200]), 'the stroke is cut at the toolbox');
+  await s.undo();
+
+  // The arrows on the slider change it and nothing else.
+  await page.focus(slider);
+  await page.keyboard.press('ArrowRight');
+  expect((await now()) === '21', `with an arrow: ${await now()}`);
+  expect(await page.evaluate((q) => document.activeElement.matches(q), slider), 'the slider lost the focus');
+});
+
+for (const [width, height, fixed] of [[1366, 768, false], [1366, 768, true], [1366, 450, false], [1100, 700, true], [900, 700, true], [360, 700, false]]) {
+  await group(`maps: the toolbox is clear of the rest at ${width} x ${height}${fixed ? ', panel fixed' : ''}`, { width, height, init: fixed ? () => localStorage.setItem('friends:settings', '{"layersPanel":"fixed"}') : undefined }, async (s) => {
+    await s.tab('places');
+    await s.press('Dibujar', '#places');
+    // "Borrar trazo" shown as with a selection.
+    await s.$('.map-context', (e) => {
+      e.hidden = false;
+      for (const b of e.children) b.hidden = b.textContent !== 'Borrar trazo';
+    });
+    const wrong = await s.page.evaluate(() => {
+      const parts = Object.fromEntries(['.draw-tools', '.mode-strip', '.map-zoom', '.map-context', '.map-float'].map((q) => [q, document.querySelector(`#places ${q}`).getBoundingClientRect()]));
+      const stage = document.querySelector('#places .map-stage').getBoundingClientRect();
+      const names = Object.keys(parts);
+      const meet = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+      const pairs = names.flatMap((a, i) => names.slice(i + 1).filter((b) => meet(parts[a], parts[b])).map((b) => `${a} meets ${b}`));
+      const tools = parts['.draw-tools'];
+      if (tools.bottom > stage.bottom || tools.height < 60) pairs.push(`toolbox of ${Math.round(tools.height)} px`);
+      return pairs;
+    });
+    expect(!wrong.length, wrong.join('; '));
+  });
+}
+
 await group('maps: players see nothing under fog or marked hidden', {}, async (s) => {
   await s.tab('places');
   const names = ['Lira', 'Sela', 'Morwen', 'Vex', 'Grum', 'Nyx', 'Tavi', 'Brom'];
@@ -1079,9 +1185,9 @@ await group('maps: players see nothing under fog or marked hidden', {}, async (s
 await group('maps: a drawing and a place reach the later scenes', {}, async (s) => {
   await s.tab('places');
   await s.press('Dibujar', '#places');
-  await s.setColor('.draw-bar input[type=color]', '#ff0000');
-  await s.press('Línea', '.draw-bar');
-  await s.drag([40, 250], [300, 250]);
+  await s.setColor('.draw-tools input[type=color]', '#ff0000');
+  await s.press('Línea', '.draw-tools');
+  await s.drag([20, 440], [160, 440]);
   await s.press('Salir (Esc)', '.mode-strip');
   await s.press('Escena siguiente', '#timeline');
   expect((await s.ink()) === 0, 'the drawing is in the next scene before applying');

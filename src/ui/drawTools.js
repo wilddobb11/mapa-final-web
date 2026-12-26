@@ -1,16 +1,16 @@
-// The drawing bar of the maps tab: what is drawn by hand on the working layer, by pointer and by keyboard.
+// The drawing tools of the maps tab, with their bar and toolbox: what is drawn by hand on the working layer, by pointer and by keyboard.
 // Coordinates: `screen` is in CSS pixels of the canvas, `world` in map units.
 import { activeLayerOf, contentOf } from '../model/maps.js';
 import { RoleError } from '../model/role.js';
 import { MAX_TEXT, addMark, drawingOf, eraseMarks, hitMark, markBounds, markFrom, moveMark, removeMark, setFill } from '../model/drawing.js';
 import { paintDrawing } from './drawPaint.js';
+import { createToolbox } from './drawToolbox.js';
 import { ARROWS, make } from './dom.js';
 
 const GRAB = 10; // pixels around the first point of a polygon, or around a mark to pick it
 const KEY_STEP = 10; // pixels per arrow press; five times that with Shift
 const INK = '#808080'; // reads on the light and the dark map
-// Line width and eraser radius, or the size of a text.
-const WIDTHS = [['fine', 'Fino', 3, 10, 'Pequeño', 16], ['medium', 'Medio', 8, 25, 'Mediano', 28], ['thick', 'Grueso', 20, 60, 'Grande', 48]];
+const SAMPLE_MS = 900; // how long the sample of a size stays after the slider moves
 const GRID = 50; // map units between the lines of the guide grid
 const GRID_MIN = 6; // closer than this on screen, the grid is not drawn
 const DRAGGED = ['brush', 'line', 'rect', 'circle', 'erase']; // drawn with the pointer held down
@@ -33,7 +33,7 @@ function button(label, onClick) {
   return b;
 }
 
-// The "Dibujar" mode: its toolbar, pointer and keyboard handling over the map.
+// The "Dibujar" mode: its bar and toolbox, pointer and keyboard handling over the map.
 export function createDrawTools({ store, mapId, view, center, redraw, onChange, shown, focusMap }) {
   let tool = 'brush';
   let draft = null; // points of what is being drawn, in map units
@@ -43,6 +43,7 @@ export function createDrawTools({ store, mapId, view, center, redraw, onChange, 
   let shift = null; // { dx, dy } of the selected mark while it is dragged, or moved by a held arrow
   let context = '';
   let notice = '';
+  let sample = 0; // the timer of the sample of the size, while it shows
   let sheet = null; // where the mark being moved is painted
 
   const toWorld = ([x, y]) => {
@@ -87,7 +88,22 @@ export function createDrawTools({ store, mapId, view, center, redraw, onChange, 
     }
   }
 
-  const width = () => WIDTHS.find(([value]) => value === size.value);
+  const size = () => toolbox.sizeOf(tool);
+
+  function endSample() {
+    clearTimeout(sample);
+    sample = 0;
+  }
+
+  // Shows how thick the tool is, for a moment.
+  function showSample() {
+    endSample();
+    sample = setTimeout(() => {
+      sample = 0;
+      redraw();
+    }, SAMPLE_MS);
+    redraw();
+  }
 
   // Makes the move of the selected mark, one undo step.
   function flush() {
@@ -126,7 +142,7 @@ export function createDrawTools({ store, mapId, view, center, redraw, onChange, 
     }
     const id = mapId();
     const layerId = layer().id;
-    commit((r) => addMark(r, id, layerId, { kind: 'text', color: color.value, size: width()[5], x: point[0], y: point[1], text }));
+    commit((r) => addMark(r, id, layerId, { kind: 'text', color: toolbox.color, size: size(), x: point[0], y: point[1], text }));
     changed();
     focusMap();
   }
@@ -137,10 +153,10 @@ export function createDrawTools({ store, mapId, view, center, redraw, onChange, 
     const id = mapId();
     const layerId = layer().id;
     if (tool === 'erase') {
-      commit((r) => eraseMarks(r, id, layerId, { r: width()[3], points }));
+      commit((r) => eraseMarks(r, id, layerId, { r: size(), points }));
       return changed();
     }
-    const mark = markFrom(tool, points, { color: color.value, width: width()[2], filled: filled.checked });
+    const mark = markFrom(tool, points, { color: toolbox.color, width: size(), filled: filled.checked });
     if (!mark) return changed('La figura es demasiado pequeña.');
     commit((r) => addMark(r, id, layerId, mark));
     changed();
@@ -157,23 +173,21 @@ export function createDrawTools({ store, mapId, view, center, redraw, onChange, 
   function setTool(name) {
     if (name !== 'move' && !ready()) return;
     drop();
+    endSample();
     tool = name;
     changed();
     focusMap();
   }
 
-  const toolButtons = Object.entries(TOOLS).map(([name, [label]]) => {
-    const b = button(label, () => setTool(name));
-    b.dataset.tool = name;
-    return b;
+  const toolbox = createToolbox(Object.entries(TOOLS).map(([name, [label]]) => [name, label]), {
+    ink: INK,
+    onTool: setTool,
+    onColor: () => changed(),
+    onSize: showSample,
   });
-  const color = make('input', { type: 'color', value: INK });
-  const size = make('select', {}, ...WIDTHS.map(([value, label]) => make('option', { value, textContent: label })));
-  size.value = 'medium';
-  size.setAttribute('aria-label', 'Grosor');
   const filled = make('input', { type: 'checkbox' });
   const grid = make('input', { type: 'checkbox' });
-  for (const control of [color, size, filled, grid]) control.addEventListener('change', () => changed());
+  for (const control of [filled, grid]) control.addEventListener('change', () => changed());
   // Shown by the maps tab floating over the map: in the bar it would wrap it and move the map.
   const removeButton = button('Borrar trazo', () => removeSelected());
   removeButton.className = 'danger';
@@ -197,18 +211,16 @@ export function createDrawTools({ store, mapId, view, center, redraw, onChange, 
   const bar = make(
     'div',
     { className: 'map-toolbar draw-bar' },
-    ...toolButtons,
-    field('Color', color),
-    size,
-    field('Relleno', filled),
-    field('Cuadrícula', grid),
+    field('Capa', layers),
     field('Fondo', background),
     noBackground,
-    field('Capa', layers),
+    field('Relleno', filled),
+    field('Cuadrícula', grid),
   );
 
   return {
     bar,
+    toolbox: toolbox.el,
     removeButton,
     get tool() {
       return tool;
@@ -229,10 +241,7 @@ export function createDrawTools({ store, mapId, view, center, redraw, onChange, 
 
     // Shows which tool and layer are on.
     sync(key) {
-      for (const b of toolButtons) b.setAttribute('aria-pressed', String(b.dataset.tool === tool));
-      const text = tool === 'text';
-      WIDTHS.forEach((w, i) => (size.options[i].textContent = text ? w[4] : w[1]));
-      size.setAttribute('aria-label', text ? 'Tamaño' : 'Grosor');
+      toolbox.sync(tool);
       removeButton.hidden = !picked();
       if (!mapId()) return;
       // Nothing stays selected or half done on a layer that was hidden.
@@ -262,15 +271,17 @@ export function createDrawTools({ store, mapId, view, center, redraw, onChange, 
       notice = '';
     },
 
-    // Entering or leaving the mode keeps the tool, color, width and fill.
+    // Entering or leaving the mode keeps the tool, color, sizes and fill.
     reset() {
       notice = '';
+      endSample();
       drop();
     },
 
     // True when the press draws; otherwise the map is panned or the click is for `click`.
     down(screen) {
       flush();
+      endSample();
       cursor = null;
       if (tool === 'select') {
         const found = shown() ? pick(toWorld(screen)) : null;
@@ -430,14 +441,14 @@ export function createDrawTools({ store, mapId, view, center, redraw, onChange, 
         ctx.lineCap = ctx.lineJoin = 'round';
         if (FREEHAND.includes(tool)) {
           // The eraser shows the band it is going to rub out.
-          ctx.strokeStyle = tool === 'erase' ? colors.selected : color.value;
+          ctx.strokeStyle = tool === 'erase' ? colors.selected : toolbox.color;
           ctx.globalAlpha = tool === 'erase' ? 0.35 : 1;
-          ctx.lineWidth = (tool === 'erase' ? width()[3] * 2 : width()[2]) * v.scale;
+          ctx.lineWidth = (tool === 'erase' ? size() * 2 : size()) * v.scale;
           path(points.length === 1 ? [a, a] : points);
           ctx.stroke();
         } else {
-          ctx.strokeStyle = color.value;
-          ctx.lineWidth = Math.max(1, width()[2] * v.scale);
+          ctx.strokeStyle = toolbox.color;
+          ctx.lineWidth = Math.max(1, size() * v.scale);
           if (tool === 'rect') ctx.strokeRect(...at(a), (b[0] - a[0]) * v.scale, (b[1] - a[1]) * v.scale);
           else if (tool === 'circle') {
             ctx.beginPath();
@@ -452,6 +463,26 @@ export function createDrawTools({ store, mapId, view, center, redraw, onChange, 
         }
       }
       ctx.globalAlpha = 1;
+      if (sample) {
+        const [x, y] = center();
+        if (tool === 'text') {
+          ctx.fillStyle = toolbox.color;
+          ctx.font = `${size() * v.scale}px system-ui, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('Aa', x, y);
+        } else {
+          ctx.beginPath();
+          ctx.arc(x, y, (tool === 'erase' ? size() : size() / 2) * v.scale, 0, Math.PI * 2);
+          ctx.fillStyle = tool === 'erase' ? colors.selected : toolbox.color;
+          ctx.globalAlpha = tool === 'erase' ? 0.35 : 1;
+          ctx.fill();
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = colors.selected; // seen on any background, whatever the color
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      }
       if (cursor) {
         const [x, y] = at(cursor);
         ctx.strokeStyle = colors.selected;
