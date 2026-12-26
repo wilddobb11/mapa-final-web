@@ -5,11 +5,13 @@ import { buildLinks, computeLayoutAsync } from '../layout/force.js';
 import { zoomAt, panBy, fitView, centerOn } from '../map/viewport.js';
 import { setPosition, setPositions } from '../model/role.js';
 import { pairEdges } from '../model/edges.js';
+import { lineOpacity, lineScale } from '../model/fading.js';
 import { MAP_PALETTE } from './theme.js';
 import { colorOf } from '../model/attributes.js';
 import { statusesOf, isDead } from '../model/statusView.js';
 import { withLoading, describeFailure, isMemoryFailure } from './loading.js';
 import { createColorBox } from './colorBox.js';
+import { createFadeControl } from './fadeControl.js';
 import { make } from './dom.js';
 
 const NAME_MIN_SCALE = 0.5; // names are hidden below this zoom, except for the selected node
@@ -187,6 +189,35 @@ export function strokeEdges(ctx, edges, view, colors) {
   ctx.setLineDash([]);
 }
 
+// The scale of a list of lines, worked out once: the zoom does not change it, nor does dragging a character.
+const scales = new WeakMap();
+function scaleOf(edges) {
+  if (!scales.has(edges)) scales.set(edges, lineScale(edges));
+  return scales.get(edges);
+}
+
+// What gives the opacity of each line of the relation map, or null when nothing fades. Changed `pairs` stay in full.
+export function relationFade(edges, fading, pairs) {
+  const scale = fading?.on ? scaleOf(edges) : null;
+  if (!scale) return null;
+  return (e) => (pairs?.has(pairOf(e)) ? 1 : lineOpacity(e, scale, { amount: fading.amount, byStrength: true }));
+}
+
+// Strokes the lines from the faintest up, so that those in full stay on top.
+export function strokeByOpacity(ctx, edges, opacityOf, view, colors) {
+  const groups = new Map();
+  for (const e of edges) {
+    const opacity = opacityOf(e);
+    if (!groups.has(opacity)) groups.set(opacity, []);
+    groups.get(opacity).push(e);
+  }
+  for (const [opacity, group] of [...groups].sort(([a], [b]) => a - b)) {
+    ctx.globalAlpha = opacity;
+    strokeEdges(ctx, group, view, colors);
+  }
+  ctx.globalAlpha = 1;
+}
+
 function describe({ v, t }) {
   return t ? `${v} ${t}` : `${v}`;
 }
@@ -267,9 +298,9 @@ export function drawDisc(ctx, node, x, y, r, colors, { outline = colors.outline,
 
 // Draws the model in CSS pixels; the caller sets the resolution transform and clears.
 // With a search (`matchIds` not null) only the matches are lit, whatever is selected; without one,
-// a selected node lights itself, its lines and its neighbours.
+// a selected node lights itself, its lines and its neighbours. Far lines fade only without either.
 function drawMap(ctx, model, view, options = {}) {
-  const { selectedId = null, matchIds = null, matchRelations = null, changes = null, relations = {}, allNames = false, nameSize = NAME_SIZE, colors = MAP_PALETTE.light } = options;
+  const { selectedId = null, matchIds = null, matchRelations = null, changes = null, relations = {}, fading = null, allNames = false, nameSize = NAME_SIZE, colors = MAP_PALETTE.light } = options;
   const selected = model.byId.get(selectedId);
   const touchesSelected = (e) => e.a === selected || e.b === selected;
   let near = null;
@@ -291,7 +322,9 @@ function drawMap(ctx, model, view, options = {}) {
   strokeEdges(ctx, dimmed, view, colors);
   ctx.globalAlpha = 1;
   if (pairs) markEdges(ctx, lit, pairs, view, colors);
-  strokeEdges(ctx, lit, view, colors);
+  const fade = near ? null : relationFade(model.edges, fading, pairs);
+  if (fade) strokeByOpacity(ctx, lit, fade, view, colors);
+  else strokeEdges(ctx, lit, view, colors);
   if (pairs) {
     const isDim = (a, b) => near !== null && !(near.has(a) && near.has(b));
     const { bare, gone } = unlinedChanges(relations, pairs, model.edges);
@@ -371,7 +404,8 @@ export function mountMap(el, store, { loading, search, changes }) {
   };
   const generateButton = button('Generar mapa', () => generate());
   const reseedButton = button('Reorganizar', () => generate(true));
-  const toolbar = make('div', { className: 'map-toolbar' }, generateButton, reseedButton);
+  const fadeControl = createFadeControl('map', () => scheduleDraw());
+  const toolbar = make('div', { className: 'map-toolbar' }, generateButton, reseedButton, fadeControl.el);
   const zoomControls = make(
     'div',
     { className: 'map-zoom' },
@@ -419,6 +453,7 @@ export function mountMap(el, store, { loading, search, changes }) {
       matchRelations: search.relations(),
       changes: changes.of('map'),
       relations: store.activeRole().relations,
+      fading: fadeControl.value,
       colors: MAP_PALETTE[document.documentElement.dataset.theme],
     });
     drawPulse(ctx);
@@ -653,7 +688,7 @@ export function mountMap(el, store, { loading, search, changes }) {
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, out.width, out.height);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    drawMap(ctx, model, { x: -bounds.minX, y: -bounds.minY, scale: 1 }, { allNames: true, nameSize });
+    drawMap(ctx, model, { x: -bounds.minX, y: -bounds.minY, scale: 1 }, { fading: fadeControl.value, allNames: true, nameSize });
     return out;
   }
 

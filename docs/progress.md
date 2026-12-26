@@ -9,8 +9,8 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 - Untried by the user: the items under "Review fixes", "Attributes" and "Search suggestions" in [pending-checks.md](pending-checks.md).
 - `release/` was rebuilt on 2026-12-26 with attributes and the search suggestions; that build has not been run. The desktop zip holds the same build and the test guide with sections 11 and 12.
 - Attributes with colored categories (part 1 of 4), with the ticks of the color box, are on `master` and pushed (2026-12-26).
-- Search suggestions (part 2 of 4) are finished, approved and on `master` (2026-12-26).
-- Next (designs in `superpowers/specs/`): 3) fading far lines and 4) drawing interface, designed and approved; no code yet.
+- Search suggestions (part 2 of 4) are finished, approved, on `master` and pushed (2026-12-26).
+- In progress, on branch `fading`: 3) fading far lines, plan approved (2026-12-26), phase 1 built and waiting for the user's review. Then 4) drawing interface, designed and approved, plan still to write.
 - Where the work differs from its plans, it stays as approved (user, 2026-12-24).
 - Left aside (user, 2026-12-24): checks of touch, a second screen and accessibility with real tools. Phone layout postponed.
 
@@ -205,3 +205,9 @@ New work is recorded here, one short entry per phase, newest at the bottom.
 **Built:** tutorial, README, `docs/project.md`, test guide section 12 and pending checks; `release/` and the desktop zip rebuilt.
 **Independent review** (one subagent, whole branch): nothing critical. Fixed, tests first: since phase 1, `ana amigo` or `amigos 5` could lose their relations when an unrelated property held those letters ("mejor amigo: Mariana"); now only whole words count, and never when the rest is a character's name or there is only a number. A suggestion with a line break (from a CSV) found nobody. A very long value filled the list: two lines at most. Scrolling past the end of the list moved the page. Left: pending fault 14.
 **Checks:** `npm test` 801; browser groups 38/38; 30,000 random searches against the search of `master`: relations are left out only for a property with its value, as agreed.
+
+## Fading far lines, phase 1: the "Relaciones" map - 2026-12-26 - approved by user: yes
+
+**Built:** `src/model/fading.js` (how faint a line is), `src/ui/fadeControl.js` (tick "Atenuar lejanas" and slider), in the bar of "Relaciones"; the choice is kept in the settings, apart for each map tab. The exported image follows it.
+**How:** far is measured between the short and the long lines of the same map; the stronger direction protects a line, and 10 or -10 never fades. Lines of a selected character, found by a search or changed ("Ver cambios") are in full.
+**Checks:** `npm test` 812 tests; browser groups 39/39, one new. With it off, the map is drawn as on `master` (compared pixel by pixel in both themes). Screenshots in both themes; the bar keeps its height, also at 360 px.

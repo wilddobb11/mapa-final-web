@@ -1,6 +1,6 @@
 # Fading far relations - design
 
-Date: 2026-12-26. Status: approved by the user (2026-12-26). Part 3 of 4.
+Date: 2026-12-26. Status: approved by the user (2026-12-26). Part 3 of 4. Revised with the evaluation, approved with the plan (2026-12-26).
 
 ## Intent
 
@@ -22,7 +22,7 @@ A) Fade by length only: cleanest, but the layout puts enemies far apart, so stro
 ## Behavior
 
 - A checkbox "Atenuar lejanas" (off at first) and a slider for how much.
-- Fading grows with the length of the line on the map and shrinks with the strength |value|. A relation of 10 or -10 never fades. A line with only a type (value 0) fades like the weakest.
+- Fading grows with the length of the line on the map and shrinks with the strength: the stronger of the two directions. A relation of 10 or -10 never fades. A line with only a type (value 0) fades like the weakest.
 - With a character selected, all their lines are drawn in full. Lines lit by a search are not faded.
 - Zooming does not change what is faded.
 - With "Ver cambios" on, the lines that changed are never faded; the others fade as usual (user, 2026-12-26).
@@ -30,11 +30,11 @@ A) Fade by length only: cleanest, but the layout puts enemies far apart, so stro
 
 ## Calls of Claude, to check
 
-- The control is in the bar of the "Relaciones" map and applies to the lines of the physical maps too.
+- Each map tab, "Relaciones" and the physical maps, has its own control in its bar, with its own tick and slider.
 - The choice belongs to the app, not to each list, like the theme.
 - The PNG and the player view look like the screen.
 - A faded line never disappears completely.
 
 ## How (builder)
 
-One pure function gives the opacity of a line from its length, value and the slider; length is compared with the usual spacing of the layout, and on a physical map with the usual length of its lines. Lines are still stroked in a few groups (opacity in steps), so large casts stay fast. The exact curve is left to the builder and adjusted with the user.
+One pure function gives the opacity of a line from its length, value and the slider; length is measured between the short lines (10th percentile) and the long ones (90th) of the same map, on both kinds: against the usual length, two towns would fade nothing. Lines are still stroked in a few groups (opacity in steps), so large casts stay fast. The exact curve is left to the builder and adjusted with the user.

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { AUTOSAVE_CHOICES, DEFAULT_AUTOSAVE_MINUTES, getAutosaveMinutes, setAutosaveMinutes, getLayersPanel, setLayersPanel, getColorBoxFolded, setColorBoxFolded } from '../src/model/settings.js';
+import { AUTOSAVE_CHOICES, DEFAULT_AUTOSAVE_MINUTES, getAutosaveMinutes, setAutosaveMinutes, getLayersPanel, setLayersPanel, getColorBoxFolded, setColorBoxFolded, getFading, setFading } from '../src/model/settings.js';
 
 function fakeStorage(initial = {}) {
   const data = new Map(Object.entries(initial));
@@ -93,5 +93,27 @@ describe('layers panel', () => {
     expect(setLayersPanel('floating', storage)).toBe(false);
     setLayersPanel('fixed', storage);
     expect([getLayersPanel(storage), getAutosaveMinutes(storage)]).toEqual(['fixed', 5]);
+  });
+});
+
+describe('fading of far lines', () => {
+  it('is off at 70 % at first, and each map tab remembers its own', () => {
+    const s = fakeStorage();
+    expect(getFading('map', s)).toEqual({ on: false, amount: 0.7 });
+    expect(setFading('places', { on: true, amount: 0.4 }, s)).toBe(true);
+    expect(getFading('places', s)).toEqual({ on: true, amount: 0.4 });
+    expect(getFading('map', s)).toEqual({ on: false, amount: 0.7 });
+    setFading('map', { on: true, amount: 0.9 }, s);
+    expect(getFading('places', s)).toEqual({ on: true, amount: 0.4 });
+  });
+
+  it('gives the first values for damaged ones or blocked storage', () => {
+    const s = fakeStorage();
+    for (const map of [null, 3, { on: 'yes', amount: 'x' }, { on: 1, amount: 7 }, { amount: 0 }]) {
+      s.setItem('friends:settings', JSON.stringify({ fading: { map } }));
+      expect(getFading('map', s)).toEqual({ on: false, amount: 0.7 });
+    }
+    expect(getFading('map', throwing)).toEqual({ on: false, amount: 0.7 });
+    expect(setFading('map', { on: true, amount: 0.5 }, throwing)).toBe(false);
   });
 });

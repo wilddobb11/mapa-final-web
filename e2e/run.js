@@ -742,6 +742,69 @@ await group('theme is remembered and the relation map exports', {}, async (s) =>
   expect((await s.page.evaluate(() => window.__downloads.at(-1).type)) === 'image/png', 'no PNG');
 });
 
+// Keeps the opacity of each batch of relation lines (the only strokes given a path), apart for each map and for an exported image.
+const watchLines = () => {
+  window.__lines = { map: new Set(), places: new Set(), image: new Set() };
+  const stroke = CanvasRenderingContext2D.prototype.stroke;
+  CanvasRenderingContext2D.prototype.stroke = function (path) {
+    if (!path) return stroke.call(this);
+    window.__lines[this.canvas.closest('#map, #places')?.id ?? 'image'].add(Math.round(this.globalAlpha * 100) / 100);
+    return stroke.call(this, path);
+  };
+};
+// What `linesOf` gives: the opacities of the lines on that map in its next drawings, from faint to full.
+const linesOf = async (s, where, act) => {
+  await s.page.evaluate((where) => window.__lines[where].clear(), where);
+  await act();
+  await wait(300);
+  return s.page.evaluate((where) => [...window.__lines[where]].sort(), where);
+};
+const slideFade = (s, tab, value) =>
+  s.$(`#${tab} .fade-control input[type=range]`, (i, v) => {
+    i.value = v;
+    i.dispatchEvent(new Event('input'));
+  }, value);
+
+await group('far lines fade on the relation map', { init: watchLines }, async (s) => {
+  const { page } = s;
+  const box = '#map .fade-control input[type=checkbox]';
+  const slider = '#map .fade-control input[type=range]';
+  const tick = () => s.click(box);
+  const full = (lines) => lines.at(-1) === 1;
+  const sliderHidden = () => s.$(slider, (i) => i.offsetParent === null);
+  const image = () => linesOf(s, 'image', () => s.download('Archivo', 'Exportar PNG…'));
+  const zoom = () => s.press('Acercar', '#map');
+
+  expect(await sliderHidden(), 'the slider shows while it is off');
+  expect(String(await linesOf(s, 'map', zoom)) === '1', 'lines are not all in full with it off');
+  expect(String(await image()) === '1', 'the image is not in full with it off');
+  const faded = await linesOf(s, 'map', tick);
+  expect(!(await sliderHidden()), 'the slider does not show');
+  expect(full(faded) && faded[0] < 0.7, `nothing faded: ${faded}`);
+  expect(String(await linesOf(s, 'map', zoom)) === String(faded), 'zooming changes what fades');
+  expect(String(await image()) === String(faded), 'the image does not fade as the screen');
+  const lighter = await linesOf(s, 'map', () => slideFade(s, 'map', '30'));
+  expect(full(lighter) && lighter[0] > faded[0], `the slider changes nothing: ${lighter}`);
+
+  await page.reload();
+  await s.ready();
+  expect(await s.$(box, (i) => i.checked), 'the tick was forgotten');
+  expect((await s.$(slider, (i) => i.value)) === '30', 'the amount was forgotten');
+  expect(String(await linesOf(s, 'map', zoom)) === String(lighter), 'it does not look as before the reload');
+
+  // With a selected character or a search, the lines are in full or dimmed (0.12) as without fading.
+  await s.click('.character-list .name');
+  const selected = await linesOf(s, 'map', () => s.press('Localizar', '#characters'));
+  expect(selected.includes(1) && selected.every((o) => o === 1 || o === 0.12), `with a selected character: ${selected}`);
+  const found = await linesOf(s, 'map', () =>
+    s.$('#search input', (i) => {
+      i.value = 'amigos'; // a relation type: a name lights no lines
+      i.dispatchEvent(new Event('input'));
+    }),
+  );
+  expect(found.includes(1) && found.every((o) => o === 1 || o === 0.12), `with a search: ${found}`);
+});
+
 await group('maps: put a character in a place and take it off', {}, async (s) => {
   await s.tab('places');
   await s.add('Nuevo');

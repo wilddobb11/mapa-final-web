@@ -1,4 +1,4 @@
-// User settings kept in localStorage under one key: the autosave interval, where "Ver cambios" highlights, how the layers panel shows and whether the color box is folded.
+// User settings kept in localStorage under one key: the autosave interval, where "Ver cambios" highlights, how the layers panel shows, whether the color box is folded and the fading of far lines.
 const KEY = 'friends:settings';
 
 // Minutes between autosaves; 0 means disabled.
@@ -62,4 +62,19 @@ export function getColorBoxFolded(storage) {
 
 export function setColorBoxFolded(on, storage) {
   return writeSettings({ colorBoxFolded: on }, storage);
+}
+
+export const MIN_FADING = 0.1;
+export const MAX_FADING = 0.9; // under 1, so that a line never disappears
+const DEFAULT_FADING = 0.7;
+
+// "Atenuar lejanas" of a map tab, 'map' or 'places': whether it is on and how much it fades.
+export function getFading(tab, storage) {
+  const saved = readSettings(storage).fading?.[tab];
+  const valid = typeof saved?.amount === 'number' && saved.amount >= MIN_FADING && saved.amount <= MAX_FADING;
+  return { on: saved?.on === true, amount: valid ? saved.amount : DEFAULT_FADING };
+}
+
+export function setFading(tab, { on, amount }, storage) {
+  return writeSettings({ fading: { ...readSettings(storage).fading, [tab]: { on, amount } } }, storage);
 }
