@@ -8,7 +8,7 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 - The code review of 2026-12-25 and all its fixes are on `master`; report in [code-review.md](code-review.md), entries below.
 - Untried by the user: the two items under "Review fixes" in [pending-checks.md](pending-checks.md).
 - `release/` and the desktop zip were rebuilt on 2026-12-26 with the review fixes; that build has not been run.
-- In progress, on branch `attributes` (designs in `superpowers/specs/`): 1) attributes with colored categories, phase 1 of 5 done, phase 2 in progress; then 2) search suggestions, 3) fading long lines, 4) drawing interface, each designed and approved, plan still to write.
+- In progress, on branch `attributes` (designs in `superpowers/specs/`): 1) attributes with colored categories, phases 1 and 2 of 5 done, phase 3 in progress; then 2) search suggestions, 3) fading long lines, 4) drawing interface, each designed and approved, plan still to write.
 - Where the work differs from its plans, it stays as approved (user, 2026-12-24).
 - Left aside (user, 2026-12-24): checks of touch, a second screen and accessibility with real tools. Phone layout postponed.
 
@@ -143,3 +143,9 @@ New work is recorded here, one short entry per phase, newest at the bottom.
 **How:** tests first. A new category takes a default color not used yet in its attribute. Deleting the attribute chosen for the coloring goes back to the own color, and undoing the deletion brings the coloring back. The autosave database keeps version 5.
 **Note:** a file saved from this branch is version 8 and does not open in the current `.exe`.
 **Checks:** `npm test` 763; `npm run test:browser` 28/28; random campaigns, now with attribute edits, 240 long ones.
+
+## Attributes, phase 2: editing - 2026-12-26 - approved by user: yes
+
+**Built:** `ui/attributes.js`: the "Atributos" window ("Archivo" > "Atributos…"), its "Personajes…" checklist, and the section "Atributos" of the character editor. The maps do not use the colors yet (phase 3).
+**How:** browser checks first. Names and colors are edited in place; the checklist changes nothing until "Aceptar", which is one undo step. The default colors of categories now come in an order that keeps similar ones apart.
+**Checks:** `npm test` 764; browser groups 30/30 (two new: the whole flow with the mouse, and by keyboard only at 360 px with odd names); screenshots seen in both themes.

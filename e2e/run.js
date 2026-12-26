@@ -1111,6 +1111,174 @@ await group('missions: create, read who is there, close, reopen, undo', {}, asyn
   await s.press('Salir de la vista de jugadores', '#places');
 });
 
+await group('attributes: create, assign, split, rename, undo', {}, async (s) => {
+  const { page } = s;
+  const field = async (label, value) => {
+    await page.evaluate((label, value) => {
+      const input = [...document.querySelectorAll('dialog[open] input')].find((i) => i.getAttribute('aria-label') === label);
+      input.value = value;
+      input.dispatchEvent(new Event('change'));
+    }, label, value);
+    await wait();
+  };
+  const fields = () => page.$$eval('dialog[open] input[type=text]', (l) => l.map((i) => i.value).filter(Boolean));
+  const alert = () => page.$$eval('dialog[open] [role=alert]', (l) => l.at(-1).textContent);
+  const focused = () => page.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent);
+  // Name -> category of the attribute at that place in the saved file.
+  const members = async (index = 0) => {
+    await s.download('Guardar');
+    const file = JSON.parse(await s.lastText());
+    const { categorias } = file.atributos[index];
+    return Object.fromEntries(file.personajes.filter((p) => p.categorias?.[index] !== undefined).map((p) => [p.nombre, categorias[p.categorias[index]].nombre]));
+  };
+  const check = (name) =>
+    page.evaluate((name) => [...document.querySelectorAll('dialog[open]')].at(-1).querySelector(`input[data-name="${name}"]`).click(), name);
+
+  await s.menu('Archivo', 'Atributos…');
+  await field('Nombre del nuevo atributo', 'nacionalidad');
+  await s.press('Añadir atributo');
+  expect((await focused()) === 'Nueva categoría de nacionalidad', `after adding, the focus is on ${await focused()}`);
+  await page.keyboard.type('Chileno');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Venezolano');
+  await page.keyboard.press('Enter');
+  await wait();
+  expect((await fields()).join() === 'nacionalidad,Chileno,Venezolano', `the window shows ${await fields()}`);
+  await field('Nombre del nuevo atributo', 'NACIONALIDAD');
+  await s.press('Añadir atributo');
+  expect((await alert()).includes('Ya existe un atributo'), 'a repeated attribute gives no message');
+  await field('Nombre de la categoría Venezolano', 'chileno');
+  expect((await alert()).includes('Ya existe una categoría'), 'a repeated category gives no message');
+  expect((await fields()).includes('Venezolano'), 'the refused name was left in its field');
+  await s.press('Cerrar');
+
+  // In the character editor.
+  const [first, second, third] = await s.names();
+  await s.click('.character-list li .name');
+  const select = '.attribute-options select';
+  expect((await s.$(select, (e) => [...e.options].map((o) => o.textContent).join())) === 'Sin categoría,Chileno,Venezolano', 'wrong choices in the editor');
+  const choose = async (text) => {
+    await s.$(select, (e, text) => {
+      e.value = [...e.options].find((o) => o.textContent === text).value;
+      e.dispatchEvent(new Event('change'));
+    }, text);
+    await wait();
+  };
+  await choose('Venezolano');
+  expect((await members())[first] === 'Venezolano', 'the editor did not assign');
+  await choose('Sin categoría');
+  expect(!Object.keys(await members()).length, 'the editor did not take the category away');
+  await choose('Chileno');
+
+  // Many at once, then split: the list says where each one is now.
+  await s.press('Editar atributos…', '#characters');
+  await s.press('Personajes de Chileno');
+  await check(second);
+  await check(third);
+  await s.press('Aceptar');
+  await field('Nueva categoría de nacionalidad', 'Chile Sur');
+  await s.press('Añadir categoría a nacionalidad');
+  await s.press('Personajes de Chile Sur');
+  const rows = await page.$$eval('.member-list li', (l) => l.map((e) => e.textContent));
+  expect(rows[0].includes(first) && rows[0].includes('Chileno') && rows[3].includes('Sin categoría'), `rows: ${rows.slice(0, 4)}`);
+  await check(second);
+  await check(third);
+  await s.press('Aceptar');
+  expect((await focused()) === 'Personajes de Chile Sur', 'the focus did not return to the button');
+  await field('Nombre de la categoría Chileno', 'Chile Norte');
+  await page.evaluate(() => {
+    const color = document.querySelector('dialog[open] input[aria-label="Color de Chile Norte"]');
+    color.value = '#ff0000';
+    color.dispatchEvent(new Event('change'));
+  });
+  await page.keyboard.press('Escape');
+  await wait();
+  expect((await s.count('dialog[open]')) === 0 && (await focused()) === 'Editar atributos…', 'Esc did not close, or the focus was lost');
+  const split = { [first]: 'Chile Norte', [second]: 'Chile Sur', [third]: 'Chile Sur' };
+  expect(JSON.stringify(await members()) === JSON.stringify(split), `split: ${JSON.stringify(await members())}`);
+  expect(JSON.parse(await s.lastText()).atributos[0].categorias[0].color === '#ff0000', 'the color was not saved');
+  await s.undo(); // the color
+  await s.undo(); // the name
+  await s.undo(); // the two characters, together
+  expect(JSON.stringify(await members()) === JSON.stringify({ [first]: 'Chileno', [second]: 'Chileno', [third]: 'Chileno' }), 'one "Deshacer" did not return both');
+
+  // Accepting with no change, and cancelling, are not edits.
+  await s.press('Editar atributos…', '#characters');
+  await s.press('Personajes de Chileno');
+  await s.press('Aceptar');
+  await s.press('Personajes de Chileno');
+  await check(first);
+  await s.press('Cancelar');
+  await s.press('Cerrar');
+  expect(Object.keys(await members()).length === 3, 'cancelling changed something');
+  await s.undo(); // the category "Chile Sur"
+  expect(JSON.parse((await members(), await s.lastText())).atributos[0].categorias.length === 2, 'an edit that changed nothing left an undo step');
+
+  // Deleting asks first.
+  await s.press('Editar atributos…', '#characters');
+  await s.press('Borrar la categoría Chileno');
+  expect(s.dialogs.at(-1).includes('Chileno') && s.dialogs.at(-1).includes('3'), `asked: ${s.dialogs.at(-1)}`);
+  expect((await focused()) === 'Nueva categoría de nacionalidad', 'the focus was lost after deleting a category');
+  await s.press('Borrar el atributo nacionalidad');
+  expect(s.dialogs.at(-1).includes('nacionalidad'), 'deleting an attribute does not ask');
+  expect((await focused()) === 'Nombre del nuevo atributo', 'the focus was lost after deleting an attribute');
+  await s.press('Cerrar');
+  expect((await s.count(select)) === 0, 'the editor still shows the attribute');
+  await s.undo();
+  await s.undo();
+  expect(Object.keys(await members()).length === 3 && (await s.count(select)) === 1, 'undo did not bring it back');
+});
+
+await group('attributes by keyboard only, on a narrow screen and with odd names', { width: 360, height: 700 }, async (s) => {
+  const { page } = s;
+  const focused = () => page.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent);
+  const tabTo = async (label) => {
+    for (let i = 0; i < 40; i++) {
+      if ((await focused()) === label) return;
+      await page.keyboard.press('Tab');
+    }
+    throw new Error(`Tab does not reach "${label}"`);
+  };
+  const hostile = '<img src=x onerror=alert(1)>';
+  await s.menu('Archivo', 'Atributos…');
+  expect((await focused()) === 'Nombre del nuevo atributo', 'the window opens with the focus elsewhere');
+  await page.keyboard.type('bando');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type(hostile);
+  await page.keyboard.press('Enter');
+  // Renaming, then Tab: the change must not take the focus away.
+  await tabTo(`Nombre de la categoría ${hostile}`);
+  await page.keyboard.press('End');
+  await page.keyboard.type('!');
+  await page.keyboard.press('Tab');
+  await tabTo(`Personajes de ${hostile}!`);
+  await page.keyboard.press('Enter');
+  await wait();
+  await page.keyboard.press('Space');
+  await tabTo('Aceptar');
+  await page.keyboard.press('Enter');
+  await wait();
+  expect((await focused()) === `Personajes de ${hostile}!`, 'the focus did not return');
+  const long = 'W'.repeat(40);
+  await tabTo('Nueva categoría de bando');
+  await page.keyboard.type(long);
+  await page.keyboard.press('Enter');
+  await wait();
+  const wide = await page.$eval('dialog[open]', (d) => d.scrollWidth - d.clientWidth);
+  expect(wide <= 0, `the window scrolls sideways by ${wide} px`);
+  await s.press(`Personajes de ${long}`);
+  const wideList = await page.$$eval('dialog[open]', (l) => l.at(-1).scrollWidth - l.at(-1).clientWidth);
+  expect(wideList <= 0, `the list of characters scrolls sideways by ${wideList} px`);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await wait();
+  expect((await s.count('dialog[open]')) === 0, 'Esc did not close both windows');
+  expect((await s.count('dialog img')) === 0 && !s.dialogs.length, 'a name became markup');
+  await s.download('Guardar');
+  const file = JSON.parse(await s.lastText());
+  expect(file.personajes[0].categorias?.[0] === 0, 'the keyboard did not assign');
+});
+
 for (const [ok, name, ms] of results) console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} (${ms} ms)`);
 const failed = results.filter(([ok]) => !ok).length;
 console.log(`${results.length - failed}/${results.length} groups passed`);

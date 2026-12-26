@@ -206,6 +206,25 @@ html { scroll-padding-bottom: 8rem; }
 .row-badges { display: flex; flex: none; max-width: 40%; overflow: hidden; }
 .swatch.dead { background: #808080; }
 .status-options { display: flex; flex-wrap: wrap; column-gap: 1rem; margin-bottom: 0.5rem; }
+.swatch.none { border-style: dashed; }
+/* The "Atributos" window and the section of the editor. */
+.attributes { overflow-wrap: anywhere; }
+.attribute { margin-bottom: 1rem; border: 1px solid var(--border); border-radius: 6px; padding: 0.75rem 0.75rem 0.25rem; }
+.attribute .edit-row { flex-wrap: wrap; }
+.attribute .edit-row .attribute-name { flex: 1 1 9rem; font-weight: 600; }
+.category-list, .member-list { list-style: none; margin: 0 0 0.5rem; padding: 0; }
+.category-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
+.category-list input[type='text'] { flex: 1 1 9rem; min-width: 0; }
+.attributes .add-row { flex-wrap: wrap; }
+.attributes .add-row input { flex: 1 1 9rem; }
+.member-list { max-height: 50vh; overflow-y: auto; }
+.member-list .check-row { padding: 0.25rem 0; }
+.member-list input { flex: none; }
+.member-category { display: flex; align-items: center; gap: 0.4rem; max-width: 45%; overflow-wrap: anywhere; color: var(--muted); }
+.attribute-options { margin-bottom: 0.5rem; }
+.attribute-options label { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
+.attribute-options span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.attribute-options select { flex: 1.5; min-width: 0; }
 .editor-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
 .context-menu { position: fixed; z-index: 500; display: flex; flex-direction: column; padding: 4px; border: 1px solid var(--control-border); border-radius: 8px; background: var(--surface); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3); }
 .context-menu button { border: 0; background: none; text-align: left; white-space: nowrap; }

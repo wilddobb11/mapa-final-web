@@ -135,3 +135,4 @@ After an independent review of the design: deleting a layer leaves its character
 - The user asked for attributes with colored categories that color the maps, plus four improvements: fading far relation lines, showing clearly that drawing is on and how to leave it, small classic drawing tools with sizes, and a search that suggests what can be searched.
 - Four designs, discussed and approved one by one. Decisions of the user: a category is fixed per character; attributes are created apart, not from the free properties; the own color stays as one choice; dead characters stay gray and those without category look transparent; a color box over the map; lines fade by length but less the stronger the relation; a vertical toolbox; the exit strip also in fog mode.
 - The user accepted the attributes plan (5 phases) and asked to start phase 1. Built on branch `attributes`.
+- The user approved phase 1 (committed) and asked for phase 2, the editing screens.

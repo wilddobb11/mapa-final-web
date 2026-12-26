@@ -1,4 +1,4 @@
-// Attributes of a list ("nacionalidad") and their colored categories ("Chileno"), which character is in
+// Attributes of a list ("bando") and their colored categories ("Aliado"), which character is in
 // which category, and what the rest of the app reads from that: a character's color and properties.
 // `role.attributes` is [{ id, name, categories: [{ id, name, color }] }] and `character.categories` is
 // { attributeId: categoryId }; both are replaced on change, never mutated. `role.colorBy` is the attribute
@@ -6,6 +6,9 @@
 
 import { note } from './journal.js';
 import { DEFAULT_COLORS, RoleError, normalizeColor, updateCharacter } from './role.js';
+
+// The default colors in an order that keeps similar ones apart: a few categories must be told at a glance.
+const CATEGORY_COLORS = DEFAULT_COLORS.map((_, i) => DEFAULT_COLORS[(i * 3) % DEFAULT_COLORS.length]);
 
 function findAttribute(role, id) {
   const attribute = role.attributes.find((a) => a.id === id);
@@ -82,11 +85,11 @@ export function removeAttribute(role, id) {
 export function addCategory(role, attributeId, name, color) {
   const attribute = findAttribute(role, attributeId);
   const { categories } = attribute;
-  const free = DEFAULT_COLORS.find((c) => !categories.some((x) => x.color === c));
+  const free = CATEGORY_COLORS.find((c) => !categories.some((x) => x.color === c));
   const category = {
     id: crypto.randomUUID(),
     name: categoryName(attribute, name),
-    color: normalizeColor(color) ?? free ?? DEFAULT_COLORS[categories.length % DEFAULT_COLORS.length],
+    color: normalizeColor(color) ?? free ?? CATEGORY_COLORS[categories.length % CATEGORY_COLORS.length],
   };
   replaceAttribute(role, attribute, { categories: [...categories, category] });
   return category;

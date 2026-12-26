@@ -66,9 +66,9 @@
 
 **Interfaces:** consumes Task 1. Produces `openAttributesDialog(store, opener)`, built with `modal` and `make` from `ui/dom.js`.
 
-- [ ] Add a failing browser group: create "nacionalidad" with "Chileno" and "Venezolano"; assign in the editor; add "Chile Sur" and move one character with "Personajes…"; rename "Chileno"; one "Deshacer" returns a bulk move; the same by keyboard only; Esc closes and the focus returns.
-- [ ] Implement the window (attributes, categories with color input, "Personajes…" checklist showing each one's current category) and the editor section "Atributos" (one select per attribute, "Sin categoría" first, "Editar atributos…"). Deleting asks first.
-- [ ] `npm run test:browser` passes.
+- [x] Add a failing browser group: create "nacionalidad" with "Chileno" and "Venezolano"; assign in the editor; add "Chile Sur" and move one character with "Personajes…"; rename "Chileno"; one "Deshacer" returns a bulk move; the same by keyboard only; Esc closes and the focus returns.
+- [x] Implement the window (attributes, categories with color input, "Personajes…" checklist showing each one's current category) and the editor section "Atributos" (one select per attribute, "Sin categoría" first, "Editar atributos…"). Deleting asks first.
+- [x] `npm run test:browser` passes.
 
 ## Phase 3: colors
 

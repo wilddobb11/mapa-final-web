@@ -4,6 +4,7 @@ import { RoleError, addCharacter, updateCharacter, removeCharacter, normalizeCol
 import { statusesOf, isDead, nameWithStatuses } from '../model/statusView.js';
 import { isSecret, setSecret } from '../model/placement.js';
 import { statusBadges, openStatusDialog } from './statuses.js';
+import { attributeFields } from './attributes.js';
 import { openContextMenu } from './contextMenu.js';
 import { locationOf } from '../model/placement.js';
 import { removeFromMap } from './characterDialogs.js';
@@ -271,8 +272,9 @@ export function mountCharacters(el, store, { search, changes, onLocate, maps }) 
     const key = `${character.id}:${character.properties.length}`;
     if (key === editorKey) {
       // Same structure: sync values in place so focus is never lost.
-      const { name, color, props, statuses, location } = editorRefs;
+      const { name, color, props, statuses, attributes, location } = editorRefs;
       statuses.sync(character);
+      attributes.sync(character);
       location.textContent = locationText(store.activeRole(), character.id);
       if (name.value !== character.name && (forceSync || document.activeElement !== name)) name.value = character.name;
       color.value = normalizeColor(character.color) ?? '#888888';
@@ -307,13 +309,16 @@ export function mountCharacters(el, store, { search, changes, onLocate, maps }) 
     const rows = character.properties.map((_, i) => propertyRow(character, i));
     const statuses = statusSection();
     statuses.sync(character);
+    const attributes = attributeFields(store, run);
+    attributes.sync(character);
     const location = make('p', { className: 'hint', textContent: locationText(store.activeRole(), character.id) });
-    editorRefs = { name, color, statuses, location, addProp, props: rows.map((r) => r.refs) };
+    editorRefs = { name, color, statuses, attributes, location, addProp, props: rows.map((r) => r.refs) };
     editor.replaceChildren(
       make('h2', { textContent: 'Editar personaje' }),
       make('div', { className: 'edit-row' }, name, color),
       location,
       ...statuses.nodes,
+      ...attributes.nodes,
       make('h3', { textContent: 'Propiedades' }),
       ...rows.map((r) => r.node),
       make('div', { className: 'editor-actions' }, addProp, locateButton, del),

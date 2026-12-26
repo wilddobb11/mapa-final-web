@@ -84,6 +84,13 @@ describe('attributes and categories', () => {
     for (let i = 0; i < 20; i++) expect(addCategory(role, id, `x${i}`).color).toMatch(/^#[0-9a-f]{6}$/);
   });
 
+  it('the first default colors are far apart, not neighbors of the default set', () => {
+    const role = createRole('R');
+    const { id } = addAttribute(role, 'bando');
+    const colors = ['a', 'b', 'c'].map((name) => addCategory(role, id, name).color);
+    expect(colors).toEqual(['#e76f51', '#2a9d8f', '#d66ba0']);
+  });
+
   it('recolors without touching the name, and keeps the color when the new one is not valid', () => {
     const { role, attribute, chile } = roleWithAttribute();
     updateCategory(role, attribute.id, chile.id, { color: '#0000FF' });

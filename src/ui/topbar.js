@@ -7,6 +7,7 @@ import { layoutIfUnplacedAsync } from '../layout/force.js';
 import { sanitizeFileName, downloadBlob } from './exportPng.js';
 import { startTutorial } from './tutorial.js';
 import { openOptions } from './options.js';
+import { openAttributesDialog } from './attributes.js';
 import { createMenuBar } from './menuBar.js';
 import { isLoadingActive, withLoading } from './loading.js';
 
@@ -164,7 +165,7 @@ export function mountTopbar(el, store, { onExport, viewMenu, mapsMenu, unsaved, 
     {
       label: 'Archivo',
       groups: () => [
-        { title: 'Lista', items: [item('Nueva…', newList), item('Renombrar…', renameList), item('Borrar…', deleteList, { danger: true })] },
+        { title: 'Lista', items: [item('Nueva…', newList), item('Renombrar…', renameList), item('Atributos…', () => openAttributesDialog(store, document.activeElement)), item('Borrar…', deleteList, { danger: true })] },
         { title: 'Copia en archivo', items: [item('Cargar…', () => loadInput.click()), item('Guardar…', save, { shortcut: 'Ctrl+S' })] },
         { title: 'Personajes (CSV)', items: [item('Importar…', () => csvInput.click()), item('Exportar…', exportCsv)] },
         { title: 'Imagen', items: [item('Exportar PNG…', onExport)] },
