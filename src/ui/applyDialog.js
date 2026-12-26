@@ -51,6 +51,7 @@ function sentence(store, change, deletingPlace) {
   return `En «${scene.name}», ${layer ? 'la capa' : 'el lugar'} «${change.name}» ${what}.${placed}`;
 }
 
+// Returns the function that asks what to do where a later scene differs.
 const question = (store, deletingPlace) => (change) =>
   ask(
     deletingPlace ? 'Borrar también en las escenas siguientes' : 'Aplicar a las escenas siguientes',

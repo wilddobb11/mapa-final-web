@@ -5,6 +5,7 @@ const MEMORY_MESSAGE =
   'Se ha agotado la memoria. No se ha cambiado nada; usa «Guardar» para conservar tu trabajo.';
 const GENERIC_MESSAGE = 'No se ha podido completar la operación.';
 
+// Whether an error means the browser ran out of memory or space.
 export function isMemoryFailure(error) {
   return (
     error instanceof RangeError ||
@@ -13,6 +14,7 @@ export function isMemoryFailure(error) {
   );
 }
 
+// The message shown for a failed operation.
 export function describeFailure(error) {
   return isMemoryFailure(error) ? MEMORY_MESSAGE : GENERIC_MESSAGE;
 }
@@ -115,6 +117,7 @@ function createOverlayView() {
   };
 }
 
+// The loading overlay, shown only when the work takes longer than a delay.
 export function createLoading() {
   let active = false;
   const view = createOverlayView();
@@ -164,6 +167,7 @@ function yieldForPaint(immediate) {
 }
 
 
+// Runs work(task) under the overlay.
 export async function withLoading(loading, options, work) {
   const task = loading.start(options);
   try {

@@ -1,3 +1,5 @@
+// CSV import and export of the characters of a role.
+
 import { addCharacter, normalizeColor } from './role.js';
 
 export class CsvError extends Error {
@@ -7,6 +9,7 @@ export class CsvError extends Error {
   }
 }
 
+// Comma or semicolon, whichever appears more in the first line, quoted text aside.
 function detectSeparator(text) {
   let commas = 0;
   let semicolons = 0;
@@ -22,6 +25,7 @@ function detectSeparator(text) {
   return semicolons > commas ? ';' : ',';
 }
 
+// Rows of cells; handles quoted fields, doubled quotes and a BOM.
 export function parseCsv(text) {
   const source = text.replace(/^﻿/, '');
   const sep = detectSeparator(source);
@@ -63,6 +67,7 @@ export function parseCsv(text) {
   return rows;
 }
 
+// What an import would add and skip, without changing the role.
 function planImport(role, text) {
   const rows = parseCsv(text);
   if (rows.length === 0) throw new CsvError('El archivo CSV está vacío.');
@@ -104,6 +109,7 @@ function planImport(role, text) {
   return { planned, skipped };
 }
 
+// Adds the characters of the file. Returns { added, skipped }.
 export function importCharactersFromCsv(role, text) {
   const { planned, skipped } = planImport(role, text);
   for (const entry of planned) addCharacter(role, entry);
@@ -127,6 +133,7 @@ export function decodeCsv(bytes) {
   }
 }
 
+// The message shown after an import (in Spanish).
 export function formatImportSummary({ added, skipped }) {
   const lines = [`Personajes añadidos: ${added}.`];
   if (skipped.length > 0) {

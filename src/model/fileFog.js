@@ -5,6 +5,7 @@ import { isFogShape } from './fog.js';
 const isObject = (x) => typeof x === 'object' && x !== null && !Array.isArray(x);
 const isIndex = (x, length) => Number.isInteger(x) && x >= 0 && x < length;
 
+// Returns a writer that stores each fog action and fog once, referenced by index.
 export function serializeFog(role, characterIndex, statusIndex) {
   const actions = [];
   const actionIndex = new Map(); // action id -> index

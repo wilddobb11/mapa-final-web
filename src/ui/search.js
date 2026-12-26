@@ -4,6 +4,7 @@ import { searchRole, typeWords } from '../model/search.js';
 const DEBOUNCE_ABOVE = 500; // characters; larger roles wait for the typing to stop
 const DEBOUNCE_MS = 200;
 
+// Query state shared by the views; results are cached per role revision.
 export function createSearch(store) {
   let query = '';
   let roleId = store.getState().activeId;
@@ -54,6 +55,7 @@ export function createSearch(store) {
   };
 }
 
+// The search box and its match counter.
 export function mountSearch(el, store, search, { onNext }) {
   const input = document.createElement('input');
   input.type = 'search';

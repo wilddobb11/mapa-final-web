@@ -127,6 +127,7 @@ function changed(content, source, changes, onlyPlace) {
   return { id: crypto.randomUUID(), layers, deleted: [...deleted] };
 }
 
+// Writes the chosen changes of a place, layer or map into the later scenes, as one edit.
 export function applyChanges(role, { mapId, placeId }, changes) {
   // A deletion may run after the place is gone from the scene on screen: it needs nothing from there.
   const source = currentScene(role).maps[mapId];

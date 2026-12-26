@@ -47,6 +47,7 @@ function othersOn(role, mapId, layerId, exceptId) {
   return [...spots.map(([, spot]) => spot), ...role.groups.filter((g) => g.id !== exceptId && on(g))];
 }
 
+// Puts a character at a point of a layer, moved aside from others standing there.
 export function placeCharacter(role, id, { mapId, layerId, x, y }) {
   checkCharacter(role, id);
   const layer = findLayer(role, mapId, layerId);
@@ -72,12 +73,14 @@ export function placeInto(role, id, target) {
   placeCharacter(role, id, { mapId: target.mapId, layerId: target.layerId, ...pointIn(role, target) });
 }
 
+// Takes a character off the maps of the scene on screen.
 export function unplaceCharacter(role, id) {
   set(role, withoutCharacter(currentScene(role), id));
 }
 
 const standing = (role, id) => role.spots[id] ?? role.groups.find((g) => g.members.includes(id)) ?? null;
 
+// Where a character stands (map, layer, place), alone or in a group; null if nowhere.
 export function locationOf(role, id) {
   const at = standing(role, id);
   if (!at) return null;
@@ -99,6 +102,7 @@ export function zoneOccupants(role, mapId, layerId) {
   return occupants;
 }
 
+// New group where the character stands.
 export function createGroup(role, name, characterId) {
   checkCharacter(role, characterId);
   const at = standing(role, characterId);
@@ -110,6 +114,7 @@ export function createGroup(role, name, characterId) {
   return group;
 }
 
+// Adds a character to a group, taking it from wherever it was.
 export function addToGroup(role, groupId, characterId) {
   checkCharacter(role, characterId);
   if (findGroup(role, groupId).members.includes(characterId)) return;
@@ -136,12 +141,14 @@ function replaceGroup(role, groupId, patch) {
   set(role, { groups: role.groups.map((g) => (g.id === groupId ? { ...g, ...patch } : g)) });
 }
 
+// Moves a group within its map.
 export function moveGroup(role, groupId, { layerId, x, y }) {
   const group = findGroup(role, groupId);
   const layer = findLayer(role, group.mapId, layerId);
   replaceGroup(role, groupId, { layerId, ...dropPoint(layer, othersOn(role, group.mapId, layerId, groupId), x, y) });
 }
 
+// Renames a group.
 export function renameGroup(role, groupId, name) {
   findGroup(role, groupId);
   replaceGroup(role, groupId, { name: validName(name) });
@@ -171,6 +178,7 @@ export function isSecret(role, characterId, statusId) {
   return statusId === undefined ? Boolean(marks?.self) : Boolean(marks?.statuses?.includes(statusId));
 }
 
+// Sets or clears "hidden from players" on a character, or on one of its statuses when statusId is given.
 export function setSecret(role, characterId, on, statusId) {
   checkCharacter(role, characterId);
   if (isSecret(role, characterId, statusId) === on) return;

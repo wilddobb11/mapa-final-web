@@ -1,3 +1,5 @@
+// Builds large, repeatable roles (characters, scenes, maps, fog, drawings) for the benchmarks.
+
 import { addFog, coverAll, makeStroke } from '../src/model/fog.js';
 import { addMark, eraseMarks } from '../src/model/drawing.js';
 import { createRole, setRelation } from '../src/model/role.js';
@@ -6,6 +8,7 @@ import { addMap, addLayer, addImage, setBackground, addPlace, updatePlace, conte
 
 const COLORS = ['#e76f51', '#f4a261', '#e9c46a', '#2a9d8f', '#4a90d9', '#9b72cf', '#d66ba0', '#6a994e'];
 
+// Small seeded random generator, so every run builds the same data.
 export function mulberry32(seed) {
   let s = seed >>> 0;
   return () => {

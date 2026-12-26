@@ -1,13 +1,16 @@
-import { showScene, showBoard, restoreTable, touch } from './timeline.js';
-
 // A journal records the inverse of each model edit so it can be undone
 // without cloning the whole role.
+
+import { showScene, showBoard, restoreTable, touch } from './timeline.js';
+
 let active = null;
 
+// An empty journal: one undo step.
 export function createJournal() {
   return { entries: [] };
 }
 
+// Runs fn with its edits noted in this journal.
 export function recordInto(journal, fn) {
   const previous = active;
   active = journal;

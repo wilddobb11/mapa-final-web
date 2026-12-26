@@ -1,3 +1,5 @@
+// The "Matriz" tab: a grid of relations, drawn only where visible, with a cell editor.
+
 import { RoleError, MIN_VALUE, MAX_VALUE, setRelation, getRelation } from '../model/role.js';
 import { visibleRange } from '../map/viewport.js';
 import { statusesOf, isDead, nameWithStatuses } from '../model/statusView.js';
@@ -36,6 +38,7 @@ export function valueShade(value) {
   return { mix: strong ? 82 + 3 * (size - 6) : 10 + 9 * size, strong };
 }
 
+// Builds the tab.
 export function mountMatrix(el, store, { changes }) {
   let open = null; // { roleId, sceneId, fromId, toId } while the editor is shown
   let lastRoleId = store.getState().activeId;
@@ -115,6 +118,7 @@ export function mountMatrix(el, store, { changes }) {
 
   const cellAt = (fromId, toId) => cellLayer.querySelector(`[data-from="${fromId}"][data-to="${toId}"]`);
 
+  // Recreates the visible cells and keeps the focus on its cell.
   function renderGrid() {
     // Cells are recreated below; a focused one must stay focused.
     const focused = cellLayer.contains(document.activeElement) ? document.activeElement.dataset : null;

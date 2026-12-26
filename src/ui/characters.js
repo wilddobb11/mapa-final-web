@@ -1,3 +1,5 @@
+// The "Personajes" panel: the character list and the editor of the selected one.
+
 import { RoleError, addCharacter, updateCharacter, removeCharacter, normalizeColor, setStatus } from '../model/role.js';
 import { statusesOf, isDead, nameWithStatuses } from '../model/statusView.js';
 import { isSecret, setSecret } from '../model/placement.js';
@@ -158,6 +160,7 @@ export function mountCharacters(el, store, { search, changes, onLocate, maps }) 
     return row;
   }
 
+  // Rebuilds the rows only when the set or order of characters changes; otherwise updates them.
   function renderList(role) {
     const same =
       rowRefs.size === role.characters.length && role.characters.every((c, i) => list.children[i] === rowRefs.get(c.id)?.row);

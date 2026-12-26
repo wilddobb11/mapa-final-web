@@ -11,6 +11,7 @@ function make(tag, props = {}, ...children) {
 const STEP = { ArrowDown: 1, ArrowUp: -1 };
 const SIDE = { ArrowRight: 1, ArrowLeft: -1 };
 
+// The menu bar, operable by mouse and keyboard. Items are read when a menu opens.
 export function createMenuBar(menus) {
   let open = null; // { index, menu }
 

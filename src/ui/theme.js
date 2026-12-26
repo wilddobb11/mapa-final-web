@@ -37,6 +37,7 @@ export function resolveTheme(choice, systemDark) {
   return systemDark ? 'dark' : 'light';
 }
 
+// The stored theme, or null to follow the system.
 export function readChoice() {
   try {
     return localStorage.getItem(KEY);

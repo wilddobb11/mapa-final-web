@@ -20,6 +20,7 @@ const rectFrom = ([ax, ay], [bx, by]) => ({ type: 'rect', x: Math.min(ax, bx), y
 const circleFrom = ([x, y], [bx, by]) => ({ type: 'circle', x, y, r: Math.hypot(bx - x, by - y) });
 const fromDrag = { rect: rectFrom, circle: circleFrom };
 
+// Drawing, selecting, moving and reshaping places, by pointer and keyboard.
 export function createPlaceTools({ store, mapId, view, center, redraw, onChange, shown }) {
   let tool = 'select';
   let draft = null; // points of the shape being drawn

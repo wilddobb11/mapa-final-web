@@ -1,10 +1,12 @@
+// The Windows window: hosts the built page in WebView2, keeps its data in %LOCALAPPDATA%\friends,
+// warns about unsaved changes on close and recovers from a crashed page.
+
 using System.Runtime.InteropServices;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 namespace Friends;
 
-// A window that shows the embedded web app in WebView2.
 sealed class MainForm : Form
 {
     // Sent by a second instance so that this window comes to the front.

@@ -2,6 +2,7 @@
 import { sceneChanges } from '../model/changes.js';
 import { getChangeViews } from '../model/settings.js';
 
+// State of "Ver cambios": on or off, and the cached differences with the previous scene.
 export function createChangeView(store, getViews = getChangeViews) {
   let on = false;
   let cache = null; // { role, revision, changes }

@@ -1,3 +1,5 @@
+// A bounded stack; the store keeps one for undo and one for redo.
+
 export function createHistory(limit = 60) {
   const stack = [];
   return {

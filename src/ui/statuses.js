@@ -26,6 +26,7 @@ export function statusBadges(statuses) {
   return box;
 }
 
+// Dialog to add, edit and delete status definitions.
 export function openStatusDialog(store, opener) {
   if (document.querySelector('dialog[open]')) return;
   let editing = null; // id of the status in the form; null adds a new one

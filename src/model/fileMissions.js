@@ -10,6 +10,7 @@ const isText = (x) => typeof x === 'string';
 const isName = (x) => isText(x) && x.trim() !== '';
 const keyOf = (names, name) => Object.keys(names).find((key) => names[key] === name);
 
+// Missions for the file; the map is referenced by index, participants by name.
 export function serializeMissions(role) {
   const mapIndex = new Map(role.maps.map((m, i) => [m.id, i]));
   return role.missions.map((m) => ({

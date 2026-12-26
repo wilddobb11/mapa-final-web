@@ -72,6 +72,7 @@ export function openPlaceList(store, { mapId, opener, centre, onSelect }) {
   const list = make('ul', { className: 'layer-list' });
   const close = button('Cerrar', () => dialog.close());
 
+  // Rows of the "Lugares" dialog: each place and who stands in it.
   function render() {
     const { layers } = contentOf(store.activeRole(), mapId);
     const rows = [...layers].reverse().flatMap((layer) => {

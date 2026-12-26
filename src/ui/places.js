@@ -216,6 +216,8 @@ function drawGround(ctx, board, view, colors, images, imageOf, { shapeOf = (plac
   }
 }
 
+// Builds the tab: state (map on screen, view per map, mode "places", "fog" or "draw"), the canvas,
+// and the tools of the other ui modules. Returns what main.js and the menus call.
 export function mountPlaces(el, store, { loading, search, changes }) {
   let roleId = store.getState().activeId;
   let mapId = null;
@@ -491,6 +493,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
   });
 
   let fogBefore = false;
+  // Player view: hides fogged and secret things; undo cannot go back past this point.
   function enterPlayers() {
     if (!mapId || document.querySelector('dialog[open]')) return;
     players = true; // before anything draws
@@ -577,6 +580,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     canvas.style.cursor = active().tool === (mode === 'places' ? 'select' : 'move') ? 'grab' : 'crosshair';
   }
 
+  // View that shows everything in the map.
   function fit(board, size) {
     const corners = board.layers.flatMap((layer) => {
       const boxes = layer.places.map(({ shape }) => bounds(shape));
@@ -604,6 +608,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
 
   const putIn = (id, returnFocus = canvas) => openPutIn(store, { id, mapId, centre: centreOf, returnFocus });
 
+  // Redraws the whole map: layers in order with their places, drawings, fog and characters.
   function draw() {
     frame = 0;
     const size = [stage.clientWidth, stage.clientHeight];

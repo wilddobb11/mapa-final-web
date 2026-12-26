@@ -122,6 +122,7 @@ function markSeen() {
   }
 }
 
+// The step by step tutorial dialog.
 export function startTutorial() {
   if (document.querySelector('dialog.tutorial[open]')) return;
   let step = 0;

@@ -114,3 +114,9 @@ After an independent review of the design: deleting a layer leaves its character
 - The interface was designed (a classic menu bar ordered by what each thing touches, undo and a new redo) and built on branch `interface` in 4 phases, each approved. During the review the user asked for a right click for a new map or layer, and to have a failing browser check reproduced, fixed and verified (it was the check itself).
 - The user asked for a panel on the right with the maps and their layers (order, hide, opacity), dropdown or fixed: one map on screen at a time, the panel replaces the "Capas" window. Built on branch `layers` in 4 phases, each approved; `.exe` rebuilt.
 - The user approved the last phase and asked to merge into `master`, push to GitHub and put the new `.exe` in the desktop zip (its test guide was updated too). Then asked for a check that everything is current before closing the session.
+
+## Session 7 - 2026-12-25: documentation and code comments
+
+- The user asked to check that the documents and code are current, that the important things can be found without using much context, and that the code is properly commented. Done on branch `comments`.
+- The user confirmed the new interface, the panel and the rebuilt `.exe` were already tried, and asked for an audit of the new comments.
+- The user approved: merged into `master` and pushed.

@@ -3,6 +3,8 @@
 // Store notifications never trigger a write, and nothing is written when the page closes or is hidden.
 // The one exception is saveNow(), called after "Guardar", so that a restart never shows an older version.
 
+// Timed writer of the store to storage: only what changed, never two saves at once, each kind
+// of problem reported once.
 export function createAutosave(store, storage, { getIntervalMs, onProblem, alreadyStored = false, timers = globalThis }) {
   let timer = null;
   let stopped = false;
@@ -52,6 +54,7 @@ export function createAutosave(store, storage, { getIntervalMs, onProblem, alrea
     }
   }
 
+  // (Re)arms the timer with the current interval; 0 turns autosave off.
   function schedule() {
     if (timer !== null) timers.clearTimeout(timer);
     timer = null;

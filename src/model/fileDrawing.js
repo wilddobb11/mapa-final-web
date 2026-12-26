@@ -19,6 +19,7 @@ function writeMark({ kind, color, width, points, filled, shape, size, x, y, text
   };
 }
 
+// Returns a writer that stores each mark and drawing once, referenced by index, so scenes share them.
 export function serializeDrawings() {
   const marks = [];
   const markIndex = new Map(); // mark id -> index

@@ -18,6 +18,7 @@ function stem(word) {
   return singular.length >= MIN_TYPE_WORD ? singular : word;
 }
 
+// The query as lowercase words without accents.
 export function parseQuery(text) {
   return fold(text)
     .split(/[\s:]+/)
@@ -41,6 +42,7 @@ const stemsOf = (type) =>
     .filter(Boolean)
     .map((w) => (w.length >= MIN_TYPE_WORD ? stem(w) : w));
 
+// Word stems of the relation types used in the role.
 export function typeWords(role) {
   const types = new Set();
   for (const key in role.relations) types.add(role.relations[key].t);

@@ -98,12 +98,14 @@ export function keepMissionNames(role, before) {
   if (changed) setMissions(role, missions);
 }
 
+// New pending mission at a place of a map.
 export function addMission(role, fields) {
   const mission = { id: crypto.randomUUID(), ...validFields(role, fields), status: 'pending', note: '', participants: [] };
   setMissions(role, [...role.missions, mission]);
   return mission;
 }
 
+// Changes a mission; nothing is recorded if it stays the same.
 export function updateMission(role, id, fields) {
   const old = findMission(role, id);
   const patch = validFields(role, fields, old);
@@ -111,6 +113,7 @@ export function updateMission(role, id, fields) {
   replace(role, old, patch);
 }
 
+// Deletes a mission.
 export function deleteMission(role, id) {
   const old = findMission(role, id);
   setMissions(role, role.missions.filter((m) => m !== old));
@@ -131,6 +134,7 @@ export function closeMission(role, id, result, text) {
   replace(role, old, { status: result === 'failed' ? 'failed' : 'done', note: (text ?? '').trim(), participants });
 }
 
+// Back to pending, forgetting who took part.
 export function reopenMission(role, id) {
   replace(role, findMission(role, id), { status: 'pending', participants: [] });
 }
@@ -146,6 +150,7 @@ export function presentAt(role, mission) {
   return role.characters.filter((c) => there.has(c.id)).map((c) => c.id);
 }
 
+// Whether a character has a property that satisfies the requirement ("min" or equal).
 export function meets(character, { key, op, value }) {
   return character.properties.some(
     (p) => same(p.key) === same(key) && (op === 'min' ? toNumber(p.value) >= toNumber(value) : same(p.value) === same(value)),

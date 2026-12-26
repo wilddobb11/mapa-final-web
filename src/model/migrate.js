@@ -1,3 +1,5 @@
+// One-time copy of the old localStorage data into IndexedDB, verified and undone if it fails.
+
 import { serializeRole } from './fileFormat.js';
 
 // Undoes a half-finished migration so the next start migrates again from the legacy data

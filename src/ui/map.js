@@ -1,3 +1,6 @@
+// The "Relaciones" map tab: canvas drawing of nodes and relation lines, layout generation,
+// zoom, dragging, locating and PNG image.
+
 import { buildLinks, computeLayoutAsync } from '../layout/force.js';
 import { zoomAt, panBy, fitView, centerOn } from '../map/viewport.js';
 import { setPosition, setPositions } from '../model/role.js';
@@ -84,6 +87,7 @@ export function edgeMatches(edge, relations) {
 
 // Lines split by the search; kept while the model and the result are the same, so redraws stay cheap.
 let lastSplit = {};
+// Edges split into lit and dimmed by the search; the last result is cached.
 export function splitEdges(edges, relations) {
   if (lastSplit.edges === edges && lastSplit.relations === relations) return lastSplit;
   const lit = [];
@@ -190,6 +194,7 @@ function describe({ v, t }) {
   return t ? `${v} ${t}` : `${v}`;
 }
 
+// Label of a line of the selected node: one value, or both directions if they differ.
 export function drawEdgeLabel(ctx, edge, selected, view, colors) {
   const fromSelected = edge.a === selected;
   const out = fromSelected ? edge.ab : edge.ba;
@@ -331,6 +336,7 @@ function drawMap(ctx, model, view, options = {}) {
   for (const e of lit.filter(touchesSelected)) drawEdgeLabel(ctx, e, selected, view, colors);
 }
 
+// Builds the tab and returns what the rest of the app can ask of it.
 export function mountMap(el, store, { loading, search, changes }) {
   let lastRoleId = store.getState().activeId;
   const tracker = createModelTracker(store);
@@ -446,6 +452,7 @@ export function mountMap(el, store, { loading, search, changes }) {
     updateHint();
   }
 
+  // Lays the map out without blocking; `reseed` gives a different arrangement.
   async function generate(reseed = false) {
     if (generating) return;
     if (reseed) seed++;
@@ -613,6 +620,7 @@ export function mountMap(el, store, { loading, search, changes }) {
     return { minX, minY, width: maxX - minX + EXPORT_MARGIN, height: maxY - minY + EXPORT_MARGIN };
   }
 
+  // The whole map on a new canvas, in the light palette; null when empty.
   function exportCanvas() {
     if (model.nodes.length === 0) return null;
     const out = document.createElement('canvas');

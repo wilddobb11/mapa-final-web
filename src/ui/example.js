@@ -1,3 +1,5 @@
+// The example role of the first run.
+
 import { createRole, addCharacter, setRelation, setStatus, saveStatusDef } from '../model/role.js';
 import { newScene, renameScene, showScene, DEAD_ID } from '../model/timeline.js';
 import { addMap, addPlace, contentOf } from '../model/maps.js';

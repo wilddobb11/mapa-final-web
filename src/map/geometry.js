@@ -20,6 +20,7 @@ function polygonArea(points) {
   return Math.abs(twice) / 2;
 }
 
+// A place shape: polygon, rect, circle or pin, with finite and positive measures.
 export function isValidShape(shape) {
   switch (shape?.type) {
     case 'polygon':
@@ -50,6 +51,7 @@ function inPolygon(points, x, y) {
   return inside;
 }
 
+// Whether the point is inside the shape.
 export function contains(shape, [x, y]) {
   switch (shape.type) {
     case 'polygon':
@@ -77,6 +79,7 @@ export function area(shape) {
   }
 }
 
+// Bounding box { x, y, w, h } of a shape.
 export function bounds(shape) {
   switch (shape.type) {
     case 'polygon': {
@@ -146,6 +149,7 @@ export function innerPoint(places, place) {
   return centre;
 }
 
+// A copy of the shape moved by (dx, dy).
 export function moveShape(shape, dx, dy) {
   if (shape.type === 'polygon') return { ...shape, points: shape.points.map(([x, y]) => [x + dx, y + dy]) };
   return { ...shape, x: shape.x + dx, y: shape.y + dy };

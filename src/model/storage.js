@@ -29,6 +29,7 @@ function isStoredCharacter(c) {
   );
 }
 
+// Shape check of a role read from the browser storage.
 export function isStoredRole(x) {
   return (
     isPlain(x) &&
@@ -209,6 +210,7 @@ function upgradeFromVersion1(tx) {
   };
 }
 
+// Opens (and upgrades) the database; resolves null when it cannot be used.
 function openDatabase(name) {
   return new Promise((resolve) => {
     let settled = false;
@@ -339,6 +341,7 @@ export async function openStorage({ name = 'friends' } = {}) {
     });
   }
 
+  // Reads everything. Status: "ok", "empty" or "unreadable"; damaged lists are left out and named.
   async function load() {
     let records;
     let scenes;

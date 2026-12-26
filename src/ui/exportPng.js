@@ -1,3 +1,6 @@
+// PNG export of the canvas on screen, and file name and download helpers.
+
+// A safe file name with exactly one extension.
 export function sanitizeFileName(name, extension = 'png') {
   const clean = name
     .replace(/[\\/:*?"<>|]/g, '')
@@ -8,6 +11,7 @@ export function sanitizeFileName(name, extension = 'png') {
   return clean || 'mapa';
 }
 
+// Saves a blob through a temporary link.
 export function downloadBlob(blob, fileName) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
