@@ -6,8 +6,10 @@ import { zoomAt, panBy, fitView, centerOn } from '../map/viewport.js';
 import { setPosition, setPositions } from '../model/role.js';
 import { pairEdges } from '../model/edges.js';
 import { MAP_PALETTE } from './theme.js';
+import { colorOf } from '../model/attributes.js';
 import { statusesOf, isDead } from '../model/statusView.js';
 import { withLoading, describeFailure, isMemoryFailure } from './loading.js';
+import { createColorBox } from './colorBox.js';
 import { make } from './dom.js';
 
 const NAME_MIN_SCALE = 0.5; // names are hidden below this zoom, except for the selected node
@@ -24,6 +26,7 @@ export const EXPORT_MAX_AREA = 40e6; // pixels
 const EXPORT_MIN_NAME_PIXELS = 14; // name size in the exported image
 const NAME_SIZE = 13;
 const DEAD_FILL = '#808080';
+const NO_CATEGORY_ALPHA = 0.15;
 const SYMBOL_GAP = 4;
 const MAX_LABEL = 100; // longer names (from files) would ruin the export bounds
 const MATCH_NAMES_MAX = 50; // up to this many matches show their names at any zoom
@@ -39,7 +42,7 @@ export function buildModel(role) {
     .map((c) => {
       const [x, y] = role.positions[c.id];
       const name = c.name.length > MAX_LABEL ? `${c.name.slice(0, MAX_LABEL - 1)}…` : c.name;
-      const node = { id: c.id, name, color: c.color, x, y, r: NODE_RADIUS };
+      const node = { id: c.id, name, color: colorOf(role, c), x, y, r: NODE_RADIUS };
       const statuses = statusesOf(role, c.id);
       if (statuses.length) Object.assign(node, { statuses, dead: isDead(role, c.id) });
       return node;
@@ -244,6 +247,24 @@ export function drawLabel(ctx, node, x, y, scale, colors) {
   });
 }
 
+// The circle of a character, with its outline. Without a color (no category in the attribute that colors
+// the map) it is almost transparent, with a dashed outline; the dead are gray in any case.
+export function drawDisc(ctx, node, x, y, r, colors, { outline = colors.outline, width = 1 } = {}) {
+  const none = !node.dead && !node.color;
+  const alpha = ctx.globalAlpha;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = node.dead ? DEAD_FILL : (node.color ?? colors.neutral);
+  if (none) ctx.globalAlpha = alpha * NO_CATEGORY_ALPHA;
+  ctx.fill();
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = none ? Math.max(width, 1.5) : width;
+  if (none) ctx.setLineDash([4, 3]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
 // Draws the model in CSS pixels; the caller sets the resolution transform and clears.
 // With a search (`matchIds` not null) only the matches are lit, whatever is selected; without one,
 // a selected node lights itself, its lines and its neighbours.
@@ -295,13 +316,7 @@ function drawMap(ctx, model, view, options = {}) {
     const x = n.x * view.scale + view.x;
     const y = n.y * view.scale + view.y;
     const r = n.r * view.scale;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fillStyle = n.dead ? DEAD_FILL : n.color;
-    ctx.fill();
-    ctx.strokeStyle = n === selected ? colors.selected : colors.outline;
-    ctx.lineWidth = n === selected ? 3 : 1;
-    ctx.stroke();
+    drawDisc(ctx, n, x, y, r, colors, n === selected ? { outline: colors.selected, width: 3 } : {});
     if (changes?.characters.has(n.id)) {
       ctx.beginPath();
       ctx.arc(x, y, Math.max(r + 7, 9), 0, Math.PI * 2);
@@ -372,7 +387,7 @@ export function mountMap(el, store, { loading, search, changes }) {
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', 'Mapa de relaciones. La misma información está en las pestañas Personajes y Matriz.');
   const hint = make('p', { className: 'map-message' });
-  const stage = make('div', { className: 'map-stage' }, canvas, hint, zoomControls);
+  const stage = make('div', { className: 'map-stage' }, canvas, hint, createColorBox(store), zoomControls);
   el.replaceChildren(toolbar, stage);
 
   function fit() {

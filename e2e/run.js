@@ -1279,6 +1279,129 @@ await group('attributes by keyboard only, on a narrow screen and with odd names'
   expect(file.personajes[0].categorias?.[0] === 0, 'the keyboard did not assign');
 });
 
+// The example list with the attribute "bando": Lira and Sela "Norte" (magenta), Morwen "Sur" (cyan).
+async function withSides(s, change = () => {}) {
+  await s.download('Guardar');
+  const file = JSON.parse(await s.lastText());
+  file.atributos = [{ nombre: 'bando', categorias: [{ nombre: 'Norte', color: '#ff00ff' }, { nombre: 'Sur', color: '#00ffff' }] }];
+  [0, 0, 1].forEach((category, i) => (file.personajes[i].categorias = { 0: category }));
+  change(file);
+  await s.upload('.json', 'sides.json', JSON.stringify(file));
+}
+
+// Puts in the page a count of the pixels of about that color.
+const countNear = () => {
+  window.__near = (d, color) => {
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (color.every((v, k) => Math.abs(d[i + k] - v) < 12) && d[i + 3] > 200) n++;
+    return n;
+  };
+};
+
+await group('color box: both maps, list, players, PNG, deleted attribute, folding', { init: countNear }, async (s) => {
+  const { page } = s;
+  const NORTH = [255, 0, 255];
+  const SOUTH = [0, 255, 255];
+  const painted = (tab, color) =>
+    page.$eval(`#${tab} canvas`, (c, color) => window.__near(c.getContext('2d').getImageData(0, 0, c.width, c.height).data, color), color);
+  const inImage = (color) =>
+    page.evaluate(async (color) => {
+      const image = await createImageBitmap(window.__downloads.at(-1));
+      const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d');
+      ctx.drawImage(image, 0, 0);
+      return window.__near(ctx.getImageData(0, 0, image.width, image.height).data, color);
+    }, color);
+  const choose = async (tab, text) => {
+    await s.$(`#${tab} .color-box select`, (e, text) => {
+      e.value = [...e.options].find((o) => o.textContent === text).value;
+      e.dispatchEvent(new Event('change'));
+    }, text);
+    await wait(300);
+  };
+  const chosen = (tab) => s.$(`#${tab} .color-box select`, (e) => e.selectedOptions[0].textContent);
+  const shown = (selector) => s.$(selector, (e) => Boolean(e.offsetParent));
+  const rows = (tab) => page.$$eval(`#${tab} .color-box li`, (l) => l.map((e) => [...e.children].map((x) => x.textContent).filter(Boolean).join(' ')));
+  const dot = (i) => page.$$eval('.character-list .swatch', (l, i) => [getComputedStyle(l[i]).backgroundColor, l[i].classList.contains('none')].join(), i);
+
+  expect((await chosen('map')) === 'Color propio' && !(await rows('map')).length, 'without attributes the box shows more than the own color');
+  await withSides(s);
+  await wait(300);
+  expect((await painted('map', NORTH)) === 0, 'colored without having chosen it');
+  await choose('map', 'bando');
+  expect((await painted('map', NORTH)) > 200 && (await painted('map', SOUTH)) > 100, 'the relation map did not take the colors');
+  expect((await rows('map')).join() === 'Norte 2,Sur 1,Sin categoría 5', `the box shows ${await rows('map')}`);
+  expect((await dot(0)) === 'rgb(255, 0, 255),false' && (await dot(3)).endsWith(',true'), `dots: ${await dot(0)} / ${await dot(3)}`);
+  await s.download('Archivo', 'Exportar PNG…');
+  expect((await inImage(NORTH)) > 200, 'the colors are not in the image of the relation map');
+
+  await s.tab('places');
+  await wait(300);
+  expect((await chosen('places')) === 'bando', 'the box of the other tab shows another choice');
+  expect((await painted('places', NORTH)) > 100, 'the physical map did not take the colors');
+  await s.download('Archivo', 'Exportar PNG…');
+  expect((await inImage(NORTH)) > 100, 'the colors are not in the image of the physical map');
+  await s.press('Vista de jugadores', '#places');
+  await wait(300);
+  expect((await painted('places', NORTH)) > 100, 'the player view does not take the colors');
+  expect(!(await shown('#places .color-box')), 'players see the box');
+  await page.keyboard.press('Escape');
+  await wait(300);
+  for (const [mode, leave] of [['Niebla', 'Niebla'], ['Dibujar', 'Listo']]) {
+    await s.press(mode, '#places');
+    expect(!(await shown('#places .color-box')), `the box stays with "${mode}"`);
+    await s.press(leave, '#places');
+    expect(await shown('#places .color-box'), `the box did not come back after "${mode}"`);
+  }
+
+  // The chosen attribute deleted, and the deletion undone.
+  await s.press('Editar atributos…', '#places .color-box');
+  await s.press('Borrar el atributo bando');
+  await s.press('Cerrar');
+  await wait(300);
+  expect((await chosen('places')) === 'Color propio' && (await painted('places', NORTH)) === 0, 'the deleted attribute still colors the map');
+  expect(!(await dot(3)).endsWith(',true'), 'the list still shows the deleted attribute');
+  await s.undo();
+  await wait(300);
+  expect((await chosen('places')) === 'bando' && (await painted('places', NORTH)) > 100, 'undo did not bring the coloring back');
+  await choose('places', 'Color propio');
+  expect((await painted('places', NORTH)) === 0 && !(await rows('places')).length, 'the own color did not come back');
+
+  // Folded in both tabs, and after a reload.
+  await s.press('Colores', '#places');
+  expect(!(await shown('#places .color-box select')), 'the box does not fold');
+  await s.tab('map');
+  expect(!(await shown('#map .color-box select')), 'the other tab stays unfolded');
+  await page.reload();
+  await s.ready();
+  expect(!(await shown('#map .color-box select')), 'the folded state was forgotten');
+  await s.press('Colores', '#map');
+  expect(await shown('#map .color-box select'), 'the box does not unfold');
+});
+
+for (const [width, height] of [[1366, 768], [1000, 700], [360, 700]]) {
+  await group(`color box: many long categories at ${width} px`, { width, height }, async (s) => {
+    await withSides(s, (file) => {
+      for (let i = 0; i < 30; i++) file.atributos[0].categorias.push({ nombre: `${i} ${'W'.repeat(37)}`, color: '#123456' });
+      file.colorearPor = 0;
+    });
+    for (const tab of ['map', 'places']) {
+      await s.tab(tab);
+      const at = await s.page.evaluate((tab) => {
+        const box = (selector) => document.querySelector(`#${tab} ${selector}`)?.getBoundingClientRect().toJSON();
+        const list = document.querySelector(`#${tab} .color-box`);
+        return { box: box('.color-box'), stage: box('.map-stage'), zoom: box('.map-zoom'), float: box('.map-float'), scrolls: list.scrollHeight > list.clientHeight, sideways: list.scrollWidth - list.clientWidth, page: document.documentElement.scrollWidth };
+      }, tab);
+      const { box, stage } = at;
+      const apart = (a, b) => !b || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+      expect(box.left >= stage.left && box.right <= stage.right && box.top >= stage.top && box.bottom <= stage.bottom, `${tab}: the box leaves the map`);
+      expect(at.scrolls && at.sideways <= 0, `${tab}: scrolls ${at.scrolls}, ${at.sideways} px sideways`);
+      expect(apart(box, at.zoom) && apart(box, at.float), `${tab}: the box covers other buttons`);
+      expect(box.width <= stage.width * 0.75, `${tab}: the box takes ${box.width} of ${stage.width} px`);
+      expect(at.page <= width, `${tab}: the page scrolls sideways`);
+    }
+  });
+}
+
 for (const [ok, name, ms] of results) console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} (${ms} ms)`);
 const failed = results.filter(([ok]) => !ok).length;
 console.log(`${results.length - failed}/${results.length} groups passed`);

@@ -1,6 +1,7 @@
 // The "Personajes" panel: the character list and the editor of the selected one.
 
 import { RoleError, addCharacter, updateCharacter, removeCharacter, normalizeColor, setStatus } from '../model/role.js';
+import { colorOf } from '../model/attributes.js';
 import { statusesOf, isDead, nameWithStatuses } from '../model/statusView.js';
 import { isSecret, setSecret } from '../model/placement.js';
 import { statusBadges, openStatusDialog } from './statuses.js';
@@ -171,8 +172,10 @@ export function mountCharacters(el, store, { search, changes, onLocate, maps }) 
       ref.check.checked = c.visible;
       ref.check.setAttribute('aria-label', `Mostrar ${c.name}`);
       const dead = isDead(role, c.id);
-      ref.swatch.style.background = dead ? '' : c.color; // gray from the style sheet
+      const color = colorOf(role, c); // null without category in the attribute that colors the maps
+      ref.swatch.style.background = dead ? '' : (color ?? ''); // gray from the style sheet
       ref.swatch.classList.toggle('dead', dead);
+      ref.swatch.classList.toggle('none', !dead && !color);
       ref.nameSpan.textContent = c.name;
       const statuses = statusesOf(role, c.id);
       const isChanged = changed?.has(c.id) ?? false;

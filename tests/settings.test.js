@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { AUTOSAVE_CHOICES, DEFAULT_AUTOSAVE_MINUTES, getAutosaveMinutes, setAutosaveMinutes, getLayersPanel, setLayersPanel } from '../src/model/settings.js';
+import { AUTOSAVE_CHOICES, DEFAULT_AUTOSAVE_MINUTES, getAutosaveMinutes, setAutosaveMinutes, getLayersPanel, setLayersPanel, getColorBoxFolded, setColorBoxFolded } from '../src/model/settings.js';
 
 function fakeStorage(initial = {}) {
   const data = new Map(Object.entries(initial));
@@ -61,6 +61,16 @@ describe('settings', () => {
   it('returns 1 and false when storage throws', () => {
     expect(getAutosaveMinutes(throwing)).toBe(1);
     expect(setAutosaveMinutes(5, throwing)).toBe(false);
+  });
+});
+
+describe('color box', () => {
+  it('is unfolded until it is folded, and remembers it', () => {
+    const s = fakeStorage();
+    expect(getColorBoxFolded(s)).toBe(false);
+    expect(setColorBoxFolded(true, s)).toBe(true);
+    expect(getColorBoxFolded(s)).toBe(true);
+    expect([getColorBoxFolded(throwing), setColorBoxFolded(true, throwing)]).toEqual([false, false]);
   });
 });
 

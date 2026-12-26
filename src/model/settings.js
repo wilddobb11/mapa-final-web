@@ -1,4 +1,4 @@
-// User settings kept in localStorage under one key: the autosave interval, where "Ver cambios" highlights and how the layers panel shows.
+// User settings kept in localStorage under one key: the autosave interval, where "Ver cambios" highlights, how the layers panel shows and whether the color box is folded.
 const KEY = 'friends:settings';
 
 // Minutes between autosaves; 0 means disabled.
@@ -54,4 +54,12 @@ export function getLayersPanel(storage) {
 
 export function setLayersPanel(mode, storage) {
   return LAYERS_PANEL.includes(mode) && writeSettings({ layersPanel: mode }, storage);
+}
+
+export function getColorBoxFolded(storage) {
+  return readSettings(storage).colorBoxFolded === true;
+}
+
+export function setColorBoxFolded(on, storage) {
+  return writeSettings({ colorBoxFolded: on }, storage);
 }

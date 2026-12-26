@@ -4,6 +4,7 @@ import { placeCharacter, placeInto, locationOf, createGroup, addToGroup, removeF
 import { addMap, contentOf, addLayer, addPlace, setMapView } from '../src/model/maps.js';
 import { buildBoard, boardEdges, exportArea, matchSequence, missionMarks, markCentre, MARK_RADIUS } from '../src/model/boardView.js';
 import { addMission, closeMission } from '../src/model/missions.js';
+import { addAttribute, addCategory, assign, setColorBy } from '../src/model/attributes.js';
 import { newScene } from '../src/model/timeline.js';
 import { removePlace } from '../src/model/maps.js';
 
@@ -45,6 +46,20 @@ describe('characters on a map', () => {
     for (const id of ids) placeCharacter(role, id, { mapId, layerId: streets.id, x: 150, y: 150 });
     return { role, mapId, streets, cellar, room, ids };
   }
+
+  it('colors by the chosen attribute, for players too; null without category', () => {
+    const { role, mapId, ids } = crowd(3);
+    const { id } = addAttribute(role, 'bando');
+    assign(role, [ids[0], ids[2]], id, addCategory(role, id, 'norte', '#ff0000').id);
+    setStatus(role, ids[2], 'muerto', true);
+    const own = role.characters.map((c) => c.color);
+    const colors = (options) => buildBoard(role, mapId, options).nodes.map((n) => n.color);
+    expect(colors()).toEqual(own);
+    setColorBy(role, id);
+    expect(colors()).toEqual(['#ff0000', null, '#ff0000']);
+    expect(colors({ players: true })).toEqual(['#ff0000', null, '#ff0000']);
+    expect(buildBoard(role, mapId).nodes[2].dead).toBe(true);
+  });
 
   it('draws each one with name, color, position and layer', () => {
     const { role, mapId, streets, ids } = crowd(1);

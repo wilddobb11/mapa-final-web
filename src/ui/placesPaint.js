@@ -2,14 +2,13 @@
 // holds no state: the screen and the exported image use it alike.
 import { bounds } from '../map/geometry.js';
 import { GROUP_RADIUS, markCentre, MARK_RADIUS } from '../model/boardView.js';
-import { drawLabel } from './map.js';
+import { drawDisc, drawLabel } from './map.js';
 
 export const NAME_FONT = '13px system-ui, sans-serif';
 export const COUNTER_HEIGHT = 26;
 export const DIM_ALPHA = 0.12; // what a search passes by
 const PIN_DOT = 6; // pixels
 const PLACE_ALPHA = 0.25;
-const DEAD_FILL = '#808080';
 const SECRET_ALPHA = 0.5; // what is hidden from players, on the master's map
 
 export const onScreen = (view, x, y) => [x * view.scale + view.x, y * view.scale + view.y];
@@ -53,13 +52,7 @@ export function drawNode(ctx, node, view, colors, match) {
   const r = node.r * view.scale;
   const opacity = node.secret ? node.opacity * SECRET_ALPHA : node.opacity;
   ctx.globalAlpha = match === false ? opacity * DIM_ALPHA : opacity;
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fillStyle = node.dead ? DEAD_FILL : node.color;
-  ctx.fill();
-  ctx.strokeStyle = colors.outline;
-  ctx.lineWidth = 1;
-  ctx.stroke();
+  drawDisc(ctx, node, x, y, r, colors);
   if (match) {
     ctx.beginPath();
     ctx.arc(x, y, Math.max(r + 4, 6), 0, Math.PI * 2);

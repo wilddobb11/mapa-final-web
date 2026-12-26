@@ -1,6 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { buildModel, createModelTracker, NODE_RADIUS } from '../src/ui/map.js';
 import { createRole, addCharacter, setRelation, setPositions, getRelation, setPosition, updateCharacter, removeCharacter } from '../src/model/role.js';
+import { addAttribute, addCategory, assign, setColorBy } from '../src/model/attributes.js';
+import { setStatus } from '../src/model/role.js';
 import { createStore } from '../src/model/store.js';
 import { createDenseRole } from '../bench/generate.js';
 
@@ -18,6 +20,34 @@ describe('buildModel node size', () => {
     expect(edges.length).toBeGreaterThan(5);
     for (const n of nodes) expect(n.r).toBe(NODE_RADIUS);
     expect(NODE_RADIUS).toBe(20);
+  });
+});
+
+describe('buildModel colors', () => {
+  it('gives the own color by default, then the category color, null without one, and keeps the dead', () => {
+    const role = createRole('r');
+    const [ana, luis, eva] = ['Ana', 'Luis', 'Eva'].map((name) => addCharacter(role, { name, color: '#111111' }).id);
+    setPositions(role, { [ana]: [0, 0], [luis]: [1, 1], [eva]: [2, 2] });
+    const { id } = addAttribute(role, 'bando');
+    assign(role, [ana, eva], id, addCategory(role, id, 'norte', '#ff0000').id);
+    setStatus(role, eva, 'muerto', true);
+    const colors = () => buildModel(role).nodes.map((n) => [n.color, Boolean(n.dead)]);
+    expect(colors()).toEqual([['#111111', false], ['#111111', false], ['#111111', true]]);
+    setColorBy(role, id);
+    expect(colors()).toEqual([['#ff0000', false], [null, false], ['#ff0000', true]]);
+  });
+
+  it('the tracker rebuilds when the coloring changes', () => {
+    const store = createStore();
+    let id;
+    store.commit((role) => {
+      setPositions(role, { [addCharacter(role, { name: 'Ana', color: '#111111' }).id]: [0, 0] });
+      ({ id } = addAttribute(role, 'bando'));
+    });
+    const tracker = createModelTracker(store);
+    store.setColorBy(id);
+    expect(tracker.update()).toBe(true);
+    expect(tracker.model.nodes[0].color).toBeNull();
   });
 });
 

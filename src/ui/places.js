@@ -24,6 +24,7 @@ import { drawEdgeLabel, edgeMatches, nextMatchNode, strokeEdges } from './map.js
 import { MAP_PALETTE } from './theme.js';
 import { exportMapImage } from './placesExport.js';
 import { COUNTER_HEIGHT, DIM_ALPHA, NAME_FONT, counterBox, drawChanged, drawCounter, drawGround, drawGroup, drawMark, drawNode, onScreen } from './placesPaint.js';
+import { createColorBox } from './colorBox.js';
 import { ARROWS, make } from './dom.js';
 
 const FIT_MARGIN = 60;
@@ -151,7 +152,8 @@ export function mountPlaces(el, store, { loading, search, changes }) {
   canvas.setAttribute('role', 'application');
   canvas.tabIndex = 0;
   const hint = make('p', { className: 'map-message', textContent: 'Crea un mapa: clic derecho aquí o menú «Mapas».' });
-  const stage = make('div', { className: 'map-stage' }, canvas, hint, zoomControls);
+  const colorBox = createColorBox(store);
+  const stage = make('div', { className: 'map-stage' }, canvas, hint, colorBox, zoomControls);
 
   const tools = createPlaceTools({
     store,
@@ -386,6 +388,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     playerButton.disabled = !mapId;
     // Missions whose map was deleted are still listed.
     missionButton.hidden = mode !== 'places';
+    colorBox.hidden = mode !== 'places';
     missionButton.disabled = !mapId && !store.activeRole().missions.length;
     playerBar.el.hidden = !players;
     if (players) playerBar.sync();

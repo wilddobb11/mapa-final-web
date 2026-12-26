@@ -78,8 +78,8 @@
 
 **Interfaces:** node `color` is `colorOf(role, character)`; `null` is painted with a faint neutral fill and a dashed outline. Dead wins and stays solid gray.
 
-- [ ] Failing tests: both models give the category color, `null` without one, the own color by default, and keep `dead`.
-- [ ] Implement; the list dot gets a dashed ring class. `npm test` passes.
+- [x] Failing tests: both models give the category color, `null` without one, the own color by default, and keep `dead`.
+- [x] Implement; the list dot gets a dashed ring class. `npm test` passes.
 
 ### Task 5: color box
 
@@ -87,8 +87,8 @@
 
 **Interfaces:** `createColorBox(store)` -> `{ el, sync() }`, one per map tab. `getColorBoxFolded()` / `setColorBoxFolded(on)` in settings.
 
-- [ ] Failing browser group: pixel colors on both maps, the list dot, the player view and the PNG; change "Colorear por"; delete the chosen attribute and undo; counts; folded state survives a reload; not shown to players nor in the PNG; 30 long categories scroll; both themes; 360 px.
-- [ ] Implement: top left, "Colorear por" ("Color propio" first), categories with counts, "Sin categoría", "Editar atributos…". `npm run test:browser` passes.
+- [x] Failing browser group: pixel colors on both maps, the list dot, the player view and the PNG; change "Colorear por"; delete the chosen attribute and undo; counts; folded state survives a reload; not shown to players nor in the PNG; 30 long categories scroll; both themes; 360 px.
+- [x] Implement: top left, "Colorear por" ("Color propio" first), categories with counts, "Sin categoría", "Editar atributos…". `npm run test:browser` passes.
 
 ## Phase 4: the rest of the app
 

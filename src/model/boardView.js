@@ -6,6 +6,7 @@ import { pairEdges } from './edges.js';
 import { isCovered } from './fog.js';
 import { drawingBounds } from './drawing.js';
 import { isSecret } from './placement.js';
+import { colorOf } from './attributes.js';
 import { missionSite } from './missions.js';
 
 const NODE_RADIUS = 20; // world units, as on the relation map
@@ -138,7 +139,7 @@ export function buildBoard(role, mapId, { players = false } = {}) {
     }
     for (const { character, spot } of players ? drawn.filter(visible) : drawn) {
       const name = character.name.length > MAX_LABEL ? `${character.name.slice(0, MAX_LABEL - 1)}…` : character.name;
-      const node = { id: character.id, name, color: character.color, x: spot.x, y: spot.y, r: NODE_RADIUS, layerId: layer.id, opacity: layer.opacity };
+      const node = { id: character.id, name, color: colorOf(role, character), x: spot.x, y: spot.y, r: NODE_RADIUS, layerId: layer.id, opacity: layer.opacity };
       if (!players && isSecret(role, character.id)) node.secret = true;
       let statuses = statusesOf(role, character.id);
       let dead = isDead(role, character.id);

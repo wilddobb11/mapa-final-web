@@ -136,3 +136,4 @@ After an independent review of the design: deleting a layer leaves its character
 - Four designs, discussed and approved one by one. Decisions of the user: a category is fixed per character; attributes are created apart, not from the free properties; the own color stays as one choice; dead characters stay gray and those without category look transparent; a color box over the map; lines fade by length but less the stronger the relation; a vertical toolbox; the exit strip also in fog mode.
 - The user accepted the attributes plan (5 phases) and asked to start phase 1. Built on branch `attributes`.
 - The user approved phase 1 (committed) and asked for phase 2, the editing screens.
+- The user approved phase 2 (committed) and asked for a more generic example than nationality in the explanation: now "bando", "Aliado" and "Enemigo". Phase 3, the colors on the maps, built.
