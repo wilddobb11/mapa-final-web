@@ -27,6 +27,7 @@ The text is as it was written. Where two documents differ, the later one wins. P
 - [Attributes with colored categories - design](#2026-12-26-attributes-design)
 - [Search suggestions - design](#2026-12-26-search-suggestions-design)
 - [Fading far relations - design](#2026-12-26-line-fading-design)
+- [Drawing interface - design](#2026-12-26-drawing-interface-design)
 
 **Work plans**
 
@@ -43,6 +44,7 @@ The text is as it was written. Where two documents differ, the later one wins. P
 - [Attributes with colored categories - implementation plan](#2026-12-26-attributes-implementation)
 - [Search suggestions: work plan (part 2 of 4)](#2026-12-26-search-suggestions-implementation)
 - [Fading far relations: work plan (part 3 of 4)](#2026-12-26-line-fading-implementation)
+- [Drawing interface: work plan (part 4 of 4)](#2026-12-26-drawing-interface-implementation)
 
 **Progress log**
 
@@ -1727,6 +1729,54 @@ A) Fade by length only: cleanest, but the layout puts enemies far apart, so stro
 #### How (builder)
 
 One pure function gives the opacity of a line from its length, value and the slider; length is measured between the short lines (10th percentile) and the long ones (90th) of the same map, on both kinds: against the usual length, two towns would fade nothing. Lines are still stroked in a few groups (opacity in steps), so large casts stay fast. The exact curve is left to the builder and adjusted with the user.
+
+<a id="2026-12-26-drawing-interface-design"></a>
+
+*Originally `docs/superpowers/specs/2026-12-26-drawing-interface-design.md`.*
+
+### Drawing interface - design
+
+Date: 2026-12-26. Status: approved by the user (2026-12-26). Part 4 of 4. Settled with the evaluation, approved with the plan (2026-12-26).
+
+#### Intent
+
+It must be obvious that a drawing or fog mode is on and how to leave it, and tools and sizes must be quick to change.
+
+#### Goals
+
+- A frame and a heading that show the mode, with a visible exit.
+- A toolbox of small icon buttons.
+- A size slider for brush and eraser.
+
+#### Non-goals
+
+New tools, changes to how drawings are stored, shortcuts per tool, a redesign of the fog tools.
+
+#### Approaches
+
+A) Vertical toolbox at the left of the map, as in drawing programs. B) Small buttons in the current top bar: covers nothing, but looks too much like normal mode. The user chose **A**.
+
+#### Behavior
+
+- **Drawing and fog modes:** a colored frame around the map and a strip "Modo dibujo" or "Modo niebla" with "Salir (Esc)". It replaces "Listo". Esc first cancels what is in progress or lets go of the tool, then leaves the mode: as today in drawing, new in fog (user, 2026-12-26). The frame and the strip are never shown in the player view.
+- **Toolbox (drawing):** the nine current tools as icons, each with its name as tooltip and accessible name, then color and size. The chosen tool is clearly marked.
+- **Size:** a slider with a preview of the thickness. Brush and shapes, eraser and text each remember their own, until the app closes, as tool settings do today.
+- **Small top row:** layer, background, "Sin fondo", fill, grid and map selector.
+- The color box of part 1 is hidden in both modes.
+- "Borrar trazo" keeps floating over the map with a selection.
+
+#### Calls of Claude, to check
+
+- The fog tools stay in their current bar; the mode only gains the frame and the strip.
+- Slider ranges include today's three sizes: brush 1 to 60, eraser 5 to 100, text 10 to 96.
+- The toolbox always has two columns, since one does not fit at 1366 x 768, and scrolls on a low window.
+- The strip and the toolbox float over the map, at the top left, so that opening them moves nothing.
+- The preview of the size is a sample at the center of the map while the slider moves, as thick as the stroke will be at that zoom, with a number beside the slider.
+- The frame is blue for drawing and orange for fog. "Niebla" stays pressed in its bar, as before; only "Listo" goes away.
+
+#### How (builder)
+
+Icons are inline SVG made for the app (no dependency). Mostly `ui/drawTools.js` and `styles.css`; the frame and strip in a small shared file used by both modes. Stored marks already hold any width, so the file format does not change.
 
 ## Work plans
 
@@ -4142,6 +4192,63 @@ Files: modify `src/ui/places.js`, `src/ui/placesExport.js`, `src/model/boardView
 #### Review focus
 
 Several towns of different sizes; one character very far from everyone; everyone on one spot; a list of two; "Ver cambios" with a removed relation (its dotted line stays as it is).
+
+<a id="2026-12-26-drawing-interface-implementation"></a>
+
+*Originally `docs/superpowers/plans/2026-12-26-drawing-interface.md`.*
+
+### Drawing interface: work plan (part 4 of 4)
+
+Spec: [2026-12-26-drawing-interface-design.md](#2026-12-26-drawing-interface-design). Approved by the user (2026-12-26), with the five points below. New branch `draw-interface`, from `master`.
+Each phase is tests first, gets an entry in `docs/progress.md`, stops for the user's review and is committed when approved. Implemented inline, with one reviewer subagent at the end. No new dependencies, UI in Spanish, nothing pushed unless asked. Drawings, files and autosave do not change.
+
+#### What the evaluation settles in the design (approved)
+
+1. **The toolbox always has two columns.** At 1366 x 768 the map is about 500 px high: nine buttons in one column, with color and size, need about 550. One arrangement for every window, and it scrolls on a lower one.
+2. **The strip and the toolbox float over the map**, at the top left (free in both modes, since the color box hides), so opening them moves nothing. Today "Dibujar" takes 81 px of map: a second line of bar (52) and the help line (29). The bar goes back to one line; the help line stays.
+3. **The preview of the size shows on the map**: while the slider moves, a sample at the center, as thick as it will be at the current zoom, and a number beside the slider. A box in the toolbox cannot show an eraser 200 units wide.
+4. **Two colors:** blue frame for drawing, orange for fog.
+5. **"Niebla" keeps its button pressed in its bar**, as today, besides the exit of the strip. Only "Listo" goes away.
+
+Found on the way: the Esc that leaves the player view must not also leave the fog mode the master had on before; it gets its own test. Any width up to 1000 is already valid in stored drawings. Rubbing out with radius 100 over 1000 marks took no longer than with 25 (under 40 ms on a trial stroke).
+
+#### Phase 1: the frame, the strip and Esc, in both modes
+
+Files: create `src/ui/modeFrame.js`; modify `src/ui/places.js`, `src/ui/drawTools.js`, `src/styles.css`, `e2e/run.js`.
+
+- [x] Write the five points above in the design.
+- [x] Browser checks, seen failing first: strip and frame show in each mode with its name, and in neither without it; "Salir (Esc)" leaves and the focus goes to the button of the mode; the player view shows neither, entered from drawing or from fog; leaving it with Esc returns to the fog mode with its frame, and one more Esc leaves that.
+- [x] `createModeFrame({ leave })` -> `{ el, set(mode) }`, `mode` being `'draw'`, `'fog'` or `null`: strip "Modo dibujo" / "Modo niebla" with the button "Salir (Esc)". The frame is a border over the map that takes no clicks.
+- [x] Fog: Esc cancels what is in progress, then lets go of the tool, then leaves. A held Esc never goes from one to the next. Drawing: as today. An Esc used by a menu, dialog or panel leaves nothing.
+- [x] "Listo" goes away; the checks that used it use the strip.
+- [x] `npm test`, all browser groups, screenshots in both themes and at 360 px. Entry; stop.
+
+#### Phase 2: the toolbox and the size
+
+Files: create `src/ui/drawToolbox.js` (icons, buttons, color, size); modify `src/ui/drawTools.js`, `src/ui/places.js`, `src/styles.css`, `e2e/run.js`; create `tests/drawToolbox.test.js`.
+
+- [x] Failing tests of the size: `createSizes()` keeps one value for brush and shapes, one for the eraser and one for text; ranges 1-60, 5-100 and 10-96; they start at today's middle ones (8, 25 and 28); a value out of range is brought inside.
+- [x] Browser checks, seen failing first: the nine tools by name and tooltip, the chosen one marked; a stroke drawn with the slider at 1 and at 60 has that thickness; the eraser and the text use theirs; each remembers its own on changing tools and on leaving and entering the mode.
+- [x] Nine inline SVG icons in the color of the text. Buttons of 44 px, each with its tooltip and accessible name.
+- [x] Color and slider under the tools. "Mover" and "Seleccionar" turn the slider off.
+- [x] The sample on the map while the slider moves, by mouse or arrows; it goes away by itself and never gets into the drawing or the image.
+- [x] The bar keeps map selector, layer, background, "Sin fondo", "Relleno" and "Cuadrícula", on one line at 1366 px.
+- [x] "Borrar trazo" moves to the right of the toolbox. A check that nothing covers anything at 1366 x 768, with the layers panel fixed at 1366 and 1100, in a low window (450 px) and at 360 px.
+- [x] Drawing that starts next to the toolbox and passes under it goes on without a cut.
+- [x] By keyboard: Tab goes through the toolbox, choosing a tool returns the focus to the map, and the arrows on the slider do not move the map.
+- [x] Tests, screenshots in both themes, entry, stop.
+
+#### Phase 3: closing
+
+- [x] Adjust icons, colors and order with the user, if they ask after trying it.
+- [x] Tutorial, README, `docs/project.md` (code map included), test guide (section 5 corrected, new section 14), `pending-checks.md`, `testing.md`, `conversations.md`.
+- [x] One reviewer subagent over the whole branch; fix what matters, tests first.
+- [x] `.exe` and desktop zip rebuilt; the page inside checked against `dist/index.html`.
+- [x] Entry, stop. After approval: commit, archive the design and this plan in `history.md`, `master` when the user says so.
+
+#### Review focus
+
+Esc with a menu, a dialog or the layers panel open; the player view entered from each mode; changing list, map or tab with a mode on; the working layer hidden; low and narrow windows; undo while drawing.
 
 ## Progress log
 
