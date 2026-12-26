@@ -19,6 +19,7 @@ function button(label, onClick, title) {
   return b;
 }
 
+// The controls of the player view.
 export function createPlayerBar(store, { mapId, showMap, zoom, fit, redraw, leave }) {
   const maps = make('select', {});
   maps.setAttribute('aria-label', 'Mapa activo');

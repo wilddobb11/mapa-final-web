@@ -67,6 +67,7 @@ function boxOf(mark) {
 
 let spare = null; // where a mark with gaps is cut before it is used
 
+// Draws the marks of a layer on its own canvas, starting at mark `from`.
 export function paintDrawing(canvas, marks, view, size, unused, dpr = 1, from = 0) {
   const width = Math.round(size[0] * dpr);
   const height = Math.round(size[1] * dpr);

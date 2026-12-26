@@ -1,3 +1,8 @@
+// Automatic layout of the relation map (Fruchterman-Reingold; Barnes-Hut for large roles).
+// No DOM; the same input and seed give the same positions.
+
+// Nodes and weighted links of the visible characters. A link weighs the average of both
+// directions, scaled to -1..1; pairs that average 0 give none.
 export function buildLinks(role) {
   const visible = role.characters.filter((c) => c.visible);
   const nodes = visible.map((c) => ({ id: c.id }));
@@ -26,6 +31,7 @@ export function buildLinks(role) {
   return { nodes, links };
 }
 
+// Small seeded random generator (keeps layouts repeatable).
 function mulberry32(seed) {
   let s = seed >>> 0;
   return () => {
@@ -64,6 +70,7 @@ function applyRepulsion(n, x, y, fx, fy, k2) {
 
 const MAX_DEPTH = 40;
 
+// Barnes-Hut quadtree in flat typed arrays, allocated once per layout (grown if needed) and reused.
 function newTree(cells) {
   return {
     cells,
@@ -347,6 +354,7 @@ export function createLayout(nodes, links, { seed = 1, iterations = 600, k = 130
   };
 }
 
+// Runs the whole layout in one go. Returns { characterId: [x, y] }.
 export function computeLayout(nodes, links, options) {
   const layout = createLayout(nodes, links, options);
   while (!layout.step(Infinity));

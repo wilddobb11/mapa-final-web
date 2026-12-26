@@ -4,7 +4,7 @@
 
 Local relationship-map app ("friends"): per-role adjacency matrix of characters shown as a force-directed node map. PC first (single `index.html`, opens by double click, also packaged as a Windows `.exe`), phone later. Vite + plain JavaScript, zero runtime dependencies in the web app. UI text in Spanish; code and docs in English.
 
-Read in this order: `docs/progress.md` (current state) and `docs/project.md` (how the app works). `docs/history.md` keeps the finished designs, plans, logs and the source spec; later ones override earlier ones.
+Read in this order: `docs/progress.md` (current state) and `docs/project.md` (how the app works). `docs/history.md` keeps the finished designs, plans, logs and the source spec; later ones override earlier ones. It is very large: search it for the heading needed, do not read it whole.
 
 `docs/README.md` indexes the documents. Keep `docs/pending-checks.md` (what the user has not tried), `docs/testing.md` (tests carried out), `docs/conversations.md` (summary of each session) and `docs/project.md` up to date.
 
@@ -26,5 +26,6 @@ All work planned up to missions, the simpler interface with redo and the maps an
 - Do not add extra features without asking first.
 - Be concise.
 - Keep the README simple.
+- Start each source file with a comment on what it does, and comment what is not obvious. A new file also goes in the code map of `docs/project.md`.
 - Always follow the planning document. Check it before and during the work, and raise any conflict with it before going on.
 - Work phase by phase: stop at the end of each phase for the user's review, and write the entry in `docs/progress.md` first.

@@ -12,6 +12,7 @@ function make(tag, props = {}, ...children) {
   return node;
 }
 
+// The "Opciones" dialog.
 export function openOptions(returnFocus, { theme, onLayersPanelChange, onAutosaveChange, onChangeViewsChange }) {
   if (document.querySelector('dialog[open]')) return;
   const title = make('h2', { id: 'options-title', textContent: 'Opciones' });

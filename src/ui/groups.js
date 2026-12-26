@@ -17,6 +17,7 @@ function button(label, onClick, title) {
   return b;
 }
 
+// Dialog of a group on a map: rename, move, add and take out members.
 export function openGroup(store, { groupId, centre, returnFocus }) {
   if (document.querySelector('dialog[open]')) return;
   const roleId = store.getState().activeId;

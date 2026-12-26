@@ -75,6 +75,24 @@ Things to know before changing it:
 - `role.relations`, `statuses`, `spots`, `groups`, `fog` and `secrets` point to the scene on screen.
 - Map contents, fog, drawings and marks are never edited in place: a change makes a new object with a new id, which is what lets scenes share them and undo and autosave work.
 
+## Code map
+
+Every file starts with a comment that says what it does; this is the index to find the right one.
+
+| Where | Files |
+| --- | --- |
+| Start | `src/main.js` (startup, wires the views), `index.html`, `src/styles.css` |
+| State and undo | `model/store.js`, `journal.js`, `history.js` |
+| Characters and relations | `model/role.js`, `edges.js`, `statusView.js`, `search.js`, `csv.js` |
+| Scenes | `model/timeline.js`, `sceneNav.js`, `changes.js`, `apply.js` |
+| Physical maps | `model/maps.js`, `placement.js`, `boardView.js`, `fog.js`, `drawing.js`, `missions.js` |
+| Saving | `model/storage.js` and `autosave.js` (IndexedDB), `fileFormat.js` with `fileMaps.js`, `fileFog.js`, `fileDrawing.js`, `fileMissions.js` (`.json`), `migrate.js`, `legacyStorage.js`, `settings.js` |
+| Geometry and layout | `map/geometry.js`, `map/viewport.js`, `layout/force.js` |
+| Screen: top and bars | `ui/topbar.js`, `menuBar.js`, `viewMenus.js`, `contextMenu.js`, `timeline.js`, `search.js`, `options.js`, `theme.js`, `tutorial.js`, `loading.js`, `example.js` |
+| Screen: characters and relations | `ui/characters.js`, `characterDialogs.js`, `statuses.js`, `matrix.js`, `map.js`, `changeView.js` |
+| Screen: maps tab | `ui/places.js`, `layersPanel.js`, `placeTools.js`, `placeList.js`, `groups.js`, `drawTools.js`, `drawPaint.js`, `fogTools.js`, `fogPaint.js`, `playerView.js`, `missions.js`, `applyDialog.js`, `imageImport.js`, `exportPng.js` |
+| Outside the web app | `desktop/` (.exe), `tests/` (one file per module or topic), `e2e/run.js`, `bench/` |
+
 ## Build and test
 
 See [README](../README.md) for the commands and [testing.md](testing.md) for what has been tested.

@@ -9,6 +9,7 @@ import { RoleError } from './role.js';
 export const PIN_REVEAL = 100; // map units around a pin
 const MAX_STROKE_POINTS = 2000;
 
+// A fog action covers all, a brush stroke or a place shape (not a pin).
 export function isFogShape(shape) {
   if (shape?.type === 'all') return true;
   if (shape?.type !== 'stroke') return shape?.type !== 'pin' && isValidShape(shape);
@@ -36,6 +37,7 @@ function opsOf(role, mapId, layerId) {
   return fogOf(role, mapId, layerId)?.ops ?? [];
 }
 
+// Appends a cover or reveal action to a layer fog of the scene on screen.
 export function addFog(role, mapId, layerId, cover, shape) {
   const ops = opsOf(role, mapId, layerId);
   if (!isFogShape(shape)) throw new RoleError('La forma de la niebla no es válida.');
@@ -43,16 +45,19 @@ export function addFog(role, mapId, layerId, cover, shape) {
   setFog(role, currentScene(role), mapId, layerId, [...ops, { id: crypto.randomUUID(), cover, shape }]);
 }
 
+// Fogs the whole layer, replacing its earlier actions.
 export function coverAll(role, mapId, layerId) {
   const ops = opsOf(role, mapId, layerId);
   if (ops.length === 1 && ops[0].cover && ops[0].shape.type === 'all') return;
   setFog(role, currentScene(role), mapId, layerId, [{ id: crypto.randomUUID(), cover: true, shape: { type: 'all' } }]);
 }
 
+// Removes all the fog of a layer.
 export function revealAll(role, mapId, layerId) {
   if (opsOf(role, mapId, layerId).length) setFog(role, currentScene(role), mapId, layerId, []);
 }
 
+// Whether a point is within r of the segment a-b.
 export function nearSegment([px, py], [ax, ay], [bx, by], r) {
   const [dx, dy] = [bx - ax, by - ay];
   const length = dx * dx + dy * dy;
@@ -88,6 +93,7 @@ export function isCovered(ops, point) {
   return false;
 }
 
+// The fog shape of a place; a pin reveals a small circle.
 export const shapeFromPlace = (shape) =>
   shape.type === 'pin' ? { type: 'circle', x: shape.x, y: shape.y, r: PIN_REVEAL } : structuredClone(shape);
 

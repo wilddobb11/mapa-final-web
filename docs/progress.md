@@ -107,3 +107,9 @@ New work is recorded here, one short entry per phase, newest at the bottom.
 **Left as it is:** moving the opacity slider redraws every view at each step (about 50 ms a step with 2000 characters).
 **Checks:** `npm test` 704; `npm run test:browser` 26/26 (the new checks fail without their fixes; the scrolling drag has no check); axe in both themes, one known best-practice note.
 **Closing:** design and plan moved into `history.md`.
+
+## Comments and code map - 2026-12-25 - approved by user: yes (2026-12-25)
+
+**Built:** file headers and function comments in `src/`, `desktop/` and `bench/generate.js`; code map in `docs/project.md`; two lines in `CLAUDE.md`. On branch `comments`.
+**How:** only comment lines changed in code; every new comment was then checked against its function body and the wrong or vague ones corrected. Trivial helpers are left without comment.
+**Checks:** `npm test` 704; the built `dist/index.html` is byte for byte the same as before; `dotnet build desktop` with no warnings. `npm run test:browser` not run, the built page being identical.

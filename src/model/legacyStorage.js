@@ -1,7 +1,8 @@
-import { parseRole } from './fileFormat.js';
-
 // Read-only access to the old localStorage autosave, used once to migrate to IndexedDB.
 // This module never writes the main key and never deletes anything.
+
+import { parseRole } from './fileFormat.js';
+
 const KEY = 'friends:roles';
 const BACKUP_KEY = 'friends:roles:backup';
 

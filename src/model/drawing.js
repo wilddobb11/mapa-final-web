@@ -26,6 +26,7 @@ const isPath = (points) =>
   points.every((p) => Array.isArray(p) && p.length === 2 && p.every(isCoordinate));
 export const isGap = (gap) => isSize(gap?.r) && isPath(gap.points);
 
+// Validates a drawn mark (stroke, line, shape or text), for edits and loaded files.
 export function isMark(mark) {
   if (!isColor(mark?.color)) return false;
   if (!isCoordinate(mark.dx ?? 0) || !isCoordinate(mark.dy ?? 0)) return false;
@@ -82,6 +83,7 @@ function findMark(marks, id) {
   return mark;
 }
 
+// Adds a mark to a layer of the scene on screen; brush points are thinned first.
 export function addMark(role, mapId, layerId, fields) {
   const marks = marksOf(role, mapId, layerId);
   // A brush gives as many points as the pointer moved: thinned first, then checked.
@@ -94,12 +96,14 @@ export function addMark(role, mapId, layerId, fields) {
   return mark.id;
 }
 
+// Removes one mark from a layer.
 export function removeMark(role, mapId, layerId, markId) {
   const marks = marksOf(role, mapId, layerId);
   const mark = findMark(marks, markId);
   change(role, mapId, layerId, { marks: marks.filter((m) => m !== mark) });
 }
 
+// Moves a mark. Marks are never edited in place: returns the id of the replacement (the same one if it did not move).
 export function moveMark(role, mapId, layerId, markId, dx, dy) {
   const marks = marksOf(role, mapId, layerId);
   const mark = findMark(marks, markId);
@@ -110,6 +114,7 @@ export function moveMark(role, mapId, layerId, markId, dx, dy) {
   return moved.id;
 }
 
+// Background color of a layer drawing; null means none.
 export function setFill(role, mapId, layerId, color) {
   const fill = color === null ? null : normalizeColor(color);
   if (color !== null && !fill) throw new RoleError('El color no es válido.');
@@ -125,11 +130,13 @@ function localBounds(mark) {
   return { x: box.x - half, y: box.y - half, w: box.w + mark.width, h: box.h + mark.width };
 }
 
+// Bounding box of a mark, its offset included.
 export function markBounds(mark) {
   const { x, y, w, h } = localBounds(mark);
   return { x: x + (mark.dx ?? 0), y: y + (mark.dy ?? 0), w, h };
 }
 
+// Box around all the marks of a drawing, or null when it has none.
 export function drawingBounds(drawing) {
   if (!drawing?.marks.length) return null;
   const boxes = drawing.marks.map(markBounds);
@@ -199,6 +206,7 @@ function meets(mark, box, run, r) {
   });
 }
 
+// Eraser stroke: touched marks get a gap, stored with the mark, rather than losing pixels.
 export function eraseMarks(role, mapId, layerId, { r, points }) {
   const marks = marksOf(role, mapId, layerId);
   if (!marks.length) return;

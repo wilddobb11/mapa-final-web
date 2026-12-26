@@ -1,3 +1,5 @@
+// Entry point of the .exe. Only one instance runs: a second one brings the first to the front.
+
 using System.Runtime.InteropServices;
 
 namespace Friends;

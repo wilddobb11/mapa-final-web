@@ -1,3 +1,7 @@
+// The ".json" file of one role: writing it (serializeRole) and reading it with full validation
+// (parseRole), format versions 1 to 7. Keys in the file are in Spanish. Maps, fog, drawings and
+// missions have their own file*.js modules.
+
 import { MIN_VALUE, MAX_VALUE, RoleError, createRole, addCharacter, normalizeColor } from './role.js';
 import { DEAD_ID, makeScene, showScene } from './timeline.js';
 import { serializeMaps, parseMaps } from './fileMaps.js';
@@ -9,6 +13,7 @@ const FORMAT = 'matriz-relaciones';
 // Version 7 gives each map layer an opacity, in place of "faded"; 6 adds missions; versions 1 (one matrix), 2 (timeline), 3 (maps), 4 (fog) and 5 (drawings) load too.
 const VERSION = 7;
 
+// A file that cannot be loaded; its message is shown to the user.
 export class FileFormatError extends Error {
   constructor(message) {
     super(message);
@@ -191,6 +196,7 @@ function parseSceneStatuses(raw = {}, s, ids, statusIds) {
   return statuses;
 }
 
+// Reads status definitions, shared relation tables and scenes.
 function parseTimeline(role, data, ids) {
   const statusIds = parseStatusDefs(role, data.estados);
   if (!Array.isArray(data.tablas)) fail('El archivo no tiene las tablas de relaciones.');
@@ -222,6 +228,7 @@ function checkSquare(matrix, n, label) {
   }
 }
 
+// Parsed JSON to a new role. Nothing in the file is trusted.
 export function parseRole(data) {
   if (!isObject(data)) throw new FileFormatError('El archivo no tiene el formato esperado.');
   if (data.formato !== FORMAT) throw new FileFormatError('El archivo no es un mapa de relaciones válido.');

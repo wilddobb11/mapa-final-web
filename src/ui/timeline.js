@@ -24,6 +24,7 @@ function button(label, onClick, title) {
 
 const setEnabled = (b, on) => b.setAttribute('aria-disabled', String(!on));
 
+// The "Escenas" dialog: add, copy, rename, move and delete.
 function openSceneList(store, opener) {
   if (document.querySelector('dialog[open]')) return;
   const list = make('ol', { className: 'scene-list' });
@@ -114,6 +115,7 @@ function openSceneList(store, opener) {
   list.querySelector('[aria-current]').focus();
 }
 
+// The scene bar at the bottom.
 export function mountTimeline(el, store, { changes }) {
   const previous = button('◀', () => store.showScene(stepScene(store.activeRole(), -1)), 'Escena anterior');
   const next = button('▶', () => store.showScene(stepScene(store.activeRole(), 1)), 'Escena siguiente');

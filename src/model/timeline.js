@@ -162,6 +162,7 @@ export function duplicateScene(role, id) {
   return insertCopy(role, source, role.scenes.indexOf(source) + 1, `${source.name} (copia)`, source.label);
 }
 
+// Reorders a scene.
 export function moveScene(role, id, toIndex) {
   const scene = findScene(role, id);
   const rest = role.scenes.filter((s) => s !== scene);
@@ -169,6 +170,7 @@ export function moveScene(role, id, toIndex) {
   setScenes(role, rest.toSpliced(index, 0, scene), role.sceneId);
 }
 
+// Deletes a scene; a role keeps at least one.
 export function deleteScene(role, id) {
   const scene = findScene(role, id);
   if (role.scenes.length === 1) throw new RoleError('No se puede borrar la única escena.');
@@ -178,6 +180,7 @@ export function deleteScene(role, id) {
   setScenes(role, rest, shown);
 }
 
+// Name and optional label of a scene.
 export function renameScene(role, id, { name, label }) {
   const scene = findScene(role, id);
   const trimmed = typeof name === 'string' ? name.trim() : '';

@@ -40,6 +40,7 @@ function button(label, onClick) {
   return b;
 }
 
+// The "Dibujar" mode: its toolbar, pointer and keyboard handling over the map.
 export function createDrawTools({ store, mapId, view, center, redraw, onChange, shown, focusMap, leave }) {
   let tool = 'brush';
   let draft = null; // points of what is being drawn, in map units

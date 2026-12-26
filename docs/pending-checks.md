@@ -33,7 +33,7 @@ Steps to follow, with sample files: [the test guide](testing.md#guía-de-pruebas
 - [x] It opens, keeps your lists and saves and loads files.
 - [x] Right click to locate a character.
 - [x] Shutting Windows down with unsaved changes warns.
-- [ ] The build of 2026-12-24 (Vite 8.4.6) opens, keeps your lists and saves and loads files. The boxes above were ticked on an earlier build.
+- [x] The build of 2026-12-24 (Vite 8.4.6) opens, keeps your lists and saves and loads files. The boxes above were ticked on an earlier build.
 
 ## Missions
 
@@ -47,19 +47,19 @@ Steps to follow, with sample files: [the test guide](testing.md#guía-de-pruebas
 
 Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 8.
 
-- [ ] The five menus, by mouse and keyboard.
-- [ ] ↶ ↷, Ctrl+Z, Ctrl+Y, Ctrl+S (also while typing).
-- [ ] Theme in "Opciones".
-- [ ] Right click on a map; buttons of a selected place or drawing over the map.
-- [ ] "Rehacer" in the player view.
-- [ ] The rebuilt `.exe` opens, keeps your lists and saves and loads files.
+- [x] The five menus, by mouse and keyboard.
+- [x] ↶ ↷, Ctrl+Z, Ctrl+Y, Ctrl+S (also while typing).
+- [x] Theme in "Opciones".
+- [x] Right click on a map; buttons of a selected place or drawing over the map.
+- [x] "Rehacer" in the player view.
+- [x] The rebuilt `.exe` opens, keeps your lists and saves and loads files.
 
 ## Maps and layers panel
 
 Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 9. The user checked phase 2 in the browser (2026-12-24).
 
-- [ ] Dragging layers and maps with the mouse.
-- [ ] The rebuilt `.exe` with the panel.
+- [x] Dragging layers and maps with the mouse.
+- [x] The rebuilt `.exe` with the panel.
 
 ## Devices and accessibility
 

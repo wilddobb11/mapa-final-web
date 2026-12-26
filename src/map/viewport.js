@@ -1,3 +1,5 @@
+// View transforms of the canvases (zoom, pan, fit, centre) and the visible range of a grid.
+
 // Range [start, end) of fixed-size cells visible in a viewport, plus overscan cells on each side.
 export function visibleRange(scroll, viewport, cell, total, overscan = 3) {
   if (total <= 0) return [0, 0];
@@ -18,6 +20,7 @@ export function zoomAt(view, [cx, cy], factor) {
   return { x: cx - (cx - view.x) * k, y: cy - (cy - view.y) * k, scale };
 }
 
+// The view moved by (dx, dy) screen pixels.
 export function panBy(view, dx, dy) {
   return { x: view.x + dx, y: view.y + dy, scale: view.scale };
 }

@@ -48,6 +48,7 @@ export function setContent(role, sceneId, mapId, content) {
   setBoard(role, scene, { maps });
 }
 
+// The content (layers, places) of a map in the scene on screen.
 export function contentOf(role, mapId) {
   const content = currentScene(role).maps[mapId];
   if (!content) throw new RoleError('El mapa no existe.');
@@ -79,6 +80,7 @@ export function putLayer(role, mapId, layer) {
 
 const newLayer = (name) => ({ id: crypto.randomUUID(), name, imageId: null, places: [] });
 
+// New map with one layer, added to every scene.
 export function addMap(role, name) {
   const map = { id: crypto.randomUUID(), name: validName(name, 'del mapa') };
   setMaps(role, [...role.maps, map]);
@@ -87,6 +89,7 @@ export function addMap(role, name) {
   return map;
 }
 
+// Renames a map, in all scenes (the name is not per scene).
 export function renameMap(role, mapId, name) {
   const map = findMap(role, mapId);
   const renamed = { ...map, name: validName(name, 'del mapa') };
@@ -94,6 +97,7 @@ export function renameMap(role, mapId, name) {
   setMaps(role, role.maps.map((m) => (m === map ? renamed : m)));
 }
 
+// Deletes a map from every scene and takes its characters off it.
 export function deleteMap(role, mapId) {
   findMap(role, mapId);
   setMaps(role, role.maps.filter((m) => m.id !== mapId));
@@ -107,6 +111,7 @@ export function deleteMap(role, mapId) {
   }
 }
 
+// Changes the position of a map in the list.
 export function moveMap(role, mapId, toIndex) {
   const map = findMap(role, mapId);
   const rest = role.maps.filter((m) => m !== map);
@@ -114,17 +119,20 @@ export function moveMap(role, mapId, toIndex) {
   if (maps.some((m, i) => m !== role.maps[i])) setMaps(role, maps);
 }
 
+// New layer in a map, in the scene on screen.
 export function addLayer(role, mapId, name) {
   const layer = newLayer(validName(name, 'de la capa'));
   edit(role, mapId, (content) => ({ layers: [...content.layers, layer] }));
   return layer;
 }
 
+// Renames a layer in the scene on screen.
 export function renameLayer(role, mapId, layerId, name) {
   const valid = validName(name, 'de la capa');
   editLayer(role, mapId, layerId, () => ({ name: valid }));
 }
 
+// Reorders a layer within its map.
 export function moveLayer(role, mapId, layerId, toIndex) {
   edit(role, mapId, (content) => {
     const layer = findLayer(content, layerId);
@@ -133,6 +141,7 @@ export function moveLayer(role, mapId, layerId, toIndex) {
   });
 }
 
+// Deletes a layer; a map keeps at least one.
 export function deleteLayer(role, mapId, layerId) {
   edit(role, mapId, (content) => {
     findLayer(content, layerId);
@@ -149,6 +158,7 @@ export function addImage(role, { dataUrl, width, height }) {
   return id;
 }
 
+// Sets or removes (null) the background image of a layer, within the size limit per list.
 export function setBackground(role, mapId, layerId, imageId) {
   if (imageId !== null && !role.images[imageId]) throw new RoleError('La imagen no existe.');
   editLayer(role, mapId, layerId, () => ({ imageId }));
@@ -177,6 +187,7 @@ function validPlace({ name, color, shape, secret }) {
   return secret ? { ...place, secret: true } : place; // "Oculto para jugadores"
 }
 
+// New place in a layer of the scene on screen.
 export function addPlace(role, mapId, layerId, fields) {
   const place = { id: crypto.randomUUID(), ...validPlace(fields) };
   editLayer(role, mapId, layerId, (layer) => ({ places: [...layer.places, place] }));
@@ -185,6 +196,7 @@ export function addPlace(role, mapId, layerId, fields) {
 
 const findPlace = (layer, placeId) => findById(layer.places, placeId, 'El lugar no existe.');
 
+// Patches a place; an invalid color is ignored.
 export function updatePlace(role, mapId, layerId, placeId, patch) {
   editLayer(role, mapId, layerId, (layer) => {
     const old = findPlace(layer, placeId);
@@ -194,6 +206,7 @@ export function updatePlace(role, mapId, layerId, placeId, patch) {
   });
 }
 
+// Removes a place from a layer.
 export function removePlace(role, mapId, layerId, placeId) {
   edit(role, mapId, (content) => {
     const layer = findLayer(content, layerId);

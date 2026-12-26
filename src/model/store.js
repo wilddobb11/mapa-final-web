@@ -1,3 +1,5 @@
+// The state of the app: the roles, the active one, undo/redo, unsaved flags and subscribers.
+
 import { createRole } from './role.js';
 import { ensureTimeline, showScene } from './timeline.js';
 import { createHistory } from './history.js';
@@ -7,6 +9,7 @@ import { missionNames, keepMissionNames } from './missions.js';
 
 const DEFAULT_ROLE_NAME = 'Rol 1';
 
+// Views change the data with commit(fn) and redraw through subscribe(listener).
 export function createStore(initial) {
   let roles;
   let activeId;

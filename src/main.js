@@ -1,3 +1,6 @@
+// Entry point: loads the stored data (or migrates old data, or builds the example), creates
+// the store, mounts every view and starts the timed autosave.
+
 import './styles.css';
 import { createStore } from './model/store.js';
 import { openStorage } from './model/storage.js';
@@ -96,6 +99,8 @@ function wireTabs(tabs, onShow) {
   });
 }
 
+// Wires the views together: they share the store, the search and "Ver cambios", and call each other
+// only through the callbacks given here.
 async function main() {
   const loading = createLoading();
   let started;

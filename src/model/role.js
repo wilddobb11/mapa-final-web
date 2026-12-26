@@ -1,3 +1,6 @@
+// A role (one list): characters, the relations between them, positions and statuses.
+// All edits go through here (and the sibling model files) so undo can record them.
+
 import { note } from './journal.js';
 import { ensureTimeline, ownTable, touch, setBoard, withoutCharacter, DEAD_ID } from './timeline.js';
 
@@ -6,6 +9,7 @@ export const MAX_VALUE = 10;
 
 const DEFAULT_COLORS = ['#e76f51', '#f4a261', '#e9c46a', '#2a9d8f', '#4a90d9', '#9b72cf', '#d66ba0', '#6a994e'];
 
+// "#abc" or "#AABBCC" to "#aabbcc"; null when it is not a color.
 export function normalizeColor(color) {
   if (typeof color !== 'string') return null;
   const m = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.exec(color);
@@ -14,6 +18,7 @@ export function normalizeColor(color) {
   return hex.length === 3 ? `#${[...hex].map((c) => c + c).join('')}` : `#${hex}`;
 }
 
+// An edit that is not allowed; its message is shown to the user.
 export class RoleError extends Error {
   constructor(message) {
     super(message);
@@ -21,6 +26,7 @@ export class RoleError extends Error {
   }
 }
 
+// New empty role with its first scene.
 export function createRole(name) {
   return ensureTimeline({ id: crypto.randomUUID(), name, characters: [], relations: {}, positions: {} });
 }
@@ -41,6 +47,7 @@ function validName(role, name, ignoreId) {
   return trimmed;
 }
 
+// Adds a character; names are unique within the role.
 export function addCharacter(role, { name, color, properties = [] }) {
   const character = {
     id: crypto.randomUUID(),
@@ -54,6 +61,7 @@ export function addCharacter(role, { name, color, properties = [] }) {
   return character;
 }
 
+// Patches a character (name, color, properties, visible).
 export function updateCharacter(role, id, patch) {
   const character = findCharacter(role, id);
   const changes = { ...patch };
@@ -70,6 +78,7 @@ export function updateCharacter(role, id, patch) {
   Object.assign(character, changes);
 }
 
+// Removes a character from the role and from every scene.
 export function removeCharacter(role, id) {
   findCharacter(role, id);
   const index = role.characters.findIndex((c) => c.id === id);
@@ -104,11 +113,13 @@ export function removeCharacter(role, id) {
   delete role.positions[id];
 }
 
+// Replaces all the relation map positions (always pass a new object).
 export function setPositions(role, positions) {
   note({ k: 'positions', prev: role.positions });
   role.positions = positions;
 }
 
+// Position of one node of the relation map.
 export function setPosition(role, id, xy) {
   note({ k: 'pos', id, prev: role.positions[id] });
   role.positions[id] = xy;
@@ -125,6 +136,7 @@ function writeRelation(role, fromId, toId, v, t) {
   else role.relations[key] = { v, t };
 }
 
+// Value (-10..10) and type from one character to another; `mutual` sets both ways.
 export function setRelation(role, fromId, toId, { value, type }, mutual = false) {
   if (fromId === toId) throw new RoleError('Un personaje no puede relacionarse consigo mismo.');
   findCharacter(role, fromId);
@@ -137,6 +149,7 @@ export function setRelation(role, fromId, toId, { value, type }, mutual = false)
   if (mutual) writeRelation(role, toId, fromId, value, t);
 }
 
+// The relation one way; { v: 0, t: "" } when there is none.
 export function getRelation(role, fromId, toId) {
   return role.relations[`${fromId}|${toId}`] ?? { v: 0, t: '' };
 }
@@ -154,6 +167,7 @@ function findStatusDef(role, id) {
   return def;
 }
 
+// Gives or removes a status in the scene on screen.
 export function setStatus(role, characterId, statusId, on) {
   findCharacter(role, characterId);
   findStatusDef(role, statusId);
@@ -168,6 +182,7 @@ export function isSameStatusDef(role, { id, name, color, symbol }) {
   return !!old && old.name === name.trim() && old.symbol === symbol.trim() && old.color === normalizeColor(color);
 }
 
+// Creates a status definition, or edits it when `id` is given.
 export function saveStatusDef(role, { id, name, color, symbol }) {
   const old = id === undefined ? null : findStatusDef(role, id);
   const def = {
@@ -184,6 +199,7 @@ export function saveStatusDef(role, { id, name, color, symbol }) {
   return def;
 }
 
+// Deletes a status definition and removes it from every scene; "Muerto" stays.
 export function removeStatusDef(role, id) {
   if (id === DEAD_ID) throw new RoleError('El estado «Muerto» no se puede borrar.');
   findStatusDef(role, id);
