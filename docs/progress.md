@@ -6,10 +6,10 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 
 - Everything planned is complete, approved and on `master`: first version, optimization, search, locate and accessibility, timeline and statuses, physical maps, fog of war with the player view, drawing tools, missions, the simpler interface (menu bar, redo) and the maps and layers panel. The user checked it by hand, the interface and the panel included (confirmed 2026-12-25).
 - The code review of 2026-12-25 and all its fixes are on `master`; report in [code-review.md](code-review.md), entries below.
-- Untried by the user: the items under "Review fixes" and "Attributes" in [pending-checks.md](pending-checks.md).
-- `release/` was rebuilt on 2026-12-26 with attributes and the ticks of the color box; the page inside it is the one of the current code. The desktop zip holds the same build and the test guide with section 11.
+- Untried by the user: the items under "Review fixes", "Attributes" and "Search suggestions" in [pending-checks.md](pending-checks.md).
+- `release/` was rebuilt on 2026-12-26 with attributes and the search suggestions; that build has not been run. The desktop zip holds the same build and the test guide with sections 11 and 12.
 - Attributes with colored categories (part 1 of 4), with the ticks of the color box, are on `master` and pushed (2026-12-26).
-- In progress, on branch `suggestions` (designs in `superpowers/specs/`): 2) search suggestions, phases 1 and 2 of 3 done, phase 3 (closing) in progress; then 3) fading long lines and 4) drawing interface, designed and approved, plans still to write.
+- In progress, on branch `suggestions` (designs in `superpowers/specs/`): 2) search suggestions, all 3 phases built, the closing waiting for the user's review; then 3) fading long lines and 4) drawing interface, designed and approved, plans still to write.
 - Where the work differs from its plans, it stays as approved (user, 2026-12-24).
 - Left aside (user, 2026-12-24): checks of touch, a second screen and accessibility with real tools. Phone layout postponed.
 
@@ -44,6 +44,10 @@ From the attributes review (2026-12-26):
 
 12. At 360 px the unfolded color box covers part of the message of an empty map, and the buttons of a selected place cover its last lines when it has many categories.
 13. Assigning 20,000 characters at once takes about 2 s (5,000: 0.2 s).
+
+From the search suggestions review (2026-12-26):
+
+14. A change of the list while the suggestions are open unmarks the marked one; no ordinary way to reach it was found.
 
 ## Pending: accessibility gaps
 
@@ -194,3 +198,9 @@ New work is recorded here, one short entry per phase, newest at the bottom.
 **Built:** `src/ui/suggestions.js`, under the search box: it opens on a click, on typing or with the arrows, and floats over the page. Choosing a name lists its values; choosing anything else searches it. First Esc closes it, second clears.
 **How:** an ARIA combobox: the focus stays in the box. At most half the window high, so the characters being filtered stay in sight. It does not open just by reaching the box with Tab (an arrow does), and is not shown when it would only offer what is already written.
 **Checks:** `npm test` 800; browser groups 38/38 (two new: mouse and keyboard, and a long list at 360 px and in a low window); screenshots in both themes. Opening it with 1000 characters all related takes 0.4 s once after each change; with 2500 characters and 5 properties each, 0.05 s.
+
+## Search suggestions, phase 3: closing - 2026-12-26 - approved by user: yes
+
+**Built:** tutorial, README, `docs/project.md`, test guide section 12 and pending checks; `release/` and the desktop zip rebuilt.
+**Independent review** (one subagent, whole branch): nothing critical. Fixed, tests first: since phase 1, `ana amigo` or `amigos 5` could lose their relations when an unrelated property held those letters ("mejor amigo: Mariana"); now only whole words count, and never when the rest is a character's name or there is only a number. A suggestion with a line break (from a CSV) found nobody. A very long value filled the list: two lines at most. Scrolling past the end of the list moved the page. Left: pending fault 14.
+**Checks:** `npm test` 801; browser groups 38/38; 30,000 random searches against the search of `master`: relations are left out only for a property with its value, as agreed.

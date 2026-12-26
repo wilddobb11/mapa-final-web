@@ -25,8 +25,8 @@ I implement it myself, with one reviewer subagent at the end. No new dependencie
 - [x] Browser checks: mouse, keyboard only, both themes, 360 px wide.
 
 ## Phase 3: closing
-- [ ] Tutorial, README, `docs/project.md`, test guide and pending checks.
-- [ ] Independent review and its fixes, full tests, `.exe` and desktop zip rebuilt.
+- [x] Tutorial, README, `docs/project.md`, test guide and pending checks.
+- [x] Independent review and its fixes, full tests, `.exe` and desktop zip rebuilt.
 
 ## Cases I will test on purpose
 - Every suggestion offered finds at least one character or relation when chosen.

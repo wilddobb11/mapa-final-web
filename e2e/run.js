@@ -961,7 +961,7 @@ await group('search suggestions: mouse and keyboard', {}, async (s) => {
 
 await group('search suggestions: a long list at 360 px and in a low window', { width: 360, height: 700 }, async (s) => {
   const { page } = s;
-  await withSides(s, (file) => file.personajes.forEach((p, i) => (p.propiedades = Array.from({ length: 12 }, (_, k) => ({ clave: 'cosa', valor: `${i} ${k} ${'W'.repeat(60)}` })))));
+  await withSides(s, (file) => file.personajes.forEach((p, i) => (p.propiedades = Array.from({ length: 12 }, (_, k) => ({ clave: 'cosa', valor: `${i} ${k} ${'W'.repeat(k ? 60 : 5000)}` })))));
   for (const height of [700, 420]) {
     await page.setViewport({ width: 360, height });
     await page.$eval('#search input', (i) => i.scrollIntoView());
@@ -973,6 +973,13 @@ await group('search suggestions: a long list at 360 px and in a low window', { w
     });
     expect(at.left >= 0 && at.right <= 360 && at.top >= at.box && at.bottom <= height && at.page <= 360, `out of the window at ${height}: ${JSON.stringify(at)}`);
     expect(at.scrolls && at.sideways <= 0 && at.more === 'y 46 más: escribe para acotar', `long list: ${JSON.stringify(at)}`);
+    const tallest = await page.$$eval('.suggestions [role=option]', (l) => Math.max(...l.map((o) => o.offsetHeight)));
+    expect(tallest < 70, `a very long value takes ${tallest} px`);
+    const top = await page.evaluate(() => scrollY);
+    await page.mouse.move(180, at.top + 30);
+    for (let i = 0; i < 6; i++) await page.mouse.wheel({ deltaY: 4000 });
+    await wait(300);
+    expect((await page.evaluate(() => scrollY)) === top, 'scrolling past the end of the list moves the page');
     await page.keyboard.press('ArrowUp');
     const seen = await page.evaluate(() => {
       const r = document.querySelector('.suggestions [aria-selected=true]').getBoundingClientRect();

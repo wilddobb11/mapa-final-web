@@ -104,6 +104,7 @@ describe('every suggestion finds something', () => {
     for (const text of texts) {
       for (const { title, items } of suggest(index, text)) {
         for (const item of items) {
+          expect(item.text).not.toMatch(/[\r\n]/); // the box would drop it and join the words
           const found = searchRole(role, item.text);
           expect(found?.ids.size, `${title}: "${item.text}" after "${text}"`).toBeGreaterThanOrEqual(Math.max(1, item.count ?? 0));
           n++;
@@ -119,7 +120,7 @@ describe('every suggestion finds something', () => {
   });
 
   it('with words shared by names, properties, values and relation types, and odd characters', () => {
-    const words = ['aliado', 'aliados', 'Rey', '5', '-3', '100', 'de', 'ex', 'ex-pareja', 'amigo/rival', 'Ñu', 'ÁRBOL', ':', 'a:b', '__proto__', 'constructor', 'hijo de 5', '5 amigos', 'amigos 5', '  ', ''];
+    const words = ['aliado', 'aliados', 'Rey', '5', '-3', '100', 'de', 'ex', 'ex-pareja', 'amigo/rival', 'Ñu', 'ÁRBOL', ':', 'a:b', 'alto\nrubio', 'uno\r\n dos', '__proto__', 'constructor', 'hijo de 5', '5 amigos', 'amigos 5', '  ', ''];
     let seed = 7;
     const pick = () => words[(seed = (seed * 1103515245 + 12345) % 2147483648) % words.length];
     let n = 0;

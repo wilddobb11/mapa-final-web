@@ -70,7 +70,7 @@ const STEPS = [
       p('Usa la rueda del ratón, los botones «+» y «−» de la esquina o el menú «Ver» para el zoom, y «Ajustar» para verlo entero.'),
       p('Arrastra el fondo para moverte y arrastra un personaje para recolocarlo.'),
       p('Pulsa un personaje para resaltar sus conexiones, con su valor y tipo. Pulsa el fondo para quitar el resaltado.'),
-      p('El buscador encuentra por nombre, propiedad, atributo o relación («Ana enemigos», «amigos 5»). Para ver dónde está alguien, haz clic derecho en la lista y elige «Localizar en el mapa».'),
+      p('El buscador encuentra por nombre, propiedad, atributo o relación («Ana enemigos», «amigos 5»). Púlsalo vacío para ver qué puedes buscar; al elegir una propiedad salen sus valores. Para ver dónde está alguien, haz clic derecho en la lista y elige «Localizar en el mapa».'),
     ],
   },
   {

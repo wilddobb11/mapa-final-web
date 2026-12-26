@@ -98,3 +98,10 @@ Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 
 - [ ] The search, a mission and the CSV with attributes.
 - [ ] A finished mission whose attribute was deleted.
 - [ ] The `.exe` rebuilt with attributes opens your lists.
+
+## Search suggestions
+
+Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 12.
+
+- [ ] The list of the search box with the mouse and with the keyboard.
+- [ ] A property with the same word as a relation type.

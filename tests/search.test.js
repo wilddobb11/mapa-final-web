@@ -247,6 +247,15 @@ describe('attributes', () => {
     expect(find('ana enemigos')).toEqual(['Ana,Carl', 1]);
   });
 
+  it('a property of someone else never hides the relations asked for by name or by value', () => {
+    const { role, ids } = sample();
+    addCharacter(role, { name: 'Zoe', properties: [prop('mejor enemigo', 'Mariana'), prop('enemigos', 'Ana'), prop('enemigos', '-3'), prop('enemigo', '-35')] });
+    for (const text of ['ana enemigo', 'ana enemigos', 'enemigos -3']) {
+      const { ids: found, relations } = searchRole(role, text);
+      expect([found.has(ids.Ana), found.has(ids.Carl), relations.size], text).toEqual([true, true, 1]);
+    }
+  });
+
   it('also say whose relation is wanted', () => {
     expect(withAttributes()('enemigo chileno')).toEqual(['Ana', 'Carl']);
   });

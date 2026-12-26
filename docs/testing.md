@@ -220,6 +220,12 @@ Done by Claude and, separately, by an independent reviewer. Nothing approved was
 - A subagent reviewed the whole branch and tried 19 broken files, 5,000 characters in the browser and the box at several widths.
 - A temporary copy of the `.exe` with its own data folder: the attribute, its color and the unticked category were there after closing and reopening. The `.exe` of `release/` itself has not been run.
 
+## Search suggestions (2026-12-26)
+
+- `npm test`: 51 files, 801 tests, one trying thousands of suggestions of random lists (all find someone); browser groups 38/38, two new: mouse and keyboard, and a long list at 360 px and in a low window.
+- A subagent reviewed the whole branch, with 45,000 random suggestions and the list at five window sizes. 30,000 random searches were compared with the search of `master` after its fixes.
+- The `.exe` rebuilt with them has not been run.
+
 ## Not tested (as of 2026-12-26)
 
 - A real screen reader, Windows high contrast, 200 % text-only zoom.
@@ -232,7 +238,7 @@ Done by Claude and, separately, by an independent reviewer. Nothing approved was
 
 Marca cada línea al probarla y anota lo que viste cuando algo sea distinto.
 
-**Estado (2026-12-26):** secciones 1 a 5 y 7 a 9 comprobadas. La sección 6 se omitió. La sección 10 (arreglos de la revisión) y la 11 (atributos y colores) están pendientes con el `.exe` reconstruido.
+**Estado (2026-12-26):** secciones 1 a 5 y 7 a 9 comprobadas. La sección 6 se omitió. La sección 10 (arreglos de la revisión), la 11 (atributos y colores) y la 12 (sugerencias del buscador) están pendientes con el `.exe` reconstruido.
 
 ### Antes de empezar
 
@@ -335,3 +341,12 @@ Guarda tus listas antes: lo que guardes con esta versión no lo abre una anterio
 - [ ] Busca `aliado` y `bando aliado`. En una misión pide «bando, igual a, Aliado».
 - [ ] Cierra esa misión y borra el atributo: la misión queda como estaba, con «ya no existe en la lista».
 - [ ] Exporta el CSV, borra un personaje e impórtalo: vuelve con su categoría.
+
+### 12. Sugerencias del buscador
+
+- [ ] Pulsa el buscador vacío: salen los atributos, las propiedades y los tipos de relación de la lista.
+- [ ] Elige una propiedad: salen sus valores, con cuántos personajes tiene cada uno. Elige uno: se busca.
+- [ ] Escribe parte de un nombre, de un valor o de un tipo de relación: la lista se acorta.
+- [ ] Con el teclado: ↓ y ↑ recorren la lista, Intro elige, Esc la cierra y otro Esc borra la búsqueda.
+- [ ] Escribe un nombre y pulsa Intro sin marcar nada: va a la siguiente coincidencia, como antes.
+- [ ] Da a un personaje la propiedad «facción» con un valor igual a un tipo de relación (en la lista de ejemplo, «aliados») y busca `facción aliados`: sale ese personaje.

@@ -6,6 +6,8 @@ import { findsType, parseQuery, relationTypes, typeWords } from './search.js';
 export const MAX_SHOWN = 50; // of each group
 
 const compare = new Intl.Collator('es', { numeric: true }).compare;
+// On one line, as the search box writes it.
+const oneLine = (text) => text.trim().replace(/\s+/g, ' ');
 const byLabel = (a, b) => compare(a.label, b.label);
 
 // Everything that can be offered, ready to be looked up: compute it once per role revision. Names that the
@@ -15,13 +17,13 @@ export function suggestionIndex(role) {
   const keyOf = (label, attribute = false) => {
     const words = parseQuery(label);
     const id = words.join(' ');
-    if (!keys.has(id)) keys.set(id, { label: label.trim(), words, attribute, values: new Map() });
+    if (!keys.has(id)) keys.set(id, { label: oneLine(label), words, attribute, values: new Map() });
     return keys.get(id);
   };
   const valueOf = (key, label) => {
     const words = parseQuery(label);
     const id = words.join(' ');
-    if (!key.values.has(id)) key.values.set(id, { label: label.trim(), words, characters: new Set() });
+    if (!key.values.has(id)) key.values.set(id, { label: oneLine(label), words, characters: new Set() });
     return key.values.get(id);
   };
 
@@ -49,14 +51,14 @@ export function suggestionIndex(role) {
   const known = typeWords(role, used);
   for (const type of used) {
     const words = parseQuery(type);
-    if (findsType(type, known) && !types.has(words.join(' '))) types.set(words.join(' '), { label: type, words });
+    if (findsType(type, known) && !types.has(words.join(' '))) types.set(words.join(' '), { label: oneLine(type), words });
   }
 
   return {
     attributes: names.filter((k) => k.attribute),
     properties: names.filter((k) => !k.attribute).sort(byLabel),
     types: [...types.values()].sort(byLabel),
-    characters: role.characters.map(({ name }) => ({ label: name, words: parseQuery(name) })).filter((c) => c.words.length),
+    characters: role.characters.map(({ name }) => ({ label: oneLine(name), words: parseQuery(name) })).filter((c) => c.words.length),
   };
 }
 

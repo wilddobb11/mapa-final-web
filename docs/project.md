@@ -20,7 +20,7 @@ It is delivered as a single `dist/index.html` that opens by double click, and as
 
 **Relation map.** "Generar mapa" lays the characters out by their relations (Fruchterman-Reingold; Barnes-Hut above 300 characters). Nodes have one size; lines show the relation (blue positive, red dashed negative, thicker is stronger). Nodes can be dragged.
 
-**Search and locate.** By name, property, attribute or relation type, with an optional name and value (`Ana enemigos`, `amigos 5`). What does not match is dimmed. "Localizar" shows a character on the tab on screen.
+**Search and locate.** By name, property, attribute or relation type, with an optional name and value (`Ana enemigos`, `amigos 5`). A word that is both a relation type and a name, value or category finds all of them; a property with its value (`facción aliados`) finds only that. What does not match is dimmed. Under the box a list offers what the list of characters holds: attributes, properties and relation types when it is empty; the values of a chosen property, with how many have each; and values, types and characters while typing (50 of each at most). "Localizar" shows a character on the tab on screen.
 
 **Timeline.** Each scene is an independent page with its own relations, statuses, maps, positions, fog and drawings: editing one never changes another. Properties belong to the character, not to the scene. "Ver cambios" highlights what differs from the previous scene.
 

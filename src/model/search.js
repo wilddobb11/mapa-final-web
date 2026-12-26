@@ -87,14 +87,17 @@ export function findsType(type, types) {
 }
 
 // Whether the words are the name and the value of a property of someone, both needed ("bando enemigo").
-// Then no relation is meant, even when a word is also a relation type.
-const namesProperty = (role, words) =>
-  role.characters.some((character) =>
+// Then no relation is meant, even when a word is also a relation type. Whole words only, and never when
+// the other words (`rest`) are missing or in a character's name: "ana enemigos" asks for Ana's relations.
+function namesProperty(role, words, rest) {
+  if (!rest.length || role.characters.some(({ name }) => rest.every((w) => fold(name).includes(w)))) return false;
+  return role.characters.some((character) =>
     propertiesOf(role, character).some((p) => {
-      const [key, value] = [fold(p.key), fold(p.value)];
+      const [key, value] = [parseQuery(p.key), parseQuery(p.value)];
       return words.every((w) => key.includes(w) || value.includes(w)) && !words.every((w) => key.includes(w)) && !words.every((w) => value.includes(w));
     }),
   );
+}
 
 // null for an empty query; else the matching character ids and the matching "from|to" relation keys.
 export function searchRole(role, text, types = typeWords(role)) {
@@ -110,7 +113,7 @@ export function searchRole(role, text, types = typeWords(role)) {
   const whose = byType && rest.length > 0 ? new Set(matching(rest)) : null;
   // Also with a relation type: a name or a property may hold the same word ("enemigo").
   for (const id of matching(words)) ids.add(id);
-  if (byType ? namesProperty(role, words) : lone === null) return { ids, relations };
+  if (byType ? namesProperty(role, words, rest) : lone === null) return { ids, relations };
 
   if (values.length > 1) return { ids, relations }; // one relation cannot have two values
   const value = byType ? (values[0] ?? null) : lone;
