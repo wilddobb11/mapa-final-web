@@ -1,5 +1,6 @@
 // The search query shared by the character list and the map. It is never saved and never changes a role.
 import { searchRole, typeWords } from '../model/search.js';
+import { createSuggestions } from './suggestions.js';
 
 const DEBOUNCE_ABOVE = 500; // characters; larger roles wait for the typing to stop
 const DEBOUNCE_MS = 200;
@@ -55,7 +56,7 @@ export function createSearch(store) {
   };
 }
 
-// The search box and its match counter.
+// The search box, its suggestions and its match counter.
 export function mountSearch(el, store, search, { onNext }) {
   const input = document.createElement('input');
   input.type = 'search';
@@ -64,7 +65,15 @@ export function mountSearch(el, store, search, { onNext }) {
   const counter = document.createElement('p');
   counter.className = 'counter search-count';
   counter.setAttribute('role', 'status');
-  el.replaceChildren(input, counter);
+  const suggestions = createSuggestions(input, store, {
+    choose({ text, opens }) {
+      input.value = opens ? `${text} ` : text;
+      apply();
+      if (opens) suggestions.open(); // its values
+      else suggestions.close();
+    },
+  });
+  el.replaceChildren(input, suggestions.el, counter);
 
   let timer = 0;
   const apply = () => {
@@ -73,19 +82,23 @@ export function mountSearch(el, store, search, { onNext }) {
     search.set(input.value);
   };
   input.addEventListener('input', () => {
+    suggestions.open();
     clearTimeout(timer);
     if (input.value !== '' && store.activeRole().characters.length > DEBOUNCE_ABOVE) timer = setTimeout(apply, DEBOUNCE_MS);
     else apply();
   });
   input.addEventListener('keydown', (e) => {
     if (e.isComposing) return;
-    if (e.key === 'Escape') {
+    if (suggestions.key(e)) {
+      e.preventDefault();
+    } else if (e.key === 'Escape') {
       e.preventDefault();
       input.value = '';
       apply();
     } else if (e.key === 'Enter') {
       e.preventDefault();
       if (timer) apply();
+      suggestions.close();
       onNext();
     }
   });
@@ -99,6 +112,7 @@ export function mountSearch(el, store, search, { onNext }) {
     if (search.get() === '' && input.value !== '') {
       clearTimeout(timer);
       input.value = '';
+      suggestions.close();
     }
     render();
   });

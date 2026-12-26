@@ -1,7 +1,7 @@
 // What the search box offers: what a list has (attributes, property names, relation types) and, as
 // something is typed, the values, types and characters that go with it. Pure: it never changes a role.
 import { categoriesOf } from './attributes.js';
-import { findsType, parseQuery, typeWords } from './search.js';
+import { findsType, parseQuery, relationTypes, typeWords } from './search.js';
 
 export const MAX_SHOWN = 50; // of each group
 
@@ -45,8 +45,9 @@ export function suggestionIndex(role) {
   }
 
   const types = new Map(); // as words, so that "Amigos" and "amigos" are one
-  const known = typeWords(role);
-  for (const type of new Set(Object.values(role.relations).map((r) => r.t))) {
+  const used = relationTypes(role);
+  const known = typeWords(role, used);
+  for (const type of used) {
     const words = parseQuery(type);
     if (findsType(type, known) && !types.has(words.join(' '))) types.set(words.join(' '), { label: type, words });
   }

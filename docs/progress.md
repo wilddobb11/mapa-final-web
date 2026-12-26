@@ -9,7 +9,7 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 - Untried by the user: the items under "Review fixes" and "Attributes" in [pending-checks.md](pending-checks.md).
 - `release/` was rebuilt on 2026-12-26 with attributes and the ticks of the color box; the page inside it is the one of the current code. The desktop zip holds the same build and the test guide with section 11.
 - Attributes with colored categories (part 1 of 4), with the ticks of the color box, are on `master` and pushed (2026-12-26).
-- In progress, on branch `suggestions` (designs in `superpowers/specs/`): 2) search suggestions, phase 1 of 3 done, phase 2 built and waiting for the user's review; then 3) fading long lines and 4) drawing interface, designed and approved, plans still to write.
+- In progress, on branch `suggestions` (designs in `superpowers/specs/`): 2) search suggestions, phases 1 and 2 of 3 done, phase 3 (closing) in progress; then 3) fading long lines and 4) drawing interface, designed and approved, plans still to write.
 - Where the work differs from its plans, it stays as approved (user, 2026-12-24).
 - Left aside (user, 2026-12-24): checks of touch, a second screen and accessibility with real tools. Phone layout postponed.
 
@@ -188,3 +188,9 @@ New work is recorded here, one short entry per phase, newest at the bottom.
 **Changed in the search:** a free property or a character name with the same word as a relation type is found too, besides the relations; naming the property and its value ("facción aliados") asks for that alone, as with attributes. Names were not in the plan: without them, choosing the character "Rey Enemigo" could find nobody.
 **How:** tests first. Names and values that differ only in accents or capitals are one. An attribute or category with nobody is not offered. The decisions on lines and fog are written in their designs.
 **Checks:** `npm test` 800 tests, one of them trying thousands of suggestions of random lists: all find someone; browser groups 36/36.
+
+## Search suggestions, phase 2: the list on screen - 2026-12-26 - approved by user: yes
+
+**Built:** `src/ui/suggestions.js`, under the search box: it opens on a click, on typing or with the arrows, and floats over the page. Choosing a name lists its values; choosing anything else searches it. First Esc closes it, second clears.
+**How:** an ARIA combobox: the focus stays in the box. At most half the window high, so the characters being filtered stay in sight. It does not open just by reaching the box with Tab (an arrow does), and is not shown when it would only offer what is already written.
+**Checks:** `npm test` 800; browser groups 38/38 (two new: mouse and keyboard, and a long list at 360 px and in a low window); screenshots in both themes. Opening it with 1000 characters all related takes 0.4 s once after each change; with 2500 characters and 5 properties each, 0.05 s.

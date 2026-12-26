@@ -43,12 +43,15 @@ const stemsOf = (type) =>
     .filter(Boolean)
     .map((w) => (w.length >= MIN_TYPE_WORD ? stem(w) : w));
 
-// Word stems of the relation types used in the role.
-export function typeWords(role) {
+// The relation types used in the role, as written.
+export function relationTypes(role) {
   const types = new Set();
   for (const key in role.relations) types.add(role.relations[key].t);
-  return new Set([...types].flatMap(stemsOf));
+  return types;
 }
+
+// Word stems of the relation types used in the role.
+export const typeWords = (role, types = relationTypes(role)) => new Set([...types].flatMap(stemsOf));
 
 const asValue = (word) => {
   if (!/^-?\d+$/.test(word)) return null;

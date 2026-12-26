@@ -872,6 +872,117 @@ await group('a large list: import, matrix, search', {}, async (s) => {
   expect((await s.names()).join() === 'P999', `search shows ${(await s.names()).slice(0, 5)}`);
 });
 
+await group('search suggestions: mouse and keyboard', {}, async (s) => {
+  const { page } = s;
+  await withSides(s, (file) => file.personajes.forEach((p, i) => (p.propiedades = [{ clave: 'facción', valor: i < 3 ? 'Rebeldes del Norte' : 'Aliados' }])));
+  const box = '#search input';
+  const open = () => page.$eval('.suggestions', (e) => !e.hidden);
+  const groups = () => page.$$eval('.suggestions [role=group]', (l) => l.map((g) => `${g.firstChild.textContent}: ${[...g.querySelectorAll('[role=option]')].map((o) => [...o.children].map((x) => x.textContent).join(' ')).join(', ')}`));
+  const marked = () => page.$eval(box, (i) => document.getElementById(i.getAttribute('aria-activedescendant'))?.firstChild.textContent ?? null);
+  const value = () => page.$eval(box, (i) => i.value);
+  const click = async (text) => {
+    const at = await page.$$eval('.suggestions [role=option]', (l, text) => {
+      const r = l.find((o) => o.firstChild.textContent === text).getBoundingClientRect();
+      return [r.x + r.width / 2, r.y + r.height / 2];
+    }, text);
+    await page.mouse.click(...at);
+    await wait(300);
+  };
+
+  // By mouse: an empty box, a property, one of its values.
+  const before = await page.$eval('.character-list', (e) => e.getBoundingClientRect().top);
+  expect(!(await open()), 'the list is open before pressing the box');
+  await page.click(box);
+  const all = await groups();
+  expect(all.length === 3 && all[0] === 'Atributos: bando' && all[1] === 'Propiedades: facción' && all[2].startsWith('Relaciones: '), `an empty box offers ${all}`);
+  expect((await page.$eval('.character-list', (e) => e.getBoundingClientRect().top)) === before, 'the list moves the page');
+  await click('facción');
+  expect((await value()) === 'facción ' && (await groups()).join() === 'facción: Aliados 5,Rebeldes del Norte 3'.replace(',', ', '), `choosing a property gives "${await value()}" and ${await groups()}`);
+  await click('Rebeldes del Norte');
+  expect(!(await open()) && (await value()) === 'facción Rebeldes del Norte' && (await s.names()).length === 3, 'choosing a value does not search it');
+  expect(await page.$eval(box, (i) => document.activeElement === i), 'the box lost the focus');
+
+  // By keyboard: Esc closes, a second one clears; the arrows go round; Enter chooses.
+  await page.click(box, { count: 3 });
+  await page.keyboard.type('ban');
+  expect((await groups()).join() === 'Atributos: bando' && (await marked()) === null, `"ban" offers ${await groups()}`);
+  await page.keyboard.press('Escape');
+  expect(!(await open()) && (await value()) === 'ban', 'the first Esc does more than closing');
+  await page.keyboard.type(' ');
+  await page.keyboard.press('Backspace');
+  await page.evaluate(() => (document.querySelector('.suggestions').style.minHeight = '3000px')); // as if it were very long
+  const free = await page.evaluate(() => innerHeight - document.querySelector('.suggestions').getBoundingClientRect().top - parseFloat(document.querySelector('.suggestions').style.maxHeight));
+  await page.evaluate(() => (document.querySelector('.suggestions').style.minHeight = ''));
+  expect(free > 150, `a long list leaves ${free} px of the characters in sight`);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  expect((await value()) === '' && !(await open()), 'the second Esc does not clear');
+  await page.keyboard.press('ArrowDown');
+  expect((await open()) && (await marked()) === 'bando', 'the arrow does not open the list');
+  await page.keyboard.press('ArrowUp');
+  expect((await marked()) !== 'bando', 'the arrows do not go round');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  expect((await groups()).join() === 'bando: Norte 2, Sur 1' && (await marked()) === null, `choosing the attribute offers ${await groups()}`);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await wait(300);
+  expect((await value()) === 'bando Sur' && (await s.names()).join() === 'Morwen' && !(await open()), `"${await value()}" shows ${await s.names()}`);
+
+  // Enter with nothing marked goes to the next match, as without the list.
+  await page.click(box, { count: 3 });
+  await page.keyboard.type('Mor');
+  expect(await open(), 'a name being typed is not offered');
+  await page.keyboard.press('Enter');
+  await wait(300);
+  expect((await value()) === 'Mor' && !(await open()), 'Enter took a suggestion that was not marked');
+
+  // An edit with the list open, another list, and leaving the box.
+  await page.keyboard.press('Escape');
+  await s.add('Zed');
+  await page.click(box);
+  await page.keyboard.type('Ze');
+  expect((await groups()).join() === 'Personajes: Zed', `"Ze" offers ${await groups()}`);
+  await s.undo(); // pressed by script: the focus stays in the box
+  expect(!(await open()), 'it offers a character that no longer exists');
+  await page.keyboard.press('Escape');
+  await page.click(box);
+  expect(await open(), 'the list does not open again');
+  await page.keyboard.press('Tab');
+  expect(!(await open()), 'the list stays after leaving the box');
+  await page.click(box);
+  s.answers.push('Vacía');
+  await s.menu('Archivo', 'Nueva…');
+  expect(!(await open()), 'the list stays after changing list');
+  await page.click(box);
+  expect(!(await open()), 'an empty list offers something');
+});
+
+await group('search suggestions: a long list at 360 px and in a low window', { width: 360, height: 700 }, async (s) => {
+  const { page } = s;
+  await withSides(s, (file) => file.personajes.forEach((p, i) => (p.propiedades = Array.from({ length: 12 }, (_, k) => ({ clave: 'cosa', valor: `${i} ${k} ${'W'.repeat(60)}` })))));
+  for (const height of [700, 420]) {
+    await page.setViewport({ width: 360, height });
+    await page.$eval('#search input', (i) => i.scrollIntoView());
+    await page.click('#search input', { count: 3 });
+    await page.keyboard.type('cosa');
+    const at = await page.$eval('.suggestions', (e) => {
+      const { left, right, top, bottom } = e.getBoundingClientRect();
+      return { left, right, top, bottom, box: document.querySelector('#search input').getBoundingClientRect().bottom, scrolls: e.scrollHeight > e.clientHeight, sideways: e.scrollWidth - e.clientWidth, page: document.documentElement.scrollWidth, more: e.querySelector('.suggestion-more')?.textContent };
+    });
+    expect(at.left >= 0 && at.right <= 360 && at.top >= at.box && at.bottom <= height && at.page <= 360, `out of the window at ${height}: ${JSON.stringify(at)}`);
+    expect(at.scrolls && at.sideways <= 0 && at.more === 'y 46 más: escribe para acotar', `long list: ${JSON.stringify(at)}`);
+    await page.keyboard.press('ArrowUp');
+    const seen = await page.evaluate(() => {
+      const r = document.querySelector('.suggestions [aria-selected=true]').getBoundingClientRect();
+      const e = document.querySelector('.suggestions').getBoundingClientRect();
+      return r.top >= e.top - 1 && r.bottom <= e.bottom + 1;
+    });
+    expect(seen, 'the marked suggestion is out of sight');
+  }
+});
+
 await group('a narrow screen has no sideways scroll', { width: 360, height: 700 }, async (s) => {
   const wide = () => s.page.evaluate(() => document.documentElement.scrollWidth);
   expect((await wide()) <= 360, `the page is ${await wide()} px wide`);

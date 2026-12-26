@@ -142,3 +142,4 @@ After an independent review of the design: deleting a layer leaves its character
 - The user approved phase 5, asked for the desktop zip to be updated and for a tick to turn off the color of a category; its characters then look transparent (their choice over disappearing). Built.
 - The user approved the ticks (committed) and asked for a pause and a deep check of the zip, the `.exe` and the documents. Done; two outdated lines in the documents corrected.
 - Attributes passed to `master` and pushed. Reviewing the three designs left, the user decided: the search finds free properties named like a relation type; changed lines are not faded with "Ver cambios"; on a physical map only distance fades a line, strong ones too; a second Esc leaves the fog. The plan of the search suggestions (3 phases) was approved; phase 1 built.
+- The user approved phase 1 of the search suggestions (committed) and asked for phase 2, the list on screen. Built.

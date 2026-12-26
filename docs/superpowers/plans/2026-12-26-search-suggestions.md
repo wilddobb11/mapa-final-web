@@ -18,11 +18,11 @@ I implement it myself, with one reviewer subagent at the end. No new dependencie
 - [x] Relation types come from the scene on screen; those the search cannot find (under 3 letters) are not offered.
 
 ## Phase 2: the list on screen
-- [ ] New `src/ui/suggestions.js`, joined to the box in `src/ui/search.js`. It floats over the page, so nothing moves, and scrolls when long.
-- [ ] Mouse, arrows and Enter. The first Esc closes the list, the second clears. Enter with nothing highlighted goes to the next match, as today.
-- [ ] Choosing a property writes its name and opens its values; choosing a value, a relation type or a character writes it and searches.
-- [ ] It closes when leaving the box or changing list, and is announced to screen readers.
-- [ ] Browser checks: mouse, keyboard only, both themes, 360 px wide.
+- [x] New `src/ui/suggestions.js`, joined to the box in `src/ui/search.js`. It floats over the page, so nothing moves, and scrolls when long.
+- [x] Mouse, arrows and Enter. The first Esc closes the list, the second clears. Enter with nothing highlighted goes to the next match, as today.
+- [x] Choosing a property writes its name and opens its values; choosing a value, a relation type or a character writes it and searches.
+- [x] It closes when leaving the box or changing list, and is announced to screen readers.
+- [x] Browser checks: mouse, keyboard only, both themes, 360 px wide.
 
 ## Phase 3: closing
 - [ ] Tutorial, README, `docs/project.md`, test guide and pending checks.
