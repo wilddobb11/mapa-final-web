@@ -10,7 +10,8 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 - `release/` was rebuilt on 2026-12-26 with attributes, the search suggestions and the fading of far lines; that build has not been run. The desktop zip holds the same build and the test guide with sections 11 to 13.
 - Attributes with colored categories (part 1 of 4), with the ticks of the color box, are on `master` and pushed (2026-12-26).
 - Search suggestions (part 2 of 4) are finished, approved, on `master` and pushed (2026-12-26).
-- In progress, on branch `fading`: 3) fading far lines, plan approved (2026-12-26), all 3 phases built, the closing waiting for the user's review. Then 4) drawing interface, designed and approved, plan still to write.
+- Fading far lines (part 3 of 4) is finished, approved, on `master` and pushed (2026-12-26).
+- Next (design in `superpowers/specs/`): 4) drawing interface, designed and approved; no code yet.
 - Where the work differs from its plans, it stays as approved (user, 2026-12-24).
 - Left aside (user, 2026-12-24): checks of touch, a second screen and accessibility with real tools. Phone layout postponed.
 
