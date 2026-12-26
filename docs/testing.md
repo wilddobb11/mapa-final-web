@@ -231,7 +231,7 @@ Done by Claude and, separately, by an independent reviewer. Nothing approved was
 
 Marca cada línea al probarla y anota lo que viste cuando algo sea distinto.
 
-**Estado (2026-12-26):** secciones 1 a 5 y 7 a 9 comprobadas. La sección 6 se omitió. La sección 10 (arreglos de la revisión) está pendiente con el `.exe` reconstruido.
+**Estado (2026-12-26):** secciones 1 a 5 y 7 a 9 comprobadas. La sección 6 se omitió. La sección 10 (arreglos de la revisión) y la 11 (atributos y colores) están pendientes con el `.exe` reconstruido.
 
 ### Antes de empezar
 

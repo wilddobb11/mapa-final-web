@@ -7,7 +7,7 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 - Everything planned is complete, approved and on `master`: first version, optimization, search, locate and accessibility, timeline and statuses, physical maps, fog of war with the player view, drawing tools, missions, the simpler interface (menu bar, redo) and the maps and layers panel. The user checked it by hand, the interface and the panel included (confirmed 2026-12-25).
 - The code review of 2026-12-25 and all its fixes are on `master`; report in [code-review.md](code-review.md), entries below.
 - Untried by the user: the two items under "Review fixes" in [pending-checks.md](pending-checks.md).
-- `release/` was rebuilt on 2026-12-26 with attributes. The desktop zip still holds the build before them.
+- `release/` was rebuilt on 2026-12-26 with attributes. The desktop zip holds the same build and the test guide with section 11.
 - In progress, on branch `attributes` (designs in `superpowers/specs/`): 1) attributes with colored categories, all 5 phases done and approved; then 2) search suggestions, 3) fading long lines, 4) drawing interface, each designed and approved, plan still to write.
 - Where the work differs from its plans, it stays as approved (user, 2026-12-24).
 - Left aside (user, 2026-12-24): checks of touch, a second screen and accessibility with real tools. Phone layout postponed.

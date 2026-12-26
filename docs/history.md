@@ -24,6 +24,7 @@ The text is as it was written. Where two documents differ, the later one wins. P
 - [Friends: missions — design](#2026-12-23-missions-design)
 - [Simpler interface: menu bar and redo (design)](#2026-12-24-interface-design)
 - [Maps and layers panel: design](#2026-12-24-layers-panel-design)
+- [Attributes with colored categories - design](#2026-12-26-attributes-design)
 
 **Work plans**
 
@@ -37,6 +38,7 @@ The text is as it was written. Where two documents differ, the later one wins. P
 - [Missions Implementation Plan](#2026-12-23-missions-implementation)
 - [Interface plan: menu bar and redo](#2026-12-24-interface-implementation)
 - [Maps and layers panel: work plan](#2026-12-24-layers-panel-implementation)
+- [Attributes with colored categories - implementation plan](#2026-12-26-attributes-implementation)
 
 **Progress log**
 
@@ -1527,6 +1529,111 @@ The "Capas" window is removed. Tutorial, README, `docs/project.md`, the test gui
 #### Left to the builder
 
 Module split, drag implementation, sizes and styles, and how the autosave upgrades.
+
+<a id="2026-12-26-attributes-design"></a>
+
+*Originally `docs/superpowers/specs/2026-12-26-attributes-design.md`.*
+
+### Attributes with colored categories - design
+
+Date: 2026-12-26. Status: approved by the user (2026-12-26). Branch: `attributes`.
+
+#### Intent
+
+See at a glance on the maps how the cast divides: pick an attribute (nationality, sex, side) and every character takes the color of their category. It must work for someone who starts with an empty list.
+
+This is part 1 of 4 of this round. Parts 2 (search autocomplete), 3 (fading long relation lines) and 4 (drawing interface) get their own design and plan.
+
+#### Goals
+
+- A list has attributes; an attribute has categories; a category has a name and any color.
+- A character has at most one category per attribute.
+- "Colorear por" chooses between the character's own color and one attribute.
+- A category can be renamed, recolored, split and reassigned in bulk.
+
+#### Non-goals
+
+- Categories that change from scene to scene.
+- Turning existing free properties into attributes.
+- Assigning by dragging, or a side panel.
+
+#### Approaches
+
+**Data.** A) A property that "has categories", reusing the texts already written. B) Attributes apart, created in their own window. The user chose **B**: one clear place for someone starting from zero.
+
+**Own color.** A) Keep it as one more choice of the selector. B) Remove it. The user chose **A**.
+
+**Screen.** A) A color box over the map plus a window to edit. B) A side panel like "Mapas y capas". The user chose **A**: smaller, and the meaning of the colors stays in sight.
+
+#### Behavior
+
+##### Data
+
+- Attributes belong to the list. Categories belong to their attribute. A character's categories are the same in every scene.
+- Names: not empty, unique among the attributes of a list and among the categories of an attribute, ignoring case.
+- A new category gets a color from the default set; any color can be chosen.
+- Deleting a category or an attribute leaves the characters without it. It asks first.
+- Every edit of attributes, categories and assignments can be undone.
+
+##### "Colorear por"
+
+- Choices: "Color propio" (default) and each attribute. Remembered per list, saved in the autosave and the `.json`. Like layer visibility, it is a view setting: not an undo step, but it marks the list unsaved.
+- Deleting the chosen attribute goes back to "Color propio".
+- It colors the relation map, the physical maps, the dot in the character list, the player view and the PNG.
+- Dead characters stay solid gray with their symbol, whatever is chosen.
+- Without a category in the chosen attribute: a faint neutral fill with a dashed outline; in the list, a dashed ring.
+
+##### Color box
+
+Over both map tabs, top left, can be folded:
+
+```
+ Colorear por: [nacionalidad ▾]
+  ● Chile Norte    3
+  ● Venezolano     2
+  ◌ Sin categoría  4
+  [Editar atributos…]
+```
+
+With "Color propio" it shows only the selector and the button. Counts are of all the characters of the list. It is not shown in the player view nor in the PNG.
+
+##### "Atributos" window
+
+Opened from the color box and from a new "Atributos…" item in the menu bar ("Archivo"; the plan may move it if another menu fits better).
+
+- Create, rename and delete attributes.
+- In each attribute: add, rename, recolor and delete categories.
+- "Personajes…" on a category: a checklist of all characters, showing the category each has now. Checking moves the character here; unchecking leaves it without category. This is how one category is split in two.
+
+##### Character editor
+
+A section "Atributos" with one selector per attribute ("Sin categoría" first) and a button "Editar atributos…". The own color control stays.
+
+##### Elsewhere (proposals of Claude, to confirm)
+
+- **Search** matches attribute and category names as it matches a property, so `chileno` or `nacionalidad chileno` finds them.
+- **Missions** read attributes as properties: a requirement "nacionalidad igual a Chileno" works.
+- **CSV import:** a column named like an existing attribute (ignoring case) assigns categories and creates the missing ones. Other columns stay free properties.
+- **CSV export:** one column per attribute with the category name.
+- **Player view** uses the same coloring as the master's screen. Choosing a secret attribute shows it to the players: switch before entering.
+- **Example list** unchanged; tutorial and README explain attributes.
+
+#### How (builder)
+
+- `role.attributes`: `[{ id, name, categories: [{ id, name, color }] }]`, replaced on change, never mutated (one journal entry kind, like status definitions).
+- `character.categories`: `{ attributeId: categoryId }`, replaced on change, through `updateCharacter`.
+- `role.colorBy`: attribute id, or absent for the own color.
+- One pure function gives a character's color or "none"; both map models and the list use it. One gives "properties plus attributes" to search and missions. A new model file, listed in the code map.
+- File format 8; versions 1 to 7 still load. Loading checks every index and color. The autosave keeps its database version, as with layer opacity; lists without attributes need no migration.
+- An older `.exe` cannot open a version 8 file.
+
+#### Constraints
+
+No new dependencies; UI in Spanish; keyboard usable, both themes; test first for the model; approved behavior changes only as written here.
+
+#### Left to the builder
+
+Exact styles and sizes, where the folded state of the box is kept, and the split into phases.
 
 ## Work plans
 
@@ -3713,6 +3820,130 @@ openMissionEditor(store, { missionId?, mapId?, placeId?, returnFocus })
 - The player view must never show the panel, nor show a hidden layer by opening or closing it.
 - With the panel fixed at 1366 px wide the toolbar over the map may take a second line; the map must not jump when selecting.
 - A list opened in an older `.exe` after saving with this one will not load: save your lists before trying it.
+
+<a id="2026-12-26-attributes-implementation"></a>
+
+*Originally `docs/superpowers/plans/2026-12-26-attributes.md`.*
+
+### Attributes with colored categories - implementation plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: use superpowers:executing-plans (the user chose inline implementation with one reviewer at the end). Steps use checkbox (`- [x]`) syntax.
+
+**Goal:** lists get attributes with colored categories, and the maps can be colored by one of them.
+
+**Architecture:** a new model file owns attributes, assignment and the two derived values (a character's color, and its properties plus attributes). Painters, search, missions, CSV and files read through those. Screens: one dialog and one color box.
+
+**Tech stack:** Vite, plain JavaScript, Vitest, `e2e/run.js` (headless Chrome).
+
+**Spec:** [2026-12-26-attributes-design.md](#2026-12-26-attributes-design)
+
+#### Global constraints
+
+- No new runtime dependencies. UI text in Spanish; code and documents in English.
+- Every source file starts with a comment; new files go in the code map of `docs/project.md`.
+- Approved behavior changes only as the spec says. Keyboard usable, light and dark.
+- Stop after each phase: entry in `docs/progress.md`, then the user's review. Commit when approved; push only when asked.
+- Never touch the user's real data.
+
+#### Review focus
+
+1. A free property named like an attribute: CSV export then import loses and duplicates nothing.
+2. The chosen attribute deleted, and the deletion undone: no stale color on any view.
+3. A hand-edited file (unknown index, bad color, repeated name): a clear message, never a half list.
+4. Thousands of characters assigned at once: one undo step, no frozen window.
+5. Long names and many categories: the color box scrolls and stays inside the map.
+
+---
+
+#### Phase 1: data
+
+##### Task 1: model and undo
+
+**Files:** create `src/model/attributes.js`, `tests/attributes.test.js`; modify `src/model/journal.js`, `timeline.js` (`ensureTimeline` sets `role.attributes ??= []`), `store.js`.
+
+**Interfaces (produces):**
+- `addAttribute(role, name)` and `addCategory(role, attributeId, name, color?)` return the new object; `renameAttribute(role, id, name)`, `removeAttribute(role, id)`, `updateCategory(role, attributeId, categoryId, {name, color})`, `removeCategory(role, attributeId, categoryId)`.
+- `assign(role, characterIds, attributeId, categoryId | null)`
+- `categoryCounts(role, attributeId)` -> `{ byId: {categoryId: n}, none: n }`
+- `colorOf(role, character)` -> `string | null`
+- `propertiesOf(role, character)` -> `[{key, value}]`, free properties first
+- `store.setColorBy(attributeId | null)`
+- Data: `role.attributes = [{id, name, categories: [{id, name, color}]}]`, `character.categories = {attributeId: categoryId}`, `role.colorBy`. Objects are replaced, never mutated. Errors are `RoleError` with Spanish text.
+
+- [x] Write failing tests: empty or repeated name (ignoring case) throws; `colorOf` gives the own color with no or unknown `colorBy`, the category color, and `null` without category; removing a category or attribute leaves characters without it; bulk `assign` is one undo step; undo and redo of every edit; `setColorBy` adds no undo step, marks the list unsaved and bumps its revision.
+- [x] `npx vitest run tests/attributes.test.js`: fails.
+- [x] Implement. One journal kind `attributes` holds the previous list; assignments go through `updateCharacter`. Default colors cycle those of `role.js`.
+- [x] Run again: passes. `npm test` passes.
+
+##### Task 2: file and autosave
+
+**Files:** create `src/model/fileAttributes.js`, `tests/fileAttributes.test.js`; modify `src/model/fileFormat.js`; test `tests/storage.test.js`.
+
+**Interfaces:** file version 8: `atributos: [{nombre, categorias: [{nombre, color}]}]`, `personajes[i].categorias: {attributeIndex: categoryIndex}`, `colorearPor: attributeIndex` (absent for the own color).
+
+- [x] Failing tests: a round trip keeps attributes, assignments and `colorearPor`; versions 1 to 7 load with `attributes` empty; unknown index, bad color and repeated name each throw `FileFormatError`; the autosave gives all three back after reload.
+- [x] Run: fails. Implement; the autosave database keeps version 5 (the role record already carries the new fields).
+- [x] `npm test` and `npm run build` pass. Extend the random campaigns of `tests/random.test.js` with attribute edits.
+
+#### Phase 2: editing
+
+##### Task 3: "Atributos" window and character editor
+
+**Files:** create `src/ui/attributes.js`; modify `src/ui/topbar.js` ("Archivo" > "Atributos…"), `src/ui/characters.js`, `src/styles.css`, `e2e/run.js`.
+
+**Interfaces:** consumes Task 1. Produces `openAttributesDialog(store, opener)`, built with `modal` and `make` from `ui/dom.js`.
+
+- [x] Add a failing browser group: create "nacionalidad" with "Chileno" and "Venezolano"; assign in the editor; add "Chile Sur" and move one character with "Personajes…"; rename "Chileno"; one "Deshacer" returns a bulk move; the same by keyboard only; Esc closes and the focus returns.
+- [x] Implement the window (attributes, categories with color input, "Personajes…" checklist showing each one's current category) and the editor section "Atributos" (one select per attribute, "Sin categoría" first, "Editar atributos…"). Deleting asks first.
+- [x] `npm run test:browser` passes.
+
+#### Phase 3: colors
+
+##### Task 4: painting
+
+**Files:** modify `src/ui/map.js` (`buildModel`), `src/model/boardView.js` (`buildBoard`), `src/ui/placesPaint.js`, `characters.js`, `theme.js`; test `tests/boardView.test.js`, `tests/mapModel.test.js`.
+
+**Interfaces:** node `color` is `colorOf(role, character)`; `null` is painted with a faint neutral fill and a dashed outline. Dead wins and stays solid gray.
+
+- [x] Failing tests: both models give the category color, `null` without one, the own color by default, and keep `dead`.
+- [x] Implement; the list dot gets a dashed ring class. `npm test` passes.
+
+##### Task 5: color box
+
+**Files:** create `src/ui/colorBox.js`; modify `src/ui/map.js`, `places.js`, `src/model/settings.js`, `styles.css`, `e2e/run.js`.
+
+**Interfaces:** `createColorBox(store)` -> `{ el, sync() }`, one per map tab. `getColorBoxFolded()` / `setColorBoxFolded(on)` in settings.
+
+- [x] Failing browser group: pixel colors on both maps, the list dot, the player view and the PNG; change "Colorear por"; delete the chosen attribute and undo; counts; folded state survives a reload; not shown to players nor in the PNG; 30 long categories scroll; both themes; 360 px.
+- [x] Implement: top left, "Colorear por" ("Color propio" first), categories with counts, "Sin categoría", "Editar atributos…". `npm run test:browser` passes.
+
+#### Phase 4: the rest of the app
+
+##### Task 6: search and missions
+
+**Files:** modify `src/model/search.js`, `missions.js`, `src/ui/missions.js`; test `tests/search.test.js`, `tests/missions.test.js`.
+
+**Interfaces:** `matchCharacter` and `meets` receive a character whose `properties` come from `propertiesOf`; `propertyKeys(role)` includes attribute names.
+
+- [x] Failing tests: `chileno` and `nacionalidad chileno` find the character; "nacionalidad igual a chileno" is met; attribute names are offered as mission keys.
+- [x] Implement. `npm test` passes.
+
+##### Task 7: CSV
+
+**Files:** modify `src/model/csv.js`, `tests/csv.test.js`.
+
+- [x] Failing tests: a column named like an attribute (ignoring case) assigns and creates the missing categories; only the first such column does, later ones stay free properties; export writes one column per attribute, even if empty, before the property columns; export then import into a list with the same attributes adds the same data, with a free property of the same name kept; the preview changes nothing.
+- [x] Implement. `npm test` passes.
+
+#### Phase 5: closing
+
+##### Task 8: documents and review
+
+**Files:** `src/ui/tutorial.js`, `README.md`, `docs/project.md` (features, code map), `docs/testing.md` (guide section 11, CRLF endings), `docs/pending-checks.md`, `docs/conversations.md`.
+
+- [x] Update the texts; `npm test`, `npm run test:browser`, `npm run bench` with no failed step.
+- [x] One reviewer subagent on the whole branch (not Fable); fix what it finds, tests first.
+- [ ] `npm run build:exe`; after approval, move spec and plan into `docs/history.md`.
 
 ## Progress log
 
