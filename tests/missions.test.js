@@ -8,6 +8,7 @@ import { placeCharacter, createGroup } from '../src/model/placement.js';
 import {
   addMission, updateMission, deleteMission, closeMission, setMissionNote, reopenMission, missionSite, presentAt, meets, propertyKeys,
 } from '../src/model/missions.js';
+import { addAttribute, addCategory, assign, withAttributes } from '../src/model/attributes.js';
 
 const rect = { type: 'rect', x: 0, y: 0, w: 200, h: 200 };
 
@@ -232,5 +233,33 @@ describe('setMissionNote', () => {
     const before = role.missions;
     setMissionNote(role, id, ' ');
     expect(role.missions).toBe(before);
+  });
+});
+
+describe('attributes in the requirements', () => {
+  it('are read as properties, together with the free ones', () => {
+    const { role, ana, beto } = setup();
+    const { id } = addAttribute(role, 'Nacionalidad');
+    assign(role, [ana.id], id, addCategory(role, id, 'Chileno').id);
+    const wants = (c, key, op, value) => meets(withAttributes(role, c), { key, op, value });
+    expect(wants(ana, 'nacionalidad', 'equals', 'chileno')).toBe(true);
+    expect(wants(ana, 'nacionalidad', 'equals', 'venezolano')).toBe(false);
+    expect(wants(beto, 'nacionalidad', 'equals', 'chileno')).toBe(false);
+    expect(wants(ana, 'fuerza', 'min', '4')).toBe(true);
+    expect(ana.properties).toHaveLength(1);
+  });
+
+  it('a category that is a number works with "al menos"', () => {
+    const { role, ana } = setup();
+    const { id } = addAttribute(role, 'rango');
+    assign(role, [ana.id], id, addCategory(role, id, '3').id);
+    expect(meets(withAttributes(role, ana), { key: 'rango', op: 'min', value: '2' })).toBe(true);
+  });
+
+  it('are offered as names even with nobody in them, once each', () => {
+    const { role } = setup();
+    addAttribute(role, 'bando');
+    addAttribute(role, 'FUERZA');
+    expect(propertyKeys(role)).toEqual(['bando', 'FUERZA']);
   });
 });

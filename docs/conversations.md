@@ -137,3 +137,4 @@ After an independent review of the design: deleting a layer leaves its character
 - The user accepted the attributes plan (5 phases) and asked to start phase 1. Built on branch `attributes`.
 - The user approved phase 1 (committed) and asked for phase 2, the editing screens.
 - The user approved phase 2 (committed) and asked for a more generic example than nationality in the explanation: now "bando", "Aliado" and "Enemigo". Phase 3, the colors on the maps, built.
+- The user approved phase 3 (committed; the color box stays unfolded at first) and asked for phase 4: search, missions and CSV. Built.

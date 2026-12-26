@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { createRole, addCharacter } from '../src/model/role.js';
 import { CsvError, parseCsv, exportCharactersToCsv, importCharactersFromCsv, previewCsvImport, decodeCsv, formatImportSummary } from '../src/model/csv.js';
+import { addAttribute, addCategory, assign, propertiesOf } from '../src/model/attributes.js';
+import { createStore } from '../src/model/store.js';
 
 describe('parseCsv', () => {
   it('parses a semicolon file with BOM and accented names', () => {
@@ -272,5 +274,88 @@ describe('a CSV written by the app, read back', () => {
     importCharactersFromCsv(other, csv);
     expect(other.characters.map((c) => c.name)).toEqual(names);
     expect(other.characters[0].properties).toEqual([{ key: '+clave', value: '=valor' }]);
+  });
+});
+
+describe('attributes in a CSV', () => {
+  function withCountry(role = createRole('R')) {
+    const { id } = addAttribute(role, 'Nacionalidad');
+    const chile = addCategory(role, id, 'Chileno', '#ff0000');
+    return { role, id, chile };
+  }
+  const all = (role) => role.characters.map((c) => [c.name, propertiesOf(role, c).map((p) => `${p.key}=${p.value}`)]);
+
+  it('a column named like an attribute assigns, and creates the categories that are missing', () => {
+    const { role, id, chile } = withCountry();
+    importCharactersFromCsv(role, 'nombre;NACIONALIDAD;edad\nAna;chileno;30\nBeto;Peruano;\nCarla;;5\nDan;PERUANO;');
+    expect(role.attributes[0].categories.map((c) => c.name)).toEqual(['Chileno', 'Peruano']);
+    expect(role.characters[0].categories).toEqual({ [id]: chile.id });
+    expect(all(role)).toEqual([
+      ['Ana', ['edad=30', 'Nacionalidad=Chileno']],
+      ['Beto', ['Nacionalidad=Peruano']],
+      ['Carla', ['edad=5']],
+      ['Dan', ['Nacionalidad=Peruano']],
+    ]);
+  });
+
+  it('only the first such column assigns; later ones stay free properties', () => {
+    const { role } = withCountry();
+    importCharactersFromCsv(role, 'nombre;nacionalidad;nacionalidad\nAna;Chileno;de adopción');
+    expect(all(role)).toEqual([['Ana', ['nacionalidad=de adopción', 'Nacionalidad=Chileno']]]);
+  });
+
+  it('other columns, and any column of a list without attributes, stay free properties', () => {
+    const role = createRole('R');
+    importCharactersFromCsv(role, 'nombre;nacionalidad\nAna;Chileno');
+    expect(role.characters[0].properties).toEqual([{ key: 'nacionalidad', value: 'Chileno' }]);
+    expect(role.attributes).toEqual([]);
+  });
+
+  it('a skipped row creates no category', () => {
+    const { role } = withCountry();
+    addCharacter(role, { name: 'Ana' });
+    importCharactersFromCsv(role, 'nombre;nacionalidad\nana;Peruano\n;Boliviano');
+    expect(role.attributes[0].categories).toHaveLength(1);
+  });
+
+  it('writes one column per attribute, even an empty one, before those of the properties', () => {
+    const { role, id, chile } = withCountry();
+    addAttribute(role, 'bando');
+    const ana = addCharacter(role, { name: 'Ana', color: '#ff0000', properties: [{ key: 'edad', value: '30' }] });
+    addCharacter(role, { name: 'Beto', color: '#00ff00' });
+    assign(role, [ana.id], id, chile.id);
+    expect(exportCharactersToCsv(role)).toBe('nombre;color;Nacionalidad;bando;edad\r\nAna;#ff0000;Chileno;;30\r\nBeto;#00ff00;;;\r\n');
+  });
+
+  it('gives back the same data, also with free properties named like an attribute, and odd names', () => {
+    const build = (role) => {
+      const ids = ['Nacionalidad', 'color', 'nombre', '=suma', 'a;"b"'].map((name) => addAttribute(role, name).id);
+      return ids;
+    };
+    const role = createRole('R');
+    const ids = build(role);
+    const add = (name, ...properties) => addCharacter(role, { name, color: '#123456', properties: properties.map(([key, value]) => ({ key, value })) }).id;
+    const ana = add('Ana', ['nacionalidad', 'de adopción'], ['Nacionalidad', 'otra']);
+    add('Beto', ['Nacionalidad', 'solo libre']);
+    ids.forEach((id, i) => assign(role, [ana], id, addCategory(role, id, ['Chileno', 'rojo', 'x', '-5', "'ya"][i]).id));
+    const copy = createRole('S');
+    build(copy);
+    importCharactersFromCsv(copy, exportCharactersToCsv(role));
+    expect(all(copy).map(([name, list]) => [name, list.sort()])).toEqual(all(role).map(([name, list]) => [name, list.sort()]));
+    expect(copy.characters.map((c) => c.color)).toEqual(['#123456', '#123456']);
+  });
+
+  it('the preview changes nothing, and the import is one undo step', () => {
+    const store = createStore();
+    store.commit((r) => void withCountry(r));
+    const role = store.activeRole();
+    const before = structuredClone(role);
+    const text = 'nombre;nacionalidad\nAna;Peruano\nBeto;Chileno';
+    expect(previewCsvImport(role, text)).toEqual({ added: 2, skipped: [] });
+    expect(role).toEqual(before);
+    store.commit((r) => importCharactersFromCsv(r, text));
+    expect(role.attributes[0].categories).toHaveLength(2);
+    store.undo();
+    expect(role).toEqual(before);
   });
 });

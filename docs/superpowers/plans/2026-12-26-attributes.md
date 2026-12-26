@@ -98,15 +98,15 @@
 
 **Interfaces:** `matchCharacter` and `meets` receive a character whose `properties` come from `propertiesOf`; `propertyKeys(role)` includes attribute names.
 
-- [ ] Failing tests: `chileno` and `nacionalidad chileno` find the character; "nacionalidad igual a chileno" is met; attribute names are offered as mission keys.
-- [ ] Implement. `npm test` passes.
+- [x] Failing tests: `chileno` and `nacionalidad chileno` find the character; "nacionalidad igual a chileno" is met; attribute names are offered as mission keys.
+- [x] Implement. `npm test` passes.
 
 ### Task 7: CSV
 
 **Files:** modify `src/model/csv.js`, `tests/csv.test.js`.
 
-- [ ] Failing tests: a column named like an attribute (ignoring case) assigns and creates the missing categories; only the first such column does, later ones stay free properties; export writes one column per attribute, even if empty, before the property columns; export then import into a list with the same attributes adds the same data, with a free property of the same name kept; the preview changes nothing.
-- [ ] Implement. `npm test` passes.
+- [x] Failing tests: a column named like an attribute (ignoring case) assigns and creates the missing categories; only the first such column does, later ones stay free properties; export writes one column per attribute, even if empty, before the property columns; export then import into a list with the same attributes adds the same data, with a free property of the same name kept; the preview changes nothing.
+- [x] Implement. `npm test` passes.
 
 ## Phase 5: closing
 

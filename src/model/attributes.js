@@ -158,6 +158,10 @@ export function propertiesOf(role, character) {
   return [...character.properties, ...assigned];
 }
 
+// The character as the search and the missions read it: with its attributes among its properties.
+export const withAttributes = (role, character) =>
+  role.attributes.length ? { ...character, properties: propertiesOf(role, character) } : character;
+
 // Chooses the attribute that colors the maps, or the own color with null. A view setting, like how a map is
 // looked at: undo does not reach it.
 export function setColorBy(role, attributeId) {

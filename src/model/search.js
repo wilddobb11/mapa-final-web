@@ -1,5 +1,6 @@
-// Search over characters (name, properties) and relations (type, value). Pure: it never changes a role.
+// Search over characters (name, properties, attributes) and relations (type, value). Pure: it never changes a role.
 import { MIN_VALUE, MAX_VALUE } from './role.js';
+import { withAttributes } from './attributes.js';
 
 const MIN_TYPE_WORD = 3; // "de", "en"... are not relation words
 const CONNECTORS = ['de', 'del', 'con']; // "amigo de Ana"
@@ -86,9 +87,10 @@ export function searchRole(role, text, types = typeWords(role)) {
   const byType = wanted.length > 0;
   const lone = !byType && words.length === 1 ? asValue(words[0]) : null;
 
-  const whose = byType && rest.length > 0 ? new Set(role.characters.filter((c) => matchCharacter(c, rest)).map((c) => c.id)) : null;
+  const matching = (list) => role.characters.filter((c) => matchCharacter(withAttributes(role, c), list)).map((c) => c.id);
+  const whose = byType && rest.length > 0 ? new Set(matching(rest)) : null;
   if (!byType) {
-    for (const c of role.characters) if (matchCharacter(c, words)) ids.add(c.id);
+    for (const id of matching(words)) ids.add(id);
     if (lone === null) return { ids, relations };
   }
 

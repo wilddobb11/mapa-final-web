@@ -8,7 +8,7 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 - The code review of 2026-12-25 and all its fixes are on `master`; report in [code-review.md](code-review.md), entries below.
 - Untried by the user: the two items under "Review fixes" in [pending-checks.md](pending-checks.md).
 - `release/` and the desktop zip were rebuilt on 2026-12-26 with the review fixes; that build has not been run.
-- In progress, on branch `attributes` (designs in `superpowers/specs/`): 1) attributes with colored categories, phases 1 to 3 of 5 done, phase 4 in progress; then 2) search suggestions, 3) fading long lines, 4) drawing interface, each designed and approved, plan still to write.
+- In progress, on branch `attributes` (designs in `superpowers/specs/`): 1) attributes with colored categories, phases 1 to 4 of 5 done, phase 5 (closing) in progress; then 2) search suggestions, 3) fading long lines, 4) drawing interface, each designed and approved, plan still to write.
 - Where the work differs from its plans, it stays as approved (user, 2026-12-24).
 - Left aside (user, 2026-12-24): checks of touch, a second screen and accessibility with real tools. Phone layout postponed.
 
@@ -156,3 +156,10 @@ New work is recorded here, one short entry per phase, newest at the bottom.
 **How:** tests first. The box hides in the fog and drawing modes, as the drawing design says, and in the player view. `createColorBox(store)` returns only its element: it follows the store by itself. Under 40 rem of map it goes below the floating buttons.
 **Known:** unfolded, the box can cover characters at the top left after "Ajustar".
 **Checks:** `npm test` 768; browser groups 34/34 (four new: pixels of both maps, player view and PNG, list dot, deleted attribute and undo, folding; 32 long categories at 1366, 1000 and 360 px); screenshots in both themes; 2000 characters all related to each other: a frame takes the same with an attribute (165 ms) as with the own color (170 ms).
+
+## Attributes, phase 4: search, missions and CSV - 2026-12-26 - approved by user: yes
+
+**Built:** the search and the mission requirements read attributes as properties (`withAttributes` in `model/attributes.js`), and the mission form offers their names; in a CSV, the first column named like an attribute assigns its categories, creating the missing ones, and the export writes one column per attribute.
+**How:** tests first. A row skipped on import creates no category. Characters already in the list are still skipped, so a CSV does not change their categories.
+**Decided by the user:** renaming an attribute or a category does not change the missions that ask for it by its old name; it is easier to redo the mission.
+**Checks:** `npm test` 781; browser groups 35/35 (one new, through the three parts).

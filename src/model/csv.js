@@ -1,6 +1,7 @@
 // CSV import and export of the characters of a role.
 
 import { addCharacter, normalizeColor } from './role.js';
+import { addCategory, assign } from './attributes.js';
 
 export class CsvError extends Error {
   constructor(message) {
@@ -77,6 +78,13 @@ function planImport(role, text) {
   if (nameIndex === -1) throw new CsvError('El archivo CSV debe tener una columna "nombre".');
   const colorIndex = header.findIndex((h) => h.toLowerCase() === 'color');
 
+  // The first column named like an attribute gives its category; later ones stay free properties.
+  const attributes = new Map(); // column -> attribute id
+  for (const { id, name } of role.attributes) {
+    const index = header.findIndex((h, i) => i !== nameIndex && i !== colorIndex && h.toLowerCase() === name.toLowerCase());
+    if (index !== -1) attributes.set(index, id);
+  }
+
   const seen = new Set(role.characters.map((c) => c.name.toLowerCase()));
   const planned = [];
   const skipped = [];
@@ -98,21 +106,39 @@ function planImport(role, text) {
 
     const rawColor = colorIndex === -1 ? '' : (row[colorIndex] ?? '').trim();
     const properties = [];
+    const categories = []; // [attribute id, category name]
     header.forEach((h, i) => {
       if (!h || i === nameIndex || i === colorIndex) return;
       const value = plain((row[i] ?? '').trim());
-      if (value) properties.push({ key: h, value });
+      if (!value) return;
+      if (attributes.has(i)) categories.push([attributes.get(i), value]);
+      else properties.push({ key: h, value });
     });
-    planned.push({ name, color: normalizeColor(rawColor) ?? undefined, properties });
+    planned.push({ name, color: normalizeColor(rawColor) ?? undefined, properties, categories });
   }
 
   return { planned, skipped };
 }
 
-// Adds the characters of the file. Returns { added, skipped }.
+// Adds the characters of the file, with the categories of its attribute columns; those that do not exist
+// are created. Returns { added, skipped }.
 export function importCharactersFromCsv(role, text) {
   const { planned, skipped } = planImport(role, text);
-  for (const entry of planned) addCharacter(role, entry);
+  const members = new Map(); // attribute id -> category name in lower case -> { name, ids }
+  for (const { categories, ...entry } of planned) {
+    const { id } = addCharacter(role, entry);
+    for (const [attributeId, name] of categories) {
+      if (!members.has(attributeId)) members.set(attributeId, new Map());
+      const names = members.get(attributeId);
+      const key = name.toLowerCase();
+      if (!names.has(key)) names.set(key, { name, ids: [] });
+      names.get(key).ids.push(id);
+    }
+  }
+  for (const [attributeId, names] of members) {
+    const known = new Map(role.attributes.find((a) => a.id === attributeId).categories.map((c) => [c.name.toLowerCase(), c.id]));
+    for (const [key, { name, ids }] of names) assign(role, ids, attributeId, known.get(key) ?? addCategory(role, attributeId, name).id);
+  }
   return { added: planned.length, skipped };
 }
 
@@ -156,7 +182,8 @@ function csvCell(value) {
 }
 
 // The role's characters as CSV text, in the format importCharactersFromCsv reads: columns
-// nombre, color and one per property key, repeated as many times as a character repeats it. Semicolons:
+// nombre, color, one per attribute (even with nobody in it, so that a property of the same name is not taken
+// for it) and one per property key, repeated as many times as a character repeats it. Semicolons:
 // Excel on Spanish Windows splits on them.
 export function exportCharactersToCsv(role) {
   const valuesOf = (c) => {
@@ -168,10 +195,11 @@ export function exportCharactersToCsv(role) {
   const columns = new Map(); // key -> how many columns it needs
   for (const { values } of characters) for (const [key, list] of values) columns.set(key, Math.max(columns.get(key) ?? 0, list.length));
   const header = [...columns].flatMap(([key, count]) => Array(count).fill(key));
-  const rows = [['nombre', 'color', ...header]];
+  const rows = [['nombre', 'color', ...role.attributes.map((a) => a.name), ...header]];
   for (const { c, values } of characters) {
     const cells = [...columns].flatMap(([key, count]) => Array.from({ length: count }, (_, i) => values.get(key)?.[i] ?? ''));
-    rows.push([c.name, c.color ?? '', ...cells]);
+    const categories = role.attributes.map((a) => a.categories.find((x) => x.id === c.categories?.[a.id])?.name ?? '');
+    rows.push([c.name, c.color ?? '', ...categories, ...cells]);
   }
   return rows.map((row) => row.map(csvCell).join(';')).join('\r\n') + '\r\n';
 }

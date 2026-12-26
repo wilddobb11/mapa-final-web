@@ -1,5 +1,6 @@
 // Dialogs of the missions: the list, the form and the card with who is in the place.
 import { RoleError } from '../model/role.js';
+import { withAttributes } from '../model/attributes.js';
 import { contentOf } from '../model/maps.js';
 import { addMission, closeMission, deleteMission, meets, missionSite, presentAt, propertyKeys, reopenMission, setMissionNote, updateMission } from '../model/missions.js';
 import { make, modal } from './dom.js';
@@ -186,7 +187,7 @@ export function openMissionCard(store, missionId, { returnFocus }) {
   const requirementText = ({ key, op, value }) => `${key} ${OPS[op]} ${value}`;
 
   function mark(character, requirement) {
-    const met = meets(character, requirement);
+    const met = meets(withAttributes(store.activeRole(), character), requirement);
     const sign = make('span', { textContent: met ? '✔' : '✘', className: met ? 'met' : 'unmet' });
     sign.setAttribute('role', 'img');
     sign.setAttribute('aria-label', met ? 'cumple' : 'no cumple');

@@ -1402,6 +1402,45 @@ for (const [width, height] of [[1366, 768], [1000, 700], [360, 700]]) {
   });
 }
 
+await group('attributes in the search, the missions and the CSV', {}, async (s) => {
+  await withSides(s, (file) => (file.misiones[0].requisitos = [{ clave: 'bando', condicion: 'igual', valor: 'norte' }]));
+  const find = async (text) => {
+    await s.$('#search input', (i, v) => {
+      i.value = v;
+      i.dispatchEvent(new Event('input'));
+    }, text);
+    await wait(300);
+    return (await s.names()).join();
+  };
+  expect((await find('norte')) === 'Lira,Sela', `"norte" finds ${await find('norte')}`);
+  expect((await find('bando sur')) === 'Morwen', `"bando sur" finds ${await find('bando sur')}`);
+  await find('');
+
+  await s.tab('places');
+  await s.press('Misiones', '#places');
+  const abrir = await s.$('dialog[open] .layer-actions button', (b) => b.getAttribute('aria-label'));
+  await s.press(abrir);
+  const people = Object.fromEntries(await s.page.$$eval('.mission-people li', (l) => l.map((e) => [e.querySelector('.name').textContent, Boolean(e.querySelector('.met'))])));
+  expect(people.Lira === true && people.Sela === true && people.Brom === false, `who meets it: ${JSON.stringify(people)}`);
+  await s.press('Cerrar');
+  await s.press('Misiones', '#places');
+  await s.press(abrir.replace('Abrir', 'Editar'));
+  expect((await s.page.$$eval('#mission-keys option', (l) => l.map((o) => o.value))).includes('bando'), 'the attribute is not offered in the form');
+  await s.press('Cancelar');
+
+  await s.download('Archivo', 'Exportar…');
+  const csv = await s.lastText();
+  expect(csv.split('\r\n')[0].includes('nombre;color;bando;'), `header: ${csv.split('\r\n')[0]}`);
+  await s.click('.character-list li .name');
+  await s.press('Borrar personaje', '#characters');
+  expect(!(await s.names()).includes('Lira'), 'Lira was not deleted');
+  await s.upload('.csv', 'in.csv', csv.replace(/^(Sela;[^;]*;)Norte/m, '$1Otro'));
+  await s.download('Guardar');
+  const file = JSON.parse(await s.lastText());
+  expect(file.personajes.find((p) => p.nombre === 'Lira').categorias?.[0] === 0, 'the CSV did not bring the category back');
+  expect(file.atributos[0].categorias.length === 2, 'a row that is skipped created a category');
+});
+
 for (const [ok, name, ms] of results) console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} (${ms} ms)`);
 const failed = results.filter(([ok]) => !ok).length;
 console.log(`${results.length - failed}/${results.length} groups passed`);

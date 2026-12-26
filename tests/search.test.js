@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createRole, addCharacter, setRelation } from '../src/model/role.js';
 import { parseQuery, matchCharacter, typeWords, searchRole } from '../src/model/search.js';
+import { addAttribute, addCategory, assign } from '../src/model/attributes.js';
 
 const person = (name, properties = []) => ({ name, properties });
 const prop = (key, value) => ({ key, value });
@@ -183,5 +184,38 @@ describe('connectors in relation queries', () => {
 
   it('do not separate a type from its value', () => {
     expect([...searchRole(role, 'hijo de 5').relations]).toEqual([`${a}|${c}`]);
+  });
+});
+
+describe('attributes', () => {
+  // Ana is "Chileno", "sur"; Bea is "Venezolano"; Carl has none.
+  function withAttributes() {
+    const { role, ids } = sample();
+    const country = addAttribute(role, 'Nacionalidad').id;
+    const side = addAttribute(role, 'bando').id;
+    assign(role, [ids.Ana], country, addCategory(role, country, 'Chileno').id);
+    assign(role, [ids.Bea], country, addCategory(role, country, 'Venezolano').id);
+    assign(role, [ids.Ana], side, addCategory(role, side, 'súr').id);
+    return (text) => Object.keys(ids).filter((name) => searchRole(role, text).ids.has(ids[name]));
+  }
+
+  it('are found by category, by attribute and by both, like a property', () => {
+    const find = withAttributes();
+    expect(find('chileno')).toEqual(['Ana']);
+    expect(find('nacionalidad chileno')).toEqual(['Ana']);
+    expect(find('nacionalidad: venez')).toEqual(['Bea']);
+    expect(find('nacionalidad')).toEqual(['Ana', 'Bea']);
+    expect(find('ana sur')).toEqual(['Ana']);
+    expect(find('magia fuego')).toEqual(['Ana']); // free properties still count
+  });
+
+  it('two different attributes are not joined, nor an attribute with another category', () => {
+    const find = withAttributes();
+    expect(find('chileno sur')).toEqual([]);
+    expect(find('bando chileno')).toEqual([]);
+  });
+
+  it('also say whose relation is wanted', () => {
+    expect(withAttributes()('enemigo chileno')).toEqual(['Ana', 'Carl']);
   });
 });

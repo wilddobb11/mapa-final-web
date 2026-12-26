@@ -163,7 +163,7 @@ function sameNumber(a, b) {
   return n === toNumber(b) && Math.abs(n) <= Number.MAX_SAFE_INTEGER;
 }
 
-// Whether a character has a property that satisfies the requirement ("min" or equal). Equal means the same
+// Whether a character (see withAttributes) has a property that satisfies the requirement ("min" or equal). Equal means the same
 // text, or the same number however it is written.
 export function meets(character, { key, op, value }) {
   const satisfies = (held) =>
@@ -171,9 +171,10 @@ export function meets(character, { key, op, value }) {
   return character.properties.some((p) => same(p.key) === same(key) && satisfies(p.value));
 }
 
-// The property names used in the list, each once, as first written.
+// The names a requirement can ask for: the attributes, then the properties used in the list, each once, as
+// first written.
 export function propertyKeys(role) {
-  const keys = new Map();
+  const keys = new Map(role.attributes.map(({ name }) => [same(name), name]));
   for (const character of role.characters) {
     for (const { key } of character.properties) if (key.trim() && !keys.has(same(key))) keys.set(same(key), key.trim());
   }
