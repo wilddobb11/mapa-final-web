@@ -328,6 +328,7 @@ Guarda tus listas antes: lo que guardes con esta versión no lo abre una anterio
 - [ ] **Archivo › Atributos…**: crea «bando» con «Aliado» y «Enemigo», y reparte personajes con **Personajes…**.
 - [ ] Divide una categoría: renómbrala, crea otra y pasa a ella a varios. Un solo **Deshacer** los devuelve juntos.
 - [ ] En el cuadro **Colores**, cambia **Colorear por**: cambian los dos mapas, la lista y el PNG. Quien no tiene categoría se ve transparente y los muertos siguen en gris.
+- [ ] En **Colores**, desmarca una categoría: sus personajes se ven transparentes en los dos mapas y en la lista, siguen en su sitio y la búsqueda los encuentra. Al marcarla vuelve el color.
 - [ ] **Vista de jugadores**: los mismos colores, sin el cuadro.
 - [ ] Borra el atributo elegido: vuelve el color propio. **Deshacer** lo recupera todo.
 - [ ] Busca `aliado` y `bando aliado`. En una misión pide «bando, igual a, Aliado».

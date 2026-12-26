@@ -139,3 +139,4 @@ After an independent review of the design: deleting a layer leaves its character
 - The user approved phase 2 (committed) and asked for a more generic example than nationality in the explanation: now "bando", "Aliado" and "Enemigo". Phase 3, the colors on the maps, built.
 - The user approved phase 3 (committed; the color box stays unfolded at first) and asked for phase 4: search, missions and CSV. Built.
 - The user decided that missions do not follow renamed attributes, and that an ended mission is an archive: a deleted attribute only leaves a mark in it. Phase 4 committed; phase 5 (documents, independent review and its fixes, `.exe`) built.
+- The user approved phase 5, asked for the desktop zip to be updated and for a tick to turn off the color of a category; its characters then look transparent (their choice over disappearing). Built.

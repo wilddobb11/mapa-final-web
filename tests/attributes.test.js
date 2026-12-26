@@ -3,7 +3,7 @@ import { createStore } from '../src/model/store.js';
 import { RoleError, createRole, addCharacter, removeCharacter } from '../src/model/role.js';
 import {
   addAttribute, renameAttribute, removeAttribute, addCategory, updateCategory, removeCategory,
-  assign, categoryCounts, colorOf, propertiesOf,
+  assign, categoryCounts, colorOf, isColored, propertiesOf,
 } from '../src/model/attributes.js';
 
 // Ana and Luis, and "nacionalidad" with two categories; only Ana has one.
@@ -217,6 +217,38 @@ describe('undo', () => {
       (r) => assign(r, [ana.id], attribute.id, chile.id),
     ]) store.commit(edit, { ifChanged: true });
     expect(store.revisionOf(role.id)).toBe(revision);
+  });
+});
+
+describe('setCategoryColored', () => {
+  it('leaves the characters of a category without color, and gives it back; they stay in it', () => {
+    const { store, role, ana, attribute, chile } = storeWithAttribute();
+    store.setColorBy(attribute.id);
+    store.setCategoryColored(chile.id, false);
+    store.setCategoryColored(chile.id, false);
+    expect([colorOf(role, ana), isColored(role, chile.id)]).toEqual([null, false]);
+    expect(propertiesOf(role, ana)).toContainEqual({ key: 'nacionalidad', value: 'Chileno' });
+    store.setColorBy(null);
+    expect(colorOf(role, ana)).toBe('#111111'); // the own color is not affected
+    store.setColorBy(attribute.id);
+    store.setCategoryColored(chile.id, true);
+    expect([colorOf(role, ana), isColored(role, chile.id)]).toEqual(['#ff0000', true]);
+    expect('uncolored' in role).toBe(false);
+  });
+
+  it('is a view setting: the list is unsaved, but undo does not reach it', () => {
+    const { store, role, chile } = storeWithAttribute();
+    store.markSaved(role.id);
+    store.setCategoryColored(chile.id, false);
+    expect(store.isDirty(role.id)).toBe(true);
+    store.undo();
+    store.redo();
+    expect(isColored(role, chile.id)).toBe(false);
+  });
+
+  it('refuses a category that does not exist', () => {
+    const { store } = storeWithAttribute();
+    expect(() => store.setCategoryColored('no', false)).toThrow(RoleError);
   });
 });
 

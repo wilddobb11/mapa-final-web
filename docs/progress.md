@@ -174,3 +174,9 @@ New work is recorded here, one short entry per phase, newest at the bottom.
 **Built:** an ended mission keeps what it asked for and marks what the list no longer has, "(ya no existe en la lista)" (asked by the user); tutorial, README, `docs/project.md`, test guide section 11 and pending checks; `release/` rebuilt.
 **Independent review** (one subagent, whole branch): no critical fault, no data loss. Fixed, tests first: a category named like a relation type ("Enemigo" and "enemigos") was not found by the search; now `enemigo` gives both and `bando enemigo` only the category; free properties keep reading as before. A refusal in the "Atributos" window stays in sight when scrolled down; adding a category no longer erases a name being typed under another attribute. Left: pending faults 12 and 13.
 **Checks:** `npm test` 784; browser groups 36/36; `npm run bench` with no failed step; a temporary copy of the `.exe`, with its own data folder, created an attribute, assigned three characters and colored the map.
+
+## Attributes: a tick for each category - 2026-12-26 - approved by user: yes
+
+**Asked by the user:** turn off the color of a category from the "Colores" box. Asked what the characters should look like, the user chose transparent, like those without category, not gone from the map.
+**Built:** a tick by each category (none for "Sin categoría"); `role.uncolored` in the model, `sinColorear` in the file (still version 8; the builds of that version made before it ignore it). A view setting, like "Colorear por": saved with the list, not an undo step. Search, missions, CSV and counts do not change.
+**Checks:** tests first; `npm test` 789; browser groups 36/36. `.exe` and desktop zip rebuilt with it.

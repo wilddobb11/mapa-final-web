@@ -2,7 +2,8 @@
 // which category, and what the rest of the app reads from that: a character's color and properties.
 // `role.attributes` is [{ id, name, categories: [{ id, name, color }] }] and `character.categories` is
 // { attributeId: categoryId }; both are replaced on change, never mutated. `role.colorBy` is the attribute
-// that colors the maps, absent for each character's own color.
+// that colors the maps, absent for each character's own color, and `role.uncolored` the ids of the categories
+// that give no color, absent when all do. It may keep ids of deleted ones, which a deletion undone needs.
 
 import { note } from './journal.js';
 import { DEFAULT_COLORS, RoleError, normalizeColor, updateCharacter } from './role.js';
@@ -143,10 +144,15 @@ const categoryOf = (attribute, character) => attribute.categories.find((c) => c.
 // The attribute that colors the maps; undefined for the own color.
 export const colorAttribute = (role) => role.attributes.find((a) => a.id === role.colorBy);
 
-// The color to paint a character with; null when the chosen attribute has no category for it.
+export const isColored = (role, categoryId) => !role.uncolored?.includes(categoryId);
+
+// The color to paint a character with; null when the chosen attribute has no category for it, or one that is
+// not colored.
 export function colorOf(role, character) {
   const attribute = colorAttribute(role);
-  return attribute ? (categoryOf(attribute, character)?.color ?? null) : character.color;
+  if (!attribute) return character.color;
+  const category = categoryOf(attribute, character);
+  return category && isColored(role, category.id) ? category.color : null;
 }
 
 // The categories of a character in the form of properties: { key: attribute name, value: category name }.
@@ -169,4 +175,14 @@ export const withAttributes = (role, character) =>
 export function setColorBy(role, attributeId) {
   if (attributeId === null) delete role.colorBy;
   else role.colorBy = findAttribute(role, attributeId).id;
+}
+
+// Whether a category gives its color; without it, its characters look like those with no category. Also a
+// view setting.
+export function setCategoryColored(role, categoryId, colored) {
+  if (!role.attributes.some((a) => a.categories.some((c) => c.id === categoryId))) throw new RoleError('La categoría no existe.');
+  const others = (role.uncolored ?? []).filter((id) => id !== categoryId);
+  if (!colored) role.uncolored = [...others, categoryId];
+  else if (others.length) role.uncolored = others;
+  else delete role.uncolored;
 }

@@ -1348,7 +1348,7 @@ await group('color box: both maps, list, players, PNG, deleted attribute, foldin
   };
   const chosen = (tab) => s.$(`#${tab} .color-box select`, (e) => e.selectedOptions[0].textContent);
   const shown = (selector) => s.$(selector, (e) => Boolean(e.offsetParent));
-  const rows = (tab) => page.$$eval(`#${tab} .color-box li`, (l) => l.map((e) => [...e.children].map((x) => x.textContent).filter(Boolean).join(' ')));
+  const rows = (tab) => page.$$eval(`#${tab} .color-box li`, (l) => l.map((e) => [...e.firstChild.children].map((x) => x.textContent).filter(Boolean).join(' ')));
   const dot = (i) => page.$$eval('.character-list .swatch', (l, i) => [getComputedStyle(l[i]).backgroundColor, l[i].classList.contains('none')].join(), i);
 
   expect((await chosen('map')) === 'Color propio' && !(await rows('map')).length, 'without attributes the box shows more than the own color');
@@ -1380,6 +1380,25 @@ await group('color box: both maps, list, players, PNG, deleted attribute, foldin
     await s.press(leave, '#places');
     expect(await shown('#places .color-box'), `the box did not come back after "${mode}"`);
   }
+
+  // A category unticked: its characters lose the color everywhere and stay on the map.
+  const box = '#places .color-box li input';
+  expect((await page.$$(box)).length === 2, '"Sin categoría" has a box to tick');
+  const discs = () => painted('places', NORTH);
+  await page.focus(box);
+  await page.keyboard.press('Space');
+  await wait(300);
+  expect((await discs()) === 0 && (await painted('places', SOUTH)) > 50, 'unticking a category does not take its color, or takes others');
+  expect((await dot(0)).endsWith(',true'), 'the list keeps the color of an unticked category');
+  expect((await rows('places')).join() === 'Norte 2,Sur 1,Sin categoría 5', 'unticking changes the counts');
+  expect(await s.$(box, (e) => document.activeElement === e && !e.checked), 'the box lost the focus or its state');
+  expect(!(await s.$('#map .color-box li input', (e) => e.checked)), 'the other tab keeps it ticked');
+  await s.tab('map');
+  expect((await painted('map', NORTH)) === 0, 'the relation map keeps the color');
+  await s.tab('places');
+  await page.click('#places .color-box li label .color-name');
+  await wait(300);
+  expect((await discs()) > 100, 'ticking it again does not bring the color back');
 
   // The chosen attribute deleted, and the deletion undone.
   await s.press('Editar atributos…', '#places .color-box');

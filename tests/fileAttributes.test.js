@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { serializeRole, parseRole, FileFormatError } from '../src/model/fileFormat.js';
 import { createRole, addCharacter } from '../src/model/role.js';
-import { addAttribute, addCategory, assign, colorOf, propertiesOf, removeAttribute, setColorBy } from '../src/model/attributes.js';
+import { addAttribute, addCategory, assign, colorOf, propertiesOf, removeAttribute, setCategoryColored, setColorBy } from '../src/model/attributes.js';
 
 // Two attributes; Ana has both, Luis one, Eva none. The maps are colored by the second one.
 function roleWithAttributes() {
@@ -38,6 +38,16 @@ describe('attributes in the file', () => {
     expect(written(loaded)).toEqual(written(role));
     expect(loaded.characters.map((c) => propertiesOf(loaded, c))).toEqual(role.characters.map((c) => propertiesOf(role, c)));
     expect(loaded.characters.map((c) => colorOf(loaded, c))).toEqual(['#00ff00', '#00ff00', null]);
+  });
+
+  it('keeps which categories do not color', () => {
+    const role = roleWithAttributes();
+    setCategoryColored(role, role.attributes[1].categories[1].id, false);
+    const data = written(role);
+    expect(data.atributos[1].categorias).toEqual([{ nombre: 'Chileno', color: '#ff0000' }, { nombre: 'Venezolano', color: '#00ff00', sinColorear: true }]);
+    const loaded = parseRole(data);
+    expect(written(loaded)).toEqual(data);
+    expect(colorOf(loaded, loaded.characters[0])).toBeNull();
   });
 
   it('leaves the coloring out for the own color, also when the chosen attribute was deleted', () => {
@@ -78,6 +88,7 @@ describe('attributes in the file', () => {
     ['a hostile attribute index', (d) => (d.personajes[0].categorias = JSON.parse('{"__proto__":0}'))],
     ['an unknown category index', (d) => (d.personajes[0].categorias = { 0: 9 })],
     ['a category index that is not a number', (d) => (d.personajes[0].categorias = { 0: '0' })],
+    ['a wrong mark of no color', (d) => (d.atributos[1].categorias[0].sinColorear = 'si')],
     ['an unknown coloring', (d) => (d.colorearPor = 9)],
   ];
   it.each(broken)('refuses %s', (_, spoil) => {

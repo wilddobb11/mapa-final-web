@@ -5,7 +5,7 @@ import { ensureTimeline, showScene } from './timeline.js';
 import { createHistory } from './history.js';
 import { createJournal, recordInto, revert } from './journal.js';
 import { setMapView } from './maps.js';
-import { setColorBy } from './attributes.js';
+import { setCategoryColored, setColorBy } from './attributes.js';
 import { missionNames, keepMissionNames } from './missions.js';
 
 const DEFAULT_ROLE_NAME = 'Rol 1';
@@ -127,6 +127,11 @@ export function createStore(initial) {
     // The attribute that colors the maps (null for the own color): also a view setting.
     setColorBy(attributeId) {
       setColorBy(activeRole(), attributeId);
+      changed();
+    },
+    // Whether a category gives its color to its characters: a view setting too.
+    setCategoryColored(categoryId, colored) {
+      setCategoryColored(activeRole(), categoryId, colored);
       changed();
     },
     // With `ifChanged`, an edit that records nothing adds no undo step and leaves nothing to save.

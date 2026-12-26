@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { openStorage, isStoredRole } from '../src/model/storage.js';
 import { createRole, addCharacter, setRelation } from '../src/model/role.js';
-import { addAttribute, addCategory, assign, setColorBy } from '../src/model/attributes.js';
+import { addAttribute, addCategory, assign, setCategoryColored, setColorBy } from '../src/model/attributes.js';
 
 let counter = 0;
 const opened = [];
@@ -64,12 +64,14 @@ describe('storage', () => {
     const { id } = addAttribute(role, 'bando');
     assign(role, [role.characters[1].id], id, addCategory(role, id, 'norte').id);
     setColorBy(role, id);
+    setCategoryColored(role, role.attributes[0].categories[0].id, false);
     const a = await open(name);
     await a.load();
     expect(await a.save(state([role]))).toBe('saved');
     const [loaded] = (await (await open(name)).load()).roles;
     expect(loaded).toEqual(role);
     expect(loaded.colorBy).toBe(id);
+    expect(loaded.uncolored).toEqual([role.attributes[0].categories[0].id]);
   });
 
   it('a list stored before attributes loads with none', async () => {

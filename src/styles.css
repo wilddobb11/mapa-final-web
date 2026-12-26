@@ -355,10 +355,12 @@ body.players #board { height: 100vh; }
 .color-fold::after { content: '▾'; float: right; margin-left: 0.75rem; }
 .color-fold[aria-expanded='false']::after { content: '▸'; }
 .color-body { padding: 0 0.6rem 0.6rem; }
-.color-body label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 14px; }
+.color-body > label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 14px; }
 .color-body select { width: 100%; min-height: 36px; }
 .color-body ul { list-style: none; margin: 0.5rem 0 0; padding: 0; }
-.color-body li { display: flex; align-items: center; gap: 0.5rem; min-height: 26px; font-size: 14px; }
+.color-body li > * { display: flex; align-items: center; gap: 0.5rem; min-height: 26px; font-size: 14px; }
+.color-body li > div { padding-left: calc(16px + 0.5rem); } /* lined up with those that have a box to tick */
+.color-body li input { flex: none; width: 16px; height: 16px; margin: 0; }
 .color-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .color-count { color: var(--muted); }
 .color-body > button { margin-top: 0.5rem; }

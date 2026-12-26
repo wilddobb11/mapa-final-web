@@ -94,6 +94,7 @@ Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 
 
 - [ ] Creating attributes and categories, and moving many characters at once with "Personajes…".
 - [ ] "Colorear por" on both maps, the list, the player view and the PNG.
+- [ ] Unticking a category in the "Colores" box.
 - [ ] The search, a mission and the CSV with attributes.
 - [ ] A finished mission whose attribute was deleted.
 - [ ] The `.exe` rebuilt with attributes opens your lists.

@@ -1,7 +1,8 @@
 // The attributes in the file (version 8). An attribute and a category are named by their index in the
 // file: "categorias" of a character is { attribute index: category index }, and "colorearPor" the index of
-// the attribute that colors the maps, absent for the own color.
-import { addAttribute, addCategory, assign, setColorBy } from './attributes.js';
+// the attribute that colors the maps, absent for the own color. A category with
+// "sinColorear": true gives no color.
+import { addAttribute, addCategory, assign, isColored, setCategoryColored, setColorBy } from './attributes.js';
 import { normalizeColor } from './role.js';
 
 const isObject = (x) => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -14,7 +15,7 @@ export function serializeAttributes(role) {
     fields: {
       atributos: role.attributes.map((a) => ({
         nombre: a.name,
-        categorias: a.categories.map((c) => ({ nombre: c.name, color: c.color })),
+        categorias: a.categories.map((c) => ({ nombre: c.name, color: c.color, ...(!isColored(role, c.id) && { sinColorear: true }) })),
       })),
       ...(chosen >= 0 && { colorearPor: chosen }),
     },
@@ -36,8 +37,9 @@ export function parseAttributes(role, data, fail) {
     if (!isObject(a) || !Array.isArray(a.categorias)) fail(`El atributo ${i + 1} no es válido.`);
     const { id, name } = addAttribute(role, a.nombre);
     a.categorias.forEach((c, j) => {
-      if (!isObject(c) || !normalizeColor(c.color)) fail(`La categoría ${j + 1} de "${name}" no es válida.`);
-      addCategory(role, id, c.nombre, c.color);
+      if (!isObject(c) || !normalizeColor(c.color) || ![undefined, true, false].includes(c.sinColorear)) fail(`La categoría ${j + 1} de "${name}" no es válida.`);
+      const category = addCategory(role, id, c.nombre, c.color);
+      if (c.sinColorear) setCategoryColored(role, category.id, false);
     });
   });
   const members = new Map(); // category id -> [attribute id, ids of its characters]

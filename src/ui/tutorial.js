@@ -44,7 +44,7 @@ const STEPS = [
     body: () => [
       p('En la pestaña «Personajes», escribe un nombre y pulsa «Añadir personaje» (o Intro).'),
       p('Pulsa un personaje de la lista para cambiar su nombre y su color, usar «Añadir propiedad» o «Borrar personaje». La casilla junto al nombre decide si sale en el mapa de relaciones.'),
-      p('Con «Atributos…», en «Archivo», repartes a los personajes en categorías con color (por ejemplo, un atributo «bando» con «Aliado» y «Enemigo»). En el cuadro «Colores», sobre el mapa, «Colorear por» elige qué atributo da el color.'),
+      p('Con «Atributos…», en «Archivo», repartes a los personajes en categorías con color (por ejemplo, un atributo «bando» con «Aliado» y «Enemigo»). En el cuadro «Colores», sobre el mapa, «Colorear por» elige qué atributo da el color, y al desmarcar una categoría sus personajes lo pierden.'),
       p('En «Archivo», «Personajes (CSV)»: «Importar…» añade varios a la vez desde un archivo con una columna «nombre», y «Exportar…» guarda los personajes en un archivo que puedes abrir en Excel.'),
     ],
   },
