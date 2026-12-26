@@ -4,7 +4,7 @@ Review of the whole local repository at commit `d8d2e36` (`master`, same as GitH
 
 ## Verdict
 
-The code is in good shape. No high-severity fault was found: saving, loading, the file format and the autosave are careful, and all checks pass. There are two medium findings, four low ones and two maintenance notes. All were dealt with afterwards on branch `review-fixes` (M2 and L2 in part).
+The code is in good shape. No high-severity fault was found: saving, loading, the file format and the autosave are careful, and all checks pass. There are two medium findings, four low ones and two maintenance notes. All were dealt with afterwards (M2 and L2 in part); the fixes are on `master`.
 
 ## Checks run
 
@@ -84,7 +84,7 @@ These change nothing for the user. They touch approved code, so they need the us
 - **S1.** `src/ui/places.js` has 1,144 lines and covers drawing on canvas, pointer and keyboard handling, the player view, export and the map actions. Canvas painting and export are the clearest parts to move out.
 - **S2.** The `make` element helper is written again in 18 files under `src/ui/`, `openDialog` in three, and the arrow-key table in three drawing tools. One shared module would remove the copies.
 
-**Done (2026-12-25):** canvas painting moved to `placesPaint.js` and the image export to `placesExport.js` (`places.js`: 930 lines). `make`, the dialog and the arrow table are in `ui/dom.js`. The drawn map, the exported PNG, the player view and the dialogs of a test map came out identical before and after.
+**Done (2026-12-26):** canvas painting moved to `placesPaint.js` and the image export to `placesExport.js` (`places.js`: 930 lines). `make`, the dialog and the arrow table are in `ui/dom.js`. The drawn map, the exported PNG, the player view and the dialogs of a test map came out identical before and after.
 
 ## Review of the fixes (2026-12-25)
 

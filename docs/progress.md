@@ -2,38 +2,15 @@
 
 Current state and what is pending. The log of everything built up to 2026-12-24, phase by phase, is in [history.md](history.md#progress-log).
 
-## Current state (2026-12-24)
+## Current state (2026-12-26)
 
-- Everything planned is complete, approved, checked by hand by the user and on `master` (pushed to GitHub): first version, optimization, search, locate and accessibility, timeline and statuses, physical maps, fog of war with the player view, drawing tools and missions.
-- The `.exe` was last rebuilt on 2026-12-24 with the new interface and the panel (Vite 8.4.6); that build has not been run.
+- Everything planned is complete, approved and on `master`: first version, optimization, search, locate and accessibility, timeline and statuses, physical maps, fog of war with the player view, drawing tools, missions, the simpler interface (menu bar, redo) and the maps and layers panel. The user checked it by hand, the interface and the panel included (confirmed 2026-12-25).
+- The code review of 2026-12-25 and all its fixes are on `master`; report in [code-review.md](code-review.md), entries below.
+- Untried by the user: the two items under "Review fixes" in [pending-checks.md](pending-checks.md).
+- `release/` was last built on 2026-12-24, before the review fixes: `npm run build:exe` to get them into the `.exe`.
+- Nothing in progress.
 - Where the work differs from its plans, it stays as approved (user, 2026-12-24).
 - Left aside (user, 2026-12-24): checks of touch, a second screen and accessibility with real tools. Phone layout postponed.
-- Documentation reorganized, approved and on `master`.
-- The simpler interface (menu bar, redo) is complete, approved and on `master`; its design and plan are in history.md.
-- The maps and layers panel is complete, approved and on `master` (pushed to GitHub); its design and plan are in history.md.
-
-## Code review (2026-12-25)
-
-Report in [code-review.md](code-review.md): two medium findings, four low, two maintenance notes.
-
-The user asked for all of them to be fixed, medium first. Phase 1, on branch `review-fixes`, committed:
-
-- M1 fixed: mission numbers read `1.000` as one thousand; "igual a" matches equal numbers.
-- M2 fixed in part: an unchanged damaged autosave is not copied again. The user decided not to add a way to download the copies.
-- Checks: `npm test` 48 files, 707 tests passed; `npm run test:browser` 26/26 groups.
-
-Phase 2, on the same branch, committed:
-
-- L1, L3 and L4 fixed. L2 fixed in the `.exe` only.
-- Reviewed by a subagent; three small faults it found are fixed.
-- Checks: `npm test` 48 files, 711 tests passed; `npm run test:browser` 28/28 groups; `dotnet build desktop` without warnings; a temporary copy of the `.exe`, with its own data folder, marked a list saved after its download. `release/` not rebuilt.
-
-Phase 3, on the same branch:
-
-- S1 and S2 done: `ui/placesPaint.js`, `ui/placesExport.js` and `ui/dom.js`. Nothing should look or work differently.
-- Checks: `npm test` 48 files, 711 tests passed; `npm run test:browser` 28/28 groups; same pixels and dialog HTML as before on a test map; no undefined names (eslint, run outside the project).
-
-Every finding of the review is dealt with. Merged into `master` (user, 2026-12-25).
 
 ## Pending: looks, for a future update (user, 2026-12-23)
 
@@ -56,6 +33,11 @@ From the missions review (2026-12-23):
 7. A hand-edited file can hold a non-number "al menos", or participants on a pending mission.
 8. The focus goes to the page after deleting the last mission in a list with no maps.
 9. Mission marks cost about 2 ms a frame at 2000 characters, even without missions.
+
+From the review of the code review fixes (2026-12-25):
+
+10. About 200,000 characters on one pin overflow the call stack (`boardView.js`).
+11. In the `.exe`, changing scene between "Guardar" and the end of the download leaves the list marked unsaved.
 
 ## Pending: accessibility gaps
 
@@ -136,3 +118,21 @@ New work is recorded here, one short entry per phase, newest at the bottom.
 **Built:** file headers and function comments in `src/`, `desktop/` and `bench/generate.js`; code map in `docs/project.md`; two lines in `CLAUDE.md`. On branch `comments`.
 **How:** only comment lines changed in code; every new comment was then checked against its function body and the wrong or vague ones corrected. Trivial helpers are left without comment.
 **Checks:** `npm test` 704; the built `dist/index.html` is byte for byte the same as before; `dotnet build desktop` with no warnings. `npm run test:browser` not run, the built page being identical.
+
+## Code review fixes, phase 1: medium findings - 2026-12-25 - approved by user: yes
+
+**Built:** `model/missions.js` (mission numbers read `1.000` as one thousand; "igual a" matches equal numbers), `model/storage.js` (an unchanged damaged autosave is not copied again); report `docs/code-review.md`.
+**How:** tests first. The user decided not to add a way to download the backup copies.
+**Checks:** `npm test` 707; `npm run test:browser` 26/26.
+
+## Code review fixes, phase 2: low findings - 2026-12-25 - approved by user: yes
+
+**Built:** startup errors logged and shown; in the `.exe` a list counts as saved when its download ends (a browser does not tell, so there nothing changed); large drawings no longer overflow the stack; only memory errors reported as such.
+**How:** tests first. A subagent reviewed all the changes; three small faults it found were fixed.
+**Checks:** `npm test` 711; `npm run test:browser` 28/28; `dotnet build desktop` with no warnings; a temporary copy of the `.exe`, with its own data folder, marked a list saved after its download.
+
+## Code review fixes, phase 3: maintenance - 2026-12-26 - approved by user: yes
+
+**Built:** `ui/placesPaint.js` and `ui/placesExport.js` (out of `places.js`), `ui/dom.js` (shared element, dialog and arrow helpers). Merged into `master`.
+**How:** code moved, no change in behavior.
+**Checks:** `npm test` 711; `npm run test:browser` 28/28, also after the merge; same pixels and dialog HTML as before on a test map; no undefined names (eslint, run outside the project).

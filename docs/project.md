@@ -32,7 +32,7 @@ It is delivered as a single `dist/index.html` that opens by double click, and as
 
 **Missions.** A reminder at a place of a map, with requirements on character properties ("al menos", "igual a"; numbers as written in Spanish, `1.000` is a thousand and `1,5` has decimals). Its card shows who stands there in the scene on screen and who meets each requirement; it is closed by hand as completed or failed, keeping who was there and a note. Missions are not tied to a scene and players never see them.
 
-**Files.** "Guardar" downloads one list as `.json` (format version 7; older versions load). CSV import and export of characters. PNG export of the map on screen, always with the light palette.
+**Files.** "Guardar" downloads one list as `.json` (format version 7; older versions load). The list then counts as saved: in the `.exe` once the download ends, in a browser as soon as it starts, since the page is not told more. CSV import and export of characters. PNG export of the map on screen, always with the light palette.
 
 **Also.** Undo and redo (60 steps per list; Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z), dark mode, a tutorial and an example list on the first run.
 
@@ -57,6 +57,7 @@ The "Mapas y capas" panel, at the right of the map, lists the maps and their lay
 - Autosave to IndexedDB (database `friends`, version 5) on a timer: 1 minute by default, adjustable or off in "Opciones", only when something changed, never on close. Data of the first versions in `localStorage` is read once and never deleted.
 - The `.exe` keeps its data in `%LOCALAPPDATA%\friends`, apart from the browser's.
 - The `.json` file is the safe copy.
+- When the autosave holds a damaged list, the others load and a raw copy of everything is kept in the database, once per state of the data. The app has no way to read it back.
 - A newer build may upgrade the autosave and the file format; an older build cannot open either.
 
 ## How the code is organized

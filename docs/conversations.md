@@ -127,3 +127,4 @@ After an independent review of the design: deleting a layer leaves its character
 - The user then asked for all findings to be fixed, medium first. Phase 1 (M1, and M2 without a download) is on branch `review-fixes`.
 - The user had phase 1 committed, declined a download button for the backup copies, and asked for the four low findings and a deep review of the changes with a subagent. Phase 2 committed.
 - The user then asked for the two maintenance notes. Phase 3 committed and `review-fixes` merged into `master`.
+- The user approved pushing to GitHub and asked for a thorough check that all documents are in order and current. Fixed: stale state in `progress.md`, the test guide's sections 8 to 10, dates, and two behaviors missing from `project.md`.

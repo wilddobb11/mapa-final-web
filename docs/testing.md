@@ -39,9 +39,11 @@ Until the audit of 2026-12-23, the browser checks of each screen were one-off sc
 | 2026-12-24 | Layers panel, phase 2: the panel | 704 | 24 browser groups; screenshots at 1366 and 360 px. |
 | 2026-12-24 | Layers panel, phase 3: dragging | 704 | 25 browser groups, three runs. |
 | 2026-12-24 | Layers panel, phase 4: review and closing | 704 | 26 browser groups; axe in both themes; independent review. |
+| 2026-12-25 | Code comments and code map (comments only) | 704 | Built page byte for byte the same; `dotnet build desktop` with no warnings. |
+| 2026-12-25 | Code review of the whole repository | 704 | 26 browser groups; `npm audit` clean, nothing outdated in npm. |
 | 2026-12-25 | Code review, fixes of the medium findings | 707 | 26/26 browser groups; see [code-review.md](code-review.md). |
 | 2026-12-25 | Code review, fixes of the low findings | 711 | 28/28 browser groups; "Guardar" tried in a temporary copy of the `.exe`; review by a subagent. |
-| 2026-12-25 | Code review, maintenance notes (no change in behavior) | 711 | 28/28 browser groups; map, PNG, player view and dialogs identical before and after. |
+| 2026-12-26 | Code review, maintenance notes (no change in behavior) | 711 | 28/28 browser groups; map, PNG, player view and dialogs identical before and after. |
 
 ## Final stress tests, 2026-12-22
 
@@ -211,18 +213,19 @@ Done by Claude and, separately, by an independent reviewer. Nothing approved was
 - `npm test`: 47 files, 680 tests; `npm run test:browser`: 19/19 (the missions group now covers "Cerrar" and Esc); random campaigns 20 times longer.
 - The user tried missions by hand before this change and approved them, and tried the note afterwards (2026-12-24).
 
-## Not tested (as of 2026-12-24)
+## Not tested (as of 2026-12-26)
 
 - A real screen reader, Windows high contrast, 200 % text-only zoom.
 - Touch on a real device; a second screen.
 - Browsers other than Chrome; a full disk; real databases of old versions.
 - The mission screens with axe or in the light theme.
+- A download that fails or is cancelled in the `.exe`; a real out-of-memory failure.
 
 ## Guía de pruebas de «Mapa de relaciones»
 
 Marca cada línea al probarla y anota lo que viste cuando algo sea distinto.
 
-**Estado (2026-12-24):** secciones 1 a 5 y 7 comprobadas. La sección 6 se omitió. Las secciones 8 y 9 (interfaz nueva y panel de capas) están pendientes con el .exe nuevo.
+**Estado (2026-12-26):** secciones 1 a 5 y 7 a 9 comprobadas. La sección 6 se omitió. La sección 10 (arreglos de la revisión) está pendiente con el `.exe` reconstruido.
 
 ### Antes de empezar
 
@@ -289,18 +292,25 @@ Archivos de ejemplo: `prueba-mapa.json` (se abre con **Archivo › Cargar**) y `
 
 ### 8. La nueva interfaz (menús y rehacer)
 
-- [ ] Los menús **Archivo, Editar, Ver, Mapas y Ayuda** se abren con el ratón y con el teclado (flechas, Intro, Esc), y cada opción hace lo que dice.
-- [ ] **↶ ↷**, Ctrl+Z y Ctrl+Y deshacen y rehacen. **Ctrl+S** guarda, también mientras escribes en un campo.
-- [ ] **Archivo › Opciones**: cambiar entre tema claro y oscuro.
-- [ ] En **Mapas**: clic derecho en el fondo crea un mapa o una capa; al seleccionar un lugar o un trazo sus botones aparecen sobre el mapa.
-- [ ] Vista de jugadores: **Rehacer** devuelve lo deshecho, y Ctrl+S no hace nada.
+- [x] Los menús **Archivo, Editar, Ver, Mapas y Ayuda** se abren con el ratón y con el teclado (flechas, Intro, Esc), y cada opción hace lo que dice.
+- [x] **↶ ↷**, Ctrl+Z y Ctrl+Y deshacen y rehacen. **Ctrl+S** guarda, también mientras escribes en un campo.
+- [x] **Archivo › Opciones**: cambiar entre tema claro y oscuro.
+- [x] En **Mapas**: clic derecho en el fondo crea un mapa o una capa; al seleccionar un lugar o un trazo sus botones aparecen sobre el mapa.
+- [x] Vista de jugadores: **Rehacer** devuelve lo deshecho, y Ctrl+S no hace nada.
 
 ### 9. Panel «Mapas y capas»
 
 Guarda tus listas antes: lo que guardes con esta versión no lo abre una anterior.
 
-- [ ] **Capas** abre el panel; **Fijar** y **Soltar** (también en **Archivo › Opciones**) cambian entre columna fija y desplegable, y se recuerda al reabrir.
-- [ ] Ocultar con el ojo y cambiar la **opacidad** de una capa se ve al momento y en la vista de jugadores.
-- [ ] **▲ ▼** y arrastrar cambian el orden de capas y mapas; **Deshacer** lo devuelve.
-- [ ] «⋯»: renombrar, poner y quitar fondo, aplicar a las siguientes y borrar.
-- [ ] **Nueva capa…** con clic derecho abre el panel con la capa nueva.
+- [x] **Capas** abre el panel; **Fijar** y **Soltar** (también en **Archivo › Opciones**) cambian entre columna fija y desplegable, y se recuerda al reabrir.
+- [x] Ocultar con el ojo y cambiar la **opacidad** de una capa se ve al momento y en la vista de jugadores.
+- [x] **▲ ▼** y arrastrar cambian el orden de capas y mapas; **Deshacer** lo devuelve.
+- [x] «⋯»: renombrar, poner y quitar fondo, aplicar a las siguientes y borrar.
+- [x] **Nueva capa…** con clic derecho abre el panel con la capa nueva.
+
+### 10. Arreglos de la revisión de código
+
+Reconstruye antes el `.exe` (`npm run build:exe`).
+
+- [ ] En una misión, pide «al menos» `1.000`: un personaje con 500 no lo cumple y uno con `1.500` sí.
+- [ ] En el `.exe`, **Guardar** quita «Sin guardar en archivo» y al cerrar la ventana no pregunta.
