@@ -395,6 +395,14 @@ body.players #board { height: 100vh; }
   #places .map-stage:has(.fade-control:not([hidden])) .color-box { max-height: calc(100% - 14.5rem); }
   #places .map-stage:has(.fade-control:not([hidden]) :checked) .color-box { max-height: calc(100% - 16rem); }
 }
+/* The drawing or fog mode: a border over the map and, at the top left, its name and the way out. */
+.mode-frame { --mode: var(--accent); position: absolute; inset: 0; border: 4px solid var(--mode); pointer-events: none; }
+.mode-frame[data-mode='fog'] { --mode: #b45309; }
+.mode-strip { position: absolute; top: calc(0.5rem - 4px); left: calc(0.5rem - 4px); display: flex; align-items: center; gap: 0.75rem; padding: 0 0 0 0.75rem; border-radius: 6px; background: var(--mode); color: #ffffff; pointer-events: auto; }
+.mode-strip button { border-color: var(--mode); }
+@container (max-width: 40rem) {
+  .mode-strip { top: calc(3.75rem - 4px); }
+}
 .map-float { position: absolute; top: 0.5rem; right: 0.5rem; display: flex; gap: 0.5rem; }
 .missions h3 { font-size: 1rem; margin: 1rem 0 0.5rem; }
 .missions .field { display: flex; flex-direction: column; gap: 0.25rem; margin: 0.5rem 0; }

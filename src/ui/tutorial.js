@@ -88,7 +88,7 @@ const STEPS = [
       p('La pestaña «Mapas» dibuja dónde está cada uno. En el menú «Mapas», «Nuevo…» crea un mapa. El botón «Capas» abre el panel «Mapas y capas»: sus plantas, en el orden en que se dibujan (cámbialo con ▲ ▼ o arrastrando), si se ven, su opacidad y, en «⋯», su imagen de fondo (PNG). Puedes dejarlo fijo. Con «Rectángulo», «Círculo», «Polígono» o «Chincheta» marcas lugares. El clic derecho en el fondo crea un mapa o una capa.'),
       p('Arrastra el fondo, o usa las flechas, para moverte. Arrastra personajes desde la lista, o haz clic derecho y elige «Poner en…». Puedes agruparlos con «Iniciar grupo» y ver sus líneas con «Ver relaciones».'),
       p('Cada escena tiene su propio mapa y sus posiciones. «Aplicar … a las siguientes» (el mapa, en el menú «Mapas») copia lo dibujado hacia adelante, preguntando si algo es distinto.'),
-      p('«Dibujar» sirve para hacer el mapa a mano, capa por capa: pincel, líneas, figuras, texto y goma, con color de fondo o «Sin fondo». «Seleccionar» mueve o borra lo dibujado; sal con «Listo» o Esc.'),
+      p('«Dibujar» sirve para hacer el mapa a mano, capa por capa: pincel, líneas, figuras, texto y goma, con color de fondo o «Sin fondo». «Seleccionar» mueve o borra lo dibujado; sal con «Salir» o Esc.'),
       p('«Niebla» tapa y destapa cada capa: «Cubrir todo» y luego pincel, rectángulo, polígono o un lugar. «Vista de jugadores» muestra el mapa sin lo cubierto ni lo marcado como «Oculto para jugadores»; sal con «Salir» o Esc.'),
       p('«Misiones», en el mapa o en el menú «Mapas», apunta algo pendiente en un lugar: muestra quién está allí y cumple lo que pide, y se cierra como «Completada» o «Fallida».'),
     ],

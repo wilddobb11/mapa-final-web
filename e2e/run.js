@@ -971,12 +971,80 @@ await group('maps: draw, erase, select, undo and export', {}, async (s) => {
     return n;
   });
   expect(red > 500, 'the PNG has no drawing');
-  await s.press('Listo', '.draw-bar');
+  await s.press('Salir (Esc)', '.mode-strip');
   await wait(2500);
   await s.page.reload();
   await s.ready();
   await s.tab('places');
   expect((await s.ink()) > 500, 'the drawing was lost on reload');
+});
+
+await group('maps: the frame and the exit of the drawing and fog modes', {}, async (s) => {
+  const { page } = s;
+  await s.tab('places');
+  // The mode the strip names while it shows, or null; the frame goes with it.
+  const strip = () => s.$('.mode-strip', (e) => (e.offsetParent ? e.querySelector('strong').textContent : null));
+  const focused = () => page.evaluate(() => document.activeElement.textContent);
+  const esc = async () => {
+    await page.keyboard.press('Escape');
+    await wait();
+  };
+  const is = async (wanted, when) => {
+    const now = await strip();
+    expect(now === wanted, `${when}: ${now}`);
+  };
+  await is(null, 'without a mode');
+  for (const [button, name] of [['Dibujar', 'Modo dibujo'], ['Niebla', 'Modo niebla']]) {
+    await s.press(button, '#places');
+    await is(name, button);
+    await s.press('Salir (Esc)', '.mode-strip');
+    await is(null, `after leaving ${button}`);
+    expect((await focused()) === button, `the focus went to ${await focused()}`);
+    await s.press(button, '#places');
+    await esc();
+    await is(null, `after Esc in ${button}`);
+    expect((await focused()) === button, `after Esc the focus went to ${await focused()}`);
+  }
+
+  // In the fog, Esc cancels the shape, then lets go of the tool, then leaves; held down it does one thing.
+  await s.press('Niebla', '#places');
+  await s.press('Polígono', '.fog-bar');
+  const box = await s.canvasBox();
+  await page.mouse.click(box.x + 300, box.y + 400);
+  await wait();
+  const pressed = () => s.$('.fog-bar [data-tool="polygon"]', (b) => b.getAttribute('aria-pressed') === 'true');
+  await page.keyboard.down('Escape');
+  await page.keyboard.down('Escape');
+  await page.keyboard.down('Escape');
+  await page.keyboard.up('Escape');
+  await wait();
+  expect(await pressed(), 'a held Esc went on to let go of the tool');
+  await is('Modo niebla', 'after cancelling the shape');
+  await esc();
+  expect(!(await pressed()), 'the tool was not let go');
+  await is('Modo niebla', 'after letting go of the tool');
+
+  // What the Esc closes is not the mode.
+  await page.evaluate(() => [...document.querySelectorAll('.menu-bar button')].find((b) => b.textContent === 'Ver').click());
+  await wait();
+  await esc();
+  await is('Modo niebla', 'after closing a menu');
+  await s.press('Capas', '#places');
+  await esc();
+  await is('Modo niebla', 'after closing the layers panel');
+
+  // The players see neither; leaving their view goes back to the fog, not further.
+  await s.press('Vista de jugadores', '#places');
+  await is(null, 'in the player view, from the fog');
+  await esc();
+  await is('Modo niebla', 'back from the player view');
+  await esc();
+  await is(null, 'one more Esc');
+  await s.press('Dibujar', '#places');
+  await s.press('Vista de jugadores', '#places');
+  await is(null, 'in the player view, from the drawing');
+  await esc();
+  await is(null, 'back from the player view, the drawing left');
 });
 
 await group('maps: players see nothing under fog or marked hidden', {}, async (s) => {
@@ -1014,7 +1082,7 @@ await group('maps: a drawing and a place reach the later scenes', {}, async (s) 
   await s.setColor('.draw-bar input[type=color]', '#ff0000');
   await s.press('Línea', '.draw-bar');
   await s.drag([40, 250], [300, 250]);
-  await s.press('Listo', '.draw-bar');
+  await s.press('Salir (Esc)', '.mode-strip');
   await s.press('Escena siguiente', '#timeline');
   expect((await s.ink()) === 0, 'the drawing is in the next scene before applying');
   await s.press('Escena anterior', '#timeline');
@@ -1391,7 +1459,7 @@ await group('missions: create, read who is there, close, reopen, undo', {}, asyn
   expect((await painted(() => s.press('Niebla', '#places'))) === null, 'marked with the fog tools');
   await s.press('Niebla', '#places');
   expect((await painted(() => s.press('Dibujar', '#places'))) === null, 'marked while drawing');
-  await s.press('Listo', '#places');
+  await s.press('Salir (Esc)', '.mode-strip');
   expect((await painted(() => s.press('Vista de jugadores', '#places'))) === null, 'players see the mark');
   await s.press('Salir de la vista de jugadores', '#places');
 });
@@ -1659,7 +1727,7 @@ await group('color box: both maps, list, players, PNG, deleted attribute, foldin
   expect(!(await shown('#places .color-box')), 'players see the box');
   await page.keyboard.press('Escape');
   await wait(300);
-  for (const [mode, leave] of [['Niebla', 'Niebla'], ['Dibujar', 'Listo']]) {
+  for (const [mode, leave] of [['Niebla', 'Niebla'], ['Dibujar', 'Salir (Esc)']]) {
     await s.press(mode, '#places');
     expect(!(await shown('#places .color-box')), `the box stays with "${mode}"`);
     await s.press(leave, '#places');

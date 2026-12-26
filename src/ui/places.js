@@ -27,6 +27,7 @@ import { exportMapImage } from './placesExport.js';
 import { COUNTER_HEIGHT, DIM_ALPHA, NAME_FONT, counterBox, drawChanged, drawCounter, drawGround, drawGroup, drawMark, drawNode, onScreen } from './placesPaint.js';
 import { createColorBox } from './colorBox.js';
 import { createFadeControl } from './fadeControl.js';
+import { createModeFrame } from './modeFrame.js';
 import { ARROWS, make } from './dom.js';
 
 const FIT_MARGIN = 60;
@@ -156,7 +157,8 @@ export function mountPlaces(el, store, { loading, search, changes }) {
   const hint = make('p', { className: 'map-message', textContent: 'Crea un mapa: clic derecho aquí o menú «Mapas».' });
   const colorBox = createColorBox(store);
   const fadeControl = createFadeControl('places', () => scheduleDraw());
-  const stage = make('div', { className: 'map-stage' }, canvas, hint, colorBox, fadeControl.el, zoomControls); // in the bar the control would wrap it and move the map
+  const modeFrame = createModeFrame({ leave: () => leaveMode() });
+  const stage = make('div', { className: 'map-stage' }, canvas, modeFrame.el, hint, colorBox, fadeControl.el, zoomControls); // in the bar the control would wrap it and move the map
 
   const tools = createPlaceTools({
     store,
@@ -242,7 +244,8 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     focusMap: () => canvas.focus({ preventScroll: true }),
   });
   const fogButton = button('Niebla', () => {
-    mode = mode === 'fog' ? 'places' : 'fog';
+    if (mode === 'fog') return leaveMode();
+    mode = 'fog';
     fog.reset();
     tools.hide();
     selectedId = null;
@@ -259,7 +262,6 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     onChange: () => showTools(),
     shown: () => layerShown(),
     focusMap: () => canvas.focus({ preventScroll: true }),
-    leave: () => stopDrawing(),
   });
   contextBar.append(draw_.removeButton);
   const drawButton = button('Dibujar', () => {
@@ -279,6 +281,12 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     placeControls();
     render();
     if (focus) drawButton.focus();
+  }
+  // Out of the drawing or the fog, to the button that opened it.
+  function leaveMode() {
+    if (mode === 'draw') return stopDrawing();
+    toPlaces();
+    fogButton.focus();
   }
   // Back to places from the fog or drawing tools, for what only makes sense there.
   function toPlaces() {
@@ -370,14 +378,14 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     // An Esc nothing else used leaves the view. Wherever the focus is, a shape or a tool goes first, and
     // a key held down never goes on to leave.
     if (!players || e.key !== 'Escape' || e.defaultPrevented || e.repeat || document.querySelector('dialog[open]')) return;
-    if (fog.key(e)) e.preventDefault();
-    else leavePlayers();
+    e.preventDefault(); // the fog the master may go back to stays
+    if (!fog.key(e)) leavePlayers();
   });
-  // The same Esc leaves the drawing mode, once nothing is in progress.
+  // The same Esc leaves the drawing or the fog, once nothing is in progress.
   document.addEventListener('keydown', (e) => {
-    if (mode !== 'draw' || el.hidden || e.key !== 'Escape' || e.defaultPrevented || e.repeat || document.querySelector('dialog[open]')) return;
+    if (mode === 'places' || players || el.hidden || e.key !== 'Escape' || e.defaultPrevented || e.repeat || document.querySelector('dialog[open]')) return;
     e.preventDefault();
-    if (!draw_.key(e)) stopDrawing();
+    if (!active().key(e)) leaveMode();
   });
   // Whichever tools the canvas works with now.
   const active = () => ({ places: tools, fog, draw: draw_ })[mode];
@@ -396,6 +404,7 @@ export function mountPlaces(el, store, { loading, search, changes }) {
     missionButton.disabled = !mapId && !store.activeRole().missions.length;
     playerBar.el.hidden = !players;
     if (players) playerBar.sync();
+    modeFrame.set(players || !mapId || mode === 'places' ? null : mode);
     placeBar.hidden = mode !== 'places';
     fog.bar.hidden = mode !== 'fog' || !mapId;
     draw_.bar.hidden = mode !== 'draw' || !mapId;

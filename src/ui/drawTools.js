@@ -34,7 +34,7 @@ function button(label, onClick) {
 }
 
 // The "Dibujar" mode: its toolbar, pointer and keyboard handling over the map.
-export function createDrawTools({ store, mapId, view, center, redraw, onChange, shown, focusMap, leave }) {
+export function createDrawTools({ store, mapId, view, center, redraw, onChange, shown, focusMap }) {
   let tool = 'brush';
   let draft = null; // points of what is being drawn, in map units
   let cursor = null; // where the keyboard points
@@ -205,7 +205,6 @@ export function createDrawTools({ store, mapId, view, center, redraw, onChange, 
     field('Fondo', background),
     noBackground,
     field('Capa', layers),
-    button('Listo', () => leave()),
   );
 
   return {

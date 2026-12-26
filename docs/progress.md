@@ -11,7 +11,7 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 - Attributes with colored categories (part 1 of 4), with the ticks of the color box, are on `master` and pushed (2026-12-26).
 - Search suggestions (part 2 of 4) are finished, approved, on `master` and pushed (2026-12-26).
 - Fading far lines (part 3 of 4) is finished, approved, on `master` and pushed (2026-12-26).
-- Next (design in `superpowers/specs/`): 4) drawing interface, designed and approved; no code yet.
+- In progress, on branch `draw-interface`: 4) drawing interface, plan approved (2026-12-26), phase 1 built and waiting for the user's review.
 - Where the work differs from its plans, it stays as approved (user, 2026-12-24).
 - Left aside (user, 2026-12-24): checks of touch, a second screen and accessibility with real tools. Phone layout postponed.
 
@@ -229,3 +229,9 @@ New work is recorded here, one short entry per phase, newest at the bottom.
 **Built:** tutorial, README, `docs/project.md`, test guide section 13 and pending checks; `release/` and the desktop zip rebuilt.
 **Independent review** (one subagent, whole branch): nothing critical. Fixed, tests first: with the layers panel fixed and a window of 900 to 1170 px, the bar of the selection covered the control, or the control had no room; on the physical maps the lines passed by by a search were faded twice, almost to nothing. Left: pending faults 15 and 16.
 **Checks:** `npm test` 815 tests; browser groups 48/48; screenshots at 900, 1100 and 320 px. The page inside the `.exe` is the current `dist/index.html`, and the zip holds that `.exe`; it has not been run.
+
+## Drawing interface, phase 1: frame and exit - 2026-12-26 - approved by user: yes
+
+**Built:** `src/ui/modeFrame.js`: a frame over the map, blue in "Dibujar" and orange in "Niebla", and a strip with the name of the mode and "Salir (Esc)", which takes the place of "Listo".
+**How:** the strip floats at the top left, so that nothing moves. In the fog, Esc cancels the shape, then lets go of the tool, then leaves; held down it does one thing. Players see neither; the Esc that leaves their view goes back to the fog the master had, without leaving it too.
+**Checks:** `npm test` 815 tests; browser groups 49/49, one new. Screenshots in both themes, at 360 px and at 900 px with the panel fixed: the strip covers no button.

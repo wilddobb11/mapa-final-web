@@ -1,6 +1,6 @@
 # Drawing interface - design
 
-Date: 2026-12-26. Status: approved by the user (2026-12-26). Part 4 of 4.
+Date: 2026-12-26. Status: approved by the user (2026-12-26). Part 4 of 4. Settled with the evaluation, approved with the plan (2026-12-26).
 
 ## Intent
 
@@ -33,7 +33,10 @@ A) Vertical toolbox at the left of the map, as in drawing programs. B) Small but
 
 - The fog tools stay in their current bar; the mode only gains the frame and the strip.
 - Slider ranges include today's three sizes: brush 1 to 60, eraser 5 to 100, text 10 to 96.
-- On a low window the toolbox uses two columns and scrolls.
+- The toolbox always has two columns, since one does not fit at 1366 x 768, and scrolls on a low window.
+- The strip and the toolbox float over the map, at the top left, so that opening them moves nothing.
+- The preview of the size is a sample at the center of the map while the slider moves, as thick as the stroke will be at that zoom, with a number beside the slider.
+- The frame is blue for drawing and orange for fog. "Niebla" stays pressed in its bar, as before; only "Listo" goes away.
 
 ## How (builder)
 

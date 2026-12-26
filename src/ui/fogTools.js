@@ -218,6 +218,7 @@ export function createFogTools({ store, mapId, view, center, redraw, onChange, s
     key(e) {
       if (tool === 'move') return false;
       if (e.key === 'Escape') {
+        if (e.repeat) return true; // held down, it does one thing
         if (draft) drop();
         else tool = 'move';
         cursor = null;
