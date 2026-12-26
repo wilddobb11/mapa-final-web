@@ -144,3 +144,4 @@ After an independent review of the design: deleting a layer leaves its character
 - Attributes passed to `master` and pushed. Reviewing the three designs left, the user decided: the search finds free properties named like a relation type; changed lines are not faded with "Ver cambios"; on a physical map only distance fades a line, strong ones too; a second Esc leaves the fog. The plan of the search suggestions (3 phases) was approved; phase 1 built.
 - The user approved phase 1 of the search suggestions (committed) and asked for phase 2, the list on screen. Built.
 - The user approved phase 2 of the search suggestions (committed) and asked for phase 3, the closing: texts, independent review and its fixes, `.exe` and zip. Built.
+- The user approved phase 3 of the search suggestions (committed) and had part 2 passed to `master`; its design and plan are archived. They asked for an evaluation of part 3 and its plan.

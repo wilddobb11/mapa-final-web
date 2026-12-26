@@ -25,6 +25,7 @@ The text is as it was written. Where two documents differ, the later one wins. P
 - [Simpler interface: menu bar and redo (design)](#2026-12-24-interface-design)
 - [Maps and layers panel: design](#2026-12-24-layers-panel-design)
 - [Attributes with colored categories - design](#2026-12-26-attributes-design)
+- [Search suggestions - design](#2026-12-26-search-suggestions-design)
 
 **Work plans**
 
@@ -39,6 +40,7 @@ The text is as it was written. Where two documents differ, the later one wins. P
 - [Interface plan: menu bar and redo](#2026-12-24-interface-implementation)
 - [Maps and layers panel: work plan](#2026-12-24-layers-panel-implementation)
 - [Attributes with colored categories - implementation plan](#2026-12-26-attributes-implementation)
+- [Search suggestions: work plan (part 2 of 4)](#2026-12-26-search-suggestions-implementation)
 
 **Progress log**
 
@@ -1634,6 +1636,50 @@ No new dependencies; UI in Spanish; keyboard usable, both themes; test first for
 #### Left to the builder
 
 Exact styles and sizes, where the folded state of the box is kept, and the split into phases.
+
+<a id="2026-12-26-search-suggestions-design"></a>
+
+*Originally `docs/superpowers/specs/2026-12-26-search-suggestions-design.md`.*
+
+### Search suggestions - design
+
+Date: 2026-12-26. Status: approved by the user (2026-12-26). Part 2 of 4; built after attributes.
+
+#### Intent
+
+The user does not always remember what a list holds (property names, values). The search box must show it.
+
+#### Goals
+
+- Pressing the empty search box shows what the list has, without typing.
+- Typing narrows the suggestions. Free typing keeps working as today.
+
+#### Non-goals
+
+A query builder, saved searches, changes to what a query matches (beyond attributes, part 1).
+
+#### Approaches
+
+A) List visible as soon as the box is pressed. B) Only while typing: less in the way, useless when nothing is remembered. The user chose **A**.
+
+#### Behavior
+
+- Empty box: three groups, "Atributos", "Propiedades" (names) and "Relaciones" (types). A group with nothing is not shown; with all three empty, no list.
+- Choosing an attribute or a property writes its name and lists its values (categories), each with how many characters have it. Choosing a value writes name and value, and searches.
+- Choosing a relation type writes it and searches. Types the search cannot find today (under 3 letters) are not offered.
+- While typing: matching property names, values (as "facción: Rebeldes"), relation types and character names, ignoring case and accents. Choosing a character writes their name.
+- Mouse, arrows and Enter; Esc closes the list, a second Esc clears as today. Enter with no suggestion highlighted jumps to the next match, as today.
+- A long group scrolls; it never pushes the page.
+
+#### Calls of Claude, to check
+
+- A value contained in a longer one matches both ("Chile" also finds "Chile Norte"), as the search does today.
+- Agreed with the user (2026-12-26): free properties with the same word as a relation type are found too, as attributes are, so that no suggestion comes out empty.
+- Suggestions come from the scene on screen for relation types, as the search does.
+
+#### How (builder)
+
+A pure function in `model/` gives the suggestions for a role and a text; a new `ui/` file draws the list as an accessible combobox. Computed once per role revision. No new dependencies.
 
 ## Work plans
 
@@ -3944,6 +3990,48 @@ openMissionEditor(store, { missionId?, mapId?, placeId?, returnFocus })
 - [x] Update the texts; `npm test`, `npm run test:browser`, `npm run bench` with no failed step.
 - [x] One reviewer subagent on the whole branch (not Fable); fix what it finds, tests first.
 - [ ] `npm run build:exe`; after approval, move spec and plan into `docs/history.md`.
+
+<a id="2026-12-26-search-suggestions-implementation"></a>
+
+*Originally `docs/superpowers/plans/2026-12-26-search-suggestions.md`.*
+
+### Search suggestions: work plan (part 2 of 4)
+
+Spec: [2026-12-26-search-suggestions-design.md](#2026-12-26-search-suggestions-design). Approved by the user (2026-12-26). New branch `suggestions`, from `master`.
+Each phase is tests first, gets an entry in `docs/progress.md`, stops for your review and is committed when you approve it.
+I implement it myself, with one reviewer subagent at the end. No new dependencies, UI in Spanish, nothing pushed unless you ask.
+
+#### Phase 1: data (no new screen, but the search improves)
+- [x] Save this plan in the project, correct the lines that say attributes are not on `master`, and write in the designs what you decided on 2026-12-26:
+  - Lines: with "Ver cambios" on, the lines that changed are never faded; the others fade as usual.
+  - Lines on the physical map: "far" is the distance between the characters on that map, compared with the usual length of its lines. With the option on, only distance counts: strong relations (10 or -10) fade too.
+  - Lines on the relation map: as designed, the stronger the relation the less it fades, and 10 or -10 never does.
+  - Fog: a second Esc leaves the mode, as in "Dibujar"; the frame is never shown in the player view.
+- [x] `src/model/search.js`: a free property with the same word as a relation type is found, as attributes already are. `facción aliados` gives those characters; `aliados` alone gives them and the relations.
+- [x] New `src/model/suggestions.js`, a pure function from a list and a text to what to offer:
+  - Empty text: "Atributos", "Propiedades" and "Relaciones"; an empty group is left out.
+  - A chosen attribute or property: its values, each with how many characters have it.
+  - Text being typed: names of properties, values, relation types and characters, ignoring case and accents.
+- [x] Relation types come from the scene on screen; those the search cannot find (under 3 letters) are not offered.
+
+#### Phase 2: the list on screen
+- [x] New `src/ui/suggestions.js`, joined to the box in `src/ui/search.js`. It floats over the page, so nothing moves, and scrolls when long.
+- [x] Mouse, arrows and Enter. The first Esc closes the list, the second clears. Enter with nothing highlighted goes to the next match, as today.
+- [x] Choosing a property writes its name and opens its values; choosing a value, a relation type or a character writes it and searches.
+- [x] It closes when leaving the box or changing list, and is announced to screen readers.
+- [x] Browser checks: mouse, keyboard only, both themes, 360 px wide.
+
+#### Phase 3: closing
+- [x] Tutorial, README, `docs/project.md`, test guide and pending checks.
+- [x] Independent review and its fixes, full tests, `.exe` and desktop zip rebuilt.
+
+#### Cases I will test on purpose
+- Every suggestion offered finds at least one character or relation when chosen.
+- An attribute and a free property with the same name: offered once, with the values of both.
+- Values with spaces, colons, accents, only numbers or very long; empty values are not offered.
+- Undo, a scene change or an edit while the list is open: it never offers what no longer exists.
+- 2500 characters with thousands of different values: typing stays fluid and the list shows a limited number.
+- Ctrl+Z, dialogs and the player view behave as before with the list open.
 
 ## Progress log
 

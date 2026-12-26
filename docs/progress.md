@@ -9,7 +9,8 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 - Untried by the user: the items under "Review fixes", "Attributes" and "Search suggestions" in [pending-checks.md](pending-checks.md).
 - `release/` was rebuilt on 2026-12-26 with attributes and the search suggestions; that build has not been run. The desktop zip holds the same build and the test guide with sections 11 and 12.
 - Attributes with colored categories (part 1 of 4), with the ticks of the color box, are on `master` and pushed (2026-12-26).
-- In progress, on branch `suggestions` (designs in `superpowers/specs/`): 2) search suggestions, all 3 phases built, the closing waiting for the user's review; then 3) fading long lines and 4) drawing interface, designed and approved, plans still to write.
+- Search suggestions (part 2 of 4) are finished, approved and on `master` (2026-12-26).
+- Next (designs in `superpowers/specs/`): 3) fading far lines and 4) drawing interface, designed and approved; no code yet.
 - Where the work differs from its plans, it stays as approved (user, 2026-12-24).
 - Left aside (user, 2026-12-24): checks of touch, a second screen and accessibility with real tools. Phone layout postponed.
 
