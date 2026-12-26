@@ -27,6 +27,7 @@ import { exportMapImage } from './placesExport.js';
 import { COUNTER_HEIGHT, DIM_ALPHA, NAME_FONT, counterBox, drawChanged, drawCounter, drawGround, drawGroup, drawMark, drawNode, onScreen } from './placesPaint.js';
 import { createAspectBox } from './aspectBox.js';
 import { iconButton } from './drawToolbox.js';
+import { freeArea } from './freeArea.js';
 import { createFadeControl } from './fadeControl.js';
 import { createModeFrame } from './modeFrame.js';
 import { ARROWS, make } from './dom.js';
@@ -487,7 +488,11 @@ export function mountPlaces(el, store, { loading, search, changes, sheet, onPane
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const board = buildBoard(store.activeRole(), mapId, { players });
     // A map fitted while it was empty is fitted again once it has something, unless the user moved it.
-    if (!views.has(mapId) || views.get(mapId) === START_VIEW) views.set(mapId, fit(board, seen()));
+    if (!views.has(mapId) || views.get(mapId) === START_VIEW) {
+      const free = freeArea(stage, sheet.covered());
+      const fitted = fit(board, free.size);
+      views.set(mapId, fitted === START_VIEW ? fitted : panBy(fitted, free.x, free.y));
+    }
     const view = views.get(mapId);
     const colors = MAP_PALETTE[document.documentElement.dataset.theme];
     if (fogMapId !== mapId) {

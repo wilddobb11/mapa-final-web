@@ -12,9 +12,9 @@ It is delivered as a single `dist/index.html` that opens by double click, and as
 
 **Lists.** Each list is independent, with its own characters, scenes, maps and missions. No limit of characters.
 
-**Characters.** Name, color and free properties. A checkbox hides a character from the relation map only.
+**Characters.** Name, color and free properties. Edited in its sheet, at the right. An eye in the list hides a character from the relation map only.
 
-**Attributes.** An attribute of the list ("bando") has categories, each with a name and a color; a character has at most one per attribute, the same in every scene. Edited in "Archivo" > "Atributos…" (with a checklist to move many at once) and in the character editor. "Colorear por", in the "Colores" box over both kinds of map, chooses the own color or an attribute for the maps, the character list, the player view and the PNG; it is saved with the list and is not an undo step. The box has a tick for each category: unticked, it gives no color (also saved with the list, not undone). Without category, or with it unticked, a character is almost transparent with a dashed outline; the dead stay gray. The search, the missions and the CSV read attributes like properties. Renaming one does not change the missions that ask for it, and an ended mission only marks what no longer exists.
+**Attributes.** An attribute of the list ("bando") has categories, each with a name and a color; a character has at most one per attribute, the same in every scene. Edited in "Archivo" > "Atributos…" (with a checklist to move many at once) and in the character sheet. "Colorear por", in the "Aspecto" box over both kinds of map, chooses the own color or an attribute for the maps, the character list, the player view and the PNG; it is saved with the list and is not an undo step. The box has a tick for each category: unticked, it gives no color (also saved with the list, not undone). Without category, or with it unticked, a character is almost transparent with a dashed outline; the dead stay gray. The search, the missions and the CSV read attributes like properties. Renaming one does not change the missions that ask for it, and an ended mission only marks what no longer exists.
 
 **Matrix.** A relation from one character to another: a value from -10 to 10 and a type. "Igual en ambos sentidos" is on by default.
 
@@ -22,7 +22,7 @@ It is delivered as a single `dist/index.html` that opens by double click, and as
 
 **Fading far lines.** "Atenuar lejanas" draws long lines fainter, as much as a slider says (10 to 90 %), with its own choice for "Relaciones" and for the physical maps; it belongs to the app, not to the list. Far is measured on each map, between its short lines (10th percentile) and its long ones (90th). In "Relaciones" the strength protects a line, by the stronger of its two directions, and 10 or -10 never fades; on the physical maps only the distance counts. Lines of a selected character, found by a search or changed ("Ver cambios") are in full. The player view and the PNG follow it.
 
-**Search and locate.** By name, property, attribute or relation type, with an optional name and value (`Ana enemigos`, `amigos 5`). A word that is both a relation type and a name, value or category finds all of them; a property with its value (`facción aliados`) finds only that. What does not match is dimmed. Under the box a list offers what the list of characters holds: attributes, properties and relation types when it is empty; the values of a chosen property, with how many have each; and values, types and characters while typing (50 of each at most). "Localizar" shows a character on the tab on screen.
+**Search and locate.** By name, property, attribute or relation type, with an optional name and value (`Ana enemigos`, `amigos 5`). A word that is both a relation type and a name, value or category finds all of them; a property with its value (`facción aliados`) finds only that. What does not match is dimmed. Under the box a list offers what the list of characters holds: attributes, properties and relation types when it is empty; the values of a chosen property, with how many have each; and values, types and characters while typing (50 of each at most). "Localizar" shows a character on the map on screen; from the matrix, on "Relaciones".
 
 **Timeline.** Each scene is an independent page with its own relations, statuses, maps, positions, fog and drawings: editing one never changes another. Properties belong to the character, not to the scene. "Ver cambios" highlights what differs from the previous scene.
 
@@ -36,13 +36,15 @@ It is delivered as a single `dist/index.html` that opens by double click, and as
 
 **Missions.** A reminder at a place of a map, with requirements on character properties and attributes ("al menos", "igual a"; numbers as written in Spanish, `1.000` is a thousand and `1,5` has decimals). Its card shows who stands there in the scene on screen and who meets each requirement; it is closed by hand as completed or failed, keeping who was there and a note. Missions are not tied to a scene and players never see them.
 
-**Files.** "Guardar" downloads one list as `.json` (format version 8; older versions load). The list then counts as saved: in the `.exe` once the download ends, in a browser as soon as it starts, since the page is not told more. CSV import and export of characters. PNG export of the map on screen, always with the light palette.
+**Files.** "Guardar" downloads one list as `.json` (format version 8; older versions load). The list then counts as saved: in the `.exe` once the download ends, in a browser as soon as it starts, since the page is not told more. CSV import and export of characters. PNG export of the map on screen (from the matrix, the one of relations), always with the light palette.
 
 **Also.** Undo and redo (60 steps per list; Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z), dark mode, a tutorial and an example list on the first run.
 
 ## The screen
 
-One top row: the title (with "Sin guardar en archivo" under it), the menu bar, the quick buttons "Guardar", ↶ and ↷, and the list selector. The menu bar works with mouse and keyboard.
+The map takes the window and the rest shows when it is needed. One top row: the menu bar (mouse and keyboard), the quick buttons "Guardar", ↶ and ↷, the notice "Sin guardar en archivo" (a dot under 1200 px), the three views and the list selector. One view fills the center: "Relaciones", "Mapas" or "Matriz".
+
+At the left, the search box and the list of characters. "+" opens the field for a new one; "‹" folds the panel, which is remembered. A click on a character opens its sheet at the right; one on the map only changes the character of a sheet already open, and "Ver ficha", in the right click menu of the map, opens it.
 
 | Menu | Holds |
 | --- | --- |
@@ -52,9 +54,9 @@ One top row: the title (with "Sin guardar en archivo" under it), the menu bar, t
 | Mapas | New, rename, delete map; layers, places, missions; apply the map to the later scenes |
 | Ayuda | Tutorial |
 
-Over a physical map there is one bar (map selector, place tools, "Niebla", "Dibujar"). Zoom buttons, the "Colores" box (foldable; not with the fog or drawing tools) and the actions of what is selected float over the map; "Misiones", "Capas" and "Vista de jugadores" stay at its top right. While drawing or in the fog, a colored frame surrounds the map and a strip at its top left names the mode and leaves it, as Esc does once nothing is in progress; the drawing tools are in a toolbox under it. Players see none of it. A right click on the ground of a map offers a new map or a new layer.
+Everything floats over a map in three rows, so nothing moves it: at the top, the map selector ("Generar mapa" and "Reorganizar" in "Relaciones") and, at the right, "Misiones", "Capas", "Vista de jugadores" and "Aspecto"; in the middle, the toolbox at the left (places, "Niebla" and "Dibujar") and the "Aspecto" box, closed at first, with "Colorear por" and "Atenuar lejanas"; at the bottom, the actions of what is selected, the hint and the zoom. While drawing or in the fog, a colored frame surrounds the map, the toolbox holds the tools of the mode, and a strip beside the map selector names the mode, holds its bar and leaves it, as Esc does once nothing is in progress. Players see neither the frame nor its name. On a narrow map the bars wrap and the toolbox lies in rows. A right click on the ground of a map offers a new map or a new layer.
 
-The "Mapas y capas" panel, at the right of the map, lists the maps and their layers (the top one drawn over the others): choose, reorder with ▲ ▼ or by dragging with the mouse, show or hide, set the opacity, and under "⋯" rename, set or remove the background, apply to later scenes and delete. It is a dropdown or a fixed column, as chosen there or in "Opciones"; below 900 px it goes under the map. The player view never shows it.
+The "Mapas y capas" panel, at the right of the map, lists the maps and their layers (the top one drawn over the others): choose, reorder with ▲ ▼ or by dragging with the mouse, show or hide, set the opacity, and under "⋯" rename, set or remove the background, apply to later scenes and delete. It and the character sheet share a place, one at a time: over the map or in a fixed column, as chosen with "Fijar" or in "Opciones"; below 900 px they go under the map. Fixed, the layers come back when the sheet closes. The player view never shows it.
 
 ## Where the data lives
 
@@ -70,7 +72,7 @@ The "Mapas y capas" panel, at the right of the map, lists the maps and their lay
 | --- | --- |
 | `src/model` | Data and rules, without DOM: roles, store, undo journal, scenes, maps, placement, fog, drawing, missions, files, autosave. |
 | `src/layout`, `src/map` | Automatic layout, geometry and view transforms. |
-| `src/ui` | Screens and canvas drawing, plain DOM. `places.js` is the "Mapas" tab, with its painting in `placesPaint.js` and the image export in `placesExport.js`. |
+| `src/ui` | Screens and canvas drawing, plain DOM. `places.js` is the "Mapas" view, with its painting in `placesPaint.js` and the image export in `placesExport.js`. |
 | `desktop` | C# WinForms + WebView2 window that embeds the built page. |
 | `tests`, `e2e`, `bench` | Unit tests, browser checks, measurements. |
 
@@ -93,8 +95,8 @@ Every source file (tests aside) starts with a comment that says what it does; th
 | Physical maps | `model/maps.js`, `placement.js`, `boardView.js`, `fog.js`, `drawing.js`, `missions.js` |
 | Saving | `model/storage.js` and `autosave.js` (IndexedDB), `fileFormat.js` with `fileMaps.js`, `fileFog.js`, `fileDrawing.js`, `fileMissions.js`, `fileAttributes.js` (`.json`), `migrate.js`, `legacyStorage.js`, `settings.js` |
 | Geometry and layout | `map/geometry.js`, `map/viewport.js`, `layout/force.js` |
-| Screen: top and bars | `ui/topbar.js`, `menuBar.js`, `viewMenus.js`, `contextMenu.js`, `timeline.js`, `search.js`, `suggestions.js`, `fadeControl.js`, `modeFrame.js`, `options.js`, `theme.js`, `tutorial.js`, `loading.js`, `example.js`, `dom.js` (shared element and dialog helpers) |
-| Screen: characters and relations | `ui/characters.js`, `characterDialogs.js`, `statuses.js`, `attributes.js`, `matrix.js`, `map.js`, `colorBox.js`, `changeView.js` |
+| Screen: top and bars | `ui/topbar.js`, `menuBar.js`, `viewMenus.js`, `contextMenu.js`, `timeline.js`, `search.js`, `suggestions.js`, `fadeControl.js`, `modeFrame.js`, `freeArea.js`, `options.js`, `theme.js`, `tutorial.js`, `loading.js`, `example.js`, `dom.js` (shared element and dialog helpers) |
+| Screen: characters and relations | `ui/characters.js`, `characterSheet.js`, `leftPanel.js`, `characterDialogs.js`, `statuses.js`, `attributes.js`, `matrix.js`, `map.js`, `aspectBox.js`, `changeView.js` |
 | Screen: maps tab | `ui/places.js`, `placesPaint.js`, `placesExport.js`, `layersPanel.js`, `placeTools.js`, `placeList.js`, `groups.js`, `drawTools.js`, `drawToolbox.js`, `drawPaint.js`, `fogTools.js`, `fogPaint.js`, `playerView.js`, `missions.js`, `applyDialog.js`, `imageImport.js`, `exportPng.js` |
 | Outside the web app | `desktop/` (.exe), `tests/` (one file per module or topic), `e2e/run.js`, `bench/` |
 

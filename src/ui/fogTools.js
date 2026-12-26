@@ -140,7 +140,7 @@ export function createFogTools({ store, mapId, view, center, redraw, onChange, s
     });
   });
   applyButton.className = 'fog-apply'; // not offered in the player view
-  applyButton.setAttribute('aria-label', 'Aplicar niebla a las siguientes');
+  applyButton.setAttribute('aria-label', 'Aplicar a las siguientes (niebla)');
   applyButton.setAttribute('aria-haspopup', 'menu');
   const toolbox = make('div', { className: 'toolbox fog-tools', hidden: true }, ...modes, ...toolButtons, size);
   const bar = make('div', { className: 'mode-bar fog-bar', hidden: true }, whole('Cubrir todo', coverAll), whole('Destapar todo', revealAll), applyButton);

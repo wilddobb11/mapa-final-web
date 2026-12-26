@@ -96,7 +96,7 @@ Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 
 
 - [ ] Creating attributes and categories, and moving many characters at once with "Personajes…".
 - [ ] "Colorear por" on both maps, the list, the player view and the PNG.
-- [ ] Unticking a category in the "Colores" box.
+- [ ] Unticking a category in "Aspecto".
 - [ ] The search, a mission and the CSV with attributes.
 - [ ] A finished mission whose attribute was deleted.
 - [ ] The `.exe` rebuilt with attributes opens your lists.
@@ -123,3 +123,13 @@ Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 
 - [ ] The frame, "Salir (Esc)" and Esc in "Dibujar" and in "Niebla".
 - [ ] The toolbox: every tool, the color and the slider with its sample.
 - [ ] The `.exe` rebuilt with it opens your lists and your drawings.
+
+## Map-first interface
+
+Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 15. On the local branch `map-first`, not on GitHub until the user has evaluated it.
+
+- [ ] The three views, the left panel ("+", folding, the eye) and the search.
+- [ ] The character sheet: opening, typing and closing at once, "Fijar", with the layers panel.
+- [ ] "Aspecto" on both maps.
+- [ ] "Niebla" and "Dibujar" with their new toolbox and strip; the player view.
+- [ ] The `.exe` rebuilt with it opens your lists.

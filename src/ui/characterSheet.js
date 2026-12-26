@@ -24,6 +24,7 @@ export function mountSheet(el, store, { onLocate, onMode, giveFocus }) {
   let id = null; // the character shown
   let mode = getLayersPanel();
   let forceSync = false;
+  let refused = false; // the last click or key left a value that was not taken
   let fieldsKey = null;
   let fields = null;
   const listeners = new Set();
@@ -51,6 +52,7 @@ export function mountSheet(el, store, { onLocate, onMode, giveFocus }) {
     } catch (error) {
       if (!(error instanceof RoleError)) throw error;
       setMessage(error.message);
+      refused = true;
       forceSync = true; // revert the field that failed, even though it has focus
       render();
       forceSync = false;
@@ -212,18 +214,19 @@ export function mountSheet(el, store, { onLocate, onMode, giveFocus }) {
   }
 
   // A field applies what was typed when it loses the focus: here, before it goes away.
+  // False when it was refused, also if the click that leaves the field did it just before.
   function applyTyped() {
-    setMessage('');
     if (body.contains(document.activeElement)) document.activeElement.blur();
-    return !status.textContent;
+    return !refused;
   }
+  for (const gesture of ['pointerdown', 'keydown']) window.addEventListener(gesture, () => (refused = false), true);
 
   function close() {
     if (!id) return;
     const focused = el.contains(document.activeElement);
     const field = document.activeElement;
     // Refused (a repeated name): it stays, with the reason in sight.
-    if (!applyTyped()) return field.focus();
+    if (!applyTyped()) return void (body.contains(field) && field.focus());
     if (focused) el.focus();
     set(null);
   }
@@ -254,7 +257,7 @@ export function mountSheet(el, store, { onLocate, onMode, giveFocus }) {
   return {
     show(next, { focus = false } = {}) {
       if (next !== id) {
-        applyTyped();
+        if (!applyTyped()) return; // it stays, with the reason in sight
         set(next);
       }
       // On narrow windows it is under the map.

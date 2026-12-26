@@ -42,16 +42,16 @@ const STEPS = [
   {
     title: 'Añadir personajes',
     body: () => [
-      p('En la pestaña «Personajes», escribe un nombre y pulsa «Añadir personaje» (o Intro).'),
-      p('Pulsa un personaje de la lista para cambiar su nombre y su color, usar «Añadir propiedad» o «Borrar personaje». La casilla junto al nombre decide si sale en el mapa de relaciones.'),
-      p('Con «Atributos…», en «Archivo», repartes a los personajes en categorías con color (por ejemplo, un atributo «bando» con «Aliado» y «Enemigo»). En el cuadro «Colores», sobre el mapa, «Colorear por» elige qué atributo da el color, y al desmarcar una categoría sus personajes lo pierden.'),
+      p('La lista está a la izquierda. Pulsa «+», escribe un nombre y pulsa «Añadir» (o Intro). Con «‹» pliegas la lista y el mapa gana sitio.'),
+      p('Pulsa un personaje de la lista y se abre su ficha a la derecha: su nombre, su color, sus estados, «Añadir propiedad» o «Borrar personaje». Ciérrala con «×» o Esc, o pulsa «Fijar» para dejarla al lado del mapa. El ojo junto al nombre decide si sale en el mapa de relaciones.'),
+      p('Con «Atributos…», en «Archivo», repartes a los personajes en categorías con color (por ejemplo, un atributo «bando» con «Aliado» y «Enemigo»). En «Aspecto», sobre el mapa, «Colorear por» elige qué atributo da el color, y al desmarcar una categoría sus personajes lo pierden.'),
       p('En «Archivo», «Personajes (CSV)»: «Importar…» añade varios a la vez desde un archivo con una columna «nombre», y «Exportar…» guarda los personajes en un archivo que puedes abrir en Excel.'),
     ],
   },
   {
     title: 'Llenar la matriz',
     body: () => [
-      p('En la pestaña «Matriz», pulsa una casilla: es la relación del personaje de la fila hacia el de la columna.'),
+      p('Arriba, en «Matriz», pulsa una casilla: es la relación del personaje de la fila hacia el de la columna.'),
       p('Pon un valor de -10 a 10 (negativo es rechazo) y un tipo de relación, como «amigos» o «rivales», y pulsa el «Guardar» de ese editor. «Quitar relación» la deja vacía.'),
       p('«Igual en ambos sentidos» viene marcado; desmárcalo para una relación de un solo sentido.'),
     ],
@@ -59,7 +59,7 @@ const STEPS = [
   {
     title: 'Generar el mapa',
     body: () => [
-      p('Pulsa «Generar mapa». Los personajes con más relación quedan cerca y los que se rechazan, lejos.'),
+      p('En «Relaciones», pulsa «Generar mapa». Los personajes con más relación quedan cerca y los que se rechazan, lejos.'),
       p('Las líneas azules son relaciones positivas y las rojas discontinuas, negativas; cuanto más gruesa, más fuerte.'),
       p('Si añades, muestras u ocultas personajes, o quieres recolocarlos según los nuevos valores, vuelve a pulsar «Generar mapa». «Reorganizar» prueba otra disposición.'),
     ],
@@ -69,8 +69,8 @@ const STEPS = [
     body: () => [
       p('Usa la rueda del ratón, los botones «+» y «−» de la esquina o el menú «Ver» para el zoom, y «Ajustar» para verlo entero.'),
       p('Arrastra el fondo para moverte y arrastra un personaje para recolocarlo.'),
-      p('Pulsa un personaje para resaltar sus conexiones, con su valor y tipo. Pulsa el fondo para quitar el resaltado.'),
-      p('Si las líneas largas estorban, marca «Atenuar lejanas» y elige cuánto: las relaciones fuertes se atenúan menos. En los mapas físicos hay otra casilla igual, y allí solo cuenta la distancia.'),
+      p('Pulsa un personaje para resaltar sus conexiones, con su valor y tipo. Pulsa el fondo para quitar el resaltado. Con el clic derecho, «Ver ficha» abre la suya.'),
+      p('Si las líneas largas estorban, marca «Atenuar lejanas», en «Aspecto», y elige cuánto: las relaciones fuertes se atenúan menos. En los mapas físicos hay otra casilla igual, y allí solo cuenta la distancia.'),
       p('El buscador encuentra por nombre, propiedad, atributo o relación («Ana enemigos», «amigos 5»). Púlsalo vacío para ver qué puedes buscar; al elegir una propiedad salen sus valores. Para ver dónde está alguien, haz clic derecho en la lista y elige «Localizar en el mapa».'),
     ],
   },
@@ -79,17 +79,17 @@ const STEPS = [
     body: () => [
       p('Cada lista tiene una línea de tiempo: la barra de abajo pasa de una escena a otra. Cada escena guarda sus relaciones y estados; lo que cambias en una no toca las demás.'),
       p('En «Escenas», «Nueva» copia la última escena y «Duplicar» la que estás viendo; también puedes renombrarlas, moverlas y borrarlas.'),
-      p('Los estados («Muerto», o los que crees en «Editar estados…») se marcan en el editor del personaje. «Ver cambios» resalta lo distinto respecto a la escena anterior.'),
+      p('Los estados («Muerto», o los que crees en «Editar estados…») se marcan en la ficha del personaje. «Ver cambios» resalta lo distinto respecto a la escena anterior.'),
     ],
   },
   {
     title: 'Mapas',
     body: () => [
-      p('La pestaña «Mapas» dibuja dónde está cada uno. En el menú «Mapas», «Nuevo…» crea un mapa. El botón «Capas» abre el panel «Mapas y capas»: sus plantas, en el orden en que se dibujan (cámbialo con ▲ ▼ o arrastrando), si se ven, su opacidad y, en «⋯», su imagen de fondo (PNG). Puedes dejarlo fijo. Con «Rectángulo», «Círculo», «Polígono» o «Chincheta» marcas lugares. El clic derecho en el fondo crea un mapa o una capa.'),
+      p('«Mapas» dibuja dónde está cada uno. En el menú «Mapas», «Nuevo…» crea un mapa. El botón «Capas» abre el panel «Mapas y capas»: sus plantas, en el orden en que se dibujan (cámbialo con ▲ ▼ o arrastrando), si se ven, su opacidad y, en «⋯», su imagen de fondo (PNG). Puedes dejarlo fijo. Con los iconos de la izquierda (rectángulo, círculo, polígono o chincheta) marcas lugares. El clic derecho en el fondo crea un mapa o una capa.'),
       p('Arrastra el fondo, o usa las flechas, para moverte. Arrastra personajes desde la lista, o haz clic derecho y elige «Poner en…». Puedes agruparlos con «Iniciar grupo» y ver sus líneas con «Ver relaciones».'),
       p('Cada escena tiene su propio mapa y sus posiciones. «Aplicar … a las siguientes» (el mapa, en el menú «Mapas») copia lo dibujado hacia adelante, preguntando si algo es distinto.'),
-      p('«Dibujar» sirve para hacer el mapa a mano, capa por capa: pincel, líneas, figuras, texto y goma, en la caja de la izquierda, con su color y un deslizador para el grosor. La barra tiene el color de fondo o «Sin fondo». «Seleccionar» mueve o borra lo dibujado.'),
-      p('Mientras dibujas o pones niebla, un marco rodea el mapa y arriba pone el modo: sal con «Salir (Esc)» o con la tecla Esc.'),
+      p('«Dibujar» sirve para hacer el mapa a mano, capa por capa: pincel, líneas, figuras, texto y goma, en la caja de la izquierda, con su color y un deslizador para el grosor. La barra de arriba tiene el color de fondo o «Sin fondo». «Seleccionar» mueve o borra lo dibujado.'),
+      p('Mientras dibujas o pones niebla, un marco rodea el mapa y la barra de arriba pone el modo: sal con «Salir (Esc)» o con la tecla Esc.'),
       p('«Niebla» tapa y destapa cada capa: «Cubrir todo» y luego pincel, rectángulo, polígono o un lugar. «Vista de jugadores» muestra el mapa sin lo cubierto ni lo marcado como «Oculto para jugadores»; sal con «Salir» o Esc.'),
       p('«Misiones», en el mapa o en el menú «Mapas», apunta algo pendiente en un lugar: muestra quién está allí y cumple lo que pide, y se cierra como «Completada» o «Fallida».'),
     ],

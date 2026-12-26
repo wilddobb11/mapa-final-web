@@ -6,12 +6,13 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 
 - Everything planned is complete, approved and on `master`: first version, optimization, search, locate and accessibility, timeline and statuses, physical maps, fog of war with the player view, drawing tools, missions, the simpler interface (menu bar, redo) and the maps and layers panel. The user checked it by hand, the interface and the panel included (confirmed 2026-12-25).
 - The code review of 2026-12-25 and all its fixes are on `master`; report in [code-review.md](code-review.md), entries below.
+- The map-first interface is built on the local branch `map-first`, waiting for the user's evaluation with the `.exe`; nothing of it is on GitHub. Design and plan in `docs/superpowers/`. `release/` holds its build; the previous one is kept in `.superpowers/backup/`, and the desktop zip still holds the previous one.
 - Untried by the user: the items under "Review fixes", "Attributes", "Search suggestions", "Fading far lines" and "Drawing interface" in [pending-checks.md](pending-checks.md).
-- `release/` was rebuilt on 2026-12-26 with attributes, the search suggestions, the fading of far lines and the drawing interface; that build has not been run. The desktop zip holds the same build and the test guide, whose sections 10 to 14 are untried.
+- The desktop zip holds the build of 2026-12-26 with attributes, the search suggestions, the fading of far lines and the drawing interface, not run, and the test guide, whose sections 10 to 14 are untried.
 - Attributes with colored categories (part 1 of 4), with the ticks of the color box, are on `master` and pushed (2026-12-26).
 - Search suggestions (part 2 of 4) are finished, approved, on `master` and pushed (2026-12-26).
 - Fading far lines (part 3 of 4) is finished, approved, on `master` and pushed (2026-12-26).
-- The drawing interface (part 4 of 4) is finished, approved, on `master` and pushed (2026-12-26). The four improvements of this round are done; no work in progress.
+- The drawing interface (part 4 of 4) is finished, approved, on `master` and pushed (2026-12-26). The four improvements of this round are done.
 - Where the work differs from its plans, it stays as approved (user, 2026-12-24).
 - Left aside (user, 2026-12-24): checks of touch, a second screen and accessibility with real tools. Phone layout postponed.
 
@@ -252,3 +253,13 @@ New work is recorded here, one short entry per phase, newest at the bottom.
 **Built:** tutorial, README, `docs/project.md`, test guide section 14 and pending checks; `release/` and the desktop zip rebuilt.
 **Independent review** (one subagent, whole branch): nothing critical. Fixed: with its scroll bar, the toolbox met "Borrar trazo" and scrolled sideways (the checks ran without scroll bars; now they have them); Esc left the mode with the "Capas" list still open over the map, or while typing in a text field or dragging a character from the list; the slider was too short to choose every size, now it takes the whole width. Tests seen failing first, but for the drag, which has none. Left: pending faults 17 and 18.
 **Checks:** `npm test` 819 tests; browser groups 57/57. The page inside the `.exe` is the current `dist/index.html`, and the zip holds that `.exe`; it has not been run.
+
+## Map-first interface - 2026-12-26 - approved by user: no (design approved; one review at the end, with the `.exe`)
+
+**Built:** on the local branch `map-first`, not pushed, at the user's wish, until they evaluate it. One top row with the three views (the matrix fills the center); the list at the left, foldable; `src/ui/characterSheet.js`, the sheet of a character at the right, sharing its place and "Fijar" with the layers panel; "Aspecto" (`aspectBox.js`) with the colors and the fading; places and fog in icon toolboxes like the one of drawing; the bars of the modes in their strip; calmer look. No change in the data or the file format.
+**How:** everything floats over the map in three rows that share the room, so no tool moves it; `src/ui/freeArea.js` fits a map in what they leave free. A name refused keeps the sheet open with the reason. In the matrix the sheet takes the place of the relation being edited, which comes back when it closes.
+**Differs from the design:** Esc closes the sheet only while it lies over the map; fixed it stays, as the layers panel did.
+**Independent review** (one subagent, whole branch): no data loss, nothing shown to players. Fixed, with checks: in an empty list the field closed after the first character; under 1100 px the sheet covered controls of the fog and drawing; the relation editor and the sheet together left no matrix; a map was fitted under the tools; a refused name was lost on closing with the mouse; the layers panel came up by itself after "Soltar"; and smaller ones of focus, touch sizes and names.
+**Left:** at 360 px the bars still take about half of the map while drawing.
+**Checks:** `npm test` 820; browser groups 67/67; screenshots at 1366, 1000, 900 and 360 px.
+**The `.exe`:** `release/` rebuilt. A temporary copy built from the same page, with its own data folder, opened, showed the sheet, renamed a character and changed view without errors; the one in `release/` has not been run.

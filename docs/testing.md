@@ -244,6 +244,13 @@ Done by Claude and, separately, by an independent reviewer. Nothing approved was
 - A subagent reviewed the whole branch.
 - The `.exe` rebuilt with it has not been run.
 
+## Map-first interface (2026-12-26)
+
+- `npm test`: 53 files, 820 tests; browser groups 67/67, ten new: the character sheet, the sheet over both maps, the list with its folding and the matrix, adding in an empty list, the menu of the fog, and five window sizes where a panel over the map covers no control. The checks of the old layout were adapted, not removed.
+- `node e2e/run.js 1/8` runs one of eight parts, which can run at the same time; `node e2e/run.js sheet` runs the groups with that text in the name.
+- Screenshots looked at: 1366 and 1000 px in both themes, 360 px in dark.
+- A subagent reviewed the whole branch; its findings are fixed but for one, noted in [progress.md](progress.md).
+
 ## Not tested (as of 2026-12-26)
 
 - A real screen reader, Windows high contrast, 200 % text-only zoom.
@@ -256,7 +263,7 @@ Done by Claude and, separately, by an independent reviewer. Nothing approved was
 
 Marca cada línea al probarla y anota lo que viste cuando algo sea distinto.
 
-**Estado (2026-12-26):** secciones 1 a 5 y 7 a 9 comprobadas. La sección 6 se omitió. La sección 10 (arreglos de la revisión), la 11 (atributos y colores), la 12 (sugerencias del buscador), la 13 (atenuar las líneas lejanas) y la 14 (la nueva interfaz de dibujo) están pendientes con el `.exe` reconstruido.
+**Estado (2026-12-26):** secciones 1 a 5 y 7 a 9 comprobadas. La sección 6 se omitió. La sección 10 (arreglos de la revisión), la 11 (atributos y colores), la 12 (sugerencias del buscador), la 13 (atenuar las líneas lejanas) la 14 (la nueva interfaz de dibujo) y la 15 (la interfaz con el mapa primero) están pendientes con el `.exe` reconstruido.
 
 ### Antes de empezar
 
@@ -352,8 +359,8 @@ Guarda tus listas antes: lo que guardes con esta versión no lo abre una anterio
 
 - [ ] **Archivo › Atributos…**: crea «bando» con «Aliado» y «Enemigo», y reparte personajes con **Personajes…**.
 - [ ] Divide una categoría: renómbrala, crea otra y pasa a ella a varios. Un solo **Deshacer** los devuelve juntos.
-- [ ] En el cuadro **Colores**, cambia **Colorear por**: cambian los dos mapas, la lista y el PNG. Quien no tiene categoría se ve transparente y los muertos siguen en gris.
-- [ ] En **Colores**, desmarca una categoría: sus personajes se ven transparentes en los dos mapas y en la lista, siguen en su sitio y la búsqueda los encuentra. Al marcarla vuelve el color.
+- [ ] En **Aspecto**, cambia **Colorear por**: cambian los dos mapas, la lista y el PNG. Quien no tiene categoría se ve transparente y los muertos siguen en gris.
+- [ ] En **Aspecto**, desmarca una categoría: sus personajes se ven transparentes en los dos mapas y en la lista, siguen en su sitio y la búsqueda los encuentra. Al marcarla vuelve el color.
 - [ ] **Vista de jugadores**: los mismos colores, sin el cuadro.
 - [ ] Borra el atributo elegido: vuelve el color propio. **Deshacer** lo recupera todo.
 - [ ] Busca `aliado` y `bando aliado`. En una misión pide «bando, igual a, Aliado».
@@ -371,16 +378,16 @@ Guarda tus listas antes: lo que guardes con esta versión no lo abre una anterio
 
 ### 13. Atenuar las líneas lejanas
 
-- [ ] En «Relaciones», marca «Atenuar lejanas»: las líneas largas se ven más transparentes. Mueve el deslizador: cambia cuánto.
+- [ ] En «Relaciones», abre «Aspecto» y marca «Atenuar lejanas»: las líneas largas se ven más transparentes. Mueve el deslizador: cambia cuánto.
 - [ ] Pon un 10 en una relación entre dos personajes alejados: su línea se ve completa. Con un 2, se atenúa.
 - [ ] Pulsa un personaje: sus líneas se ven completas.
-- [ ] En «Mapas», elige «Ver» › «Ver todas las relaciones» y marca «Atenuar lejanas», abajo a la izquierda: se atenúan las líneas entre lugares alejados, también las de 10.
+- [ ] En «Mapas», elige «Ver» › «Ver todas las relaciones» y marca «Atenuar lejanas», en «Aspecto»: se atenúan las líneas entre lugares alejados, también las de 10.
 - [ ] Entra en «Vista de jugadores» y marca «Mostrar relaciones a los jugadores»: se ven igual de atenuadas. En «Exportar PNG…», también.
 - [ ] Cierra la aplicación y ábrela: cada casilla sigue como la dejaste.
 
 ### 14. La nueva interfaz de dibujo
 
-- [ ] En «Mapas», pulsa **Dibujar**: el mapa tiene un marco azul y pone «Modo dibujo». Sal con **Salir (Esc)**, y otra vez con la tecla Esc.
+- [ ] En «Mapas», pulsa **Dibujar** (en la caja de la izquierda): el mapa tiene un marco azul y pone «Modo dibujo». Sal con **Salir (Esc)**, y otra vez con la tecla Esc.
 - [ ] Pulsa **Niebla**: el marco es naranja. Elige **Polígono**, marca un punto y pulsa Esc tres veces: cancela, suelta la herramienta y sale.
 - [ ] En **Dibujar**, pasa el ratón por los iconos: sale el nombre de cada uno. Prueba los nueve.
 - [ ] Mueve el deslizador del grosor: sale una muestra en el centro del mapa. Dibuja: el trazo tiene ese grosor.
@@ -388,3 +395,18 @@ Guarda tus listas antes: lo que guardes con esta versión no lo abre una anterio
 - [ ] Dibuja un trazo largo que pase por debajo de la caja de herramientas: no se corta.
 - [ ] Entra en **Vista de jugadores** desde los dos modos: no se ven ni el marco ni las herramientas.
 - [ ] Tus dibujos de antes se ven igual que siempre.
+
+### 15. La interfaz con el mapa primero
+
+- [ ] Arriba, cambia entre **Relaciones**, **Mapas** y **Matriz**: cada una llena el centro.
+- [ ] Pulsa **+** junto al buscador, escribe dos nombres seguidos con Intro y pulsa Esc: el campo se esconde.
+- [ ] Pliega la lista con **‹**, cierra la aplicación y ábrela: sigue plegada. Vuelve a abrirla con **Personajes**.
+- [ ] Pasa el ratón por un personaje y pulsa el ojo: el nombre se ve más apagado. Pulsa **Generar mapa**: ya no sale.
+- [ ] Pulsa un personaje: su ficha se abre a la derecha. Cambia el nombre y, sin pulsar Intro, ciérrala con **×**: el cambio queda.
+- [ ] Con la ficha abierta, pulsa otros personajes en el mapa: la ficha los sigue, y ninguno queda tapado.
+- [ ] Pulsa **Fijar**: la ficha tiene su propia columna. En **Mapas**, pulsa **Capas**: ocupa el mismo sitio. **Soltar** la devuelve sobre el mapa.
+- [ ] Cierra la ficha y haz clic derecho en un personaje del mapa: **Ver ficha** la abre.
+- [ ] Abre **Aspecto**: tiene «Colorear por» y «Atenuar lejanas». Queda abierto o cerrado igual en los dos mapas.
+- [ ] En **Niebla**, usa **Aplicar a las siguientes ▾** con la capa y con el mapa.
+- [ ] En **Matriz**, pulsa una casilla: la relación se edita a la derecha, sin tapar la tabla.
+- [ ] Haz la ventana estrecha: la lista, el mapa y la ficha quedan uno debajo de otro y todo se puede pulsar.

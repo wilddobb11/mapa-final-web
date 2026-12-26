@@ -154,7 +154,7 @@ async function main() {
   // Enter in the search box and "Localizar" act on the tab on screen.
   mountSearch(document.getElementById('search'), store, search, {
     onNext: () => {
-      leaveMatrix();
+      if (search.count()) leaveMatrix();
       return onMaps() ? places.nextMatch() : map.nextMatch();
     },
   });
@@ -200,15 +200,21 @@ async function main() {
     onPanelMode: (mode) => setPanels(mode, { keepOpen: true }),
   });
   // One panel at the right at a time, and the character of the sheet in sight.
-  sheet.subscribe(() => {
+  const uncover = () => {
     const id = sheet.shownId();
-    places.coverPanel(id !== null);
-    if (id) (onMaps() ? places : map).uncover(id);
+    if (id && !onMatrix()) (onMaps() ? places : map).uncover(id);
+  };
+  sheet.subscribe(() => {
+    places.coverPanel(sheet.shownId() !== null);
+    uncover();
   });
   mountTimeline(document.getElementById('timeline'), store, { changes });
 
   const tab = (name) => ({ button: document.getElementById(`tab-${name}`), panel: document.getElementById(name) });
-  wireTabs([tab('map'), tab('places'), tab('matrix')], (shown) => shown.panel.id !== 'places' && places.stopDrawing());
+  wireTabs([tab('map'), tab('places'), tab('matrix')], (shown) => {
+    if (shown.panel.id !== 'places') places.stopDrawing();
+    uncover();
+  });
 
   // Deferred so the alert does not interrupt the event that caused it.
   const warn = (message) => setTimeout(() => window.alert(message), 0);

@@ -265,6 +265,7 @@ html { scroll-padding-bottom: 8rem; }
 .mode-strip button[aria-pressed='true'] { background: rgba(0, 0, 0, 0.35); }
 .mode-strip :focus-visible { outline-color: #ffffff; }
 .mode-strip[data-mode='players'] { --mode: var(--surface); color: var(--text); }
+.mode-strip[data-mode='players'] :focus-visible { outline-color: var(--focus); }
 .mode-bar { display: contents; } /* its controls wrap with the rest of the strip */
 .mode-bar select { max-width: 7.5rem; min-height: calc(var(--control) - 6px); }
 .draw-field { display: flex; align-items: center; gap: 0.25rem; padding: 0 0.15rem; }
@@ -284,8 +285,16 @@ html { scroll-padding-bottom: 8rem; }
   #sheet.over { position: absolute; z-index: 6; top: 3.9rem; right: 0.5rem; bottom: 3.9rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); }
   /* Beside the matrix it needs no floating. */
   #layout:has(#matrix:not([hidden])) #sheet { position: static; border-width: 0 0 0 1px; border-radius: 0; background: var(--bg); box-shadow: none; }
-  /* "Aspecto" and the panel over the map, side by side. */
-  #layout:has(> #sheet.over:not([hidden])) .aspect-box, .map-row-area:has(> .layers-panel.dropdown:not([hidden])) .aspect-box { margin-right: 19.5rem; }
+  /* With a panel over the map, the bars, the tools and "Aspecto" keep to the room at its left; the buttons
+     above it and the zoom under it stay where they are. */
+  body:not(.players) :is(#layout:has(> #sheet.over:not([hidden])), #places .map-row-area:has(> .layers-panel.dropdown:not([hidden]))) {
+    .map-top { flex-wrap: nowrap; }
+    .map-top > :first-child { max-width: calc(100% - 19.5rem); }
+    .map-float { flex: none; }
+    .map-middle { margin-right: 19.5rem; }
+    .map-bottom { position: relative; min-height: calc(var(--control) + 8px); padding-right: 19.5rem; }
+    .map-zoom { position: absolute; right: 0; bottom: 0; }
+  }
 }
 
 /* The parts one under the other. */
@@ -295,7 +304,7 @@ html { scroll-padding-bottom: 8rem; }
   .quick-actions { padding: 0; border: 0; }
   #panel { border-right: 0; border-bottom: 1px solid var(--border); }
   .character-list { max-height: 40vh; overflow-y: auto; }
-  .map-stage { flex: none; height: max(460px, 75vh); }
+  .map-stage { flex: none; height: max(560px, 85vh); }
   #places .map-row-area { flex: none; flex-direction: column; }
   #places .layers-panel, #sheet { position: static; width: auto; max-width: none; border-width: 1px 0 0; box-shadow: none; }
 }
@@ -333,6 +342,13 @@ html { scroll-padding-bottom: 8rem; }
 .character-list li:is(:hover, :focus-within) .eye, .character-list .eye:not(:checked) { opacity: 1; }
 .character-list li:has(.eye:not(:checked)) .name { color: var(--muted); }
 @media (hover: none) { .character-list .eye { opacity: 1; } }
+@media (pointer: coarse) {
+  .character-list .eye { width: 44px; height: 44px; }
+  .character-list .eye::before { mask-size: 24px; }
+  #views button { min-height: 44px; }
+  .draw-field input[type='color'] { width: 44px; height: 44px; }
+  #sheet .check-row { min-height: 44px; }
+}
 @media (forced-colors: active) { .character-list .eye::before { background: ButtonText; forced-color-adjust: none; } }
 .character-list button.name { flex: 1; min-height: 0; align-self: stretch; min-width: 0; padding: 0; border: 0; background: none; text-align: left; }
 .badges { display: inline-flex; gap: 4px; }
@@ -404,7 +420,8 @@ html { scroll-padding-bottom: 8rem; }
 .matrix-cell.value.negative { background-color: color-mix(in srgb, var(--neg) var(--mix), var(--matrix-bg)); }
 .matrix-cell.value.strong { color: var(--strong-text); }
 .matrix-editor { box-sizing: border-box; flex: none; width: 19rem; overflow-y: auto; padding: 0.75rem; border-left: 1px solid var(--border); overflow-wrap: anywhere; }
-.matrix-editor:empty { display: none; }
+/* The sheet takes its place; what was being typed is still there when it closes. */
+.matrix-editor:empty, #layout:has(> #sheet:not([hidden])) .matrix-editor { display: none; }
 .matrix-editor h2 { margin-top: 0; }
 .matrix-editor .edit-row { flex-wrap: wrap; }
 @media (max-width: 899.98px) {

@@ -956,7 +956,14 @@ await group('sheet: opens, commits, follows, fixes, closes', {}, async (s) => {
   await s.press('Cerrar la ficha');
   expect((await shown()) && (await s.text('#sheet [role=alert]')) !== '', 'a repeated name closes the sheet without a word');
   expect((await name()) === 'Dos', 'the refused name was left in the field');
-  await s.press('Cerrar la ficha');
+  // The same when the click on "×" is what leaves the field; the next click closes.
+  await type('uno');
+  const [x, y] = await s.$('#sheet .panel-head .icon', (b) => [b.getBoundingClientRect().x + 9, b.getBoundingClientRect().y + 9]);
+  await page.mouse.click(x, y);
+  await wait();
+  expect((await shown()) && (await s.text('#sheet [role=alert]')) !== '', 'by mouse, a repeated name closes the sheet without a word');
+  await page.mouse.click(x, y);
+  await wait();
   expect(!(await shown()), 'it does not close after a refusal');
 
   // Fixed: beside the map, for the layers too; Esc does not close it; remembered.
@@ -981,6 +988,12 @@ await group('sheet: opens, commits, follows, fixes, closes', {}, async (s) => {
   await s.press('Capas', '#places');
   expect(!(await shown()) && (await s.$('.layers-panel', (e) => e.offsetParent !== null)), '"Capas" does not take the place of the sheet');
   await s.press('Capas', '#places');
+  await s.press('Capas', '#places');
+  await s.press('Fijar', '.layers-panel');
+  await row(1);
+  await s.press('Soltar', '#sheet');
+  await s.press('Cerrar la ficha');
+  expect(await s.$('.layers-panel', (e) => e.offsetParent === null), 'the layers come up over the map by themselves');
 
   // Not for the players; gone with its character; not in another list.
   await row(1);
@@ -1060,17 +1073,72 @@ await group('list: "+", folding, and "Localizar" from the matrix', {}, async (s)
   await s.click('.matrix-cell[data-from]');
   expect((await width('.matrix-editor')) > 200, 'the relation has no editor');
   await s.click('.character-list .name');
+  expect(await s.$('.matrix-editor', (e) => e.offsetParent === null), 'the relation and the sheet together leave no room for the matrix');
+  await s.press('Cerrar la ficha');
+  expect(await s.$('.matrix-editor', (e) => e.offsetParent !== null), 'the relation being edited was lost');
+  await page.click('#search input');
+  await page.keyboard.type('zzzz');
+  await page.keyboard.press('Enter');
+  await wait();
+  expect(await s.$('#map', (e) => e.hidden), 'a search without results leaves the matrix');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await s.click('.character-list .name');
   await s.press('Localizar', '#sheet');
   expect(await s.$('#tab-map', (e) => e.getAttribute('aria-selected') === 'true'), '"Localizar" stays on the matrix');
 });
+
+await group('list: several characters in a row in an empty list', {}, async (s) => {
+  s.answers.push('Nueva');
+  await s.menu('Archivo', 'Nueva…');
+  await s.page.click('.add-row input');
+  for (const name of ['Uno', 'Dos', 'Tres']) {
+    await s.page.keyboard.type(name);
+    await s.page.keyboard.press('Enter');
+  }
+  await wait();
+  expect((await s.names()).join() === 'Uno,Dos,Tres', `added ${await s.names()}`);
+});
+
+for (const [width, height] of [[900, 700], [1000, 700], [1100, 700], [1366, 768], [1366, 500]]) {
+  await group(`panels over the map cover no control at ${width} x ${height}`, { width, height }, async (s) => {
+    await s.tab('places');
+    // The controls of the map that a press at their center does not reach.
+    const covered = () =>
+      s.page.evaluate(() =>
+        [...document.querySelectorAll('#places .map-overlay :is(button, select, input)')]
+          .filter((e) => e.offsetParent)
+          .filter((e) => {
+            const box = e.closest('.toolbox')?.getBoundingClientRect();
+            const r = e.getBoundingClientRect();
+            const y = r.y + r.height / 2;
+            if (box && (y > box.bottom || y < box.top)) return false; // scrolled out in the toolbox
+            const top = document.elementFromPoint(r.x + r.width / 2, y);
+            return !(e === top || e.contains(top) || e.closest('label')?.contains(top));
+          })
+          .map((e) => e.getAttribute('aria-label') ?? e.textContent),
+      );
+    for (const mode of [null, 'Niebla', 'Dibujar']) {
+      if (mode) await s.press(mode, '#places');
+      for (const panel of ['sheet', 'layers']) {
+        if (panel === 'sheet') await s.click('.character-list .name');
+        else await s.press('Capas', '#places');
+        const list = await covered();
+        expect(!list.length, `${mode ?? 'places'}, ${panel}: ${list}`);
+      }
+      await s.press('Capas', '#places');
+      if (mode) await s.press('Salir (Esc)', '.mode-strip');
+    }
+  });
+}
 
 await group('fog: "Aplicar a las siguientes"', {}, async (s) => {
   await s.tab('places');
   await s.press('Niebla', '#places');
   await s.press('Cubrir todo', '.fog-bar');
-  await s.press('Aplicar niebla a las siguientes', '.fog-bar');
+  await s.press('Aplicar a las siguientes (niebla)', '.fog-bar');
   await s.press('La niebla de esta capa', '.context-menu');
-  await s.press('Aplicar niebla a las siguientes', '.fog-bar');
+  await s.press('Aplicar a las siguientes (niebla)', '.fog-bar');
   await s.press('La niebla de todo el mapa', '.context-menu');
   expect(/Niebla aplicada|No había nada/.test(await s.text('#places .map-status')), `it says "${await s.text('#places .map-status')}"`);
   await s.press('Vista de jugadores', '#places');

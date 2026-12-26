@@ -61,7 +61,7 @@ Archivo Editar Ver Mapas Ayuda | Guardar ↶ ↷   [Relaciones|Mapas|Matriz]   L
 
 **Left panel (260 px).** Search, "+" (shows the field for a new name), "‹" (folds the panel) and the list with 36 px rows. Folded, a "Personajes" button over the view brings it back. The choice is remembered in the settings. The box that shows or hides a character on the relation map becomes an eye: seen on hover, on focus and always when the character is hidden. On touch it is always seen. Searching with Ctrl+F is not taken over.
 
-**Right panel (300 px).** One at a time: the character's sheet or "Mapas y capas". It lies over the map, under the buttons of the top right, so the map does not move. "Fijar" gives it a column of its own, one choice for both, taking the place of today's setting of the layers panel, whose saved value is kept. Esc or "×" closes it.
+**Right panel (300 px).** One at a time: the character's sheet or "Mapas y capas". It lies over the map, under the buttons of the top right, so the map does not move. "Fijar" gives it a column of its own, one choice for both, taking the place of today's setting of the layers panel, whose saved value is kept. Esc or "×" closes it (built: Esc only while it lies over the map; fixed, it stays, as the layers panel already did).
 
 - A click on a character in the list opens the sheet. A click on one on the map highlights its lines, as today, and changes the sheet only if it is open.
 - If the sheet would cover the selected character, the map is moved just enough to show it. This is the only exception to "the map never moves".

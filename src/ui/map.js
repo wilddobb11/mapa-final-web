@@ -11,6 +11,7 @@ import { colorOf } from '../model/attributes.js';
 import { statusesOf, isDead } from '../model/statusView.js';
 import { withLoading, describeFailure, isMemoryFailure } from './loading.js';
 import { createAspectBox } from './aspectBox.js';
+import { freeArea } from './freeArea.js';
 import { openContextMenu } from './contextMenu.js';
 import { createFadeControl } from './fadeControl.js';
 import { make } from './dom.js';
@@ -441,12 +442,13 @@ export function mountMap(el, store, { loading, search, changes, sheet }) {
   const seen = () => [Math.max(0, stage.clientWidth - sheet.covered()), stage.clientHeight];
 
   function fit() {
-    const size = seen();
-    if (!size[0] || !size[1]) return;
+    if (!stage.clientWidth || !stage.clientHeight) return;
+    const { x, y, size } = freeArea(stage, sheet.covered());
     needsFit = false;
     const positions = Object.fromEntries(model.nodes.map((n) => [n.id, [n.x, n.y]]));
     view = fitView(positions, size, FIT_MARGIN);
     if (view.scale > FIT_MAX_SCALE) view = zoomAt(view, [size[0] / 2, size[1] / 2], FIT_MAX_SCALE / view.scale);
+    view = panBy(view, x, y);
   }
 
   function draw() {
@@ -569,7 +571,7 @@ export function mountMap(el, store, { loading, search, changes, sheet }) {
   // Moves the map just enough to take a character out from under the sheet.
   function uncover(id) {
     const node = model.byId.get(id);
-    if (!node || !sheet.covered()) return;
+    if (!node || needsFit || !sheet.covered()) return;
     const x = node.x * view.scale + view.x + node.r * view.scale + UNCOVER_MARGIN;
     if (x <= seen()[0] || x > stage.clientWidth + UNCOVER_MARGIN) return; // in sight, or already out of the map
     needsFit = false;

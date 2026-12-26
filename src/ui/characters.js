@@ -61,7 +61,9 @@ export function mountCharacters(el, store, { search, changes, onLocate, maps, sh
 
   function addNew() {
     const name = nameInput.value;
-    if (!run((role) => addCharacter(role, { name }))) return;
+    const was = adding;
+    adding = true; // the field stays for the next one, also after the first of a list
+    if (!run((role) => addCharacter(role, { name }))) return void (adding = was);
     nameInput.value = '';
     search.clear(); // a filter must not hide the character just added
   }

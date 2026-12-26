@@ -395,6 +395,7 @@ export function createLayersPanel(store, { loading, mapId, showMap, newMap, rena
   function setMode(next, { keepOpen = false } = {}) {
     mode = next;
     if (!keepOpen) open = mode === 'fixed';
+    else if (covered && mode === 'dropdown') open = false; // under the sheet: it must not come up later
     update();
     onToggle();
   }
