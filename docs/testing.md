@@ -44,6 +44,10 @@ Until the audit of 2026-12-23, the browser checks of each screen were one-off sc
 | 2026-12-25 | Code review, fixes of the medium findings | 707 | 26/26 browser groups; see [code-review.md](code-review.md). |
 | 2026-12-25 | Code review, fixes of the low findings | 711 | 28/28 browser groups; "Guardar" tried in a temporary copy of the `.exe`; review by a subagent. |
 | 2026-12-26 | Code review, maintenance notes (no change in behavior) | 711 | 28/28 browser groups; map, PNG, player view and dialogs identical before and after. |
+| 2026-12-26 | Attributes, phases 1-5 and the ticks of the color box | 763 to 789 | 36/36 browser groups; independent review; section below. |
+| 2026-12-26 | Search suggestions, phases 1-3 | 800 to 801 | 38/38 browser groups; independent review; section below. |
+| 2026-12-26 | Fading far lines, phases 1-3 | 812 to 815 | 48/48 browser groups; independent review; section below. |
+| 2026-12-26 | Drawing interface, phases 1-3 | 815 to 819 | 57/57 browser groups; independent review; section below. |
 
 ## Final stress tests, 2026-12-22
 
@@ -258,8 +262,8 @@ Marca cada línea al probarla y anota lo que viste cuando algo sea distinto.
 
 El nuevo `.exe` usa los mismos datos que el anterior y los actualiza. Después, un `.exe` antiguo ya no puede abrirlos.
 
-1. Abre el nuevo `.exe` y comprueba que están tus listas.
-2. Elige cada una de tus listas y pulsa **Guardar**. Conserva esos archivos `.json` en un lugar seguro.
+1. Antes de abrir el nuevo, abre el `.exe` que usas ahora, elige cada una de tus listas y pulsa **Guardar**. Conserva esos archivos `.json` en un lugar seguro.
+2. Abre el nuevo `.exe` y comprueba que están tus listas.
 3. Haz las pruebas con los archivos de ejemplo, no con tus listas.
 
 Archivos de ejemplo: `prueba-mapa.json` (se abre con **Archivo › Cargar**) y `prueba-personajes.csv` (se abre con **Archivo › Importar**).

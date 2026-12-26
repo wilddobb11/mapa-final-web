@@ -4,7 +4,7 @@ What has only been tried by Claude in headless Chrome, or not tried at all. To b
 
 Steps to follow, with sample files: [the test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones).
 
-**Before trying on your own lists:** save them with "Guardar" first. A newer build may upgrade the autosave or the file format, and an older build cannot open either.
+**Before trying on your own lists:** save them with "Guardar" first, in the build you use now. A newer build may upgrade the autosave or the file format, and an older build cannot open either.
 
 ## Physical maps, phases 6 and 7
 
@@ -28,7 +28,9 @@ Steps to follow, with sample files: [the test guide](testing.md#guía-de-pruebas
 - [x] "Aplicar capa / mapa" carrying drawings: the question for a different one, one "Deshacer".
 - [x] A heavily drawn map: moving it and changing scene feel fluid.
 
-## The `.exe` (`npm run build:exe`; rebuilt on 2026-12-24 with Vite 8.4.6)
+## The `.exe` (`npm run build:exe`), builds up to 2026-12-24
+
+The build of 2026-12-26 is untried: see the sections from "Review fixes" on.
 
 - [x] It opens, keeps your lists and saves and loads files.
 - [x] Right click to locate a character.

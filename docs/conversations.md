@@ -153,3 +153,4 @@ After an independent review of the design: deleting a layer leaves its character
 - The user approved phase 1 of the drawing interface (committed) and asked for phase 2, the toolbox and the size. Built.
 - The user approved phase 2 of the drawing interface (committed), with the icons and their order as they are, and asked for phase 3, the closing: texts, independent review and its fixes, `.exe` and zip. Built.
 - The user approved phase 3 of the drawing interface; part 4 passed to `master` and pushed, its design and plan archived. The four improvements are done.
+- The user asked for a check that all documents are current and agree. Corrected: the test guide said to open the new `.exe` before saving the lists, the table of `testing.md` lacked the four improvements, and three smaller lines.

@@ -7,7 +7,7 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 - Everything planned is complete, approved and on `master`: first version, optimization, search, locate and accessibility, timeline and statuses, physical maps, fog of war with the player view, drawing tools, missions, the simpler interface (menu bar, redo) and the maps and layers panel. The user checked it by hand, the interface and the panel included (confirmed 2026-12-25).
 - The code review of 2026-12-25 and all its fixes are on `master`; report in [code-review.md](code-review.md), entries below.
 - Untried by the user: the items under "Review fixes", "Attributes", "Search suggestions", "Fading far lines" and "Drawing interface" in [pending-checks.md](pending-checks.md).
-- `release/` was rebuilt on 2026-12-26 with attributes, the search suggestions, the fading of far lines and the drawing interface; that build has not been run. The desktop zip holds the same build and the test guide with sections 11 to 14.
+- `release/` was rebuilt on 2026-12-26 with attributes, the search suggestions, the fading of far lines and the drawing interface; that build has not been run. The desktop zip holds the same build and the test guide, whose sections 10 to 14 are untried.
 - Attributes with colored categories (part 1 of 4), with the ticks of the color box, are on `master` and pushed (2026-12-26).
 - Search suggestions (part 2 of 4) are finished, approved, on `master` and pushed (2026-12-26).
 - Fading far lines (part 3 of 4) is finished, approved, on `master` and pushed (2026-12-26).

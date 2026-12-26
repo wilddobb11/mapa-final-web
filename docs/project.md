@@ -82,7 +82,7 @@ Things to know before changing it:
 
 ## Code map
 
-Every file starts with a comment that says what it does; this is the index to find the right one.
+Every source file (tests aside) starts with a comment that says what it does; this is the index to find the right one.
 
 | Where | Files |
 | --- | --- |
