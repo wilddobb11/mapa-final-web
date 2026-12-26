@@ -216,8 +216,9 @@ Done by Claude and, separately, by an independent reviewer. Nothing approved was
 ## Attributes (2026-12-26)
 
 - `npm test`: 50 files, 784 tests; browser groups 36/36 (new: the "Atributos" window with the mouse and by keyboard only, the color box by the pixels of both maps, the player view and the PNG, search, missions and CSV); random campaigns with attribute edits, 240 long ones after phase 1; `npm run bench` with no failed step.
+- With the ticks of the color box, and a full check afterwards: 789 tests; browser groups 36/36; 240 long random campaigns. Lists made and autosaved with the build of `master` open in the new one with the same content, and its `.json` too; a file of the new one is refused by the old one with "Versión de archivo no soportada: 8.". The page inside the `.exe` and the desktop zip match the code byte for byte; no broken link in the documents.
 - A subagent reviewed the whole branch and tried 19 broken files, 5,000 characters in the browser and the box at several widths.
-- A temporary copy of the `.exe` with its own data folder. The `.exe` of `release/` itself has not been run.
+- A temporary copy of the `.exe` with its own data folder: the attribute, its color and the unticked category were there after closing and reopening. The `.exe` of `release/` itself has not been run.
 
 ## Not tested (as of 2026-12-26)
 

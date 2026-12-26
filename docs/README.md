@@ -12,4 +12,4 @@
 
 Also: [README](../README.md) (build and use) and [CLAUDE.md](../CLAUDE.md) (project rules).
 
-While a piece of work is in progress, its design and plan are in `superpowers/` (now: attributes, search suggestions, line fading and drawing interface). When it is finished they are moved into `history.md` and `project.md` is updated.
+While a piece of work is in progress, its design and plan are in `superpowers/` (now: search suggestions, line fading and drawing interface). When it is finished they are moved into `history.md` and `project.md` is updated.
