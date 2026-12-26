@@ -11,7 +11,7 @@ export function sanitizeFileName(name, extension = 'png') {
   return clean || 'mapa';
 }
 
-// Saves a blob through a temporary link.
+// Saves a blob through a temporary link; returns its address, by which the .exe reports the download.
 export function downloadBlob(blob, fileName) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -20,6 +20,7 @@ export function downloadBlob(blob, fileName) {
   link.click();
   // Revoked later: some browsers read the URL after click() returns.
   setTimeout(() => URL.revokeObjectURL(url), 10000);
+  return url;
 }
 
 // Asks for a file name and downloads the canvas as a PNG. `canvas` is null when no map is drawn;

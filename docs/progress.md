@@ -12,6 +12,29 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 - The simpler interface (menu bar, redo) is complete, approved and on `master`; its design and plan are in history.md.
 - The maps and layers panel is complete, approved and on `master` (pushed to GitHub); its design and plan are in history.md.
 
+## Code review (2026-12-25)
+
+Report in [code-review.md](code-review.md): two medium findings, four low, two maintenance notes.
+
+The user asked for all of them to be fixed, medium first. Phase 1, on branch `review-fixes`, committed:
+
+- M1 fixed: mission numbers read `1.000` as one thousand; "igual a" matches equal numbers.
+- M2 fixed in part: an unchanged damaged autosave is not copied again. The user decided not to add a way to download the copies.
+- Checks: `npm test` 48 files, 707 tests passed; `npm run test:browser` 26/26 groups.
+
+Phase 2, on the same branch, committed:
+
+- L1, L3 and L4 fixed. L2 fixed in the `.exe` only.
+- Reviewed by a subagent; three small faults it found are fixed.
+- Checks: `npm test` 48 files, 711 tests passed; `npm run test:browser` 28/28 groups; `dotnet build desktop` without warnings; a temporary copy of the `.exe`, with its own data folder, marked a list saved after its download. `release/` not rebuilt.
+
+Phase 3, on the same branch:
+
+- S1 and S2 done: `ui/placesPaint.js`, `ui/placesExport.js` and `ui/dom.js`. Nothing should look or work differently.
+- Checks: `npm test` 48 files, 711 tests passed; `npm run test:browser` 28/28 groups; same pixels and dialog HTML as before on a test map; no undefined names (eslint, run outside the project).
+
+Every finding of the review is dealt with. Merged into `master` (user, 2026-12-25).
+
 ## Pending: looks, for a future update (user, 2026-12-23)
 
 1. With a place selected, the hint line appears above the map and moves its content down about 30 px (the place buttons now float over the map and no longer do).

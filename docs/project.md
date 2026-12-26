@@ -30,7 +30,7 @@ It is delivered as a single `dist/index.html` that opens by double click, and as
 
 **Fog of war and player view.** Fog per layer and scene: cover or reveal with brush, rectangle, polygon or a place. "Oculto para jugadores" marks places, characters and statuses. "Vista de jugadores" shows the map without the fogged or hidden things; undo there cannot go back past entering it. Applying fog to later scenes spreads only revealed areas.
 
-**Missions.** A reminder at a place of a map, with requirements on character properties ("al menos", "igual a"). Its card shows who stands there in the scene on screen and who meets each requirement; it is closed by hand as completed or failed, keeping who was there and a note. Missions are not tied to a scene and players never see them.
+**Missions.** A reminder at a place of a map, with requirements on character properties ("al menos", "igual a"; numbers as written in Spanish, `1.000` is a thousand and `1,5` has decimals). Its card shows who stands there in the scene on screen and who meets each requirement; it is closed by hand as completed or failed, keeping who was there and a note. Missions are not tied to a scene and players never see them.
 
 **Files.** "Guardar" downloads one list as `.json` (format version 7; older versions load). CSV import and export of characters. PNG export of the map on screen, always with the light palette.
 
@@ -65,7 +65,7 @@ The "Mapas y capas" panel, at the right of the map, lists the maps and their lay
 | --- | --- |
 | `src/model` | Data and rules, without DOM: roles, store, undo journal, scenes, maps, placement, fog, drawing, missions, files, autosave. |
 | `src/layout`, `src/map` | Automatic layout, geometry and view transforms. |
-| `src/ui` | Screens and canvas drawing, plain DOM. `places.js` is the "Mapas" tab. |
+| `src/ui` | Screens and canvas drawing, plain DOM. `places.js` is the "Mapas" tab, with its painting in `placesPaint.js` and the image export in `placesExport.js`. |
 | `desktop` | C# WinForms + WebView2 window that embeds the built page. |
 | `tests`, `e2e`, `bench` | Unit tests, browser checks, measurements. |
 
@@ -88,9 +88,9 @@ Every file starts with a comment that says what it does; this is the index to fi
 | Physical maps | `model/maps.js`, `placement.js`, `boardView.js`, `fog.js`, `drawing.js`, `missions.js` |
 | Saving | `model/storage.js` and `autosave.js` (IndexedDB), `fileFormat.js` with `fileMaps.js`, `fileFog.js`, `fileDrawing.js`, `fileMissions.js` (`.json`), `migrate.js`, `legacyStorage.js`, `settings.js` |
 | Geometry and layout | `map/geometry.js`, `map/viewport.js`, `layout/force.js` |
-| Screen: top and bars | `ui/topbar.js`, `menuBar.js`, `viewMenus.js`, `contextMenu.js`, `timeline.js`, `search.js`, `options.js`, `theme.js`, `tutorial.js`, `loading.js`, `example.js` |
+| Screen: top and bars | `ui/topbar.js`, `menuBar.js`, `viewMenus.js`, `contextMenu.js`, `timeline.js`, `search.js`, `options.js`, `theme.js`, `tutorial.js`, `loading.js`, `example.js`, `dom.js` (shared element and dialog helpers) |
 | Screen: characters and relations | `ui/characters.js`, `characterDialogs.js`, `statuses.js`, `matrix.js`, `map.js`, `changeView.js` |
-| Screen: maps tab | `ui/places.js`, `layersPanel.js`, `placeTools.js`, `placeList.js`, `groups.js`, `drawTools.js`, `drawPaint.js`, `fogTools.js`, `fogPaint.js`, `playerView.js`, `missions.js`, `applyDialog.js`, `imageImport.js`, `exportPng.js` |
+| Screen: maps tab | `ui/places.js`, `placesPaint.js`, `placesExport.js`, `layersPanel.js`, `placeTools.js`, `placeList.js`, `groups.js`, `drawTools.js`, `drawPaint.js`, `fogTools.js`, `fogPaint.js`, `playerView.js`, `missions.js`, `applyDialog.js`, `imageImport.js`, `exportPng.js` |
 | Outside the web app | `desktop/` (.exe), `tests/` (one file per module or topic), `e2e/run.js`, `bench/` |
 
 ## Build and test

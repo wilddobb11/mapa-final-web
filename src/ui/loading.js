@@ -5,13 +5,12 @@ const MEMORY_MESSAGE =
   'Se ha agotado la memoria. No se ha cambiado nada; usa «Guardar» para conservar tu trabajo.';
 const GENERIC_MESSAGE = 'No se ha podido completar la operación.';
 
+// How browsers word an allocation that failed. Other RangeErrors are programming errors.
+const NO_MEMORY = /memory|allocation|invalid (array|string|typed array) length/i;
+
 // Whether an error means the browser ran out of memory or space.
 export function isMemoryFailure(error) {
-  return (
-    error instanceof RangeError ||
-    error?.name === 'QuotaExceededError' ||
-    /memory/i.test(String(error?.message ?? ''))
-  );
+  return error?.name === 'QuotaExceededError' || NO_MEMORY.test(String(error?.message ?? ''));
 }
 
 // The message shown for a failed operation.

@@ -1,12 +1,7 @@
 // A classic menu bar (WAI-ARIA menu bar pattern). `menus` is [{ label, groups }]; `groups()` is asked
 // every time a menu opens and returns [{ title?, items: [{ label, run, shortcut?, danger?, disabled?, checked? }] }].
 
-function make(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  Object.assign(node, props);
-  node.append(...children);
-  return node;
-}
+import { make } from './dom.js';
 
 const STEP = { ArrowDown: 1, ArrowUp: -1 };
 const SIDE = { ArrowRight: 1, ArrowLeft: -1 };

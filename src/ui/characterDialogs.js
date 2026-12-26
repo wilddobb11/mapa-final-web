@@ -3,13 +3,7 @@ import { contentOf, setMapView } from '../model/maps.js';
 import { locationOf, moveGroup, placeInto, pointIn, unplaceCharacter } from '../model/placement.js';
 import { placeAt } from '../map/geometry.js';
 import { RoleError } from '../model/role.js';
-
-function make(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  Object.assign(node, props);
-  node.append(...children);
-  return node;
-}
+import { make, modal } from './dom.js';
 
 function button(label, onClick, title) {
   const b = make('button', { type: 'button', textContent: label });
@@ -18,18 +12,8 @@ function button(label, onClick, title) {
   return b;
 }
 
-function openDialog(title, returnFocus, ...children) {
-  const heading = make('h2', { id: 'character-dialog-title', textContent: title });
-  const dialog = make('dialog', { className: 'layers' }, heading, ...children);
-  dialog.setAttribute('aria-labelledby', heading.id);
-  dialog.addEventListener('close', () => {
-    dialog.remove();
-    returnFocus?.focus();
-  });
-  document.body.append(dialog);
-  dialog.showModal();
-  return dialog;
-}
+const openDialog = (title, returnFocus, ...children) =>
+  modal({ id: 'character-dialog-title', title, onClose: () => returnFocus?.focus() }, ...children);
 
 const nameOf = (role, id) => role.characters.find((c) => c.id === id)?.name ?? '';
 

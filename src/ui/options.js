@@ -1,16 +1,10 @@
 // "Opciones" dialog: the theme, the layers panel, the autosave interval and where "Ver cambios" highlights. Same dialog markup and keyboard behavior as the tutorial.
 import { AUTOSAVE_CHOICES, getAutosaveMinutes, setAutosaveMinutes, getChangeViews, setChangeView, getLayersPanel } from '../model/settings.js';
+import { make } from './dom.js';
 
 const LABELS = { 0: 'Desactivado', 1: '1 minuto', 60: '1 hora' };
 const labelOf = (minutes) => LABELS[minutes] ?? `${minutes} minutos`;
 const CHANGE_LABELS = { matrix: 'Matriz', map: 'Relaciones', list: 'Lista de personajes', places: 'Mapas' };
-
-function make(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  Object.assign(node, props);
-  node.append(...children);
-  return node;
-}
 
 // The "Opciones" dialog.
 export function openOptions(returnFocus, { theme, onLayersPanelChange, onAutosaveChange, onChangeViewsChange }) {

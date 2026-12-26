@@ -190,6 +190,15 @@ function joinRole(record, sceneRecords, tableRecords, contentRecords, imageRecor
   return isStoredRole(role) ? role : null;
 }
 
+// Whether two stored values hold the same: plain objects, arrays and primitives, which is all the records
+// hold. Compared piece by piece, because a whole list as one string may not fit in memory.
+function sameData(a, b) {
+  if (Object.is(a, b)) return true; // NaN included
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((key) => Object.hasOwn(b, key) && sameData(a[key], b[key]));
+}
+
 // Runs inside the version change transaction, so it all happens or none of it does. The old role records
 // are copied to `backup` as they were before being split, and that copy is never deleted.
 function upgradeFromVersion1(tx) {
@@ -459,7 +468,8 @@ export async function openStorage({ name = 'friends' } = {}) {
     );
   }
 
-  // Copies the raw stored records under a new key; never overwrites an earlier backup.
+  // Copies the raw stored records under a new key; never overwrites an earlier backup. A damaged list stays
+  // until the next write, so data equal to the newest copy is not copied again.
   function backupUnreadable() {
     const copy = {};
     return run(
@@ -473,9 +483,13 @@ export async function openStorage({ name = 'friends' } = {}) {
         tx.objectStore('meta').get(STATE_KEY).onsuccess = (e) => (copy.meta = e.target.result);
         tx.objectStore('backup').getAllKeys().onsuccess = (e) => {
           // The reads above are queued first, so their results are set once this one fires.
-          let key = Date.now();
-          for (const existing of e.target.result) if (typeof existing === 'number' && existing >= key) key = existing + 1;
-          tx.objectStore('backup').add(copy, key);
+          let newest = -Infinity;
+          for (const existing of e.target.result) if (typeof existing === 'number' && existing > newest) newest = existing;
+          const add = () => tx.objectStore('backup').add(copy, Math.max(Date.now(), newest + 1));
+          if (newest === -Infinity) return add();
+          tx.objectStore('backup').get(newest).onsuccess = (last) => {
+            if (!sameData(last.target.result, copy)) add();
+          };
         };
       },
       () => 'kept',

@@ -20,7 +20,8 @@ function expect(condition, what) {
 }
 
 // A page on its own profile. `fresh` keeps the first-run tutorial.
-async function open({ width = 1366, height = 768, fresh = false } = {}) {
+// `init` runs in the page before it loads; with `broken` the page is not expected to start.
+async function open({ width = 1366, height = 768, fresh = false, init, broken = false } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'friends-e2e-'));
   const browser = await puppeteer.launch({ executablePath: CHROME, userDataDir: join(dir, 'profile') });
   const page = await browser.newPage();
@@ -45,10 +46,13 @@ async function open({ width = 1366, height = 768, fresh = false } = {}) {
     window.setTimeout = (fn, ms, ...a) => timeout(fn, ms >= 60000 ? ms / 40 : ms, ...a);
     // Keeps what is downloaded, to read it back.
     window.__downloads = [];
+    window.__urls = [];
     const make = URL.createObjectURL.bind(URL);
     URL.createObjectURL = (blob) => {
       window.__downloads.push(blob);
-      return make(blob);
+      const url = make(blob);
+      window.__urls.push(url);
+      return url;
     };
     // Keeps the texts drawn on any canvas, to know what was painted.
     window.__drawn = new Set();
@@ -59,10 +63,11 @@ async function open({ width = 1366, height = 768, fresh = false } = {}) {
       return fill.call(this, text, ...a);
     };
   }, fresh);
+  if (init) await page.evaluateOnNewDocument(init);
 
   const ready = () => page.waitForFunction(() => document.querySelector('#places canvas') && !document.querySelector('.loading-overlay'));
   await page.goto(PAGE);
-  await ready();
+  if (!broken) await ready();
 
   // Presses the button with that text or accessible name inside the topmost open dialog, or `scope`.
   const press = async (label, scope = 'body') => {
@@ -883,6 +888,46 @@ await group('after "Guardar", a restart shows what was saved', {}, async (s) => 
   await s.ready();
   expect((await s.names()).includes('Dos'), 'the change saved to the file is gone');
   expect((await s.$('#unsaved', (e) => e.style.visibility)) === 'hidden', 'a saved list shows as unsaved');
+});
+
+// Stands for the window of the .exe: what the page sends to it, and what it tells the page.
+const asExe = () => {
+  const listeners = [];
+  window.chrome ??= {};
+  window.chrome.webview = { postMessage() {}, addEventListener: (_, fn) => listeners.push(fn) };
+  window.__fromHost = (data) => listeners.forEach((fn) => fn({ data }));
+};
+
+await group('in the .exe a list is saved only when its download ends', { init: asExe }, async (s) => {
+  const unsaved = () => s.$('#unsaved', (e) => e.style.visibility);
+  const finish = async () => {
+    await s.page.evaluate(() => window.__fromHost(`downloaded ${window.__urls.at(-1)}`));
+    await wait();
+  };
+  await s.add('Dos');
+  await s.download('Guardar');
+  await wait();
+  expect((await unsaved()) === 'visible', 'marked as saved before the download ended');
+  await finish();
+  expect((await unsaved()) === 'hidden', 'not marked as saved when the download ended');
+  await s.add('Tres');
+  await s.download('Guardar');
+  await s.add('Cuatro');
+  await finish();
+  expect((await unsaved()) === 'visible', 'a change made after "Guardar" counts as saved');
+});
+
+await group('a startup error is shown and logged', { broken: true, init: () => {
+  const find = Document.prototype.getElementById;
+  Document.prototype.getElementById = function (id) {
+    return id === 'topbar' ? null : find.call(this, id);
+  };
+} }, async (s) => {
+  await wait(1500);
+  expect((await s.count('.loading-overlay')) === 0, 'the loading screen stayed');
+  expect((await s.count('[role=alert].startup-error')) === 1, 'no message');
+  expect(s.errors.length > 0, 'the error was not logged');
+  s.errors.length = 0;
 });
 
 await group('maps: "Localizar" opens the list of a full zone', {}, async (s) => {

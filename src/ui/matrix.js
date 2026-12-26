@@ -4,18 +4,12 @@ import { RoleError, MIN_VALUE, MAX_VALUE, setRelation, getRelation } from '../mo
 import { visibleRange } from '../map/viewport.js';
 import { statusesOf, isDead, nameWithStatuses } from '../model/statusView.js';
 import { statusBadges } from './statuses.js';
+import { make } from './dom.js';
 
 const CELL_W = 44;
 const CELL_H = 36;
 const HEADER_W = 120;
 const HEADER_H = 36;
-
-function make(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  Object.assign(node, props);
-  node.append(...children);
-  return node;
-}
 
 function place(node, left, top, width, height) {
   node.style.left = `${left}px`;

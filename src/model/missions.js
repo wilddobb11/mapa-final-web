@@ -6,8 +6,15 @@ import { currentScene } from './timeline.js';
 import { contains } from '../map/geometry.js';
 
 const NUMBER = /^-?\d+([.,]\d+)?$/;
+// As written in Spanish: dots between groups of three digits are thousands, and the comma is decimal.
+const GROUPED = /^-?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/;
 const same = (a) => a.trim().toLowerCase();
-const toNumber = (text) => (NUMBER.test(text.trim()) ? Number(text.trim().replace(',', '.')) : NaN);
+function toNumber(text) {
+  let plain = text.trim();
+  if (GROUPED.test(plain)) plain = plain.replaceAll('.', '');
+  else if (!NUMBER.test(plain)) return NaN;
+  return Number(plain.replace(',', '.'));
+}
 
 function setMissions(role, missions) {
   note({ k: 'missions', missions: role.missions });
@@ -150,11 +157,18 @@ export function presentAt(role, mission) {
   return role.characters.filter((c) => there.has(c.id)).map((c) => c.id);
 }
 
-// Whether a character has a property that satisfies the requirement ("min" or equal).
+// Whether two texts are the same number. Beyond the safe integers different digits give one number.
+function sameNumber(a, b) {
+  const n = toNumber(a);
+  return n === toNumber(b) && Math.abs(n) <= Number.MAX_SAFE_INTEGER;
+}
+
+// Whether a character has a property that satisfies the requirement ("min" or equal). Equal means the same
+// text, or the same number however it is written.
 export function meets(character, { key, op, value }) {
-  return character.properties.some(
-    (p) => same(p.key) === same(key) && (op === 'min' ? toNumber(p.value) >= toNumber(value) : same(p.value) === same(value)),
-  );
+  const satisfies = (held) =>
+    op === 'min' ? toNumber(held) >= toNumber(value) : same(held) === same(value) || sameNumber(held, value);
+  return character.properties.some((p) => same(p.key) === same(key) && satisfies(p.value));
 }
 
 // The property names used in the list, each once, as first written.

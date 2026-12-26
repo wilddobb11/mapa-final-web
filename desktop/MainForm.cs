@@ -85,6 +85,18 @@ sealed class MainForm : Form
             if (args.Source.StartsWith(Origin)) unsaved = args.TryGetWebMessageAsString() == "unsaved";
         };
 
+        // The page counts a list as saved only when its file has been written; a cancelled or failed
+        // download says nothing.
+        core.DownloadStarting += (_, args) =>
+        {
+            var download = args.DownloadOperation;
+            download.StateChanged += (_, _) =>
+            {
+                if (download.State == CoreWebView2DownloadState.Completed)
+                    core.PostWebMessageAsString("downloaded " + download.Uri);
+            };
+        };
+
         // Posted: a message box must not run inside the event handler.
         core.ProcessFailed += (_, args) => BeginInvoke(() => Recover(args.ProcessFailedKind));
 

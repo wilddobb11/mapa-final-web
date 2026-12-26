@@ -3,10 +3,10 @@
 import { activeLayerOf } from '../model/maps.js';
 import { RoleError } from '../model/role.js';
 import { addFog, applyFog, coverAll, fogOf, fogShape, revealAll } from '../model/fog.js';
+import { ARROWS, make } from './dom.js';
 
 const GRAB = 10; // pixels around the first point of a polygon
 const KEY_STEP = 10; // pixels per arrow press; five times that with Shift
-const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const SIZES = [['25', 'Pequeño'], ['60', 'Mediano'], ['150', 'Grande']]; // brush radius in map units
 const TOOLS = {
   move: ['Mover', 'Arrastra para mover el mapa.'],
@@ -15,13 +15,6 @@ const TOOLS = {
   polygon: ['Polígono', 'Pulsa para añadir puntos; pulsa el primero o Intro para cerrar. Esc cancela.'],
   place: ['Lugar', 'Pulsa un lugar, o usa las flechas e Intro. Esc cancela.'],
 };
-
-function make(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  Object.assign(node, props);
-  node.append(...children);
-  return node;
-}
 
 function button(label, onClick) {
   const b = make('button', { type: 'button', textContent: label });

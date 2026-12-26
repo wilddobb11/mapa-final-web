@@ -13,9 +13,9 @@ function prepared(shape) {
     const { r, points } = shape;
     if (points.length === 1) path.arc(...points[0], r, 0, Math.PI * 2);
     else points.forEach(([x, y], i) => path[i ? 'lineTo' : 'moveTo'](x, y));
-    const xs = points.map((p) => p[0]);
-    const ys = points.map((p) => p[1]);
-    box = { x: Math.min(...xs) - r, y: Math.min(...ys) - r, w: Math.max(...xs) - Math.min(...xs) + 2 * r, h: Math.max(...ys) - Math.min(...ys) + 2 * r };
+    // A stroke with no points (a damaged autosave) has nothing to paint.
+    const line = points.length ? bounds({ type: 'polygon', points }) : { x: Infinity, y: Infinity, w: 0, h: 0 };
+    box = { x: line.x - r, y: line.y - r, w: line.w + 2 * r, h: line.h + 2 * r };
   } else {
     if (shape.type === 'rect') path.rect(shape.x, shape.y, shape.w, shape.h);
     else if (shape.type === 'circle') path.arc(shape.x, shape.y, shape.r, 0, Math.PI * 2);

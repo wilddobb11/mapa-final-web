@@ -2,17 +2,11 @@
 import { RoleError } from '../model/role.js';
 import { contentOf } from '../model/maps.js';
 import { addMission, closeMission, deleteMission, meets, missionSite, presentAt, propertyKeys, reopenMission, setMissionNote, updateMission } from '../model/missions.js';
+import { make, modal } from './dom.js';
 
 const STATES = { pending: 'Pendiente', done: 'Completada', failed: 'Fallida' };
 const OPS = { min: 'al menos', equals: 'igual a' };
 const MISSING = 'lugar no presente';
-
-function make(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  Object.assign(node, props);
-  node.append(...children);
-  return node;
-}
 
 function button(label, onClick, title) {
   const b = make('button', { type: 'button', textContent: label, className: label === 'Borrar' ? 'danger' : '' });
@@ -23,16 +17,10 @@ function button(label, onClick, title) {
 
 // One dialog at a time: each closes before the next one opens, and the focus goes back to `returnFocus`.
 function openDialog(title, returnFocus, ...children) {
-  const heading = make('h2', { id: 'mission-dialog-title', textContent: title });
-  const dialog = make('dialog', { className: 'layers missions' }, heading, ...children);
-  dialog.setAttribute('aria-labelledby', heading.id);
-  dialog.addEventListener('close', () => {
-    dialog.remove();
+  const onClose = () => {
     if (!document.querySelector('dialog[open]')) returnFocus?.focus();
-  });
-  document.body.append(dialog);
-  dialog.showModal();
-  return dialog;
+  };
+  return modal({ id: 'mission-dialog-title', title, className: 'layers missions', onClose }, ...children);
 }
 
 const busy = () => Boolean(document.querySelector('dialog[open]'));

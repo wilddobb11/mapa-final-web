@@ -120,3 +120,10 @@ After an independent review of the design: deleting a layer leaves its character
 - The user asked to check that the documents and code are current, that the important things can be found without using much context, and that the code is properly commented. Done on branch `comments`.
 - The user confirmed the new interface, the panel and the rebuilt `.exe` were already tried, and asked for an audit of the new comments.
 - The user approved: merged into `master` and pushed.
+
+## Session 8 - 2026-12-25: code review
+
+- The user asked for a deep review of the whole local repository, with the report in its own file in `docs/`. Result in `code-review.md`; no code changed.
+- The user then asked for all findings to be fixed, medium first. Phase 1 (M1, and M2 without a download) is on branch `review-fixes`.
+- The user had phase 1 committed, declined a download button for the backup copies, and asked for the four low findings and a deep review of the changes with a subagent. Phase 2 committed.
+- The user then asked for the two maintenance notes. Phase 3 committed and `review-fixes` merged into `master`.
