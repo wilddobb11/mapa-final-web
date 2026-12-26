@@ -1229,6 +1229,34 @@ await group('attributes: create, assign, split, rename, undo', {}, async (s) => 
   expect(Object.keys(await members()).length === 3 && (await s.count(select)) === 1, 'undo did not bring it back');
 });
 
+await group('attributes: refusals stay in sight, and other names being typed are kept', {}, async (s) => {
+  const { page } = s;
+  await withSides(s, (file) => {
+    for (let i = 0; i < 20; i++) file.atributos[0].categorias.push({ nombre: `c${i}`, color: '#123456' });
+    file.atributos.push({ nombre: 'raza', categorias: [] });
+  });
+  await s.menu('Archivo', 'Atributos…');
+  const type = async (label, text) => {
+    await page.focus(`dialog[open] input[aria-label="${label}"]`);
+    await page.keyboard.type(text);
+  };
+  await type('Nueva categoría de bando', 'Este');
+  await type('Nueva categoría de raza', 'Elfo');
+  await page.keyboard.press('Enter');
+  await wait();
+  expect((await s.$('dialog[open] input[aria-label="Nueva categoría de bando"]', (i) => i.value)) === 'Este', 'adding a category erased what was typed in another attribute');
+  expect((await s.$('dialog[open] input[aria-label="Nueva categoría de raza"]', (i) => i.value)) === '', 'the added name stays in its field');
+  await type('Nueva categoría de raza', 'elfo');
+  await page.keyboard.press('Enter');
+  await wait();
+  const at = await s.$('dialog[open]', (d) => {
+    const box = d.querySelector('[role=alert]').getBoundingClientRect();
+    const [x, y] = [box.left + 10, box.top + box.height / 2];
+    return { text: d.querySelector('[role=alert]').textContent, scrolled: d.scrollTop, onTop: document.elementFromPoint(x, y)?.getAttribute('role') === 'alert' };
+  });
+  expect(at.scrolled > 300 && at.text.includes('Ya existe') && at.onTop, `the message is out of sight: ${JSON.stringify(at)}`);
+});
+
 await group('attributes by keyboard only, on a narrow screen and with odd names', { width: 360, height: 700 }, async (s) => {
   const { page } = s;
   const focused = () => page.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent);
@@ -1427,6 +1455,27 @@ await group('attributes in the search, the missions and the CSV', {}, async (s) 
   await s.press(abrir.replace('Abrir', 'Editar'));
   expect((await s.page.$$eval('#mission-keys option', (l) => l.map((o) => o.value))).includes('bando'), 'the attribute is not offered in the form');
   await s.press('Cancelar');
+
+  // A closed mission is an archive: a deleted attribute changes nothing in it but a mark.
+  const card = async () => {
+    await s.press('Misiones', '#places');
+    await s.press(abrir);
+    const text = await s.text('dialog[open]');
+    return text;
+  };
+  await card();
+  await s.press('Completada');
+  await s.press('Cerrar');
+  const closed = await card();
+  expect(closed.includes('Pide: bando igual a norte') && !closed.includes('ya no existe'), `closed: ${closed}`);
+  await s.press('Cerrar');
+  await s.menu('Archivo', 'Atributos…');
+  await s.press('Borrar el atributo bando');
+  await s.press('Cerrar');
+  const archived = await card();
+  expect(archived.replace(' (ya no existe en la lista)', '') === closed && archived !== closed, `archived: ${archived}`);
+  await s.press('Cerrar');
+  await s.undo();
 
   await s.download('Archivo', 'Exportar…');
   const csv = await s.lastText();

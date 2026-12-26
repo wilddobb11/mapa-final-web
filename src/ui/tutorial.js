@@ -44,6 +44,7 @@ const STEPS = [
     body: () => [
       p('En la pestaña «Personajes», escribe un nombre y pulsa «Añadir personaje» (o Intro).'),
       p('Pulsa un personaje de la lista para cambiar su nombre y su color, usar «Añadir propiedad» o «Borrar personaje». La casilla junto al nombre decide si sale en el mapa de relaciones.'),
+      p('Con «Atributos…», en «Archivo», repartes a los personajes en categorías con color (por ejemplo, un atributo «bando» con «Aliado» y «Enemigo»). En el cuadro «Colores», sobre el mapa, «Colorear por» elige qué atributo da el color.'),
       p('En «Archivo», «Personajes (CSV)»: «Importar…» añade varios a la vez desde un archivo con una columna «nombre», y «Exportar…» guarda los personajes en un archivo que puedes abrir en Excel.'),
     ],
   },
@@ -69,7 +70,7 @@ const STEPS = [
       p('Usa la rueda del ratón, los botones «+» y «−» de la esquina o el menú «Ver» para el zoom, y «Ajustar» para verlo entero.'),
       p('Arrastra el fondo para moverte y arrastra un personaje para recolocarlo.'),
       p('Pulsa un personaje para resaltar sus conexiones, con su valor y tipo. Pulsa el fondo para quitar el resaltado.'),
-      p('El buscador encuentra por nombre, propiedad o relación («Ana enemigos», «amigos 5»). Para ver dónde está alguien, haz clic derecho en la lista y elige «Localizar en el mapa».'),
+      p('El buscador encuentra por nombre, propiedad, atributo o relación («Ana enemigos», «amigos 5»). Para ver dónde está alguien, haz clic derecho en la lista y elige «Localizar en el mapa».'),
     ],
   },
   {

@@ -7,8 +7,8 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 - Everything planned is complete, approved and on `master`: first version, optimization, search, locate and accessibility, timeline and statuses, physical maps, fog of war with the player view, drawing tools, missions, the simpler interface (menu bar, redo) and the maps and layers panel. The user checked it by hand, the interface and the panel included (confirmed 2026-12-25).
 - The code review of 2026-12-25 and all its fixes are on `master`; report in [code-review.md](code-review.md), entries below.
 - Untried by the user: the two items under "Review fixes" in [pending-checks.md](pending-checks.md).
-- `release/` and the desktop zip were rebuilt on 2026-12-26 with the review fixes; that build has not been run.
-- In progress, on branch `attributes` (designs in `superpowers/specs/`): 1) attributes with colored categories, phases 1 to 4 of 5 done, phase 5 (closing) in progress; then 2) search suggestions, 3) fading long lines, 4) drawing interface, each designed and approved, plan still to write.
+- `release/` was rebuilt on 2026-12-26 with attributes. The desktop zip still holds the build before them.
+- In progress, on branch `attributes` (designs in `superpowers/specs/`): 1) attributes with colored categories, all 5 phases done and approved; then 2) search suggestions, 3) fading long lines, 4) drawing interface, each designed and approved, plan still to write.
 - Where the work differs from its plans, it stays as approved (user, 2026-12-24).
 - Left aside (user, 2026-12-24): checks of touch, a second screen and accessibility with real tools. Phone layout postponed.
 
@@ -38,6 +38,11 @@ From the review of the code review fixes (2026-12-25):
 
 10. About 200,000 characters on one pin overflow the call stack (`boardView.js`).
 11. In the `.exe`, changing scene between "Guardar" and the end of the download leaves the list marked unsaved.
+
+From the attributes review (2026-12-26):
+
+12. At 360 px the unfolded color box covers part of the message of an empty map, and the buttons of a selected place cover its last lines when it has many categories.
+13. Assigning 20,000 characters at once takes about 2 s (5,000: 0.2 s).
 
 ## Pending: accessibility gaps
 
@@ -163,3 +168,9 @@ New work is recorded here, one short entry per phase, newest at the bottom.
 **How:** tests first. A row skipped on import creates no category. Characters already in the list are still skipped, so a CSV does not change their categories.
 **Decided by the user:** renaming an attribute or a category does not change the missions that ask for it by its old name; it is easier to redo the mission.
 **Checks:** `npm test` 781; browser groups 35/35 (one new, through the three parts).
+
+## Attributes, phase 5: closing - 2026-12-26 - approved by user: yes
+
+**Built:** an ended mission keeps what it asked for and marks what the list no longer has, "(ya no existe en la lista)" (asked by the user); tutorial, README, `docs/project.md`, test guide section 11 and pending checks; `release/` rebuilt.
+**Independent review** (one subagent, whole branch): no critical fault, no data loss. Fixed, tests first: a category named like a relation type ("Enemigo" and "enemigos") was not found by the search; now `enemigo` gives both and `bando enemigo` only the category; free properties keep reading as before. A refusal in the "Atributos" window stays in sight when scrolled down; adding a category no longer erases a name being typed under another attribute. Left: pending faults 12 and 13.
+**Checks:** `npm test` 784; browser groups 36/36; `npm run bench` with no failed step; a temporary copy of the `.exe`, with its own data folder, created an attribute, assigned three characters and colored the map.

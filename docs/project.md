@@ -14,11 +14,13 @@ It is delivered as a single `dist/index.html` that opens by double click, and as
 
 **Characters.** Name, color and free properties. A checkbox hides a character from the relation map only.
 
+**Attributes.** An attribute of the list ("bando") has categories, each with a name and a color; a character has at most one per attribute, the same in every scene. Edited in "Archivo" > "Atributos…" (with a checklist to move many at once) and in the character editor. "Colorear por", in the "Colores" box over both kinds of map, chooses the own color or an attribute for the maps, the character list, the player view and the PNG; it is saved with the list and is not an undo step. Without category a character is almost transparent with a dashed outline; the dead stay gray. The search, the missions and the CSV read attributes like properties. Renaming one does not change the missions that ask for it, and an ended mission only marks what no longer exists.
+
 **Matrix.** A relation from one character to another: a value from -10 to 10 and a type. "Igual en ambos sentidos" is on by default.
 
 **Relation map.** "Generar mapa" lays the characters out by their relations (Fruchterman-Reingold; Barnes-Hut above 300 characters). Nodes have one size; lines show the relation (blue positive, red dashed negative, thicker is stronger). Nodes can be dragged.
 
-**Search and locate.** By name, property or relation type, with an optional name and value (`Ana enemigos`, `amigos 5`). What does not match is dimmed. "Localizar" shows a character on the tab on screen.
+**Search and locate.** By name, property, attribute or relation type, with an optional name and value (`Ana enemigos`, `amigos 5`). What does not match is dimmed. "Localizar" shows a character on the tab on screen.
 
 **Timeline.** Each scene is an independent page with its own relations, statuses, maps, positions, fog and drawings: editing one never changes another. Properties belong to the character, not to the scene. "Ver cambios" highlights what differs from the previous scene.
 
@@ -30,7 +32,7 @@ It is delivered as a single `dist/index.html` that opens by double click, and as
 
 **Fog of war and player view.** Fog per layer and scene: cover or reveal with brush, rectangle, polygon or a place. "Oculto para jugadores" marks places, characters and statuses. "Vista de jugadores" shows the map without the fogged or hidden things; undo there cannot go back past entering it. Applying fog to later scenes spreads only revealed areas.
 
-**Missions.** A reminder at a place of a map, with requirements on character properties ("al menos", "igual a"; numbers as written in Spanish, `1.000` is a thousand and `1,5` has decimals). Its card shows who stands there in the scene on screen and who meets each requirement; it is closed by hand as completed or failed, keeping who was there and a note. Missions are not tied to a scene and players never see them.
+**Missions.** A reminder at a place of a map, with requirements on character properties and attributes ("al menos", "igual a"; numbers as written in Spanish, `1.000` is a thousand and `1,5` has decimals). Its card shows who stands there in the scene on screen and who meets each requirement; it is closed by hand as completed or failed, keeping who was there and a note. Missions are not tied to a scene and players never see them.
 
 **Files.** "Guardar" downloads one list as `.json` (format version 8; older versions load). The list then counts as saved: in the `.exe` once the download ends, in a browser as soon as it starts, since the page is not told more. CSV import and export of characters. PNG export of the map on screen, always with the light palette.
 
@@ -42,13 +44,13 @@ One top row: the title (with "Sin guardar en archivo" under it), the menu bar, t
 
 | Menu | Holds |
 | --- | --- |
-| Archivo | New, rename, delete list; load and save `.json` (Ctrl+S); CSV import and export; PNG export; "Opciones" (theme, autosave, "Ver cambios") |
+| Archivo | New, rename, delete list; "Atributos…"; load and save `.json` (Ctrl+S); CSV import and export; PNG export; "Opciones" (theme, autosave, "Ver cambios") |
 | Editar | "Deshacer", "Rehacer" |
 | Ver | Zoom of the tab on screen; "Ver todas las relaciones", "Ocultar personajes…"; "Vista de jugadores" |
 | Mapas | New, rename, delete map; layers, places, missions; apply the map to the later scenes |
 | Ayuda | Tutorial |
 
-Over a physical map there is one bar (map selector, place tools, "Niebla", "Dibujar"). Zoom buttons and the actions of what is selected float over the map; "Misiones", "Capas" and "Vista de jugadores" stay at its top right. A right click on the ground of a map offers a new map or a new layer.
+Over a physical map there is one bar (map selector, place tools, "Niebla", "Dibujar"). Zoom buttons, the "Colores" box (foldable; not with the fog or drawing tools) and the actions of what is selected float over the map; "Misiones", "Capas" and "Vista de jugadores" stay at its top right. A right click on the ground of a map offers a new map or a new layer.
 
 The "Mapas y capas" panel, at the right of the map, lists the maps and their layers (the top one drawn over the others): choose, reorder with ▲ ▼ or by dragging with the mouse, show or hide, set the opacity, and under "⋯" rename, set or remove the background, apply to later scenes and delete. It is a dropdown or a fixed column, as chosen there or in "Opciones"; below 900 px it goes under the map. The player view never shows it.
 

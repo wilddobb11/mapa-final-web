@@ -171,6 +171,9 @@ export function meets(character, { key, op, value }) {
   return character.properties.some((p) => same(p.key) === same(key) && satisfies(p.value));
 }
 
+// Whether the list still has an attribute or a property with that name.
+export const isKnownKey = (role, key) => propertyKeys(role).some((known) => same(known) === same(key));
+
 // The names a requirement can ask for: the attributes, then the properties used in the list, each once, as
 // first written.
 export function propertyKeys(role) {

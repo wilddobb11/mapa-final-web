@@ -209,6 +209,7 @@ html { scroll-padding-bottom: 8rem; }
 .swatch.none { border-style: dashed; }
 /* The "Atributos" window and the section of the editor. */
 .attributes { overflow-wrap: anywhere; }
+.attributes > .status:not(:empty) { position: sticky; top: 0; z-index: 1; padding: 0.5rem 0; background: var(--surface); } /* in sight however far down the field is */
 .attribute { margin-bottom: 1rem; border: 1px solid var(--border); border-radius: 6px; padding: 0.75rem 0.75rem 0.25rem; }
 .attribute .edit-row { flex-wrap: wrap; }
 .attribute .edit-row .attribute-name { flex: 1 1 9rem; font-weight: 600; }

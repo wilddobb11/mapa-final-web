@@ -114,6 +114,6 @@
 
 **Files:** `src/ui/tutorial.js`, `README.md`, `docs/project.md` (features, code map), `docs/testing.md` (guide section 11, CRLF endings), `docs/pending-checks.md`, `docs/conversations.md`.
 
-- [ ] Update the texts; `npm test`, `npm run test:browser`, `npm run bench` with no failed step.
-- [ ] One reviewer subagent on the whole branch (not Fable); fix what it finds, tests first.
+- [x] Update the texts; `npm test`, `npm run test:browser`, `npm run bench` with no failed step.
+- [x] One reviewer subagent on the whole branch (not Fable); fix what it finds, tests first.
 - [ ] `npm run build:exe`; after approval, move spec and plan into `docs/history.md`.

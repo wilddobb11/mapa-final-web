@@ -1,6 +1,6 @@
 // Search over characters (name, properties, attributes) and relations (type, value). Pure: it never changes a role.
 import { MIN_VALUE, MAX_VALUE } from './role.js';
-import { withAttributes } from './attributes.js';
+import { categoriesOf, withAttributes } from './attributes.js';
 
 const MIN_TYPE_WORD = 3; // "de", "en"... are not relation words
 const CONNECTORS = ['de', 'del', 'con']; // "amigo de Ana"
@@ -77,6 +77,25 @@ function readQuery(words, types) {
   return { wanted, values: [...values], rest: wanted.length ? rest.filter((w) => !filler(w)) : rest };
 }
 
+// For words that are also a relation type ("enemigo"): who is in a category with that name. `only` when the
+// words name the attribute too ("bando enemigo"), so that no relation is meant.
+function inCategory(role, words) {
+  const ids = new Set();
+  let only = false;
+  for (const character of role.characters) {
+    const properties = categoriesOf(role, character);
+    if (!properties.length || !matchCharacter({ name: character.name, properties }, words)) continue;
+    // Not by the name alone: that is no category.
+    if (words.every((w) => fold(character.name).includes(w))) continue;
+    ids.add(character.id);
+    only ||= properties.some((p) => {
+      const [key, value] = [fold(p.key), fold(p.value)];
+      return words.every((w) => key.includes(w) || value.includes(w)) && !words.every((w) => value.includes(w));
+    });
+  }
+  return { ids, only };
+}
+
 // null for an empty query; else the matching character ids and the matching "from|to" relation keys.
 export function searchRole(role, text, types = typeWords(role)) {
   const words = parseQuery(text);
@@ -92,6 +111,10 @@ export function searchRole(role, text, types = typeWords(role)) {
   if (!byType) {
     for (const id of matching(words)) ids.add(id);
     if (lone === null) return { ids, relations };
+  } else {
+    const members = inCategory(role, words);
+    for (const id of members.ids) ids.add(id);
+    if (members.only) return { ids, relations };
   }
 
   if (values.length > 1) return { ids, relations }; // one relation cannot have two values

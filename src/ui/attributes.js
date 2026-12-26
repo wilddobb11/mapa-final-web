@@ -135,7 +135,10 @@ export function openAttributesDialog(store, opener) {
     });
     remove.className = 'danger';
     const add = addForm('Añadir categoría', (value) => {
-      if (run((r) => addCategory(r, id, value))) forms.get(id).input.focus(); // ready for the next one
+      if (!run((r) => addCategory(r, id, value))) return;
+      const { input } = forms.get(id);
+      input.value = '';
+      input.focus(); // ready for the next one
     });
     add.input.placeholder = 'Nueva categoría';
     forms.set(id, add);
@@ -164,8 +167,10 @@ export function openAttributesDialog(store, opener) {
     if (now !== shape) {
       shape = now;
       syncs = [];
+      const typed = new Map([...forms].map(([id, { input }]) => [id, input.value]));
       forms.clear();
       list.replaceChildren(...attributes.map(attributeSection));
+      for (const [id, { input }] of forms) input.value = typed.get(id) ?? '';
     }
     for (const sync of syncs) sync();
   }

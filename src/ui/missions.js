@@ -2,7 +2,7 @@
 import { RoleError } from '../model/role.js';
 import { withAttributes } from '../model/attributes.js';
 import { contentOf } from '../model/maps.js';
-import { addMission, closeMission, deleteMission, meets, missionSite, presentAt, propertyKeys, reopenMission, setMissionNote, updateMission } from '../model/missions.js';
+import { addMission, closeMission, deleteMission, isKnownKey, meets, missionSite, presentAt, propertyKeys, reopenMission, setMissionNote, updateMission } from '../model/missions.js';
 import { make, modal } from './dom.js';
 
 const STATES = { pending: 'Pendiente', done: 'Completada', failed: 'Fallida' };
@@ -186,6 +186,10 @@ export function openMissionCard(store, missionId, { returnFocus }) {
 
   const requirementText = ({ key, op, value }) => `${key} ${OPS[op]} ${value}`;
 
+  // An ended mission is an archive: what it asked for stays, with a mark when the list no longer has it.
+  const askedFor = (mission) => (r) =>
+    `${requirementText(r)}${mission.status === 'pending' || isKnownKey(store.activeRole(), r.key) ? '' : ' (ya no existe en la lista)'}`;
+
   function mark(character, requirement) {
     const met = meets(withAttributes(store.activeRole(), character), requirement);
     const sign = make('span', { textContent: met ? '✔' : '✘', className: met ? 'met' : 'unmet' });
@@ -230,7 +234,7 @@ export function openMissionCard(store, missionId, { returnFocus }) {
     body.replaceChildren(
       make('p', { className: 'hint', textContent: `${site.mapName} · ${site.placeName}` }),
       ...(mission.description ? [make('p', { className: 'mission-text', textContent: mission.description })] : []),
-      ...(mission.requirements.length ? [make('p', { textContent: `Pide: ${mission.requirements.map(requirementText).join(', ')}` })] : []),
+      ...(mission.requirements.length ? [make('p', { textContent: `Pide: ${mission.requirements.map(askedFor(mission)).join(', ')}` })] : []),
       ...outcome(mission),
     );
   }

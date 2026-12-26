@@ -149,14 +149,16 @@ export function colorOf(role, character) {
   return attribute ? (categoryOf(attribute, character)?.color ?? null) : character.color;
 }
 
-// The free properties, then one per attribute in which the character has a category.
-export function propertiesOf(role, character) {
-  const assigned = role.attributes.flatMap((attribute) => {
+// The categories of a character in the form of properties: { key: attribute name, value: category name }.
+export function categoriesOf(role, character) {
+  return role.attributes.flatMap((attribute) => {
     const category = categoryOf(attribute, character);
     return category ? [{ key: attribute.name, value: category.name }] : [];
   });
-  return [...character.properties, ...assigned];
 }
+
+// The free properties, then the categories.
+export const propertiesOf = (role, character) => [...character.properties, ...categoriesOf(role, character)];
 
 // The character as the search and the missions read it: with its attributes among its properties.
 export const withAttributes = (role, character) =>

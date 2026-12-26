@@ -215,6 +215,29 @@ describe('attributes', () => {
     expect(find('bando chileno')).toEqual([]);
   });
 
+  // "enemigos" is also a relation type: Ana sees Carl as one. Dan is in the category "Enemigo".
+  it('a category named like a relation type is found too', () => {
+    const { role, ids } = sample();
+    const { id } = addAttribute(role, 'bando');
+    assign(role, [ids.Dan], id, addCategory(role, id, 'Enemigo').id);
+    assign(role, [ids.Ana], id, addCategory(role, id, 'Aliado').id);
+    const find = (text) => {
+      const { ids: found, relations } = searchRole(role, text);
+      return [Object.keys(ids).filter((name) => found.has(ids[name])).join(), relations.size];
+    };
+    expect(find('enemigo')).toEqual(['Ana,Carl,Dan', 1]); // the relation and the category
+    expect(find('bando enemigo')).toEqual(['Dan', 0]); // naming the attribute asks for the category only
+    expect(find('ana enemigos')).toEqual(['Ana,Carl', 1]);
+    expect(find('dan enemigo')).toEqual(['Dan', 0]);
+    expect(find('enemigos -3')).toEqual(['Ana,Carl', 1]);
+  });
+
+  it('a free property named like a relation type is still read as the relation', () => {
+    const { role, ids } = sample();
+    addCharacter(role, { name: 'Eva', properties: [prop('trato', 'enemigo')] });
+    expect([...searchRole(role, 'enemigo').ids].sort()).toEqual([ids.Ana, ids.Carl].sort());
+  });
+
   it('also say whose relation is wanted', () => {
     expect(withAttributes()('enemigo chileno')).toEqual(['Ana', 'Carl']);
   });

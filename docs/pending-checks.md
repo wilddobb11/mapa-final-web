@@ -87,3 +87,13 @@ Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 
 
 - [ ] In a mission, ask "al menos" `1.000`: a character with 500 does not meet it, one with `1.500` does.
 - [ ] In the `.exe` rebuilt on 2026-12-26, "Guardar" clears "Sin guardar en archivo" and closing does not ask.
+
+## Attributes
+
+Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 11.
+
+- [ ] Creating attributes and categories, and moving many characters at once with "Personajes…".
+- [ ] "Colorear por" on both maps, the list, the player view and the PNG.
+- [ ] The search, a mission and the CSV with attributes.
+- [ ] A finished mission whose attribute was deleted.
+- [ ] The `.exe` rebuilt with attributes opens your lists.

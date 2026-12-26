@@ -6,9 +6,9 @@ import { createJournal, recordInto, revert } from '../src/model/journal.js';
 import { addMap, contentOf, addLayer, addPlace, updatePlace, removePlace, renameMap, deleteMap, setMapView } from '../src/model/maps.js';
 import { placeCharacter, createGroup } from '../src/model/placement.js';
 import {
-  addMission, updateMission, deleteMission, closeMission, setMissionNote, reopenMission, missionSite, presentAt, meets, propertyKeys,
+  addMission, updateMission, deleteMission, closeMission, setMissionNote, reopenMission, missionSite, presentAt, meets, propertyKeys, isKnownKey,
 } from '../src/model/missions.js';
-import { addAttribute, addCategory, assign, withAttributes } from '../src/model/attributes.js';
+import { addAttribute, addCategory, assign, removeAttribute, withAttributes } from '../src/model/attributes.js';
 
 const rect = { type: 'rect', x: 0, y: 0, w: 200, h: 200 };
 
@@ -254,6 +254,19 @@ describe('attributes in the requirements', () => {
     const { id } = addAttribute(role, 'rango');
     assign(role, [ana.id], id, addCategory(role, id, '3').id);
     expect(meets(withAttributes(role, ana), { key: 'rango', op: 'min', value: '2' })).toBe(true);
+  });
+
+  it('a closed mission stays as it was when its attribute is deleted; only the name is known to be gone', () => {
+    const { role, ana, fields } = setup();
+    const { id } = addAttribute(role, 'bando');
+    assign(role, [ana.id], id, addCategory(role, id, 'norte').id);
+    const mission = addMission(role, { ...fields, requirements: [{ key: 'Bando', op: 'equals', value: 'norte' }] });
+    closeMission(role, mission.id, 'done', 'bien');
+    const closed = structuredClone(role.missions[0]);
+    expect([isKnownKey(role, 'BANDO '), isKnownKey(role, 'fuerza')]).toEqual([true, true]);
+    removeAttribute(role, id);
+    expect(role.missions[0]).toEqual(closed);
+    expect(isKnownKey(role, 'Bando')).toBe(false);
   });
 
   it('are offered as names even with nobody in them, once each', () => {

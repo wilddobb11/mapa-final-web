@@ -213,6 +213,12 @@ Done by Claude and, separately, by an independent reviewer. Nothing approved was
 - `npm test`: 47 files, 680 tests; `npm run test:browser`: 19/19 (the missions group now covers "Cerrar" and Esc); random campaigns 20 times longer.
 - The user tried missions by hand before this change and approved them, and tried the note afterwards (2026-12-24).
 
+## Attributes (2026-12-26)
+
+- `npm test`: 50 files, 784 tests; browser groups 36/36 (new: the "Atributos" window with the mouse and by keyboard only, the color box by the pixels of both maps, the player view and the PNG, search, missions and CSV); random campaigns with attribute edits, 240 long ones after phase 1; `npm run bench` with no failed step.
+- A subagent reviewed the whole branch and tried 19 broken files, 5,000 characters in the browser and the box at several widths.
+- A temporary copy of the `.exe` with its own data folder. The `.exe` of `release/` itself has not been run.
+
 ## Not tested (as of 2026-12-26)
 
 - A real screen reader, Windows high contrast, 200 % text-only zoom.
@@ -314,3 +320,16 @@ Usa el `.exe` reconstruido el 2026-12-26.
 
 - [ ] En una misión, pide «al menos» `1.000`: un personaje con 500 no lo cumple y uno con `1.500` sí.
 - [ ] En el `.exe`, **Guardar** quita «Sin guardar en archivo» y al cerrar la ventana no pregunta.
+
+### 11. Atributos y colores
+
+Guarda tus listas antes: lo que guardes con esta versión no lo abre una anterior.
+
+- [ ] **Archivo › Atributos…**: crea «bando» con «Aliado» y «Enemigo», y reparte personajes con **Personajes…**.
+- [ ] Divide una categoría: renómbrala, crea otra y pasa a ella a varios. Un solo **Deshacer** los devuelve juntos.
+- [ ] En el cuadro **Colores**, cambia **Colorear por**: cambian los dos mapas, la lista y el PNG. Quien no tiene categoría se ve transparente y los muertos siguen en gris.
+- [ ] **Vista de jugadores**: los mismos colores, sin el cuadro.
+- [ ] Borra el atributo elegido: vuelve el color propio. **Deshacer** lo recupera todo.
+- [ ] Busca `aliado` y `bando aliado`. En una misión pide «bando, igual a, Aliado».
+- [ ] Cierra esa misión y borra el atributo: la misión queda como estaba, con «ya no existe en la lista».
+- [ ] Exporta el CSV, borra un personaje e impórtalo: vuelve con su categoría.
