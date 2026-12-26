@@ -86,4 +86,4 @@ The user chose to skip the unticked ones (2026-12-23) and to leave them aside (2
 Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 10.
 
 - [ ] In a mission, ask "al menos" `1.000`: a character with 500 does not meet it, one with `1.500` does.
-- [ ] In a rebuilt `.exe` (`npm run build:exe`), "Guardar" clears "Sin guardar en archivo" and closing does not ask.
+- [ ] In the `.exe` rebuilt on 2026-12-26, "Guardar" clears "Sin guardar en archivo" and closing does not ask.

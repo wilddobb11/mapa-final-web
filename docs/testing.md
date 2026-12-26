@@ -310,7 +310,7 @@ Guarda tus listas antes: lo que guardes con esta versión no lo abre una anterio
 
 ### 10. Arreglos de la revisión de código
 
-Reconstruye antes el `.exe` (`npm run build:exe`).
+Usa el `.exe` reconstruido el 2026-12-26.
 
 - [ ] En una misión, pide «al menos» `1.000`: un personaje con 500 no lo cumple y uno con `1.500` sí.
 - [ ] En el `.exe`, **Guardar** quita «Sin guardar en archivo» y al cerrar la ventana no pregunta.
