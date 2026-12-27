@@ -7,7 +7,7 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 - Everything planned is complete, approved and on `master`: first version, optimization, search, locate and accessibility, timeline and statuses, physical maps, fog of war with the player view, drawing tools, missions, the simpler interface (menu bar, redo) and the maps and layers panel. The user checked it by hand, the interface and the panel included (confirmed 2026-12-25).
 - The code review of 2026-12-25 and all its fixes are on `master`; report in [code-review.md](code-review.md), entries below.
 - The map-first interface is on `master` of this public repository, `mapa-final-web`, where the work goes on. Its history is that of the project with the email made anonymous, so the commit ids quoted in the documents are those of the private repositories. The user has not evaluated the interface yet. `friends` (private) is the backup without it. Design and plan in `docs/superpowers/`. `release/` holds its build; the previous one is kept in `.superpowers/backup/`, and the desktop zip still holds the previous one.
-- In progress, on the local branch `cloud`: accounts and roles in the cloud, in five phases ([design](superpowers/specs/2026-12-26-cloud-accounts-design.md), approved). Phase 1, "Mis roles", is built ([plan](superpowers/plans/2026-12-26-my-roles.md)) and waits for the user's review; entry below. The page is at <https://wilddobb11.github.io/mapa-final-web/>.
+- In progress, on the local branch `cloud`: accounts and roles in the cloud, in five phases ([design](superpowers/specs/2026-12-26-cloud-accounts-design.md), approved). Phase 1, "Mis roles", is built ([plan](superpowers/plans/2026-12-26-my-roles.md)) and approved (user, 2026-12-26); entry below. [Plan of phase 2](superpowers/plans/2026-12-26-accounts.md), accounts: waiting for approval, nothing built but the entrance, disabled. The page is at <https://wilddobb11.github.io/mapa-final-web/>.
 - Untried by the user: the items under "Review fixes", "Attributes", "Search suggestions", "Fading far lines", "Drawing interface" "Map-first interface" and "Entrance and 'Mis roles'" in [pending-checks.md](pending-checks.md).
 - The desktop zip holds the build of 2026-12-26 with attributes, the search suggestions, the fading of far lines and the drawing interface, not run, and the test guide, whose sections 10 to 14 are untried.
 - Attributes with colored categories (part 1 of 4), with the ticks of the color box, are on `master` and pushed (2026-12-26).
@@ -22,7 +22,7 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 - The app opens on "Mis roles": a card per role to open, create, rename, duplicate, export, import and delete. Roles stay on the computer as before; those of earlier versions open as they are.
 - The entrance, brought forward from phase 2 at the user's request, with the accounts disabled instead of a false log in: the page is public and somebody could type a real password.
 - Decided on the way, not in the plan: opening a role saves at once; leaving with something refused keeps the role open; the name of the role is not shown under 1100 px; the date of the last change is left out when undo is compared.
-- Next: phase 2, accounts. Its plan is to be written, and trying it needs the Supabase project, which the user creates.
+- Next: phase 2, accounts. Its plan is written; connecting it needs the Supabase project, which the user creates.
 
 ## Pending: looks, for a future update (user, 2026-12-23)
 

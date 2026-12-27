@@ -172,3 +172,4 @@ After an independent review of the design: deleting a layer leaves its character
 - Design in [superpowers/specs](superpowers/specs/2026-12-26-cloud-accounts-design.md), approved, with the limits and the Supabase library; branch `cloud`. The user stressed that the documentation is very important: in the plan of phase 1 each task updates its own.
 - The user approved the plan of phase 1 and publishing the page on GitHub Pages to follow the work; the accounts of the services they create at the end. Phase 1 built, with its independent review.
 - The user tried it ("todo en orden") and asked for the log in page to be seen already, false or disabled. Made disabled, entering as a guest.
+- The user approved phase 1 and asked to start phase 2. Its plan is written, to be built and tested on a Supabase of this computer before touching the user's project.
