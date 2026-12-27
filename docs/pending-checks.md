@@ -138,8 +138,15 @@ Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 
 
 Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 16. On the page <https://wilddobb11.github.io/mapa-final-web/>; code on the local branch `cloud`.
 
-- [ ] The entrance: its three forms, disabled, and going in as a guest.
+- [ ] The entrance, going in as a guest.
 - [ ] The cards: opening, creating, renaming, duplicating, exporting, importing, deleting.
 - [ ] "‹ Mis roles" from each view and mode; a reload inside a role.
 - [ ] The tutorial, with its texts on roles.
 - [ ] The `.exe` rebuilt with it shows a card for each of your lists.
+
+## Accounts (phase 2)
+
+Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 17, on the published page.
+
+- [ ] Creating an account with its email, logging in and out.
+- [ ] Recovering the password.

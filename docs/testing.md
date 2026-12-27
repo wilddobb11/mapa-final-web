@@ -52,6 +52,7 @@ Until the audit of 2026-12-23, the browser checks of each screen were one-off sc
 | 2026-12-26 | Drawing interface, phases 1-3 | 815 to 819 | 57/57 browser groups; independent review; section below. |
 | 2026-12-26 | Map-first interface | 819 to 820 | 71/71 browser groups; independent review; a copy of the `.exe` driven; section below. |
 | 2026-12-26 | "Mis roles" (accounts and cloud, phase 1) and the entrance screen | 825 to 840 | 83/83 browser groups; independent review; a copy of the `.exe` driven; section below. |
+| 2026-12-27 | Accounts (accounts and cloud, phase 2) | 858 | 83/83 browser groups; 20 checks of the server and 11 of the entrance; independent security review; a copy of the `.exe` driven; section below. |
 
 ## Final stress tests, 2026-12-22
 
@@ -290,6 +291,9 @@ The matrix still scrolls slower than on `master`: it shows about three times as 
 - Independent review, security first: nobody reached the data of another account. Corrected, each with a check that failed first: addresses to upload later skipped the 25 MB; asking twice for the password told who has an account; invented emails could close the registration; signing up made the log ins wait; the roles could fill the database.
 - To prove the checks of the server, it was broken on purpose in five ways (a table without rules, uploads without permission, direct writes, saves without a lock, images replaced): all were noticed.
 
+- The user's test project, from outside and with the public key: without an account every table and function is refused, and the published page reaches it. The checks that create accounts were only run on the local server.
+- The `.exe`, a copy with its own data: accounts disabled, the rest as in phase 1.
+
 ## Not tested (as of 2026-12-26)
 
 - A real screen reader, Windows high contrast, 200 % text-only zoom.
@@ -302,7 +306,7 @@ The matrix still scrolls slower than on `master`: it shows about three times as 
 
 Marca cada línea al probarla y anota lo que viste cuando algo sea distinto.
 
-**Estado (2026-12-26):** secciones 1 a 5 y 7 a 9 comprobadas. La sección 6 se omitió. La sección 10 (arreglos de la revisión), la 11 (atributos y colores), la 12 (sugerencias del buscador), la 13 (atenuar las líneas lejanas), la 14 (la nueva interfaz de dibujo), la 15 (la interfaz con el mapa primero) y la 16 («Mis roles») están pendientes.
+**Estado (2026-12-26):** secciones 1 a 5 y 7 a 9 comprobadas. La sección 6 se omitió. La sección 10 (arreglos de la revisión), la 11 (atributos y colores), la 12 (sugerencias del buscador), la 13 (atenuar las líneas lejanas), la 14 (la nueva interfaz de dibujo), la 15 (la interfaz con el mapa primero), la 16 («Mis roles») y la 17 (cuentas) están pendientes.
 
 ### Antes de empezar
 
@@ -454,7 +458,7 @@ Guarda tus listas antes: lo que guardes con esta versión no lo abre una anterio
 
 ### 16. Entrada y «Mis roles»
 
-- [ ] La primera vez sale la página de entrada. **Crear cuenta** y **He olvidado la contraseña** enseñan sus formularios, desactivados. Pulsa **Entrar como invitado**.
+- [ ] La primera vez sale la página de entrada. En el `.exe` los formularios de las cuentas están desactivados. Pulsa **Entrar como invitado**.
 - [ ] Cierra y abre: ya no pregunta. **Iniciar sesión**, arriba en **Mis roles**, vuelve a la entrada.
 - [ ] Sale **Mis roles**, con una tarjeta por rol. Los que ya tenías no dicen cuándo cambiaron hasta que los edites.
 - [ ] Pulsa una tarjeta: se abre el rol, con su nombre arriba. La primera vez sale también el tutorial.
@@ -467,3 +471,15 @@ Guarda tus listas antes: lo que guardes con esta versión no lo abre una anterio
 - [ ] Empieza a cambiar un nombre en la ficha y, sin pulsar Intro, pulsa **‹ Mis roles**: el cambio queda. Lo mismo con un valor escrito en **Matriz**.
 - [ ] Haz doble clic en una tarjeta: se abre el rol y nada más.
 - [ ] Cierra la aplicación y ábrela: están todos. En la página, recargar dentro de un rol te deja en ese rol.
+
+### 17. Cuentas (solo en la página)
+
+Usa el correo con el que entras en Supabase: de momento no se envían a otros, y son 2 por hora.
+
+- [ ] **Crear cuenta**, abrir el enlace del correo: dice «Correo confirmado». Entra con tu contraseña.
+- [ ] Recarga la página: sigues dentro. **Mi cuenta** enseña tu correo y el plan.
+- [ ] **Cerrar sesión**: vuelve la página de entrada.
+- [ ] Una contraseña equivocada lo dice, sin decir si la cuenta existe.
+- [ ] **He olvidado la contraseña**: llega el correo, el enlace pide la nueva y entras con ella.
+- [ ] Sin internet, entrar dice que no hay conexión, y **Entrar como invitado** funciona.
+- [ ] Tus roles son los mismos con cuenta y como invitado: de momento están en este equipo.
