@@ -333,7 +333,9 @@ group('entrance: as a guest, once', { entrance: true }, async (s) => {
   expect((await s.names()).length === 8, 'the role does not open with the mouse');
 });
 
-group('entrance: the accounts are shown but not available', { entrance: true }, async (s) => {
+// The program for Windows, which has no accounts yet. With them, see accounts.js.
+const inProgram = () => void ((window.chrome ??= {}).webview = { postMessage() {}, addEventListener() {} });
+group('entrance: in the .exe the accounts are shown but not available', { entrance: true, init: inProgram }, async (s) => {
   const labels = () => s.page.$$eval('#entrance label', (l) => l.map((e) => e.textContent).join());
   const off = () => s.$('#entrance form', (f) => [...f.elements].every((e) => e.matches(':disabled')));
   expect((await s.text('#entrance [role=status]')).includes('aún no están disponibles'), 'it does not say so');
