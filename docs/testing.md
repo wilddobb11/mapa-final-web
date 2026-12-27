@@ -9,6 +9,7 @@ Summary of the tests carried out. The detail of each phase (commands, tables, ch
 | `npm test` | Automated tests of the logic (Vitest). |
 | `npm run build` | Builds `dist/index.html`. |
 | `npm run test:browser` | Builds and checks the page in headless Chrome (`e2e/run.js`), several groups at the same time, each on an empty page of its own; what they save is not written to disk. |
+| `npm run test:server` | Checks the server of this computer from outside: what each account can reach and every limit ([server.md](server.md)). |
 | `npm run bench` | Times and memory of the model and layout on large generated roles (Node). |
 | `npm run bench:browser` | Builds the page and measures the same on it in headless Chrome, temporary profile. |
 
@@ -279,6 +280,11 @@ The matrix still scrolls slower than on `master`: it shows about three times as 
 - Independent review: nothing critical. Its three important findings are corrected, each with a check that failed first: a relation typed in the matrix was lost on leaving, opening a role in a second tab stopped the autosave of the first, and a double click on a card also pressed what appeared under it. The minor ones are in [progress.md](progress.md).
 - The `.exe`: a copy with its own data folder, started on a list made with the earlier version, driven with real clicks. The user's data was not touched.
 - Times as before the change: editing a cell 25 ms with 1000 characters and 104 ms with 5000; hiding one, 16 and 114 ms. The other profiles of the benchmark ran without a failed step.
+
+## Server of the accounts (2026-12-27)
+
+- `npm run test:server`: 15 checks with two accounts and nobody, on the Supabase of this computer. Reading, writing, files and functions of the other account; each limit at its value and one over; ten saves at once; old revisions; contents that are not a role; images without permission, of a false size, replaced; the registration when it is full.
+- To prove the checks, the server was broken on purpose in five ways (a table without rules, uploads without permission, direct writes, saves without a lock, images replaced): all were noticed.
 
 ## Not tested (as of 2026-12-26)
 

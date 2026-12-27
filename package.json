@@ -10,13 +10,19 @@
     "build:exe": "vite build && dotnet publish desktop -c Release -o release",
     "test": "vitest run",
     "bench": "node bench/bench.js",
-    "bench:browser": "npm run build && node bench/browser/run.js"
+    "bench:browser": "npm run build && node bench/browser/run.js",
+    "server": "supabase start",
+    "test:server": "node supabase/tests/run.js"
   },
   "devDependencies": {
     "fake-indexeddb": "^6.2.9",
     "puppeteer-core": "^26.3.0",
+    "supabase": "^3.8.0",
     "vite": "^8.4.6",
     "vite-plugin-singlefile": "^2.3.4",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.121.0"
   }
 }

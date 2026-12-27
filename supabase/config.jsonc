@@ -1,0 +1,26 @@
+// The Supabase of this computer, for building and testing (`npm run server`). What is not said here is the
+// default of the tool. The settings of a hosted project are made in its panel: see docs/server.md.
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "mapa-final-web",
+  // Not the usual ports, to live beside other local projects.
+  "api": { "enabled": true, "port": 55321, "schemas": ["public"], "max_rows": 1000 },
+  "db": { "port": 55322, "shadow_port": 55320, "major_version": 17, "seed": { "enabled": false } },
+  // The mailbox that catches every email.
+  "local_smtp": { "enabled": true, "port": 55324 },
+  "realtime": { "enabled": false },
+  "studio": { "enabled": false },
+  "edge_runtime": { "enabled": false },
+  "analytics": { "enabled": false },
+  "storage": { "enabled": true, "file_size_limit": "2MiB" },
+  "auth": {
+    "enabled": true,
+    "site_url": "http://127.0.0.1:55399/",
+    "additional_redirect_urls": ["http://127.0.0.1:55399/**"],
+    "enable_signup": true,
+    "minimum_password_length": 8,
+    "email": { "enabled": true, "enable_confirmations": true, "secure_password_change": false, "max_frequency": "1s", "otp_expiry": 3600 },
+    // High only so that the tests are not stopped.
+    "rate_limit": { "email_sent": 1000, "sign_in_sign_ups": 1000, "token_verifications": 1000, "token_refresh": 1000 }
+  }
+}

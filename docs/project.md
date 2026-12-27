@@ -105,6 +105,7 @@ Every source file (tests aside) starts with a comment that says what it does; th
 | Screen: top and bars | `ui/topbar.js`, `roleFiles.js` (the `.json` of a role), `menuBar.js`, `viewMenus.js`, `contextMenu.js`, `timeline.js`, `search.js`, `suggestions.js`, `fadeControl.js`, `modeFrame.js`, `freeArea.js`, `options.js`, `theme.js`, `tutorial.js`, `loading.js`, `example.js`, `dom.js` (shared element and dialog helpers) |
 | Screen: characters and relations | `ui/characters.js`, `characterSheet.js`, `leftPanel.js`, `characterDialogs.js`, `statuses.js`, `attributes.js`, `matrix.js`, `map.js`, `aspectBox.js`, `changeView.js` |
 | Screen: maps tab | `ui/places.js`, `placesPaint.js`, `placesExport.js`, `layersPanel.js`, `placeTools.js`, `placeList.js`, `groups.js`, `drawTools.js`, `drawToolbox.js`, `drawPaint.js`, `fogTools.js`, `fogPaint.js`, `playerView.js`, `missions.js`, `applyDialog.js`, `imageImport.js`, `exportPng.js` |
+| Server | `supabase/migrations/` (tables, rules and functions), `config.jsonc` (the one of this computer), `tests/`; explained in [server.md](server.md) |
 | Outside the web app | `desktop/` (.exe), `tests/` (one file per module or topic), `e2e/run.js`, `bench/` |
 
 ## Build and test

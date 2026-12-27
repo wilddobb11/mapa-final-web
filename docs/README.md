@@ -3,6 +3,7 @@
 | Document | What it is |
 | --- | --- |
 | [project.md](project.md) | What the app is and how it works today. |
+| [server.md](server.md) | The server of the accounts: what protects it and how to run it on this computer. |
 | [progress.md](progress.md) | Current state and what is pending. |
 | [conversations.md](conversations.md) | What was asked and decided in each working session. |
 | [testing.md](testing.md) | Tests carried out, what has not been tested, and the guide to try the app (in Spanish), with sample files in `samples/`. |

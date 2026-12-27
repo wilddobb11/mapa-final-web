@@ -1,0 +1,255 @@
+// Checks of the server from outside, as anybody with the public key could call it: what each account can reach
+// and every limit. Needs the Supabase of this computer: `npm run server`, then `npm run test:server`.
+
+import { randomUUID } from 'node:crypto';
+import { createClient } from '@supabase/supabase-js';
+import { localServer, newAccount, sql, visitor } from './server.js';
+
+const MB = 1024 * 1024;
+const server = localServer();
+if (!server) {
+  console.error('The local server is not running: npm run server');
+  process.exit(1);
+}
+
+const list = (n, make = () => ({})) => Array.from({ length: n }, (_, i) => make(i));
+const content = ({ name = 'Rol', characters = 1, scenes = 1, maps = 0, extra } = {}) =>
+  JSON.stringify({ formato: 'matriz-relaciones', version: 8, nombre: name, personajes: list(characters), escenas: list(scenes), mapas: list(maps), ...(extra && { extra }) });
+// A role whose text takes exactly `bytes`.
+const sized = (bytes) => {
+  const base = content({ extra: 'x' }).length - 1;
+  return content({ extra: 'x'.repeat(bytes - base) });
+};
+const save = (who, id, text, revision = 0) => who.client.rpc('save_role', { p_id: id, p_content: text, p_revision: revision });
+const png = (bytes) => new Blob([Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(bytes - 8, 1)])], { type: 'image/png' });
+const allow = (who, role, id, bytes) => who.client.rpc('allow_image', { p_role: role, p_id: id, p_bytes: bytes });
+const upload = (who, path, file, options) => who.client.storage.from('images').upload(path, file, { contentType: 'image/png', ...options });
+
+function expect(condition, message) {
+  if (!condition) throw new Error(message);
+}
+const ok = (result, what) => {
+  expect(!result.error, `${what}: ${result.error?.message}`);
+  return result.data;
+};
+const refused = (result, code, what = '') => expect(result.error?.message === code, `${what} expected ${code}, got ${result.error?.message ?? 'accepted'}`);
+const denied = (result, what) => expect(result.error || result.data === null || result.data.length === 0, `${what}: accepted`);
+async function withRole(text = content()) {
+  const a = await newAccount(server);
+  const id = randomUUID();
+  ok(await save(a, id, text), 'first save');
+  return { a, id };
+}
+
+const checks = {
+  'a role is saved, read and its card data come from the content': async () => {
+    const { a, id } = await withRole(content({ name: 'Campaña ñ', characters: 3, scenes: 2, maps: 1 }));
+    const [row] = ok(await a.client.from('roles').select('*'), 'read');
+    expect(row.id === id && row.name === 'Campaña ñ' && [row.characters, row.scenes, row.maps, row.revision].join() === '3,2,1,1', JSON.stringify(row));
+    expect(row.bytes === Buffer.byteLength(row.content), 'bytes');
+    const usage = ok(await a.client.rpc('my_usage'), 'usage');
+    expect(usage.plan.id === 'free' && usage.roles === 1 && usage.bytes === row.bytes, JSON.stringify(usage));
+  },
+  'nobody without an account reaches anything': async () => {
+    const { a, id } = await withRole();
+    const nobody = { client: visitor(server) };
+    for (const table of ['plans', 'accounts', 'roles', 'images', 'settings']) denied(await nobody.client.from(table).select('*'), table);
+    expect((await save(nobody, id, content())).error, 'save');
+    expect((await nobody.client.rpc('delete_role', { p_id: id })).error, 'delete');
+    expect((await allow(nobody, id, 'x', 10)).error, 'allow');
+    expect((await nobody.client.rpc('my_usage')).error, 'usage');
+    expect((await upload(nobody, `${a.id}/${id}/x.png`, png(100))).error, 'upload');
+    expect(ok(await nobody.client.rpc('registration_open'), 'open') === true, 'registration');
+  },
+  'an account does not reach the other one': async () => {
+    const { a, id } = await withRole(content({ name: 'Secreto' }));
+    ok(await allow(a, id, 'fondo', 100), 'allow');
+    const path = `${a.id}/${id}/fondo.png`;
+    ok(await upload(a, path, png(100)), 'upload');
+    const b = await newAccount(server);
+    for (const table of ['roles', 'images']) denied(await b.client.from(table).select('*'), table);
+    expect(ok(await b.client.from('accounts').select('*'), 'accounts').length === 1, 'accounts');
+    denied(await b.client.from('settings').select('*'), 'settings');
+    // The same id in another account is another role: a copy of the guest's can go to two accounts.
+    ok(await save(b, id, content({ name: 'Mío' })), 'same id');
+    ok(await b.client.rpc('delete_role', { p_id: id }), 'delete own');
+    refused(await b.client.rpc('delete_role', { p_id: id }), 'not_found');
+    refused(await allow(b, id, 'otra', 100), 'not_found');
+    const files = b.client.storage.from('images');
+    expect((await files.download(path)).error, 'download');
+    denied(await files.list(`${a.id}/${id}`), 'list');
+    denied(await files.remove([path]), 'remove');
+    expect((await upload(b, `${a.id}/${id}/otra.png`, png(100))).error, 'upload');
+    expect((await upload(b, path, png(100), { upsert: true })).error, 'replace');
+    expect((await files.createSignedUrl(path, 60)).error, 'signed address');
+    const mine = ok(await a.client.from('roles').select('name,revision'), 'read');
+    expect(mine.length === 1 && mine[0].name === 'Secreto' && mine[0].revision === 1, 'changed');
+    ok(await a.client.storage.from('images').download(path), 'own image');
+  },
+  'the tables cannot be written directly': async () => {
+    const { a, id } = await withRole();
+    const rows = {
+      roles: { owner: a.id, id: randomUUID(), name: 'x', characters: 1, maps: 0, scenes: 1, bytes: 1, revision: 1, content: '{}' },
+      images: { owner: a.id, role_id: id, id: 'x', bytes: 1 },
+      accounts: { user_id: a.id, plan_id: 'free' },
+      plans: { id: 'mine', name: 'x' },
+      settings: { max_accounts: 9999 },
+    };
+    for (const [table, row] of Object.entries(rows)) {
+      expect((await a.client.from(table).insert(row)).error, `insert ${table}`);
+      expect((await a.client.from(table).upsert(row)).error, `upsert ${table}`);
+      const [column] = Object.keys(row);
+      expect((await a.client.from(table).update(row).not(column, 'is', null)).error, `update ${table}`);
+      expect((await a.client.from(table).delete().not(column, 'is', null)).error, `delete ${table}`);
+    }
+  },
+  'only the functions of the app can be called': async () => {
+    const names = sql(`select string_agg(p.proname, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute')`);
+    expect(names === 'allow_image,delete_role,image_allowed,my_usage,registration_open,save_role', names);
+    const open = sql(`select string_agg(p.proname, ',') from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')`);
+    expect(open === 'registration_open', open);
+    expect(sql(`select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity`) === '0', 'a table is open');
+  },
+  'characters, scenes, maps and size: the limit passes and one more does not': async () => {
+    const a = await newAccount(server);
+    const id = randomUUID();
+    ok(await save(a, id, content({ characters: 150, scenes: 60, maps: 8 })), 'at the limit');
+    refused(await save(a, id, content({ characters: 151 }), 1), 'limit_characters');
+    refused(await save(a, id, content({ scenes: 61 }), 1), 'limit_scenes');
+    refused(await save(a, id, content({ maps: 9 }), 1), 'limit_maps');
+    refused(await save(a, id, sized(3 * MB + 1), 1), 'limit_role_bytes');
+    ok(await save(a, id, sized(3 * MB), 1), '3 MB');
+  },
+  'ten roles, also with ten saves at once': async () => {
+    const a = await newAccount(server);
+    for (let i = 0; i < 9; i++) ok(await save(a, randomUUID(), content()), `role ${i}`);
+    const ids = list(10, () => randomUUID());
+    const results = await Promise.all(ids.map((id) => save(a, id, content())));
+    expect(results.filter((r) => !r.error).length === 1, 'more than one passed');
+    results.filter((r) => r.error).forEach((r) => refused(r, 'limit_roles'));
+    ok(await save(a, ids[results.findIndex((r) => !r.error)], content({ characters: 2 }), 1), 'changing one with ten');
+  },
+  'over the limits only what adds is refused': async () => {
+    const { a, id } = await withRole(content({ name: 'Un rol', characters: 100, maps: 5 }));
+    sql(`insert into public.plans select 'tiny-${a.id}', 'Tiny', 1, 50, 60, 2, 400, 100, 500 on conflict do nothing;
+      update public.accounts set plan_id = 'tiny-${a.id}' where user_id = '${a.id}'`);
+    refused(await save(a, id, content({ name: 'R', characters: 101, maps: 5 }), 1), 'limit_characters');
+    ok(await save(a, id, content({ name: 'Un rol', characters: 99, maps: 5 }), 1), 'smaller');
+    ok(await save(a, id, content({ characters: 99, maps: 5, name: 'Un ros' }), 2), 'same size');
+    refused(await save(a, id, content({ characters: 99, maps: 5, name: 'Un nombre largo' }), 3), 'limit_role_bytes');
+    refused(await save(a, randomUUID(), content()), 'limit_roles');
+    ok(await a.client.rpc('delete_role', { p_id: id }), 'delete');
+  },
+  'a save from an old revision changes nothing': async () => {
+    const { a, id } = await withRole();
+    expect(ok(await save(a, id, content({ name: 'Dos' }), 1), 'second').revision === 2, 'revision');
+    refused(await save(a, id, content({ name: 'Vieja' }), 1), 'conflict');
+    refused(await save(a, id, content({ name: 'Nueva' }), 0), 'conflict');
+    refused(await save(a, randomUUID(), content(), 4), 'not_found', 'deleted elsewhere:');
+    const both = await Promise.all([save(a, id, content({ name: 'A' }), 2), save(a, id, content({ name: 'B' }), 2)]);
+    expect(both.filter((r) => !r.error).length === 1, 'two saves from the same revision');
+  },
+  'what is not a role is refused': async () => {
+    const a = await newAccount(server);
+    const bad = ['', 'x', '1', 'null', '[]', '{}', content().replace('matriz-relaciones', 'otra'), content().replace('"version":8', '"version":"8"'),
+      content().replace('"nombre":"Rol"', '"nombre":5'), content().replace('"nombre":"Rol"', '"nombre":" "'), content({ scenes: 0 }), content().replace('[{}]', '{}'),
+      content().replace('"mapas":[]', '"mapas":7'), '['.repeat(20000)];
+    for (const text of bad) refused(await save(a, randomUUID(), text), 'bad_role', text.slice(0, 60));
+    refused(await save(a, randomUUID(), content(), -1), 'bad_role');
+    refused(await save(a, randomUUID(), content(), null), 'bad_role');
+  },
+  'images: only with permission, of the size and type said, never replaced': async () => {
+    const { a, id } = await withRole();
+    const path = (name) => `${a.id}/${id}/${name}.png`;
+    expect((await upload(a, path('sin'), png(100))).error, 'without permission');
+    ok(await allow(a, id, 'uno', 100), 'allow');
+    expect((await upload(a, `${a.id}/uno.png`, png(100))).error, 'another folder');
+    expect((await upload(a, `${path('uno')}/x.png`, png(100))).error, 'below it');
+    expect((await upload(a, path('uno'), new Blob(['<script>'], { type: 'text/html' }), { contentType: 'text/html' })).error, 'another type');
+    expect((await upload(a, path('uno'), png(2 * MB + 1))).error, 'over 2 MB');
+    ok(await upload(a, path('uno'), png(100)), 'upload');
+    expect((await upload(a, path('uno'), png(90))).error, 'twice');
+    expect((await upload(a, path('uno'), png(90), { upsert: true })).error, 'replaced');
+    expect((await a.client.storage.from('images').move(path('uno'), path('dos'))).error, 'moved');
+    expect((await a.client.storage.from('images').copy(path('uno'), path('dos'))).error, 'copied');
+    refused(await allow(a, id, 'grande', 2 * MB + 1), 'limit_image_bytes');
+    for (const size of [0, -5, null]) refused(await allow(a, id, 'mal', size), 'bad_image');
+    for (const name of ['', '../x', 'a/b', 'x'.repeat(65), null]) refused(await allow(a, id, name, 100), 'bad_image');
+    ok(await allow(a, id, 'uno', 100), 'asking again for one already there');
+    ok(await upload(a, path('dos'), png(2 * MB)).then(async (r) => (r.error ? (ok(await allow(a, id, 'dos', 2 * MB), 'allow'), upload(a, path('dos'), png(2 * MB))) : r)), '2 MB');
+  },
+  'the space of the account counts the real size of the images': async () => {
+    const { a, id } = await withRole();
+    const path = (name) => `${a.id}/${id}/${name}.png`;
+    const usage = async () => ok(await a.client.rpc('my_usage'), 'usage').bytes;
+    const start = await usage();
+    ok(await allow(a, id, 'falsa', 1), 'allow');
+    ok(await upload(a, path('falsa'), png(MB)), 'a false size');
+    expect((await usage()) === start + MB, `counted ${(await usage()) - start}`);
+    for (let i = 0; i < 11; i++) {
+      ok(await allow(a, id, `i${i}`, 2 * MB), `allow ${i}`);
+      ok(await upload(a, path(`i${i}`), png(2 * MB)), `upload ${i}`);
+    }
+    refused(await allow(a, id, 'mas', 2 * MB), 'limit_account_bytes', 'images:');
+    refused(await save(a, randomUUID(), sized(3 * MB)), 'limit_account_bytes', 'role:');
+    ok(await allow(a, id, 'cabe', MB), 'what fits');
+    // Deleting the role does not hide files that were left behind.
+    const paths = ok(await a.client.rpc('delete_role', { p_id: id }), 'delete');
+    expect(paths.length === 12 && (await usage()) >= 23 * MB, `left ${paths.length}`);
+    ok(await a.client.storage.from('images').remove(paths), 'remove');
+    expect((await usage()) === 0, `after removing: ${await usage()}`);
+  },
+  'permissions waiting have a bound and expire': async () => {
+    const { a, id } = await withRole();
+    const results = await Promise.all(list(14, (i) => allow(a, id, `w${i}`, 1)));
+    expect(results.filter((r) => !r.error).length === 10, `${results.filter((r) => !r.error).length} waiting`);
+    refused(results.find((r) => r.error), 'too_many_images');
+    sql(`update public.images set created_at = now() - interval '2 hours' where owner = '${a.id}'`);
+    expect((await upload(a, `${a.id}/${id}/w0.png`, png(10))).error, 'an expired permission');
+    ok(await allow(a, id, 'nueva', 1), 'after they expire');
+  },
+  'deleting the account deletes what is its own': async () => {
+    const { a } = await withRole();
+    const admin = createClient(server.url, server.secret, { auth: { persistSession: false } });
+    ok(await admin.auth.admin.deleteUser(a.id), 'delete');
+    expect(sql(`select (select count(*) from public.accounts where user_id = '${a.id}') + (select count(*) from public.roles where owner = '${a.id}')`) === '0', 'something was left');
+    expect((await save(a, randomUUID(), content())).error, 'its old session still saves');
+  },
+};
+
+// Alone at the end: it closes the registration for everybody.
+const last = {
+  'the registration closes when the accounts are full': async () => {
+    const before = sql('select max_accounts from public.settings');
+    expect(before === '200', `it was ${before}`);
+    try {
+      sql('update public.settings set max_accounts = (select count(*) from public.accounts) + 2');
+      const results = await Promise.allSettled(list(6, () => newAccount(server)));
+      expect(results.filter((r) => r.status === 'fulfilled').length === 2, `${results.filter((r) => r.status === 'fulfilled').length} entered`);
+      expect(ok(await visitor(server).rpc('registration_open'), 'open') === false, 'it says open');
+      expect((await visitor(server).auth.signUp({ email: 'tarde@example.test', password: 'una-clave-larga' })).error, 'signed up');
+    } finally {
+      sql(`update public.settings set max_accounts = ${before}`);
+    }
+  },
+};
+
+let failed = 0;
+async function run([name, check]) {
+  try {
+    await check();
+    console.log(`ok   ${name}`);
+  } catch (error) {
+    failed++;
+    console.log(`FAIL ${name}: ${error.message}`);
+  }
+}
+const started = Date.now();
+await Promise.all(Object.entries(checks).map(run));
+for (const check of Object.entries(last)) await run(check);
+sql(`delete from auth.users where email like '%@example.test'; delete from public.plans where id like 'tiny-%'`);
+const total = Object.keys(checks).length + Object.keys(last).length;
+console.log(`${total - failed}/${total} checks passed in ${((Date.now() - started) / 1000).toFixed(1)} s`);
+process.exit(failed ? 1 : 0);
