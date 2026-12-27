@@ -3,6 +3,9 @@ import { describe, it, expect, vi } from 'vitest';
 import { createStore } from '../src/model/store.js';
 import { addCharacter, createRole, setRelation, setPosition, setPositions } from '../src/model/role.js';
 import { newScene, deleteScene } from '../src/model/timeline.js';
+import { addMap, addPlace, contentOf, updatePlace } from '../src/model/maps.js';
+import { coverAll, revealAll } from '../src/model/fog.js';
+import { serializeRole } from '../src/model/fileFormat.js';
 
 describe('createStore', () => {
   it('starts with one empty role "Rol 1" active', () => {
@@ -533,5 +536,87 @@ describe('undo restricted to what is done from now on', () => {
     store.addRole('Otra');
     store.setActive(first);
     expect(store.canUndo()).toBe(false);
+  });
+});
+
+describe('duplicating a role', () => {
+  it('puts the copy after the original, with a name of its own, and leaves the open role as it was', () => {
+    const store = createStore();
+    const original = store.activeRole();
+    store.renameRole(original.id, 'A');
+    store.addRole('B');
+    store.setActive(original.id);
+    store.commit((role) => addCharacter(role, { name: 'Ana' }));
+    const copy = store.duplicateRole(original.id);
+    expect(copy.name).toBe('A (copia)');
+    expect(store.duplicateRole(original.id).name).toBe('A (copia 2)');
+    expect(copy.id).not.toBe(original.id);
+    expect(copy.characters.map((c) => c.name)).toEqual(['Ana']);
+    expect(store.getState().roles.map((r) => r.name)).toEqual(['A', 'A (copia 2)', 'A (copia)', 'B']);
+    expect(store.getState().activeId).toBe(original.id);
+    expect(store.canUndo()).toBe(true);
+    expect(store.isDirty(copy.id)).toBe(true);
+    expect(store.duplicateRole('nope')).toBeUndefined();
+  });
+
+  it('editing the copy leaves the original as it was', () => {
+    const store = createStore();
+    const original = store.activeRole();
+    let ids;
+    store.commit((role) => {
+      const [a, b] = ['Ana', 'Beto'].map((name) => addCharacter(role, { name }).id);
+      setRelation(role, a, b, { value: 3, type: 'amigos' });
+      const mapId = addMap(role, 'Ciudad').id;
+      const layerId = contentOf(role, mapId).layers[0].id;
+      const placeId = addPlace(role, mapId, layerId, { name: 'Plaza', shape: { type: 'circle', x: 0, y: 0, r: 5 } }).id;
+      coverAll(role, mapId, layerId);
+      newScene(role); // shares the table, the map and the fog
+      ids = { a, b, mapId, layerId, placeId };
+    });
+    const before = JSON.stringify(serializeRole(original));
+    const copy = store.duplicateRole(original.id);
+    expect(JSON.stringify({ ...serializeRole(copy), nombre: original.name })).toBe(before);
+    store.setActive(copy.id);
+    store.commit((role) => {
+      setRelation(role, ids.a, ids.b, { value: -5, type: 'rivales' });
+      updatePlace(role, ids.mapId, ids.layerId, ids.placeId, { name: 'Puerto' });
+      revealAll(role, ids.mapId, ids.layerId);
+    });
+    expect(JSON.stringify(serializeRole(original))).toBe(before);
+    expect(JSON.stringify(serializeRole(copy))).toContain('Puerto');
+  });
+});
+
+describe('the date of the last change', () => {
+  it('is set by whatever changes a role', () => {
+    let time = 1;
+    const store = createStore(undefined, { now: () => time });
+    const changes = {
+      addRole: () => store.addRole('B'),
+      addLoadedRole: () => store.addLoadedRole(createRole('C')),
+      commit: () => store.commit((role) => addCharacter(role, { name: 'Ana' })),
+      undo: () => store.undo(),
+      redo: () => store.redo(),
+      renameRole: () => store.renameRole(store.activeRole().id, 'D'),
+      duplicateRole: () => store.setActive(store.duplicateRole(store.activeRole().id).id),
+    };
+    for (const [name, change] of Object.entries(changes)) {
+      time++;
+      change();
+      expect(store.activeRole().modifiedAt, name).toBe(time);
+    }
+  });
+
+  it('does not move by looking: another scene, another role, an edit that does nothing', () => {
+    let time = 1;
+    const store = createStore(undefined, { now: () => time });
+    store.commit((role) => newScene(role));
+    const role = store.activeRole();
+    const other = store.addRole('B');
+    time = 9;
+    store.setActive(role.id);
+    store.showScene(role.scenes[0].id);
+    store.commit(() => {}, { ifChanged: true });
+    expect([role.modifiedAt, other.modifiedAt]).toEqual([1, 1]);
   });
 });

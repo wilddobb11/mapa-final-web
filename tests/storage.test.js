@@ -3,6 +3,7 @@ import 'fake-indexeddb/auto';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { openStorage, isStoredRole } from '../src/model/storage.js';
 import { createRole, addCharacter, setRelation } from '../src/model/role.js';
+import { createStore } from '../src/model/store.js';
 import { addAttribute, addCategory, assign, setCategoryColored, setColorBy } from '../src/model/attributes.js';
 
 let counter = 0;
@@ -321,5 +322,27 @@ describe('isStoredRole', () => {
       { ...ok(), characters: [null] },
     ];
     for (const x of bad) expect(isStoredRole(x)).toBe(false);
+  });
+});
+
+describe('dates and duplicates', () => {
+  it('keeps the date and the duplicate', async () => {
+    const name = freshName();
+    const store = createStore({ roles: [bigRole('A', 5)] }, { now: () => 7 });
+    store.commit((role) => addCharacter(role, { name: 'Ana' }));
+    const copy = store.duplicateRole(store.activeRole().id);
+    expect(await (await open(name)).save(state(store.getState().roles))).toBe('saved');
+    const loaded = await (await open(name)).load();
+    expect(loaded.status).toBe('ok');
+    expect(loaded.roles.map((r) => [r.name, r.modifiedAt, r.characters.length])).toEqual([['A', 7, 6], ['A (copia)', 7, 6]]);
+    expect(loaded.roles[1]).toEqual(copy);
+  });
+
+  it('loads a role stored before there were dates', async () => {
+    const name = freshName();
+    await (await open(name)).save(state([bigRole('Antiguo', 3)]));
+    const loaded = await (await open(name)).load();
+    expect(loaded.status).toBe('ok');
+    expect(loaded.roles[0].modifiedAt).toBeUndefined();
   });
 });

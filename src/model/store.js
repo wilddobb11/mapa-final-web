@@ -10,8 +10,17 @@ import { missionNames, keepMissionNames } from './missions.js';
 
 const DEFAULT_ROLE_NAME = 'Rol 1';
 
-// Views change the data with commit(fn) and redraw through subscribe(listener).
-export function createStore(initial) {
+// "A (copia)", or "A (copia 2)" and on when that name is taken.
+function copyName(name, roles) {
+  const taken = new Set(roles.map((r) => r.name));
+  for (let n = 1; ; n++) {
+    const copy = `${name} (copia${n > 1 ? ` ${n}` : ''})`;
+    if (!taken.has(copy)) return copy;
+  }
+}
+
+// Views change the data with commit(fn) and redraw through subscribe(listener). `now` dates the changes.
+export function createStore(initial, { now = Date.now } = {}) {
   let roles;
   let activeId;
   if (initial && initial.roles?.length) {
@@ -29,6 +38,11 @@ export function createStore(initial) {
   // Per-role change counters, read by the timed autosave to find what changed since the last write.
   const revisions = new Map(roles.map((r) => [r.id, 0]));
   const bump = (id) => revisions.set(id, (revisions.get(id) ?? 0) + 1);
+  // An edit, not a look: it also moves the date shown in "Mis roles".
+  const edited = (role) => {
+    role.modifiedAt = now();
+    bump(role.id);
+  };
   // Ids of roles with changes not saved to a file.
   const dirty = new Set(initial?.dirtyIds?.filter((id) => roles.some((r) => r.id === id)));
 
@@ -57,14 +71,14 @@ export function createStore(initial) {
     return { ...step, entries };
   };
   const changed = () => {
-    bump(activeId);
+    edited(activeRole());
     dirty.add(activeId);
     notify();
   };
 
   const addAsActive = (role) => {
     roles.push(role);
-    bump(role.id);
+    edited(role);
     activeId = role.id;
     resetHistory();
     notify();
@@ -76,6 +90,18 @@ export function createStore(initial) {
     activeRole,
     addRole: (name) => addAsActive(createRole(name)),
     addLoadedRole: addAsActive,
+    // The copy goes right after the original and the open role stays open. The ids inside can repeat: they
+    // are only looked up within their role.
+    duplicateRole(id) {
+      const index = roles.findIndex((r) => r.id === id);
+      if (index === -1) return undefined;
+      const copy = ensureTimeline({ ...structuredClone(roles[index]), id: crypto.randomUUID(), name: copyName(roles[index].name, roles) });
+      roles.splice(index + 1, 0, copy);
+      edited(copy);
+      dirty.add(copy.id);
+      notify();
+      return copy;
+    },
     revisionOf: (id) => revisions.get(id) ?? 0,
     isDirty: (id) => (id === undefined ? dirty.size > 0 : dirty.has(id)),
     markSaved: (id) => {
@@ -85,7 +111,7 @@ export function createStore(initial) {
       const role = roles.find((r) => r.id === id);
       if (!role) return;
       role.name = name;
-      bump(id);
+      edited(role);
       dirty.add(id);
       notify();
     },
@@ -97,7 +123,7 @@ export function createStore(initial) {
       revisions.delete(id);
       if (roles.length === 0) {
         roles.push(createRole(DEFAULT_ROLE_NAME));
-        bump(roles[0].id);
+        edited(roles[0]);
       }
       if (id === activeId || !roles.some((r) => r.id === activeId)) {
         activeId = roles[Math.min(index, roles.length - 1)].id;
@@ -154,7 +180,7 @@ export function createStore(initial) {
         history.record({ sceneId, after: role.sceneId, entries: journal.entries });
         if (ownSteps !== null) ownSteps++;
         if (journal.entries.length) emptyRedo();
-        bump(activeId);
+        edited(role);
         dirty.add(activeId);
       }
       notify();

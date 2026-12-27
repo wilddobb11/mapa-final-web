@@ -60,7 +60,7 @@ The "Mapas y capas" panel, at the right of the map, lists the maps and their lay
 
 ## Where the data lives
 
-- Autosave to IndexedDB (database `friends`, version 5) on a timer: 1 minute by default, adjustable or off in "Opciones", only when something changed, never on close. Data of the first versions in `localStorage` is read once and never deleted.
+- Autosave to IndexedDB (database `friends`, version 5) on a timer: 1 minute by default, adjustable or off in "Opciones", only when something changed, never on close. Data of the first versions in `localStorage` is read once and never deleted. Each role keeps the date of its last change (`modifiedAt`), which the `.json` does not hold.
 - The `.exe` keeps its data in `%LOCALAPPDATA%\friends`, apart from the browser's.
 - The `.json` file is the safe copy.
 - When the autosave holds a damaged list, the others load and a raw copy of everything is kept in the database, once per state of the data. The app has no way to read it back.
