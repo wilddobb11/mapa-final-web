@@ -252,12 +252,14 @@ Done by Claude and, separately, by an independent reviewer. Nothing approved was
 - Screenshots looked at: 1366 and 1000 px in both themes, 360 px in dark.
 - A subagent reviewed the whole branch; its findings are fixed but for one, noted in [progress.md](progress.md).
 
+- The `.exe`: 19 checks on a copy with its own data folder, driven with real clicks; all passed. The user's data was not touched.
+
 **Review of the tests** (a second subagent, at the user's request):
 
 - The browser checks went from 3 min 53 s, one at a time, to about 25 s; five complete runs without a failure.
 - Three checks could hardly fail and now do: the fog applied to later scenes, things marked hidden for the players, and "Guardar" before a restart. To prove the checks, 39 faults were put one at a time in a copy of the app: all were noticed (two, only after making the fault stronger).
 - The timed unit tests count processor time, not the clock: one failed when the computer was busy. `smoke.test.js` (1 + 1 = 2) was removed.
-- Until this review the browser checks left what they saved in the user's downloads folder (about 1,300 small files named "Ejemplo…", "Misiones…" or "Pueblos…").
+- Until this review the browser checks left what they saved in the user's downloads folder (1,314 small files; deleted at the user's request).
 - The browser benchmark had stopped working with the new views; repaired. It showed that with long lists the new interface was up to four times slower than `master` in edits, for some style rules. Corrected:
 
 | js time, or time per frame | 1000 x 20: `master` / before / now | 5000 x 20: `master` / before / now |
