@@ -4,7 +4,7 @@ What the app is and how it works today. It replaces reading the designs one afte
 
 ## What it is
 
-"Mapa de relaciones": a local app to keep the characters of a tabletop RPG (or any cast), how they relate, where they are and what is pending. The interface is in Spanish; code and documents are in English.
+Constelarol ("Mapa de relaciones" until 2026-12-27; `friends` inside, also in the data folder and the window messages, so that everybody keeps their lists): an app to keep the characters of a tabletop RPG (or any cast), how they relate, where they are and what is pending. The interface is in Spanish; code and documents are in English.
 
 It is delivered as a single `dist/index.html` that opens by double click, and as a Windows `.exe`. As a guest it needs no server and no network. There can also be an account, on the page and in the `.exe` ([server.md](server.md)), whose roles are kept in the cloud. PC first; a phone layout is postponed.
 

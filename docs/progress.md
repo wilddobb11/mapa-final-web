@@ -19,10 +19,11 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 
 ## Opening to the public (accounts and cloud, phase 5, in progress)
 
-- The public name is **Constelarol** (user, 2026-12-27); `constelarol.com` and `.app` had no owner that day, not bought. It is in the texts and the emails; the app still says "Mapa de relaciones" until the user decides.
+- The public name is **Constelarol** (user, 2026-12-27); `constelarol.com` and `.app` had no owner that day, not bought. The page, the program (`Constelarol.exe`), the texts and the emails have it; the data folder and the inner names stay (`friends`).
 - Built and tested on this computer: deleting the account; the check against robots, off until it has a key; privacy, terms and the two emails, in Spanish; the build of the real page and the backups ([server.md](server.md#the-real-page)).
 - Decided on the way, not in the plan: the page of the check goes to an address of its own, since beside the page a frame could read the session; a computer that finds its account deleted closes the session and keeps what it had, out of sight; `VITE_CONTACT` and `VITE_DATA_PLACE` complete the texts, and the real page is not built without them; the program opens those texts in the normal browser.
-- Waiting for the user: the third file of tables pasted in the test project (until then "Eliminar mi cuenta…" fails there); reading the texts; the contact email, a new one; whether the app changes its name.
+- The user pasted the third file of tables in the test project (2026-12-27); checked from outside: closed without an account.
+- Waiting for the user: reading the texts; the contact email, a new one.
 - Next: task 5, then the independent review and the closing.
 
 ## The Windows program with accounts (accounts and cloud, phase 4, 2026-12-27)

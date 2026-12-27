@@ -2,7 +2,7 @@
 
 What has only been tried by Claude in headless Chrome, or not tried at all. To be checked by the user at the end. Add to it whenever something is delivered without the user trying it; tick what the user confirms.
 
-Steps to follow, with sample files: [the test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones).
+Steps to follow, with sample files: [the test guide](testing.md#guía-de-pruebas-de-constelarol).
 
 **Before trying on your own lists:** save them with "Guardar" first, in the build you use now. A newer build may upgrade the autosave or the file format, and an older build cannot open either.
 
@@ -47,7 +47,7 @@ The build of 2026-12-26 is untried: see the sections from "Review fixes" on.
 
 ## New interface (menus and redo)
 
-Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 8.
+Steps: [test guide](testing.md#guía-de-pruebas-de-constelarol), section 8.
 
 - [x] The five menus, by mouse and keyboard.
 - [x] ↶ ↷, Ctrl+Z, Ctrl+Y, Ctrl+S (also while typing).
@@ -58,7 +58,7 @@ Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 
 
 ## Maps and layers panel
 
-Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 9. The user checked phase 2 in the browser (2026-12-24).
+Steps: [test guide](testing.md#guía-de-pruebas-de-constelarol), section 9. The user checked phase 2 in the browser (2026-12-24).
 
 - [x] Dragging layers and maps with the mouse.
 - [x] The rebuilt `.exe` with the panel.
@@ -85,14 +85,14 @@ The user chose to skip the unticked ones (2026-12-23) and to leave them aside (2
 
 ## Review fixes
 
-Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 10.
+Steps: [test guide](testing.md#guía-de-pruebas-de-constelarol), section 10.
 
 - [ ] In a mission, ask "al menos" `1.000`: a character with 500 does not meet it, one with `1.500` does.
 - [ ] In the `.exe` rebuilt on 2026-12-26, "Guardar" clears "Sin guardar en archivo" and closing does not ask.
 
 ## Attributes
 
-Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 11.
+Steps: [test guide](testing.md#guía-de-pruebas-de-constelarol), section 11.
 
 - [ ] Creating attributes and categories, and moving many characters at once with "Personajes…".
 - [ ] "Colorear por" on both maps, the list, the player view and the PNG.
@@ -103,14 +103,14 @@ Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 
 
 ## Search suggestions
 
-Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 12.
+Steps: [test guide](testing.md#guía-de-pruebas-de-constelarol), section 12.
 
 - [ ] The list of the search box with the mouse and with the keyboard.
 - [ ] A property with the same word as a relation type.
 
 ## Fading far lines
 
-Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 13.
+Steps: [test guide](testing.md#guía-de-pruebas-de-constelarol), section 13.
 
 - [ ] "Atenuar lejanas" in "Relaciones", with a strong and a weak long line.
 - [ ] The same on a physical map, the player view and the PNG.
@@ -118,7 +118,7 @@ Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 
 
 ## Drawing interface
 
-Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 14.
+Steps: [test guide](testing.md#guía-de-pruebas-de-constelarol), section 14.
 
 - [ ] The frame, "Salir (Esc)" and Esc in "Dibujar" and in "Niebla".
 - [ ] The toolbox: every tool, the color and the slider with its sample.
@@ -126,7 +126,7 @@ Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 
 
 ## Map-first interface
 
-Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 15. On `master` of `mapa-final-web`; not in `friends`.
+Steps: [test guide](testing.md#guía-de-pruebas-de-constelarol), section 15. On `master` of `mapa-final-web`; not in `friends`.
 
 - [ ] The three views, the left panel ("+", folding, the eye) and the search.
 - [ ] The character sheet: opening, typing and closing at once, "Fijar", with the layers panel.
@@ -136,7 +136,7 @@ Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 
 
 ## Entrance and "Mis roles" (phase 1 of accounts and cloud)
 
-Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 16. On the page <https://wilddobb11.github.io/mapa-final-web/>; code on the local branch `cloud`.
+Steps: [test guide](testing.md#guía-de-pruebas-de-constelarol), section 16. On the page <https://wilddobb11.github.io/mapa-final-web/>; code on the local branch `cloud`.
 
 - [ ] The entrance, going in as a guest.
 - [ ] The cards: opening, creating, renaming, duplicating, exporting, importing, deleting.
@@ -146,7 +146,7 @@ Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 
 
 ## Accounts (phase 2)
 
-Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 17, on the published page.
+Steps: [test guide](testing.md#guía-de-pruebas-de-constelarol), section 17, on the published page.
 
 - [x] Creating an account with its email and logging in (user, 2026-12-27).
 - [x] Logging out and in again (user, 2026-12-27).
@@ -154,7 +154,7 @@ Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 
 
 ## Roles in the cloud (phase 3)
 
-Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 18, on the published page.
+Steps: [test guide](testing.md#guía-de-pruebas-de-constelarol), section 18, on the published page.
 
 - [x] Copying the roles of the guest on going in (user, 2026-12-27).
 - [x] A role with a map and its image, made on one computer or browser and opened on another (user, 2026-12-27).
@@ -164,7 +164,7 @@ Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 
 
 ## The `.exe` with accounts (phase 4)
 
-Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 19.
+Steps: [test guide](testing.md#guía-de-pruebas-de-constelarol), section 19.
 
 - [ ] The new `.exe` opens and your lists are there as a guest.
 - [ ] Logging in shows the roles of the page, and a change made in one appears in the other.
@@ -173,8 +173,8 @@ Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 
 
 ## Opening to the public (phase 5, in progress)
 
-Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 20, on the published page.
+Steps: [test guide](testing.md#guía-de-pruebas-de-constelarol), section 20, on the published page.
 
-- [ ] The third file of tables pasted in the test project.
+- [x] The third file of tables pasted in the test project.
 - [ ] The privacy page and the terms, read.
 - [ ] Deleting a test account; the lists of the guest stay.

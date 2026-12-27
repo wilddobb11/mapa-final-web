@@ -12,7 +12,7 @@ npm run build   # builds dist/index.html
 
 Open `dist/index.html` directly in a browser (double click). Enter with "Entrar como invitado", or create an account ([docs/server.md](docs/server.md)) to have your roles in the cloud, the same on any computer. Published at <https://wilddobb11.github.io/mapa-final-web/>. "Mis roles" opens, with an example role the first time; opening the first role shows a tutorial.
 
-Windows executable: `npm run build:exe` (needs the .NET 10 SDK) builds `release/Mapa de relaciones.exe`; double click it (needs the WebView2 runtime, included in Windows 11). It has the same accounts and roles as the page.
+Windows executable: `npm run build:exe` (needs the .NET 10 SDK) builds `release/Constelarol.exe`; double click it (needs the WebView2 runtime, included in Windows 11). It has the same accounts and roles as the page.
 
 ## Use
 

@@ -10,10 +10,11 @@ namespace Friends;
 
 sealed class MainForm : Form
 {
+    // The names inside keep the former ones: a program of before and this one share the data, so only one opens.
     // Sent by a second instance so that this window comes to the front.
     public static readonly int ShowMessage = RegisterWindowMessage("friends-mapa-de-relaciones-show");
 
-    const string AppTitle = "Mapa de relaciones";
+    const string AppTitle = "Constelarol";
 
     // Fixed origin: the stored lists (IndexedDB) stay the same wherever the exe is. The page is not
     // asked to the network, and it only connects to the project of the accounts.

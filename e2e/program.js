@@ -11,14 +11,15 @@ import { PASSWORD, localServer, newAccount, sql } from '../supabase/tests/server
 import { expect, handle, linkFor, newEmail } from './accountPage.js';
 import { CHECK_KEY, CHECK_URL, serveCheck } from './checkServer.js';
 
-const NAME = 'Mapa de relaciones.exe';
+const NAME = 'Constelarol.exe';
+const OLD_NAME = 'Mapa de relaciones.exe'; // up to 2026-12-27, on the same data
 const PORT = 9377; // and the next ones
 const WORKERS = 3;
 const PAGE = 'http://127.0.0.1:55399/'; // the address allowed in supabase/config.jsonc
 const OUT = resolve('node_modules/.cache/program');
 const MINE = `${process.env.LOCALAPPDATA}/friends`; // the data of the user: only its dates are looked at
 
-if (execSync(`tasklist /fi "imagename eq ${NAME}" /fo csv /nh`, { encoding: 'utf8' }).includes(NAME)) {
+if ([NAME, OLD_NAME].some((name) => execSync(`tasklist /fi "imagename eq ${name}" /fo csv /nh`, { encoding: 'utf8' }).includes(name))) {
   console.error('The program is open: close it first.');
   process.exit(1);
 }

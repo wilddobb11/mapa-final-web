@@ -43,7 +43,7 @@ export function mountHome(el, store, { files, behind, onOpen, onChange, onEntran
   session?.subscribe(renderAccount);
   renderAccount();
   el.replaceChildren(
-    make('div', { className: 'home-brand' }, make('span', { textContent: 'Mapa de relaciones' }), account),
+    make('div', { className: 'home-brand' }, make('span', { textContent: 'Constelarol' }), account),
     make(
       'div',
       { className: 'home-body' },

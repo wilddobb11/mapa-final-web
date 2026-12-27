@@ -307,7 +307,7 @@ group('matrix: set a relation, refuse a bad one, undo', {}, async (s) => {
 
 group('entrance: as a guest, once', { entrance: true }, async (s) => {
   const open = () => s.$('#entrance', (e) => !e.hidden);
-  expect((await open()) && (await s.text('#entrance h1')) === 'Mapa de relaciones', 'the app does not start at the entrance');
+  expect((await open()) && (await s.text('#entrance h1')) === 'Constelarol' && (await s.text('.home-brand span')) === 'Constelarol' && (await s.page.title()) === 'Constelarol', 'the app does not start at the entrance');
   for (let i = 0; i < 8; i++) {
     await s.page.keyboard.press('Tab');
     expect(await s.page.evaluate(() => document.activeElement === document.body || Boolean(document.activeElement.closest('#entrance'))), 'Tab reached what is below');
@@ -1803,6 +1803,7 @@ group('maps: players see nothing under fog or marked hidden', {}, async (s) => {
   const names = ['Lira', 'Sela', 'Morwen', 'Vex', 'Grum', 'Nyx', 'Tavi', 'Brom'];
   const drawn = () => s.page.evaluate(() => [...window.__drawn]);
   const enter = async () => {
+    await s.settle(); // what the usual view still had to paint does not count
     await s.page.evaluate(() => window.__drawn.clear());
     await s.press('Vista de jugadores', '#places');
     await s.settle();

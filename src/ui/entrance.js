@@ -181,7 +181,7 @@ export function mountEntrance(el, { behind, stays, onEnter, session, check }) {
     enter();
   });
 
-  const title = make('h1', { id: 'entrance-title', textContent: 'Mapa de relaciones', tabIndex: -1 });
+  const title = make('h1', { id: 'entrance-title', textContent: 'Constelarol', tabIndex: -1 });
   el.replaceChildren(
     make(
       'div',

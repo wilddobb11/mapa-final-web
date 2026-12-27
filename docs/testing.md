@@ -328,6 +328,8 @@ The matrix still scrolls slower than on `master`: it shows about three times as 
 - Each build has only its own project; the texts and the emails; the link of the terms from the program.
 - A backup put back on this computer. Not tried with a hosted project.
 - All suites: 937 tests; 82/82 browser groups; 25/25 of the accounts; 24/24 of the server; 9/9 of the program; the backup.
+- Once, the check of the player view saw a hidden character. It was the check: a frame of the usual view, still to be painted, was counted. Looked at frame by frame, 12 times, the player view never paints it; the check now waits first.
+- After changing the name to Constelarol, all suites again, and the `.exe` built, not run itself.
 - Once, with the program being built at the same time, the real check did not end in 8 s. It takes about 2; the check now waits what the app does.
 
 ## Not tested (as of 2026-12-27)
@@ -338,7 +340,7 @@ The matrix still scrolls slower than on `master`: it shows about three times as 
 - The mission screens with axe or in the light theme.
 - A download that fails or is cancelled in the `.exe`; a real out-of-memory failure.
 
-## Guía de pruebas de «Mapa de relaciones»
+## Guía de pruebas de Constelarol
 
 Marca cada línea al probarla y anota lo que viste cuando algo sea distinto.
 
