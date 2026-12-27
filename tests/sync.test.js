@@ -297,6 +297,81 @@ describe('the connection', () => {
   });
 });
 
+describe('what the review found', () => {
+  it('a refusal after a cut is said, and what is corrected is sent by itself', async () => {
+    const { c, id } = await started();
+    c.store.commit((r) => {
+      for (let i = 0; i < 151; i++) addCharacter(r, { name: `P${i}` });
+    });
+    net.cut(() => {
+      throw fail('offline');
+    });
+    await c.sync.sendNow();
+    net.cut(() => {});
+    await wait(10);
+    expect(c.sync.state(id)).toEqual({ kind: 'refused', message: expect.stringContaining('sobran 1') });
+    c.store.commit((r) => (r.characters.length = 150));
+    await wait(10);
+    expect(c.sync.state(id).kind).toBe('saved');
+  });
+
+  it('its own save, not noted on the computer before a cut, is not taken for another one', async () => {
+    const { c, id } = await started();
+    const disk = { roles: structuredClone(c.disk.roles), dirtyIds: [id] };
+    c.edit('Ana');
+    await c.sync.sendNow();
+    c.sync.stop();
+    const now = computer(net, { disk: { ...disk, cache: c.disk.cache } });
+    now.store.setActive(id);
+    now.openId = id;
+    now.edit('Beto');
+    await now.sync.sendNow();
+    expect(now.asked).toEqual([]);
+    expect(inCloud(net, id)).toBe('Beto');
+  });
+
+  it('but one brought from another computer is', async () => {
+    const { c, id } = await started({ answers: ['cloud'] });
+    const disk = { roles: structuredClone(c.disk.roles), dirtyIds: [id] };
+    const other = computer(net);
+    await other.sync.refresh();
+    await other.open(id);
+    other.edit('Suya');
+    await other.sync.sendNow();
+    c.edit('Mía');
+    await c.sync.sendNow(); // takes theirs, and the computer goes off before storing it
+    c.sync.stop();
+    const now = computer(net, { disk: { ...disk, cache: c.disk.cache } });
+    now.store.setActive(id);
+    now.openId = id;
+    now.edit('Otra');
+    await now.sync.sendNow();
+    expect(now.asked).toEqual(['changed Campaña']);
+    expect(inCloud(net, id)).toBe('Suya');
+  });
+
+  it('a server without the account does not empty the computer', async () => {
+    const { c } = await started();
+    net.server.usage = async () => null;
+    net.roles.clear();
+    await c.sync.refresh();
+    expect(c.store.getState().roles).toHaveLength(1);
+  });
+
+  it('a full server is tried again by itself', async () => {
+    const { c, id } = await started();
+    c.edit('Ana');
+    net.cut((at) => {
+      if (at === 'before save') throw fail('server_full');
+    });
+    await c.sync.sendNow();
+    expect(c.sync.state(id).kind).toBe('refused');
+    net.cut(() => {});
+    await wait(60);
+    expect(inCloud(net, id)).toBe('Ana');
+  });
+});
+
 describe('two computers', () => {
   // Both have the role; the second one saves first.
   async function both(options) {
@@ -368,6 +443,9 @@ describe('two computers', () => {
     await c.sync.sendNow();
     expect([c.names(), inCloud(net, id), c.sync.state(id).kind]).toEqual(['Mía', 'Suya', 'refused']);
     await c.sync.sendNow();
+    await c.sync.refresh();
+    expect(c.asked).toHaveLength(1); // only when the person insists
+    await c.sync.sendNow({ asked: true });
     expect(c.names()).toBe('Suya');
   });
 

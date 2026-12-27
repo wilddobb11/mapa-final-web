@@ -531,6 +531,23 @@ export async function openStorage({ name = 'friends' } = {}) {
     }
   }
 
+  // The names of the roles not sent yet as the database has them, which another tab may have left.
+  function unsent() {
+    let meta;
+    let records;
+    return run(
+      db,
+      ['roles', 'meta'],
+      'readonly',
+      (tx) => {
+        tx.objectStore('roles').getAll().onsuccess = (e) => (records = e.target.result);
+        tx.objectStore('meta').get(STATE_KEY).onsuccess = (e) => (meta = e.target.result);
+      },
+      () => records.filter((r) => meta?.dirty?.includes(r.id)).map((r) => r.name),
+      [],
+    );
+  }
+
   // Removes the whole database, backups included: the copy of an account that logs out. Other tabs let go of
   // it by themselves. Resolves whether it is gone.
   function destroy() {
@@ -543,5 +560,5 @@ export async function openStorage({ name = 'friends' } = {}) {
     });
   }
 
-  return { load, save, clear, backupUnreadable, close, destroy };
+  return { load, save, clear, backupUnreadable, close, unsent, destroy };
 }

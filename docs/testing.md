@@ -53,6 +53,7 @@ Until the audit of 2026-12-23, the browser checks of each screen were one-off sc
 | 2026-12-26 | Map-first interface | 819 to 820 | 71/71 browser groups; independent review; a copy of the `.exe` driven; section below. |
 | 2026-12-26 | "Mis roles" (accounts and cloud, phase 1) and the entrance screen | 825 to 840 | 83/83 browser groups; independent review; a copy of the `.exe` driven; section below. |
 | 2026-12-27 | Accounts (accounts and cloud, phase 2) | 858 | 83/83 browser groups; 20 checks of the server and 11 of the entrance; independent security review; a copy of the `.exe` driven; section below. |
+| 2026-12-27 | Roles in the cloud (accounts and cloud, phase 3) | 917 tests | 83/83 browser groups; 22 checks of the server; 22 of the accounts; independent review; a copy of the `.exe` driven; section below. |
 
 ## Final stress tests, 2026-12-22
 
@@ -294,6 +295,19 @@ The matrix still scrolls slower than on `master`: it shows about three times as 
 - The user's test project, from outside and with the public key: without an account every table and function is refused, and the published page reaches it. The checks that create accounts were only run on the local server.
 - The `.exe`, a copy with its own data: accounts disabled, the rest as in phase 1.
 
+## Roles in the cloud (2026-12-27)
+
+- `tests/sync.test.js`: the sending and bringing against a false server that keeps the rules of the real one, with a false clock: the 10 and 30 s, the connection cut before and after each request (also turning the computer off there), an answer that is lost, two computers with each answer, deleted roles, each kind of refusal, the session ended.
+- `tests/random.test.js`: 52 random campaigns go to the form of the cloud and back the same.
+- `npm run test:accounts`: with two browsers as two computers and the local server: a role with a map and a photograph of over 2 MB, both changing the same role, no connection, limits, the roles of the guest, logging out with something not sent, deleting, and a tab left open while another account logs in.
+- `npm run test:server`: images before their role, missing ones, leftovers, WebP. The growth of the database, measured: [server.md](server.md).
+- Faults found and corrected on the way: with two tabs, a needless notice on changing account; "Guardar" did not ask about a conflict while a field had the focus; the library hid for 7 s that there was no connection.
+- Speed as before: editing a cell 27 ms with 1000 characters, hiding one 16 ms.
+- The `.exe`, a copy with its own data: as before, accounts disabled.
+- Independent review, loss of work first: nine findings. Corrected, each with a check that failed first: logging out in one tab removed, without asking, what another had left unsent; the question about two computers could open under the loading screen and not be answered; a refusal after a cut stayed as "Sin conexión" and was not sent again; Safari's words for having no connection were not known (only checked with its text, not in Safari); a save of one's own taken for another computer's after a cut; a server without the account emptied the computer; some refusals promised another try and had none. Also corrected, without a check of its own: staying on the page when the browser asks before reloading.
+- Left as it is: a guest with the autosave off who logs in gets the roles saved on the computer once, so as not to lose them when the page loads again.
+- Not explained: in one run a check of the server failed after a wait of 29 s, in which its logs show no request arriving. Which one was not noted. The next ten runs were 22/22.
+
 ## Not tested (as of 2026-12-27)
 
 - A real screen reader, Windows high contrast, 200 % text-only zoom.
@@ -306,7 +320,7 @@ The matrix still scrolls slower than on `master`: it shows about three times as 
 
 Marca cada línea al probarla y anota lo que viste cuando algo sea distinto.
 
-**Estado (2026-12-27):** secciones 1 a 5 y 7 a 9 comprobadas. La sección 6 se omitió. La sección 10 (arreglos de la revisión), la 11 (atributos y colores), la 12 (sugerencias del buscador), la 13 (atenuar las líneas lejanas), la 14 (la nueva interfaz de dibujo), la 15 (la interfaz con el mapa primero) y la 16 («Mis roles») están pendientes. De la 17 (cuentas) está comprobado crear la cuenta, entrar y cerrar sesión; al recuperar la contraseña no llegó el correo (en estudio).
+**Estado (2026-12-27):** secciones 1 a 5 y 7 a 9 comprobadas. La sección 6 se omitió. La sección 10 (arreglos de la revisión), la 11 (atributos y colores), la 12 (sugerencias del buscador), la 13 (atenuar las líneas lejanas), la 14 (la nueva interfaz de dibujo), la 15 (la interfaz con el mapa primero) y la 16 («Mis roles») están pendientes. De la 17 (cuentas) está comprobado crear la cuenta, entrar y cerrar sesión; al recuperar la contraseña no llegó el correo (en estudio). La 18 (roles en la nube) está pendiente.
 
 ### Antes de empezar
 
@@ -483,3 +497,12 @@ Usa el correo con el que entras en Supabase: de momento no se envían a otros, y
 - [ ] **He olvidado la contraseña**: llega el correo, el enlace pide la nueva y entras con ella.
 - [ ] Sin internet, entrar dice que no hay conexión, y **Entrar como invitado** funciona.
 - [ ] Tus roles son los mismos con cuenta y como invitado: de momento están en este equipo.
+
+### 18. Roles en la nube (solo en la página, con cuenta)
+
+1. Si tienes roles como invitado, entra con tu cuenta: pregunta cuáles copiar. Cópialos; al salir de la cuenta, los de invitado siguen donde estaban.
+2. Crea un rol, añade personajes y espera unos 10 segundos: junto al nombre pasa de «Guardando…» a «Guardado».
+3. Pon un fondo de mapa. Entra con la misma cuenta desde otro ordenador, o desde una ventana de incógnito: el rol está allí, con su mapa.
+4. Quita la conexión, cambia algo y recarga la pestaña solo cuando vuelva: el cambio sigue ahí y se envía.
+5. Abre el mismo rol en los dos sitios, cambia algo distinto en cada uno y pulsa «Guardar» en los dos: el segundo pregunta con cuál te quedas.
+6. «Mi cuenta» dice el espacio usado. «Cerrar sesión» y volver a entrar: tus roles están.

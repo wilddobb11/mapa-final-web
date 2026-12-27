@@ -500,6 +500,57 @@ const checks = {
     await s.openRole('Rol 1');
     expect((await s.characters()).length === 1, 'the change was lost');
   },
+  'logging out tells what another tab left without sending': async (p) => {
+    const { email } = await newAccount(server);
+    const a = await p.tab();
+    await a.logIn(email);
+    await a.create();
+    await a.save();
+    const b = await p.tab();
+    await b.press('Mi cuenta'); // loaded before the change
+    p.net = 'cut';
+    await a.page.bringToFront();
+    await a.addCharacter('Ana');
+    await a.press('Guardar', '#topbar');
+    await a.stateIs('Sin conexión');
+    await a.page.close();
+    await b.page.bringToFront();
+    p.yes = false;
+    await b.press('Cerrar sesión');
+    await p.told('«Rol 1»');
+    p.yes = true;
+    p.net = null;
+    await b.page.reload();
+    await b.openRole('Rol 1');
+    expect((await b.characters()).length === 1, 'the change was lost');
+  },
+  'a card with a pending question asks it in sight': async (browser) => {
+    const { email } = await newAccount(server);
+    const [one, two] = [await person(browser), await person(browser)];
+    const a = await one.tab();
+    await a.logIn(email);
+    await a.create();
+    await a.save();
+    const b = await two.tab();
+    await b.logIn(email);
+    await b.openRole('Rol 1');
+    await b.addCharacter('De B');
+    await b.save();
+    await a.addCharacter('De A');
+    await a.press('Guardar', '#topbar');
+    await a.dialog('ha cambiado en otro ordenador');
+    await a.press('Decidir después');
+    await a.back();
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(!(await a.page.$('dialog[open]')), 'it asks again by itself');
+    await a.page.evaluate(() => document.querySelector('.role-open').click());
+    await a.dialog('ha cambiado en otro ordenador');
+    await new Promise((r) => setTimeout(r, 500));
+    expect(!(await a.page.$('dialog[open] .loading-overlay')), 'under the loading screen');
+    await a.press('Cargar el de la nube');
+    await a.page.waitForFunction(() => document.querySelector('#home').hidden && document.querySelector('.character-list').textContent.includes('De B'), { timeout: 8000 });
+    for (const p of [one, two]) expect(p.errors.length === 0, p.errors.join());
+  },
   'deleting reaches the other computer, and needs connection': async (browser) => {
     const { email } = await newAccount(server);
     const [one, two] = [await person(browser), await person(browser)];

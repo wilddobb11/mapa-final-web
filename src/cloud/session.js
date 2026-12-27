@@ -68,6 +68,8 @@ export function createSession({ client, recovery, link, storage, storageKey, red
   return {
     start: link?.kind ?? (user ? 'in' : 'none'),
     user: () => user,
+    // Whether the session is of that account now, also in the storage, where another tab may have just changed it.
+    isOf: (id) => user?.id === id && storedUser()?.id === id,
     subscribe(fn) {
       listeners.add(fn);
       return () => listeners.delete(fn);

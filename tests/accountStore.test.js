@@ -98,6 +98,20 @@ describe('the database of an account', () => {
     storage.close();
   });
 
+  it('tells what another tab left without sending', async () => {
+    const mine = await openStorage({ name: 'account-tabs' });
+    await mine.load();
+    const theirs = await openStorage({ name: 'account-tabs' });
+    await theirs.load();
+    const role = fromCloud('De otra pestaña');
+    await theirs.save({ roles: [role], activeId: role.id, dirtyIds: [role.id], changedIds: [role.id] });
+    expect(await mine.unsent()).toEqual(['De otra pestaña']);
+    await theirs.save({ roles: [role], activeId: role.id, dirtyIds: [], changedIds: [role.id] });
+    expect(await mine.unsent()).toEqual([]);
+    mine.close();
+    theirs.close();
+  });
+
   it('flush says when it could not be written', async () => {
     const store = accountStore({ roles: [fromCloud('Uno')] });
     const answers = ['failed', 'conflict'];

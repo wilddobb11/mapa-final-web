@@ -151,3 +151,13 @@ Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 
 - [x] Creating an account with its email and logging in (user, 2026-12-27).
 - [x] Logging out and in again (user, 2026-12-27).
 - [ ] Recovering the password. Tried 2026-12-27: no email arrived. Cause not confirmed; probably the 2 emails per hour of Supabase, which the page does not tell ([server.md](server.md#the-accounts)).
+
+## Roles in the cloud (phase 3)
+
+Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 18, on the published page.
+
+- [ ] Copying the roles of the guest on going in.
+- [ ] A role with a map and its image, made on one computer or browser and opened on another.
+- [ ] Going on without connection, and "Guardado" on coming back.
+- [ ] The same role changed in two places: the question.
+- [ ] Logging out and in again: the roles are there.

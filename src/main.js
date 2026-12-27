@@ -81,6 +81,7 @@ const ACCOUNT_MESSAGES = {
 const accountDatabase = (id) => `friends-account-${id}`;
 const ACCOUNT_SAVE_MS = 2000;
 const LOOK_AGAIN_MS = 30000;
+const STAYED_MS = 3000;
 
 // What the synchronization of an account remembers between visits: the list of the cloud and little more.
 const cloudKey = (id) => `friends:cloud:${id}`;
@@ -204,13 +205,10 @@ async function main() {
   const leaveMatrix = () => onMatrix() && document.getElementById('tab-map').click();
   const viewMenus = createViewMenus({ map: () => map, places: () => places, onMaps, onMatrix, showMaps: () => onMaps() || document.getElementById('tab-places').click() });
   const files = createRoleFiles(store, { loading, onSaved: () => autosave?.saveNow(), onLoaded: () => home.hide(), account: Boolean(account) });
-  let insisting = false; // "Guardar" was pressed: what it asks may interrupt the typing
   // "Guardar" with an account: at once, and what could not be is said.
   async function saveToCloud() {
     const { id } = store.activeRole();
-    insisting = true;
-    await sync.sendNow();
-    insisting = false;
+    await sync.sendNow({ asked: true });
     const { kind, message } = sync.state(id);
     if (kind === 'refused' || kind === 'signed-out') window.alert(message);
   }
@@ -310,6 +308,7 @@ async function main() {
   });
 
   const sameAccount = () => (session?.user()?.id ?? null) === account;
+  const stillMine = () => session.isOf(account);
   // An image within what the account admits.
   async function fitForAccount(image) {
     return fitImage(image, { maxBytes: sync.account().plan?.max_image_bytes ?? 2 * 1024 * 1024 });
@@ -317,14 +316,14 @@ async function main() {
   const typing = () => document.activeElement?.matches('input:not([type=checkbox], [type=radio], [type=range]), textarea, select') ?? false;
   if (account) {
     sync = createSync(store, {
-      server: createServer(session.client, account, sameAccount),
+      server: createServer(session.client, account, stillMine),
       autosave: { flush: async () => autosave?.flush() },
-      signedIn: sameAccount,
+      signedIn: stillMine,
       ask: askConflict,
       tell: (text) => warn(text),
       openId: () => (home.isOpen() ? null : store.getState().activeId),
       // Not in the middle of something, nor in sight of the players.
-      free: () => !document.querySelector('dialog[open]') && !isLoadingActive() && (home.isOpen() || !(document.body.classList.contains('players') || (typing() && !insisting))),
+      free: (insist) => !document.querySelector('dialog[open]') && !isLoadingActive() && (home.isOpen() || !(document.body.classList.contains('players') || (typing() && !insist))),
       onLeave: (why) => {
         sheet.close();
         places.leaveMode();
@@ -341,7 +340,9 @@ async function main() {
   }
   // Brings a role that is only in the cloud, or its last version.
   async function openRole(id) {
-    const { ok, message } = await withLoading(loading, { message: 'Abriendo el rol…' }, () => sync.open(id));
+    const bring = () => sync.open(id);
+    // With changes of its own it may ask, and the loading screen would cover the question.
+    const { ok, message } = await (store.isDirty(id) ? bring() : withLoading(loading, { message: 'Abriendo el rol…' }, bring));
     if (!ok && message) window.alert(message);
     return ok;
   }
@@ -369,6 +370,11 @@ async function main() {
     await autosave?.flush();
     leaving = !store.isDirty() || (autosave ? !autosave.pending() : false);
     location.reload();
+    // Still here: the browser asked, and the answer was to stay.
+    setTimeout(() => {
+      reloading = leaving = false;
+      if (!entrance.isHidden()) entrance.show();
+    }, STAYED_MS);
   }
   // The session ended and the same person came back: what was waiting goes, and the page starts again.
   async function resume() {
@@ -385,9 +391,11 @@ async function main() {
   }
   async function logOut() {
     await sync.sendNow();
-    const left = sync.pending();
+    await autosave?.flush();
+    // Also what another tab left without sending: its only copy goes with the database.
+    const left = [...new Set([...sync.pending(), ...((await storage?.unsent()) ?? [])])];
     const names = left.map((name) => `«${name}»`).join(', ');
-    if (left.length && !window.confirm(`Hay cambios que no están en la nube, en ${names}. Si cierras la sesión se perderán. ¿Cerrarla de todos modos?`)) return false;
+    if (left.length && !window.confirm(`Hay cambios que no están en la nube, en ${names}. Si cierras la sesión se perderán; para enviarlos, recarga la página con conexión. ¿Cerrarla de todos modos?`)) return false;
     reloading = leaving = true;
     sync.stop();
     autosave?.stop();

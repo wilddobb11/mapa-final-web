@@ -13,7 +13,7 @@ export function codeOf(error) {
   const http = Number(status ?? statusCode) || 0;
   if (http === 401 || code === 'PGRST301' || code === 'PGRST303' || code === '42501') return 'signed_out';
   // No answer, a server that is down or one that took too long.
-  if (http >= 500 || code === '57014' || /fetch|network|abort|time(d )?out/i.test(`${name} ${message}`)) return 'offline';
+  if (status === 0 || http >= 500 || code === '57014' || /fetch|network|abort|load failed|time(d )?out/i.test(`${name} ${message}`)) return 'offline';
   return 'unknown';
 }
 

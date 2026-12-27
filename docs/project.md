@@ -6,11 +6,11 @@ What the app is and how it works today. It replaces reading the designs one afte
 
 "Mapa de relaciones": a local app to keep the characters of a tabletop RPG (or any cast), how they relate, where they are and what is pending. The interface is in Spanish; code and documents are in English.
 
-It is delivered as a single `dist/index.html` that opens by double click, and as a Windows `.exe`. As a guest it needs no server and no network. On the page there can also be an account ([server.md](server.md)); its roles are still kept on the computer until phase 3 of the cloud. PC first; a phone layout is postponed.
+It is delivered as a single `dist/index.html` that opens by double click, and as a Windows `.exe`. As a guest it needs no server and no network. On the page there can also be an account ([server.md](server.md)), whose roles are kept in the cloud. PC first; a phone layout is postponed.
 
 ## Features
 
-**Roles.** Each role is independent, with its own characters, scenes, maps and missions. No limit of roles nor of characters. The app opens on "Mis roles", a card for each one, the last changed first, with what it holds, when it changed and whether it lacks a file: open, create, rename, duplicate, export, import and delete. Deleting cannot be undone; without any role left, an empty "Rol 1" appears.
+**Roles.** Each role is independent, with its own characters, scenes, maps and missions. A guest has no limit of roles nor of characters; an account has those of its plan. The app opens on "Mis roles", a card for each one, the last changed first, with what it holds, when it changed and whether it lacks a file: open, create, rename, duplicate, export, import and delete. Deleting cannot be undone; without any role left, a guest gets an empty "Rol 1" and an account an empty page.
 
 **Characters.** Name, color and free properties. Edited in its sheet, at the right. An eye in the list hides a character from the relation map only.
 
@@ -36,13 +36,15 @@ It is delivered as a single `dist/index.html` that opens by double click, and as
 
 **Missions.** A reminder at a place of a map, with requirements on character properties and attributes ("al menos", "igual a"; numbers as written in Spanish, `1.000` is a thousand and `1,5` has decimals). Its card shows who stands there in the scene on screen and who meets each requirement; it is closed by hand as completed or failed, keeping who was there and a note. Missions are not tied to a scene and players never see them.
 
-**Files.** "Guardar" downloads the open role as `.json` (format version 8; older versions load), as "Exportar…" does from its card. "Importar…", in "Mis roles", adds one and opens it. The role then counts as saved: in the `.exe` once the download ends, in a browser as soon as it starts, since the page is not told more. CSV import and export of characters. PNG export of the map on screen (from the matrix, the one of relations), always with the light palette.
+**Cloud.** With an account the roles save themselves in it and are the same on any computer; see ["The roles of an account"](#the-roles-of-an-account).
+
+**Files.** As a guest, "Guardar" downloads the open role as `.json` (format version 8; older versions load), as "Exportar…" does from its card. "Importar…", in "Mis roles", adds one and opens it. The role then counts as saved: in the `.exe` once the download ends, in a browser as soon as it starts, since the page is not told more. CSV import and export of characters. PNG export of the map on screen (from the matrix, the one of relations), always with the light palette.
 
 **Also.** Undo and redo (60 steps, of the open role; Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z), dark mode, an example role on the first run, and a tutorial on opening the first role.
 
 ## The screen
 
-The entrance comes first: log in, create an account, recover the password, or "Entrar como invitado". What is wrong is said before asking the server, and the answers do not tell whether an email has an account. The link of an email comes back to the page: one confirms the account and does not log in, the other asks for the new password. A guest, or somebody logged in, is not asked again on that computer; in "Mis roles" the button at the top says "Iniciar sesión" or "Mi cuenta" (email, plan, "Cerrar sesión"). With an account the roles are still those of the computer, and it says so: the cloud is phase 3.
+The entrance comes first: log in, create an account, recover the password, or "Entrar como invitado". What is wrong is said before asking the server, and the answers do not tell whether an email has an account. The link of an email comes back to the page: one confirms the account and does not log in, the other asks for the new password. A guest, or somebody logged in, is not asked again on that computer; in "Mis roles" the button at the top says "Iniciar sesión" or "Mi cuenta" (email, plan, space used, copying the roles of the guest, "Cerrar sesión"). Entering or leaving an account loads the page again, so that nothing of one is in memory with the other.
 
 The page is built with or without a project of accounts ([server.md](server.md)). Without one, and in the `.exe`, their forms are shown disabled, with a notice.
 
@@ -50,7 +52,7 @@ The page is built with or without a project of accounts ([server.md](server.md))
 
 Inside a role:
 
-The map takes the window and the rest shows when it is needed. One top row: the menu bar (mouse and keyboard), the quick buttons "Guardar", ↶ and ↷, the notice "Sin guardar en archivo" (a dot under 1200 px), the three views and "‹ Mis roles". After the quick buttons goes the name of the role, left out under 1100 px. One view fills the center: "Relaciones", "Mapas" or "Matriz".
+The map takes the window and the rest shows when it is needed. One top row: the menu bar (mouse and keyboard), the quick buttons "Guardar", ↶ and ↷, the notice "Sin guardar en archivo" or, with an account, the state of the saving (a dot under 1200 px), the three views and "‹ Mis roles". After the quick buttons goes the name of the role, left out under 1100 px. One view fills the center: "Relaciones", "Mapas" or "Matriz".
 
 At the left, the search box and the list of characters. "+" opens the field for a new one; "‹" folds the panel, which is remembered. A click on a character opens its sheet at the right; one on the map only changes the character of a sheet already open, and "Ver ficha", in the right click menu of the map, opens it.
 
@@ -66,12 +68,24 @@ Everything floats over a map in three rows, so nothing moves it: at the top, the
 
 The "Mapas y capas" panel, at the right of the map, lists the maps and their layers (the top one drawn over the others): choose, reorder with ▲ ▼ or by dragging with the mouse, show or hide, set the opacity, and under "⋯" rename, set or remove the background, apply to later scenes and delete. It and the character sheet share a place, one at a time: over the map or in a fixed column, as chosen with "Fijar" or in "Opciones"; below 900 px they go under the map. Fixed, the layers come back when the sheet closes. The player view never shows it.
 
+## The roles of an account
+
+- **Saving.** Each change is written on the computer within 2 s and sent to the cloud 10 s after the last one, every 30 s at most, and at once with "Guardar" (which makes no file; "Exportar…" does), on going back to "Mis roles" and on hiding the tab. By the name of the role: "Guardado", "Guardando…", "Sin conexión", "No se ha guardado en la nube" (the reason, on it and on the card) or "Sesión cerrada". Only one thing is asked to the server at a time; without connection it tries again after 10, 30 and 60 s and when it comes back.
+- **Opening.** The cards show all the roles of the account; the content is downloaded on opening one, and stays on the computer. Without connection those already there open and can be changed. Deleting needs connection, unless the role was never sent.
+- **Two computers.** Each save says which revision it comes from. A role without changes of its own is brought up to date, and it says so if it was open. With changes, it asks: keep both (one's own as a copy) or load the one of the cloud; if it was deleted there, save it again or delete it here. It can be left for later: then it is asked again only on "Guardar" or on opening the role. It is never asked in the player view.
+- **Limits.** Those of the plan, as the server gives them. Adding over one is refused at once for characters, scenes, maps and roles. What is only known on saving (size, space) leaves the role on the computer, with the reason. A background may weigh 10 MB; it is stored with 3000 px per side and 2 MB at most, without changing the room it takes on the map.
+- **From guest to account.** The roles of the guest are offered once per account and computer, and later in "Mi cuenta". They are copies.
+- **Logging out** sends what is left, asks if it cannot (also about what another tab left unsent), and removes the copy of the account from the computer. A session that ends by itself removes nothing.
+
+How it works inside: the store marks what is not in the cloud, and that mark is stored in the same operation as the change, so a cut never leaves one without the other. `cloud/sync.js` sends and brings; `role.cloudRevision` is the revision a role comes from. Before each save it notes a mark of the text, so that a save whose answer was lost is recognized as one's own and not taken for another computer's. Images go before the role that names them.
+
 ## Where the data lives
 
 - Autosave to IndexedDB (database `friends`, version 5) on a timer: 1 minute by default, adjustable or off in "Opciones", only when something changed, never on close; also after "Guardar", on opening and leaving a role and after each action of "Mis roles". Opening a role alone is not a change to write, so that looking in a second tab does not stop the autosave of the first. Data of the first versions in `localStorage` is read once and never deleted. Each role keeps the date of its last change (`modifiedAt`), which the `.json` does not hold.
 - The `.exe` keeps its data in `%LOCALAPPDATA%\friends`, apart from the browser's.
+- An account has a database of its own, `friends-account-<id>`, with the same form, and in `localStorage` the list of its cards and its limits (`friends:cloud:<id>`). Both go on logging out.
 - The session of the account is in `localStorage` (`friends:session`): the email and the keys of the session, never the password. Logging out removes it.
-- The `.json` file is the safe copy.
+- The `.json` file is the safe copy, above all for a guest.
 - When the autosave holds a damaged role, the others load and a raw copy of everything is kept in the database, once per state of the data. The app has no way to read it back.
 - A newer build may upgrade the autosave and the file format; an older build cannot open either.
 
@@ -99,7 +113,8 @@ Every source file (tests aside) starts with a comment that says what it does; th
 | --- | --- |
 | Start | `src/main.js` (startup, wires the views), `index.html`, `src/styles.css` |
 | State and undo | `model/store.js`, `journal.js`, `history.js` |
-| Accounts | `cloud/config.js` (the project), `cloud/session.js` (all that is asked to the server), `cloud/messages.js` (its errors in Spanish) |
+| Accounts | `cloud/config.js` (the project), `cloud/session.js` (log in and out), `cloud/messages.js` (the errors of the server in Spanish) |
+| Roles in the cloud | `cloud/sync.js` (when to send, bring and ask), `cloud/server.js` (what is asked to the server), `cloud/roleContent.js` (a role as the cloud keeps it), `cloud/images.js` (images as files, made to fit), `cloud/limits.js` (the limits of the plan and their texts), `ui/conflict.js`, `ui/saveState.js`, `ui/copyRoles.js` |
 | Entrance and "Mis roles" | `ui/entrance.js` (log in or guest), `ui/account.js` ("Mi cuenta"), `ui/home.js` (the roles), `model/roleSummary.js` (texts and order of the cards) |
 | Characters and relations | `model/role.js`, `attributes.js`, `edges.js`, `fading.js`, `statusView.js`, `search.js`, `suggestions.js`, `csv.js` |
 | Scenes | `model/timeline.js`, `sceneNav.js`, `changes.js`, `apply.js` |

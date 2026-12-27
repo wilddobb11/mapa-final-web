@@ -40,6 +40,18 @@ describe('a browser that keeps nothing', () => {
   });
 });
 
+describe('whose session it is', () => {
+  it('also looks at what is stored: another tab may have changed it a moment ago', () => {
+    stored = JSON.stringify({ user });
+    const { session } = make();
+    expect(session.isOf(user.id)).toBe(true);
+    stored = JSON.stringify({ user: { id: 'other', email: 'o@x.y' } });
+    expect(session.isOf(user.id)).toBe(false);
+    stored = null;
+    expect(session.isOf(user.id)).toBe(false);
+  });
+});
+
 describe('the start', () => {
   it('without a session nor a link asks nothing to the server', () => {
     const { session, client } = make();

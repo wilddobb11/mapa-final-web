@@ -12,6 +12,7 @@ const RETRY_MS = [10000, 30000, 60000];
 
 const problem = (code, more) => Object.assign(new Error(code), { code, ...more });
 const NO_CONNECTION = ['offline', 'signed_out'];
+const PASSING = ['server_full', 'too_many_images', 'unknown']; // refusals that may go away by themselves
 
 // A short mark of a text (cyrb53), to recognize one's own save when its answer was lost.
 function markOf(text) {
@@ -30,7 +31,8 @@ function markOf(text) {
 // `server`: src/cloud/server.js. `autosave` writes on this computer, or null if it cannot. `signedIn()`: whether
 // the session is still that of this account. `ask(kind, name)` asks the person: 'changed' → 'cloud' or 'copy';
 // 'deleted' → 'upload' or 'delete'; null leaves it for later. `tell(text)` lets them know something. `openId()`
-// is the role on screen, or null; `free()` whether it can be replaced now; `onLeave()` runs before it goes.
+// is the role on screen, or null; `free(insist)` whether it can be replaced now, `insist` when the person asked for
+// it; `onLeave()` runs before it goes.
 // `fit` makes an image fit; `prepare(role)` runs on what is downloaded; `cache` keeps a little data between visits.
 export function createSync(store, { server, autosave, signedIn, ask, tell, openId, free, onLeave, fit, prepare = () => {}, cache, timers = globalThis }) {
   // rows: the list of the cloud; plan and used: of the account; sent: per role, the mark of what the cloud has
@@ -44,6 +46,8 @@ export function createSync(store, { server, autosave, signedIn, ask, tell, openI
   let connection = 'ok'; // or 'offline', 'signed-out'
   let stopped = false;
   let cleaned = false;
+  let insist = false; // the person asked for what is being done
+  const postponed = new Set(); // roles whose question was left for later: not asked again until insisted
   let timer = null;
   let first = null; // when the oldest change not sent was made
   let seen = ''; // the changes already waiting
@@ -62,7 +66,7 @@ export function createSync(store, { server, autosave, signedIn, ask, tell, openI
 
   function wait(ms) {
     timers.clearTimeout(timer);
-    timer = stopped ? null : timers.setTimeout(sendNow, ms);
+    timer = stopped ? null : timers.setTimeout(() => sendNow(), ms);
   }
 
   const unsubscribe = store.subscribe(() => {
@@ -88,7 +92,12 @@ export function createSync(store, { server, autosave, signedIn, ask, tell, openI
       retries = 0;
       return answer;
     } catch (error) {
-      if (NO_CONNECTION.includes(error.code)) connection = error.code === 'offline' ? 'offline' : 'signed-out';
+      if (error.code === 'offline') connection = 'offline';
+      else if (error.code === 'signed_out') connection = 'signed-out';
+      else if (error.code) {
+        connection = 'ok'; // it answered, though to refuse
+        retries = 0;
+      }
       throw error;
     }
   }
@@ -126,14 +135,16 @@ export function createSync(store, { server, autosave, signedIn, ask, tell, openI
   function take({ cloud, role }) {
     if (openId() === role.id) onLeave('replaced');
     store.fromCloud(role);
-    confirmed(cloud, markOf(cloud.content), [...Object.keys(role.images)]);
+    confirmed(cloud, markOf(cloud.content), Object.keys(role.images), false);
   }
 
-  function confirmed({ content, ...row }, mark, images) {
+  // `own`: it was sent from here, not brought.
+  function confirmed({ content, ...row }, mark, images, own = true) {
     data.rows = [...data.rows.filter((r) => r.id !== row.id), row];
-    data.sent[row.id] = { mark, revision: row.revision, waiting: [] };
+    data.sent[row.id] = { mark, revision: row.revision, waiting: [], own };
     there.set(row.id, new Set(images));
     problems.delete(row.id);
+    postponed.delete(row.id);
     keep();
   }
 
@@ -186,22 +197,28 @@ export function createSync(store, { server, autosave, signedIn, ask, tell, openI
     }
   }
 
+  const mayAsk = (id) => free(insist) && (insist || !postponed.has(id));
+
   // The cloud has another version than the one this role comes from.
   async function conflict(id) {
     const found = await server.read(id);
     if (!found) return deletedElsewhere(id);
-    if (data.sent[id].waiting.includes(markOf(found.content))) {
-      // It is our own save, whose answer was lost: on from there.
+    const { waiting, own, mark } = data.sent[id];
+    if (waiting.includes(markOf(found.content)) || (own && mark === markOf(found.content))) {
+      // It is our own save, whose answer was lost or could not be stored here: on from there.
       const { images } = toCloud(roleOf(id));
       confirmed(found, markOf(found.content), imageIdsOf(found.content).filter((image) => images.has(image)));
       store.sent(id, { revision: -1, cloudRevision: found.revision });
       return sendOne(id);
     }
-    if (!free()) throw problem('conflict');
+    if (!mayAsk(id)) throw problem('conflict');
     const theirs = await bring(id);
     if (!theirs) return deletedElsewhere(id);
     const answer = await ask('changed', roleOf(id).name);
-    if (!answer) throw problem('conflict');
+    if (!answer) {
+      postponed.add(id);
+      throw problem('conflict');
+    }
     if (answer === 'copy') {
       const wasOpen = openId() === id;
       const copy = store.duplicateRole(id);
@@ -211,9 +228,12 @@ export function createSync(store, { server, autosave, signedIn, ask, tell, openI
   }
 
   async function deletedElsewhere(id) {
-    if (!free()) throw problem('deleted');
+    if (!mayAsk(id)) throw problem('deleted');
     const answer = await ask('deleted', roleOf(id).name);
-    if (!answer) throw problem('deleted');
+    if (!answer) {
+      postponed.add(id);
+      throw problem('deleted');
+    }
     forget(id);
     if (answer === 'delete') return drop(id);
     store.sent(id, { revision: -1, cloudRevision: undefined });
@@ -233,6 +253,7 @@ export function createSync(store, { server, autosave, signedIn, ask, tell, openI
     const before = images();
     const tried = new Set();
     let failure = null;
+    let passing = false;
     // Asked each time: a copy made on the way is one more.
     for (let next; (next = dirtyRoles().find((r) => !tried.has(r.id))); ) {
       tried.add(next.id);
@@ -251,6 +272,7 @@ export function createSync(store, { server, autosave, signedIn, ask, tell, openI
         }
         if (!error.code) console.error(error);
         problems.set(next.id, { text: textOf(error, roleOf(next.id)) });
+        passing ||= PASSING.includes(error.code);
       }
       emit();
     }
@@ -258,15 +280,24 @@ export function createSync(store, { server, autosave, signedIn, ask, tell, openI
     first = null;
     if (failure?.code === 'offline') wait(RETRY_MS[Math.min(retries++, RETRY_MS.length - 1)]);
     else if (dirtyRoles().some((r) => !tried.has(r.id) || !problems.has(r.id))) wait(QUIET_MS); // changed meanwhile
+    else if (passing) wait(RETRY_MS.at(-1));
     if (!failure && images() < before) await tidy();
     emit();
   }
 
   const tidy = () => server.clean().catch(() => {}); // the next one will
 
-  function sendNow() {
+  // `asked`: by the person, who may be asked something back.
+  function sendNow({ asked = false } = {}) {
     if (stopped || !dirtyRoles().length) return queue;
-    return exclusive(sendAll);
+    return exclusive(async () => {
+      insist = asked;
+      try {
+        await sendAll();
+      } finally {
+        insist = false;
+      }
+    });
   }
 
   // Looks at the cloud: what is newer, what was deleted, the plan. And sends what was waiting.
@@ -276,8 +307,10 @@ export function createSync(store, { server, autosave, signedIn, ask, tell, openI
       try {
         await online(async () => {
           const usage = await server.usage();
+          // Without its account the server answers an empty list: that is not having deleted the roles.
+          if (!usage) throw problem('no_account');
           data.rows = await server.list();
-          if (usage) Object.assign(data, { plan: usage.plan, used: usage.bytes });
+          Object.assign(data, { plan: usage.plan, used: usage.bytes });
           keep();
         });
         for (const role of [...store.getState().roles]) {
@@ -312,7 +345,7 @@ export function createSync(store, { server, autosave, signedIn, ask, tell, openI
     const row = rowOf(id);
     if (own && (!row || row.revision <= (own.cloudRevision ?? 0))) return { ok: true };
     if (own && store.isDirty(id)) {
-      await sendNow(); // it asks
+      await sendNow({ asked: true });
       return { ok: Boolean(roleOf(id)), message: '' };
     }
     return exclusive(async () => {
@@ -358,7 +391,7 @@ export function createSync(store, { server, autosave, signedIn, ask, tell, openI
   // { kind, message } of a role, or of all of them.
   function state(id) {
     const dirty = id ? store.isDirty(id) : store.isDirty();
-    if (connection === 'signed-out') return { kind: 'signed-out', message: 'Sesión cerrada: guardado solo en este equipo' };
+    if (connection === 'signed-out') return { kind: 'signed-out', message: dirty ? 'Sesión cerrada, con cambios sin enviar: inicia sesión otra vez' : 'Sesión cerrada' };
     if (!dirty) return connection === 'offline' ? { kind: 'offline', message: 'Sin conexión' } : { kind: 'saved', message: 'Guardado' };
     const refused = id ? problems.get(id) : [...problems].find(([key]) => store.isDirty(key))?.[1];
     if (connection === 'offline') return { kind: 'offline', message: 'Sin conexión: guardado en este equipo' };

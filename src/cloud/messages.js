@@ -32,6 +32,6 @@ const UNKNOWN = 'No se ha podido completar. Inténtalo otra vez dentro de un rat
 // `error` is that of the library, or { code } with one of ours.
 export function cloudMessage(error) {
   if (MESSAGES[error?.code]) return MESSAGES[error.code];
-  if (error?.name === 'AuthRetryableFetchError' || /fetch|network|timed? ?out|abort/i.test(`${error?.name} ${error?.message}`)) return OFFLINE;
+  if (error?.name === 'AuthRetryableFetchError' || /fetch|network|load failed|timed? ?out|abort/i.test(`${error?.name} ${error?.message}`)) return OFFLINE;
   return UNKNOWN;
 }
