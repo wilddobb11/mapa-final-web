@@ -94,6 +94,10 @@ describe('the actions', () => {
     expect(await session.recover('ana@example.test')).toEqual({ ok: true });
     expect(client.auth.resetPasswordForEmail).toHaveBeenCalledWith('ana@example.test', { redirectTo: 'https://page/' });
   });
+  it('does not tell who has an account when asked twice: only those get "too many"', async () => {
+    expect(await make({ reset: fail('over_email_send_rate_limit', 429) }).session.recover('a@b.c')).toEqual({ ok: true });
+    expect(await make({ signUp: fail('over_email_send_rate_limit', 429) }).session.signUp('a@b.c', 'una-clave')).toEqual({ ok: true });
+  });
   it('changes the password with the link, apart from the session of this computer', async () => {
     const { session, client, recovery } = make({}, '#access_token=a&refresh_token=r&type=recovery');
     expect(session.start).toBe('recovery');

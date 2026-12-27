@@ -284,9 +284,10 @@ The matrix still scrolls slower than on `master`: it shows about three times as 
 
 ## Server of the accounts (2026-12-27)
 
-- `npm run test:server`: 16 checks with two accounts and nobody, on the Supabase of this computer. Reading, writing, files and functions of the other account; each limit at its value and one over; ten saves at once; old revisions; contents that are not a role; images without permission, of a false size, replaced; the registration when it is full.
+- `npm run test:server`: 20 checks with two accounts and nobody, on the Supabase of this computer. Reading, writing, files and functions of the other account; each limit at its value and one over; ten saves at once; old revisions; contents that are not a role; images without permission, of a false size, replaced; the registration when it is full.
 - `npm run test:accounts`: 11 checks. Creating an account with its email, recovering the password, used links, mistakes, Enter pressed several times, logging out in another tab, no server or one that does not answer, a guest that sends nothing, blocked storage, the Windows program.
 - They uncovered that the server told which emails had an account; closed in its settings and in the page.
+- Independent review, security first: nobody reached the data of another account. Corrected, each with a check that failed first: addresses to upload later skipped the 25 MB; asking twice for the password told who has an account; invented emails could close the registration; signing up made the log ins wait; the roles could fill the database.
 - To prove the checks of the server, it was broken on purpose in five ways (a table without rules, uploads without permission, direct writes, saves without a lock, images replaced): all were noticed.
 
 ## Not tested (as of 2026-12-26)

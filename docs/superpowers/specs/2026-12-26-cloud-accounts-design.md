@@ -60,6 +60,8 @@ Free plan *(all calls; the user delegated them)*:
 | Size of a role, without images | 3 MB |
 | Image chosen by the user | 10 MB, PNG as today |
 | Image as stored | 2 MB; reduced to 3000 px per side, then further until it fits |
+| Roles of an account together, without images | 10 MB (added in phase 2: they take room in the database, 500 MB in all) |
+| Name of a role | 200 characters (added in phase 2) |
 | Space per account | 25 MB, roles and images together (50 MB in the mockup) |
 | Accounts | 200; then registration closes with a message |
 

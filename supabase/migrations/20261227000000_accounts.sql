@@ -4,9 +4,13 @@
 
 create table public.settings (
   only_row boolean primary key default true check (only_row),
-  max_accounts integer not null
+  max_accounts integer not null,
+  -- What fits in the whole project, below what its plan gives (500 MB of database, 1 GB of files): a full
+  -- database would stop everybody.
+  max_text_bytes bigint not null,
+  max_file_bytes bigint not null
 );
-insert into public.settings (max_accounts) values (200);
+insert into public.settings (max_accounts, max_text_bytes, max_file_bytes) values (200, 314572800, 943718400);
 
 create table public.plans (
   id text primary key,
@@ -17,9 +21,10 @@ create table public.plans (
   max_maps integer not null,
   max_role_bytes integer not null, -- the text of a role, without images
   max_image_bytes integer not null,
+  max_text_bytes integer not null, -- all the roles, without images: they take room in the database, the scarcest
   max_account_bytes bigint not null -- roles and images together
 );
-insert into public.plans values ('free', 'Gratis', 10, 150, 60, 8, 3145728, 2097152, 26214400);
+insert into public.plans values ('free', 'Gratis', 10, 150, 60, 8, 3145728, 2097152, 10485760, 26214400);
 
 create table public.accounts (
   user_id uuid primary key references auth.users on delete cascade,
@@ -67,13 +72,21 @@ create policy "one's own account" on public.accounts for select to authenticated
 create policy "one's own roles" on public.roles for select to authenticated using (owner = (select auth.uid()));
 create policy "one's own images" on public.images for select to authenticated using (owner = (select auth.uid()));
 
--- Every new user gets an account of the free plan, while there is room. One at a time, so that several at
--- once do not pass the limit.
+-- The places taken: who did not confirm the email loses theirs after a day, so that invented emails do not
+-- keep the registration closed.
+create function public.places_taken() returns bigint
+language sql stable security definer set search_path = '' as $$
+  select count(*) from auth.users where email_confirmed_at is not null or created_at > now() - interval '1 day'
+$$;
+
+-- Every new user gets an account of the free plan, while there is room. Several at once could pass the limit by
+-- a few: making them wait for each other would stop the log ins too when the emails are slow.
 create function public.create_account() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
-  perform pg_advisory_xact_lock(hashtext('public.create_account'));
-  if (select count(*) from public.accounts) >= (select max_accounts from public.settings) then
+  delete from auth.users where email_confirmed_at is null and created_at <= now() - interval '1 day';
+  -- The new one is already counted.
+  if public.places_taken() > (select max_accounts from public.settings) then
     raise exception 'registration_closed';
   end if;
   insert into public.accounts (user_id) values (new.id);
@@ -83,7 +96,7 @@ create trigger create_account after insert on auth.users for each row execute fu
 
 create function public.registration_open() returns boolean
 language sql stable security definer set search_path = '' as $$
-  select (select count(*) from public.accounts) < (select max_accounts from public.settings)
+  select public.places_taken() < (select max_accounts from public.settings)
 $$;
 
 create function public.image_stored(p_owner uuid, p_role uuid, p_id text) returns boolean
@@ -122,6 +135,7 @@ declare
   n_scenes integer;
   n_maps integer;
   n_bytes integer := octet_length(p_content);
+  added integer;
 begin
   -- The saves of one account go one by one.
   perform from public.accounts where user_id = auth.uid() for update;
@@ -147,6 +161,7 @@ begin
   n_scenes := jsonb_array_length(data -> 'escenas');
   n_maps := jsonb_array_length(coalesce(data -> 'mapas', '[]'));
   if n_scenes = 0 then raise exception 'bad_role'; end if;
+  if length(new_name) > 200 then raise exception 'limit_name'; end if;
 
   if old.id is null then
     if p_revision > 0 then raise exception 'not_found'; end if;
@@ -157,9 +172,15 @@ begin
   if n_characters > plan.max_characters and n_characters > coalesce(old.characters, 0) then raise exception 'limit_characters'; end if;
   if n_scenes > plan.max_scenes and n_scenes > coalesce(old.scenes, 0) then raise exception 'limit_scenes'; end if;
   if n_maps > plan.max_maps and n_maps > coalesce(old.maps, 0) then raise exception 'limit_maps'; end if;
-  if n_bytes > coalesce(old.bytes, 0)
-    and public.used_bytes(auth.uid()) - coalesce(old.bytes, 0) + n_bytes > plan.max_account_bytes then
-    raise exception 'limit_account_bytes';
+  added := n_bytes - coalesce(old.bytes, 0);
+  if added > 0 then
+    if (select coalesce(sum(bytes), 0) from public.roles where owner = auth.uid()) + added > plan.max_text_bytes then
+      raise exception 'limit_text_bytes';
+    end if;
+    if public.used_bytes(auth.uid()) + added > plan.max_account_bytes then raise exception 'limit_account_bytes'; end if;
+    if (select coalesce(sum(bytes), 0) from public.roles) + added > (select max_text_bytes from public.settings) then
+      raise exception 'server_full';
+    end if;
   end if;
 
   insert into public.roles as r (owner, id, name, characters, maps, scenes, bytes, revision, content)
@@ -174,6 +195,7 @@ end $$;
 create function public.delete_role(p_id uuid) returns setof text
 language plpgsql security definer set search_path = '' as $$
 begin
+  perform from public.accounts where user_id = auth.uid() for update; -- not in the middle of a save
   delete from public.roles where owner = auth.uid() and id = p_id;
   if not found then raise exception 'not_found'; end if;
   return query select name from storage.objects where bucket_id = 'images' and name like auth.uid() || '/' || p_id || '/%';
@@ -198,6 +220,10 @@ begin
     and ((role_id = p_role and id = p_id) or created_at <= now() - interval '1 hour' or public.image_stored(owner, role_id, id));
   if (select count(*) from public.images where owner = auth.uid()) >= 10 then raise exception 'too_many_images'; end if;
   if public.used_bytes(auth.uid()) + p_bytes > plan.max_account_bytes then raise exception 'limit_account_bytes'; end if;
+  if (select coalesce(sum((metadata ->> 'size')::bigint), 0) from storage.objects where bucket_id = 'images') + p_bytes
+    > (select max_file_bytes from public.settings) then
+    raise exception 'server_full';
+  end if;
   insert into public.images (owner, role_id, id, bytes) values (auth.uid(), p_role, p_id, p_bytes);
 end $$;
 
@@ -218,7 +244,8 @@ values ('images', 'images', false, 2097152, array['image/png']);
 -- No rule for changing: a stored image is never replaced.
 create policy "one's own files: read" on storage.objects for select to authenticated
   using (bucket_id = 'images' and (storage.foldername(name))[1] = (select auth.uid())::text);
+-- Only a plain upload: an address to upload later ("signed") would be used without passing this rule again.
 create policy "one's own files: upload with permission" on storage.objects for insert to authenticated
-  with check (bucket_id = 'images' and public.image_allowed(name));
+  with check (bucket_id = 'images' and storage.allow_only_operation('object.upload') and public.image_allowed(name));
 create policy "one's own files: delete" on storage.objects for delete to authenticated
   using (bucket_id = 'images' and (storage.foldername(name))[1] = (select auth.uid())::text);

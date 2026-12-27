@@ -283,3 +283,14 @@ From the review of "Mis roles" (2026-12-26):
 19. Duplicating a role with 300 MB of images takes as much memory again, and says nothing if it fails.
 20. "Modificado hace un momento" does not move on while the screen stays open.
 21. A name typed in "+" and not added is still there in the next role (older than this phase).
+
+From the review of the accounts (2026-12-27):
+
+22. "Mi cuenta" says "sin conexión" too when the account no longer exists.
+23. With a very slow server, creating an account can wait 30 s, and logging out 15 s without a word.
+24. A person already logged in who opens a confirmation link sees the log in form.
+
+## Conditions written down for the next phases (2026-12-27)
+
+- **Phase 3:** each save leaves the old copy in the database until it is cleaned, so the page must keep to its 10 s between saves, and the growth is to be measured. The page has to translate the codes of the limits and check a name of 200 characters. After deleting a role, its files are removed or tried again.
+- **Phase 5:** check against robots before opening (200 invented emails in a day still close the registration); deleting an account must remove its files, which otherwise stay; own domain; emails in Spanish.

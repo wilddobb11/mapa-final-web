@@ -25,6 +25,7 @@ function rememberGuest() {
 
 const MIN_PASSWORD = 8; // the server asks for the same
 const SENT = 'te hemos enviado un enlace';
+const WAIT = 'Si no llega, espera un rato y pídelo otra vez.';
 const email = { key: 'email', label: 'Correo', type: 'email', autocomplete: 'username' };
 const newPassword = [
   { key: 'password', label: 'Contraseña', type: 'password', autocomplete: 'new-password' },
@@ -46,7 +47,7 @@ const FORMS = {
     links: [['Ya tengo cuenta', 'login']],
     run: (session, values) => session.signUp(values.email, values.password),
     // The same whether or not it had an account, so as not to tell who has one.
-    done: `Si ese correo no tenía ya una cuenta, ${SENT} para confirmarlo. Ábrelo y después entra aquí.`,
+    done: `Si ese correo no tenía ya una cuenta, ${SENT} para confirmarlo. Ábrelo y después entra aquí. ${WAIT}`,
   },
   recover: {
     fields: [email],
@@ -54,7 +55,7 @@ const FORMS = {
     busy: 'Enviando…',
     links: [['Volver', 'login']],
     run: (session, values) => session.recover(values.email),
-    done: `Si hay una cuenta con ese correo, ${SENT} para cambiar la contraseña.`,
+    done: `Si hay una cuenta con ese correo, ${SENT} para cambiar la contraseña. ${WAIT}`,
   },
   // Reached only with the link of the email.
   password: {
@@ -142,12 +143,15 @@ export function mountEntrance(el, { behind, onEnter, session }) {
     submit.disabled = false;
     submit.textContent = label;
     if (current.submit !== submit || el.hidden) return; // meanwhile they went to another form, or in as a guest
-    if (!answer.ok) say(answer.message, true);
-    else if (done) {
+    if (!answer.ok) {
+      say(answer.message, true);
+      (inputs.password ?? inputs.email).focus(); // the button lost it while it was disabled
+    }
+    if (answer.ok && done) {
       draw('login', values.email);
       say(done);
       form.querySelector(values.email ? '[type=password]' : 'input').focus();
-    } else enter();
+    } else if (answer.ok) enter();
   });
 
   const guest = make('button', { type: 'button', className: 'guest', textContent: 'Entrar como invitado' });

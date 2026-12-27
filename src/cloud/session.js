@@ -7,6 +7,10 @@ import { cloudMessage } from './messages.js';
 const STORAGE_KEY = 'friends:session';
 const TIMEOUT_MS = 15000;
 
+// Answers that only an email with an account gets: as if it had been sent, not to tell who has one.
+const TOO_MANY = 'over_email_send_rate_limit';
+const hiding = (answer, ...codes) => (codes.includes(answer.error?.code) ? { error: null } : answer);
+
 // What the link of an email brings in the address: null, or { kind } 'confirmed', 'bad-link' or 'recovery',
 // this one with its tokens.
 export function readLink(hash) {
@@ -80,9 +84,9 @@ export function createSession({ client, recovery, link, storage, storageKey, red
         if (open.error) return open;
         if (!open.data) throw { code: 'registration_closed' };
         const answer = await client.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: redirectTo } });
-        return answer.error?.code === 'user_already_exists' ? { error: null } : answer;
+        return hiding(answer, 'user_already_exists', TOO_MANY);
       }),
-    recover: (email) => action(() => client.auth.resetPasswordForEmail(email.trim(), { redirectTo })),
+    recover: (email) => action(async () => hiding(await client.auth.resetPasswordForEmail(email.trim(), { redirectTo }), TOO_MANY)),
     // With the link of the email. It does not log in: the new password is asked at the entrance.
     changePassword: (password) =>
       action(async () => {

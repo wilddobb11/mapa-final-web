@@ -4,3 +4,5 @@ dist
 release
 desktop/bin
 desktop/obj
+.env.local
+.env.*.local

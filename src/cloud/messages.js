@@ -10,9 +10,8 @@ const MESSAGES = {
   email_address_invalid: 'Ese correo no es válido.',
   validation_failed: 'Ese correo no es válido.',
   email_address_not_authorized: 'Todavía no podemos enviar correos a esa dirección. Puedes entrar como invitado.',
-  over_email_send_rate_limit: 'Se han enviado demasiados correos. Inténtalo otra vez dentro de una hora.',
   over_request_rate_limit: 'Demasiados intentos seguidos. Espera unos minutos.',
-  bad_link: 'El enlace ha caducado o ya se ha usado. Pide otro.',
+  bad_link: 'El enlace ha caducado o ya se ha usado. Si ya confirmaste el correo, prueba a entrar; si no, pide otro.',
 };
 for (const code of ['otp_expired', 'session_not_found', 'session_expired', 'refresh_token_not_found', 'bad_jwt', 'user_not_found']) MESSAGES[code] = MESSAGES.bad_link;
 

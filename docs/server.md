@@ -7,18 +7,18 @@ Accounts, and from phase 3 the roles in the cloud, live in [Supabase](https://su
 Anybody can read the page and its public key, so the page protects nothing: the server does.
 
 - `supabase/migrations/` describes it all: tables, rules, functions. It is the only place to change them, with a new file each time.
-- **Tables:** `plans` (limits of each plan), `accounts` (user and plan), `roles` (one per role: the exported file as text, its counts, size, revision and date), `images` (permissions to upload), `settings` (how many accounts fit: 200). An account reads its own rows and writes none.
-- **Functions**, the only way to write: `save_role`, `delete_role`, `allow_image`. They check owner, revision and limits, and count characters, scenes, maps and bytes themselves. The saves of an account go one by one, so several at once do not pass a limit. Also `my_usage` and `registration_open`, which only read, and `image_allowed`, for the rule of the files.
+- **Tables:** `plans` (limits of each plan), `accounts` (user and plan), `roles` (one per role: the exported file as text, its counts, size, revision and date), `images` (permissions to upload), `settings` (what fits in the whole project: 200 accounts, 300 MB of roles, 900 MB of images). An account reads its own rows and writes none.
+- **Functions**, the only way to write: `save_role`, `delete_role`, `allow_image`. They check owner, revision and limits, and count characters, scenes, maps and bytes themselves. The saves of an account go one by one, so several at once do not pass a limit. When the whole project is full they answer `server_full`, before Supabase stops the database for everybody. Also `my_usage` and `registration_open`, which only read, and `image_allowed`, for the rule of the files.
 - **Revision:** a save says which one it started from; if the server has another, it answers `conflict` and changes nothing.
 - **Limits:** over one, only what adds is refused; a role can always be made smaller or deleted. To change a plan, edit its row in `plans`; to give an account another plan, its `plan_id`.
-- **Images:** private bucket, PNG up to 2 MB, never replaced. A file cannot be measured while it arrives, so the page first asks permission with its size. Once stored the real size counts, whatever was said; a false size could gain 20 MB at most, once (10 permissions waiting, for an hour). Files left behind by a deleted role keep counting until they are removed.
-- **New accounts:** the database counts them one at a time and refuses the one that does not fit.
+- **Images:** private bucket, PNG up to 2 MB, never replaced. A file cannot be measured while it arrives, so the page first asks permission with its size. Once stored the real size counts, whatever was said; a false size could gain 20 MB at most, once (10 permissions waiting, for an hour). Addresses to upload later ("signed") are not given: they would skip the rule. Files left behind by a deleted role keep counting until they are removed.
+- **New accounts:** refused when the project is full; several at the same instant could pass it by a few. Whoever does not confirm the email in a day loses the place, so that invented emails do not keep the registration closed.
 
 ## The accounts
 
 - Passwords are handled by Supabase alone; at least 8 characters.
 - The link that confirms an email does not log in: anybody could send one of an account of their own, and whoever opened it would keep their roles there. The one of a forgotten password only serves to change it.
-- The page never tells whether an email has an account. For the server not to tell either, the confirmation of phones must be on, though phones are not used. An empty field of its answer still differs; it belongs to Supabase.
+- The page never tells whether an email has an account. For the server not to tell so easily either, the confirmation of phones must be on, though phones are not used. Called directly it can still be found out (a field that differs, "too many emails" only for those that exist); that belongs to Supabase, and the check against robots of phase 5 makes it slow.
 - With the email service of Supabase only the members of the project receive emails, 2 per hour. Its emails are in English until phase 5.
 
 ## On this computer
@@ -43,7 +43,10 @@ There will be two: one for tests, connected to the page while it is built, and t
 2. In the panel, under Authentication:
    - addresses: the site and the return address are those of the page, <https://wilddobb11.github.io/mapa-final-web/>;
    - email: confirmation on, minimum password of 8 characters;
-   - phone: confirmation on, without turning on access by phone (see "The accounts").
-3. Put in `.env` the address (`VITE_SUPABASE_URL`), the public key that starts with `sb_publishable_` (`VITE_SUPABASE_KEY`) and the address of the page (`VITE_PAGE_URL`), and build. Those three are public. The key that starts with `sb_secret_` and the password of the database never go in the repository, the page nor a chat.
+   - phone: confirmation on, without turning on access by phone (see "The accounts");
+   - anonymous access off, and the limits of requests looked at: those of `config.jsonc` are high only for the tests.
+3. Put in `.env` the address (`VITE_SUPABASE_URL`), the public key that starts with `sb_publishable_` (`VITE_SUPABASE_KEY`) and the address of the page (`VITE_PAGE_URL`), and build. Those three are public. `.env.local` is ignored by git, for anything else. The key that starts with `sb_secret_` and the password of the database never go in the repository, the page nor a chat.
 
-A free project is paused after a week without use; it is started again from its panel. The checks of `supabase/tests/` create and delete accounts: they only know the local server.
+A free project is paused after a week without use; it is started again from its panel. The page shares its address with every other page of `wilddobb11.github.io`, which could read the session and the roles kept in the browser: none that is not trusted should be published there, and the public opening needs its own domain.
+
+The checks of `supabase/tests/` create and delete accounts: they only know the local server.

@@ -133,7 +133,7 @@ const checks = {
   },
   'over the limits only what adds is refused': async () => {
     const { a, id } = await withRole(content({ name: 'Un rol', characters: 100, maps: 5 }));
-    sql(`insert into public.plans select 'tiny-${a.id}', 'Tiny', 1, 50, 60, 2, 400, 100, 500 on conflict do nothing;
+    sql(`insert into public.plans select 'tiny-${a.id}', 'Tiny', 1, 50, 60, 2, 400, 100, 500, 500 on conflict do nothing;
       update public.accounts set plan_id = 'tiny-${a.id}' where user_id = '${a.id}'`);
     refused(await save(a, id, content({ name: 'R', characters: 101, maps: 5 }), 1), 'limit_characters');
     ok(await save(a, id, content({ name: 'Un rol', characters: 99, maps: 5 }), 1), 'smaller');
@@ -201,6 +201,21 @@ const checks = {
     ok(await a.client.storage.from('images').remove(paths), 'remove');
     expect((await usage()) === 0, `after removing: ${await usage()}`);
   },
+  'an address to upload later, which would skip the rules, is not given': async () => {
+    const { a, id } = await withRole();
+    ok(await allow(a, id, 'luego', 1), 'allow');
+    expect((await a.client.storage.from('images').createSignedUploadUrl(`${a.id}/${id}/luego.png`)).error, 'given');
+  },
+  'the text of the roles has its own total, and the name a maximum': async () => {
+    const a = await newAccount(server);
+    for (let i = 0; i < 3; i++) ok(await save(a, randomUUID(), sized(3 * MB)), `role ${i}`);
+    refused(await save(a, randomUUID(), sized(MB + 1)), 'limit_text_bytes');
+    const id = randomUUID();
+    ok(await save(a, id, sized(MB)), 'up to 10 MB');
+    ok(await save(a, id, sized(MB - 1), 1), 'smaller');
+    ok(await save(a, id, content({ name: 'ñ'.repeat(200) }), 2), 'a name of 200');
+    refused(await save(a, id, content({ name: 'x'.repeat(201) }), 3), 'limit_name');
+  },
   'permissions waiting have a bound and expire': async () => {
     const { a, id } = await withRole();
     const results = await Promise.all(list(14, (i) => allow(a, id, `w${i}`, 1)));
@@ -234,14 +249,35 @@ const last = {
     const before = sql('select max_accounts from public.settings');
     expect(before === '200', `it was ${before}`);
     try {
-      sql('update public.settings set max_accounts = (select count(*) from public.accounts) + 2');
-      const results = await Promise.allSettled(list(6, () => newAccount(server)));
-      expect(results.filter((r) => r.status === 'fulfilled').length === 2, `${results.filter((r) => r.status === 'fulfilled').length} entered`);
+      sql('update public.settings set max_accounts = (select count(*) from public.accounts) + 1');
+      const email = `sin-confirmar-${Date.now()}@example.test`;
+      ok(await visitor(server).auth.signUp({ email, password: 'una-clave-larga' }), 'the last place');
+      expect((await newAccount(server).catch((e) => e)) instanceof Error, 'one more entered');
       expect(ok(await visitor(server).rpc('registration_open'), 'open') === false, 'it says open');
-      expect((await visitor(server).auth.signUp({ email: 'tarde@example.test', password: 'una-clave-larga' })).error, 'signed up');
+      // Who does not confirm the email loses the place after a day.
+      sql(`update auth.users set created_at = now() - interval '25 hours' where email = '${email}'`);
+      expect(ok(await visitor(server).rpc('registration_open'), 'open') === true, 'the place is not free');
+      await newAccount(server);
+      expect(sql(`select count(*) from auth.users where email = '${email}'`) === '0', 'it is still there');
     } finally {
       sql(`update public.settings set max_accounts = ${before}`);
     }
+  },
+  'a full server refuses what adds, and the rest goes on': async () => {
+    const { a, id } = await withRole(content({ name: 'Un nombre' }));
+    const before = sql("select max_text_bytes || ',' || max_file_bytes from public.settings");
+    expect(before === `${300 * MB},${900 * MB}`, before);
+    try {
+      sql('update public.settings set max_text_bytes = 0, max_file_bytes = 0');
+      refused(await save(a, randomUUID(), content()), 'server_full');
+      refused(await allow(a, id, 'x', 10), 'server_full');
+      ok(await save(a, id, content({ name: 'Corto' }), 1), 'smaller');
+    } finally {
+      sql(`update public.settings set (max_text_bytes, max_file_bytes) = (${before})`);
+    }
+  },
+  'signing up does not make the others wait': async () => {
+    expect(!sql("select prosrc from pg_proc where proname = 'create_account'").includes('lock'), 'it takes a lock');
   },
 };
 

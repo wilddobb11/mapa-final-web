@@ -134,7 +134,7 @@ const checks = {
     await c.page.waitForSelector('#home .role-card');
     expect(await c.shown('#entrance'), 'still inside after logging out');
     const again = await p.tab(link);
-    await again.says('ha caducado o ya se ha usado');
+    await again.says('Si ya confirmaste el correo');
   },
   'recover the password, on a computer that was a guest': async (p) => {
     const { email } = await newAccount(server);
@@ -155,6 +155,9 @@ const checks = {
     await c.says('Contraseña cambiada');
     await c.fill(email, PASSWORD);
     await c.says('no son correctos');
+    await c.page.focus('#entrance form button');
+    await c.page.keyboard.press('Enter');
+    await c.page.waitForFunction(() => document.activeElement.type === 'password', { timeout: 5000 }).catch(() => Promise.reject(new Error('the focus is lost when it is refused')));
     await c.fill(email, 'otra-clave-larga');
     await c.atHome();
   },
