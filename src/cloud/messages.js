@@ -24,9 +24,11 @@ const MESSAGES = {
   server_full: 'El servidor está lleno por ahora. Tus cambios siguen guardados en este equipo.',
   storage_blocked: `${IN_PROGRAM ? 'No se pueden guardar datos en este equipo' : 'Este navegador no deja guardar datos'}, y una cuenta los necesita. Puedes entrar como invitado.`,
   over_request_rate_limit: 'Demasiados intentos seguidos. Espera unos minutos.',
+  robot_check: 'No hemos podido comprobar que no eres un robot. Mira si tienes conexión, o si algo bloquea la comprobación, e inténtalo otra vez.',
   bad_link: 'El enlace ha caducado o ya se ha usado. Si ya confirmaste el correo, prueba a entrar; si no, pide otro.',
 };
 for (const code of ['otp_expired', 'session_not_found', 'session_expired', 'refresh_token_not_found', 'bad_jwt', 'user_not_found']) MESSAGES[code] = MESSAGES.bad_link;
+MESSAGES.captcha_failed = MESSAGES.robot_check;
 
 const OFFLINE = 'No hay conexión con el servidor. Puedes entrar como invitado.';
 const UNKNOWN = 'No se ha podido completar. Inténtalo otra vez dentro de un rato.';

@@ -9,6 +9,7 @@ import { resolve } from 'node:path';
 import puppeteer from 'puppeteer-core';
 import { PASSWORD, localServer, newAccount, sql } from '../supabase/tests/server.js';
 import { expect, handle, linkFor, newEmail } from './accountPage.js';
+import { CHECK_KEY, CHECK_URL, serveCheck } from './checkServer.js';
 
 const NAME = 'Mapa de relaciones.exe';
 const PORT = 9377; // and the next ones
@@ -32,7 +33,7 @@ const before = dateOfMine();
 
 // The same sources, with another folder and open to puppeteer.
 execSync(`npx vite build --outDir "${OUT}/dist" --emptyOutDir --logLevel warn`, {
-  env: { ...process.env, VITE_SUPABASE_URL: server.url, VITE_SUPABASE_KEY: server.key, VITE_PAGE_URL: PAGE },
+  env: { ...process.env, VITE_SUPABASE_URL: server.url, VITE_SUPABASE_KEY: server.key, VITE_PAGE_URL: PAGE, VITE_CHECK_URL: CHECK_URL, VITE_CHECK_KEY: CHECK_KEY },
   stdio: 'inherit',
 });
 mkdirSync(`${OUT}/desktop`, { recursive: true });
@@ -116,6 +117,7 @@ const folderOf = async (pid) =>
 const CHROME = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const page = readFileSync(`${OUT}/dist/index.html`);
 const web = createServer((_, res) => res.setHeader('Content-Type', 'text/html; charset=utf-8').end(page)).listen(55399, '127.0.0.1');
+const robot = serveCheck();
 const chrome = await puppeteer.launch({ executablePath: CHROME });
 async function browserTab(url = PAGE) {
   const tab = await (await chrome.createBrowserContext()).newPage();
@@ -181,6 +183,20 @@ const checks = {
     await s.atEntrance();
     await s.press('Entrar como invitado');
     await s.page.waitForFunction(() => document.querySelector('.role-open')?.textContent === 'Ejemplo', { timeout: 8000 });
+    expect(!s.errors.length, s.errors.join());
+  },
+  'the check against robots gives its pass inside the program': async (open) => {
+    const { email } = await newAccount(server);
+    const s = await open();
+    const passes = [];
+    s.page.on('request', (r) => r.url().includes('/auth/v1/token') && r.method() === 'POST' && passes.push(JSON.parse(r.postData()).gotrue_meta_security?.captcha_token));
+    robot.mode = 'real';
+    try {
+      await s.logIn(email);
+    } finally {
+      robot.mode = 'pass';
+    }
+    expect(passes.join() === 'XXXX.DUMMY.TOKEN.XXXX', `passes: ${passes.join()}`);
     expect(!s.errors.length, s.errors.join());
   },
   'closing right after typing: it is sent, or stays for the next time': async (open) => {
@@ -386,6 +402,7 @@ if (dateOfMine() !== before) {
 }
 await chrome.close();
 web.close();
+robot.close();
 sql("delete from auth.users where email like '%@example.test'");
 console.log(`${chosen.length - failed}/${chosen.length} checks passed in ${((Date.now() - started) / 1000).toFixed(1)} s`);
 process.exit(failed ? 1 : 0);

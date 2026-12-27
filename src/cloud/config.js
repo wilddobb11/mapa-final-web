@@ -6,6 +6,10 @@ const key = import.meta.env.VITE_SUPABASE_KEY;
 
 export const CLOUD = url && key ? { url, key } : null;
 
+// The check against robots (check/): its address and its public key, or null without one.
+const check = { url: import.meta.env.VITE_CHECK_URL, key: import.meta.env.VITE_CHECK_KEY };
+export const CHECK = check.url && check.key ? check : null;
+
 // Inside the Windows program, where there is neither a tab nor a page to reload. `chrome.webview` exists nowhere else.
 export const IN_PROGRAM = Boolean(globalThis.chrome?.webview);
 

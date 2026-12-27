@@ -11,7 +11,7 @@ import { getAutosaveMinutes, setLayersPanel } from './model/settings.js';
 import { mountTopbar } from './ui/topbar.js';
 import { ignoreSecondClick } from './ui/dom.js';
 import { createRoleFiles } from './ui/roleFiles.js';
-import { CLOUD, IN_PROGRAM, RETURN_TO } from './cloud/config.js';
+import { CHECK, CLOUD, IN_PROGRAM, RETURN_TO } from './cloud/config.js';
 import { connect } from './cloud/session.js';
 import { createServer } from './cloud/server.js';
 import { createSync } from './cloud/sync.js';
@@ -435,7 +435,7 @@ async function main() {
     logOut,
     cloud: account && { sync, open: openRole, copyRoles, removeAccount },
   });
-  const entrance = mountEntrance(document.getElementById('entrance'), { behind: document.getElementById('home'), stays, onEnter: () => (home.focus(), account && resume()), session });
+  const entrance = mountEntrance(document.getElementById('entrance'), { behind: document.getElementById('home'), stays, onEnter: () => (home.focus(), account && resume()), session, check: CHECK });
   session?.subscribe(followAccount);
   // Leaves the role as a reload would find it: what was being typed applied, no mode and no sheet.
   function goHome(e) {

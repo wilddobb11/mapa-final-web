@@ -1,0 +1,48 @@
+<!doctype html>
+<!-- The check against robots (Cloudflare Turnstile), in a frame of the entrance. It is served from an address of its
+     own: the code of Cloudflare must not reach the page that holds the session. Used by src/ui/robotCheck.js. -->
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="robots" content="noindex" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Comprobación</title>
+    <style>
+      body { margin: 0; }
+    </style>
+  </head>
+  <body>
+    <div id="check"></div>
+    <script>
+      // Who asks is told only what Turnstile answers. The pass serves once, for this project alone, and whoever
+      // embedded this page could get one by opening the real entrance: there is nothing to hide from them.
+      let answer = null;
+      const say = (message) => answer?.(message);
+      addEventListener('message', ({ data, source, origin }) => {
+        if (answer || source !== parent || data?.type !== 'start') return;
+        answer = (message) => parent.postMessage(message, origin);
+        document.documentElement.style.colorScheme = data.theme; // as the page, or the frame gets a background
+        const script = document.createElement('script');
+        script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+        script.onerror = () => say({ type: 'failed' });
+        script.onload = () =>
+          turnstile.render('#check', {
+            sitekey: data.key,
+            theme: data.theme,
+            language: 'es',
+            appearance: 'interaction-only',
+            callback: (pass) => say({ type: 'pass', pass }),
+            'before-interactive-callback': () => say({ type: 'interactive' }),
+            'error-callback': () => (say({ type: 'failed' }), true),
+            'unsupported-callback': () => say({ type: 'failed' }),
+            'timeout-callback': () => say({ type: 'failed' }),
+          });
+        document.head.append(script);
+      });
+      parent.postMessage({ type: 'ready' }, '*');
+    </script>
+  </body>
+</html>

@@ -1,6 +1,7 @@
 // Checks of the server from outside, as anybody with the public key could call it: what each account can reach
 // and every limit. Needs the Supabase of this computer: `npm run server`, then `npm run test:server`.
 
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { localServer, newAccount, sql, visitor } from './server.js';
@@ -314,8 +315,50 @@ const checks = {
   },
 };
 
+// A second service of accounts beside the usual one, on the same data, with the check against robots on. The
+// secret is the public one of Cloudflare for tests: it takes only their pass for tests. Needs Internet.
+async function withRobotCheck(work) {
+  const usual = 'supabase_auth_mapa-final-web';
+  const name = `${usual}-check`;
+  const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  const { Config, NetworkSettings } = JSON.parse(docker('inspect', usual))[0];
+  const env = [...Config.Env, 'GOTRUE_SECURITY_CAPTCHA_ENABLED=true', 'GOTRUE_SECURITY_CAPTCHA_PROVIDER=turnstile', 'GOTRUE_SECURITY_CAPTCHA_SECRET=1x0000000000000000000000000000000AA'];
+  docker('run', '-d', '--rm', '--name', name, '--network', Object.keys(NetworkSettings.Networks)[0], '-p', '127.0.0.1:55329:9999', ...env.flatMap((e) => ['-e', e]), Config.Image);
+  const url = 'http://127.0.0.1:55329';
+  try {
+    for (let i = 0; i < 50 && !(await fetch(`${url}/health`).catch(() => null))?.ok; i++) await new Promise((r) => setTimeout(r, 200));
+    await work(async (path, body, pass) => {
+      const answer = await fetch(url + path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...body, gotrue_meta_security: { captcha_token: pass } }),
+      });
+      return { status: answer.status, ...(await answer.json()) };
+    });
+  } finally {
+    docker('stop', '-t', '1', name);
+  }
+}
+
 // Alone at the end: it closes the registration for everybody.
 const last = {
+  'with the check against robots, nobody logs in, registers nor recovers without a pass': async () => {
+    const { email } = await newAccount(server);
+    const password = 'una-clave-larga';
+    await withRobotCheck(async (post) => {
+      const asked = [
+        ['/token?grant_type=password', { email, password }],
+        ['/signup', { email: `robot-${Date.now()}@example.test`, password }],
+        ['/recover', { email }],
+      ];
+      for (const [path, body] of asked) {
+        const without = await post(path, body);
+        expect(without.error_code === 'captcha_failed', `${path} without a pass: ${JSON.stringify(without)}`);
+        const answer = await post(path, body, 'XXXX.DUMMY.TOKEN.XXXX');
+        expect(answer.status === 200, `${path} with it: ${JSON.stringify(answer)}`);
+      }
+    });
+  },
   'the registration closes when the accounts are full': async () => {
     const before = sql('select max_accounts from public.settings');
     expect(before === '200', `it was ${before}`);

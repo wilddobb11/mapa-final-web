@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 // The module as built with `env` and opened at `address`, in the program or not.
 async function load({ env = {}, program = false, address = 'https://page.test/app/' } = {}) {
   vi.resetModules();
-  for (const name of ['VITE_SUPABASE_URL', 'VITE_SUPABASE_KEY', 'VITE_PAGE_URL']) vi.stubEnv(name, env[name] ?? '');
+  for (const name of ['VITE_SUPABASE_URL', 'VITE_SUPABASE_KEY', 'VITE_PAGE_URL', 'VITE_CHECK_URL', 'VITE_CHECK_KEY']) vi.stubEnv(name, env[name] ?? '');
   vi.stubGlobal('location', new URL(address));
   vi.stubGlobal('chrome', program ? { webview: {} } : undefined);
   return { ...(await import('../src/cloud/config.js')), ...(await import('../src/cloud/messages.js')) };
@@ -23,6 +23,14 @@ describe('the project of the accounts', () => {
   });
   it('does not exist in a build without one', async () => {
     expect((await load({ program: true })).CLOUD).toBe(null);
+  });
+});
+
+describe('the check against robots', () => {
+  it('is there only with its address and its key', async () => {
+    expect((await load({ env: project })).CHECK).toBe(null);
+    const env = { ...project, VITE_CHECK_URL: 'https://check.test/', VITE_CHECK_KEY: '1x' };
+    expect((await load({ env })).CHECK).toEqual({ url: 'https://check.test/', key: '1x' });
   });
 });
 

@@ -65,6 +65,9 @@ export function createSession({ client, recovery, link, storage, storageKey, red
     }
   }
 
+  // `askPass()` brings the pass of the check against robots, or undefined where there is none.
+  const noPass = async () => undefined;
+
   return {
     start: link?.kind ?? (user ? 'in' : 'none'),
     user: () => user,
@@ -74,23 +77,24 @@ export function createSession({ client, recovery, link, storage, storageKey, red
       listeners.add(fn);
       return () => listeners.delete(fn);
     },
-    logIn: (email, password) =>
+    logIn: (email, password, askPass = noPass) =>
       action(async () => {
         if (blocked) throw { code: 'storage_blocked' };
-        const answer = await client.auth.signInWithPassword({ email: email.trim(), password });
+        const answer = await client.auth.signInWithPassword({ email: email.trim(), password, options: { captchaToken: await askPass() } });
         if (!answer.error) setUser(answer.data.user);
         return answer;
       }),
     // Answers the same when the email already has an account: otherwise anybody could find out who has one.
-    signUp: (email, password) =>
+    signUp: (email, password, askPass = noPass) =>
       action(async () => {
         const open = await client.rpc('registration_open');
         if (open.error) return open;
         if (!open.data) throw { code: 'registration_closed' };
-        const answer = await client.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: redirectTo } });
+        const answer = await client.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: redirectTo, captchaToken: await askPass() } });
         return hiding(answer, 'user_already_exists', TOO_MANY);
       }),
-    recover: (email) => action(async () => hiding(await client.auth.resetPasswordForEmail(email.trim(), { redirectTo }), TOO_MANY)),
+    recover: (email, askPass = noPass) =>
+      action(async () => hiding(await client.auth.resetPasswordForEmail(email.trim(), { redirectTo, captchaToken: await askPass() }), TOO_MANY)),
     // With the link of the email. It does not log in: the new password is asked at the entrance.
     changePassword: (password) =>
       action(async () => {

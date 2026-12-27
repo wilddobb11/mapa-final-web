@@ -40,6 +40,32 @@ describe('a browser that keeps nothing', () => {
   });
 });
 
+describe('the check against robots', () => {
+  const askPass = async () => 'pass';
+  it('its pass goes in the three requests that anybody can make', async () => {
+    const { session, client } = make();
+    await session.logIn('a@b.c', 'x', askPass);
+    await session.signUp('a@b.c', 'x', askPass);
+    await session.recover('a@b.c', askPass);
+    expect(client.auth.signInWithPassword.mock.calls[0][0].options.captchaToken).toBe('pass');
+    expect(client.auth.signUp.mock.calls[0][0].options.captchaToken).toBe('pass');
+    expect(client.auth.resetPasswordForEmail.mock.calls[0][1].captchaToken).toBe('pass');
+  });
+  it('is not asked when no account can be created', async () => {
+    const { session } = make({ open: { data: false, error: null } });
+    const ask = vi.fn(askPass);
+    await session.signUp('a@b.c', 'x', ask);
+    expect(ask).not.toHaveBeenCalled();
+  });
+  it('without a pass nothing is asked to the server, and it says why', async () => {
+    const { session, client } = make();
+    const answer = await session.logIn('a@b.c', 'x', () => Promise.reject({ code: 'robot_check' }));
+    expect(answer).toEqual({ ok: false, message: expect.stringContaining('no eres un robot') });
+    expect(client.auth.signInWithPassword).not.toHaveBeenCalled();
+    expect(cloudMessage({ code: 'captcha_failed' })).toBe(answer.message);
+  });
+});
+
 describe('whose session it is', () => {
   it('also looks at what is stored: another tab may have changed it a moment ago', () => {
     stored = JSON.stringify({ user });
@@ -88,7 +114,7 @@ describe('the actions', () => {
     const seen = vi.fn();
     session.subscribe(seen);
     expect(await session.logIn(' ana@example.test ', 'una clave ')).toEqual({ ok: true });
-    expect(client.auth.signInWithPassword).toHaveBeenCalledWith({ email: 'ana@example.test', password: 'una clave ' });
+    expect(client.auth.signInWithPassword).toHaveBeenCalledWith({ email: 'ana@example.test', password: 'una clave ', options: {} });
     expect(session.user()).toEqual(user);
     expect(seen).toHaveBeenCalledTimes(1);
     client.emit('TOKEN_REFRESHED', { user });

@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import puppeteer from 'puppeteer-core';
 import { PASSWORD, localServer, newAccount, sql } from '../supabase/tests/server.js';
 import { expect, handle, linkFor as linkOf, newEmail } from './accountPage.js';
+import { CHECK_KEY, CHECK_URL, serveCheck } from './checkServer.js';
 
 const CHROME = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const PAGE = 'http://127.0.0.1:55399/'; // the address allowed in supabase/config.jsonc
@@ -20,14 +21,16 @@ if (!server) {
   console.error('The local server is not running: npm run server');
   process.exit(1);
 }
-function build(folder, url, key) {
-  execSync(`npx vite build --outDir ${folder} --emptyOutDir --logLevel warn`, { env: { ...process.env, VITE_SUPABASE_URL: url, VITE_SUPABASE_KEY: key, VITE_PAGE_URL: PAGE }, stdio: 'inherit' });
+function build(folder, url, key, check = {}) {
+  execSync(`npx vite build --outDir ${folder} --emptyOutDir --logLevel warn`, { env: { ...process.env, VITE_SUPABASE_URL: url, VITE_SUPABASE_KEY: key, VITE_PAGE_URL: PAGE, VITE_CHECK_URL: check.url ?? '', VITE_CHECK_KEY: check.key ?? '' }, stdio: 'inherit' });
   return readFileSync(`${folder}/index.html`);
 }
 const html = build(OUT, server.url, server.key);
 const alone = build(`${OUT}-none`, '', ''); // without a project of accounts, at /alone
+const guarded = build(`${OUT}-check`, server.url, server.key, { url: CHECK_URL, key: CHECK_KEY }); // with the check against robots, at /robot
+const robot = serveCheck();
 const linkFor = (email, after) => linkOf(server, email, after);
-const web = createServer((req, res) => res.setHeader('Content-Type', 'text/html; charset=utf-8').end(req.url === '/alone' ? alone : html)).listen(55399, '127.0.0.1');
+const web = createServer((req, res) => res.setHeader('Content-Type', 'text/html; charset=utf-8').end({ '/alone': alone, '/robot': guarded }[req.url] ?? html)).listen(55399, '127.0.0.1');
 
 // A person: a browser context with one tab. `init` runs in the page before it loads.
 async function person(browser, { init, width = 1366 } = {}) {
@@ -403,6 +406,44 @@ const checks = {
     }
     expect(sql(`select count(*) from public.roles where owner = '${id}'`) === '0', 'a role came back');
     for (const p of [one, two]) expect(p.errors.length === 0, p.errors.join());
+  },
+  'the check against robots: each form brings a pass, and without it says so and keeps what was typed': async (p) => {
+    const { email } = await newAccount(server);
+    const s = await p.tab(`${PAGE}robot`);
+    const passes = [];
+    s.page.on('request', (r) => /\/auth\/v1\/(token|signup|recover)/.test(r.url()) && r.method() === 'POST' && passes.push(JSON.parse(r.postData()).gotrue_meta_security?.captcha_token));
+    const frames = () => s.page.$$eval('iframe', (all) => all.length);
+    robot.mode = 'failed';
+    await s.fill(email, PASSWORD);
+    await s.says('no eres un robot');
+    expect((await s.page.$$eval('#entrance form input', (all) => all.map((i) => i.value))).join() === `${email},${PASSWORD}`, 'what was typed is lost');
+    robot.mode = 'silent';
+    const at = Date.now();
+    await s.page.keyboard.press('Enter');
+    await s.page.waitForSelector('iframe');
+    expect(!(await s.page.$('iframe.needed')), 'the frame is in sight');
+    await s.says('no eres un robot');
+    expect(Date.now() - at < 17000, `it took ${Date.now() - at} ms`);
+    robot.mode = 'person';
+    await s.page.keyboard.press('Enter');
+    await s.page.waitForSelector('iframe.needed', { visible: true, timeout: 5000 });
+    await s.says('Completa la comprobación');
+    expect(!passes.length, 'the server was asked without a pass');
+    robot.mode = 'pass';
+    await s.press('He olvidado la contraseña', '#entrance'); // leaves the check behind
+    expect((await frames()) === 0, 'the check of the other form is still there');
+    await s.fill(email);
+    await s.says('Si hay una cuenta');
+    await s.press('Crear cuenta', '#entrance');
+    await s.fill(newEmail(), PASSWORD, PASSWORD);
+    await s.says('Si ese correo no tenía');
+    robot.mode = 'real';
+    await s.fill(email, PASSWORD);
+    await s.page.waitForFunction(() => document.querySelector('#entrance').hidden, { timeout: 17000 }); // Cloudflare, over the Internet
+    await s.atHome();
+    expect(passes.join() === 'stand-in,stand-in,XXXX.DUMMY.TOKEN.XXXX', passes.join());
+    expect((await frames()) === 0, 'the frame stays');
+    expect(!p.errors.length, p.errors.join());
   },
   'logging out with something not sent asks first': async (p) => {
     const { email } = await newAccount(server);

@@ -3,6 +3,7 @@
 
 import { cloudMessage } from '../cloud/messages.js';
 import { ignoreSecondClick, make } from './dom.js';
+import { createRobotCheck } from './robotCheck.js';
 
 const GUEST_KEY = 'friends:guest';
 
@@ -48,14 +49,14 @@ const FORMS = {
     submit: 'Entrar',
     busy: 'Entrando…',
     links: [['Crear cuenta', 'signup'], ['He olvidado la contraseña', 'recover']],
-    run: (session, values) => session.logIn(values.email, values.password),
+    run: (session, values, askPass) => session.logIn(values.email, values.password, askPass),
   },
   signup: {
     fields: [email, ...newPassword],
     submit: 'Crear cuenta nueva',
     busy: 'Creando…',
     links: [['Ya tengo cuenta', 'login']],
-    run: (session, values) => session.signUp(values.email, values.password),
+    run: (session, values, askPass) => session.signUp(values.email, values.password, askPass),
     // The same whether or not it had an account, so as not to tell who has one.
     done: `Si ese correo no tenía ya una cuenta, ${SENT} para confirmarlo. Ábrelo y después entra aquí. ${WAIT}`,
   },
@@ -64,7 +65,7 @@ const FORMS = {
     submit: 'Enviar correo para cambiarla',
     busy: 'Enviando…',
     links: [['Volver', 'login']],
-    run: (session, values) => session.recover(values.email),
+    run: (session, values, askPass) => session.recover(values.email, askPass),
     done: `Si hay una cuenta con ese correo, ${SENT} para cambiar la contraseña. ${WAIT}`,
   },
   // Reached only with the link of the email.
@@ -88,12 +89,14 @@ function mistake(name, { email, password, repeated }) {
 }
 
 // `behind` is what it covers, out of reach meanwhile. `onEnter()` runs after it closes, with an account or as
-// a guest; `stays()` is asked before, and answers false when the page is going to be loaded again. `session` is that of src/cloud/session.js, or null.
-export function mountEntrance(el, { behind, stays, onEnter, session }) {
+// a guest; `stays()` is asked before, and answers false when the page is going to be loaded again. `session` is that of src/cloud/session.js, or null, and `check` the CHECK of src/cloud/config.js.
+export function mountEntrance(el, { behind, stays, onEnter, session, check }) {
   const form = make('form', { noValidate: true });
   const links = make('div', { className: 'entrance-links' });
   const notice = make('p', { className: 'entrance-notice' });
   notice.setAttribute('role', 'status');
+  const robotPlace = make('div');
+  const robot = createRobotCheck(check, robotPlace, () => say('Completa la comprobación de que no eres un robot.'));
   let current; // the form on screen: { name, inputs, submit }
 
   function say(text, wrong = false) {
@@ -104,12 +107,14 @@ export function mountEntrance(el, { behind, stays, onEnter, session }) {
   function enter() {
     if (!stays()) return say('Cargando tus roles…');
     el.hidden = true;
+    robot.cancel();
     behind.inert = false;
     form.replaceChildren(); // no password stays in the page
     onEnter();
   }
 
   function draw(name, typedEmail = '') {
+    robot.cancel();
     const { fields, submit: label, links: others } = FORMS[name];
     const inputs = {};
     const rows = fields.map(({ key, label, ...props }) => {
@@ -150,7 +155,7 @@ export function mountEntrance(el, { behind, stays, onEnter, session }) {
     submit.disabled = true;
     submit.textContent = busy;
     say('');
-    const answer = await run(session, values);
+    const answer = await run(session, values, robot.ask);
     submit.disabled = false;
     submit.textContent = label;
     if (current.submit !== submit || el.hidden) return; // meanwhile they went to another form, or in as a guest
@@ -181,6 +186,7 @@ export function mountEntrance(el, { behind, stays, onEnter, session }) {
       make('p', { className: 'hint', textContent: 'Personajes, relaciones y mapas de tus partidas de rol.' }),
       notice,
       form,
+      robotPlace,
       links,
       make('p', { className: 'entrance-or', textContent: 'o' }),
       guest,
