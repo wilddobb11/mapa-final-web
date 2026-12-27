@@ -162,3 +162,4 @@ After an independent review of the design: deleting a layer leaves its character
 - For this work the user reviews once, at the end, with the `.exe`, instead of phase by phase; nothing goes to GitHub until then, so that their backup stays intact. Built on the local branch `map-first`.
 - With the `.exe` delivered, the user asked for a check of all documents and comments, and for a subagent to review, optimize and rerun the tests. Done; it uncovered slower edits in long lists, corrected.
 - The user asked for everything to be uploaded to a new repository named "mapa final": `wilddobb11/mapa-final`, private.
+- Then they asked for all the local files there too: the older branches were pushed, and the ignored files and their list went to the release.
