@@ -968,5 +968,5 @@ export function mountPlaces(el, store, { loading, search, changes, sheet, onPane
     fit: fitAgain,
   };
 
-  return { menu, redraw: scheduleDraw, stopDrawing: () => stopDrawing({ focus: false }), canDrop, drop, putIn, locate, uncover, coverPanel: (on) => panel.setCovered(on), nextMatch, menuItems, exportCanvas, exportName };
+  return { menu, redraw: scheduleDraw, stopDrawing: () => stopDrawing({ focus: false }), leaveMode: toPlaces, canDrop, drop, putIn, locate, uncover, coverPanel: (on) => panel.setCovered(on), nextMatch, menuItems, exportCanvas, exportName };
 }

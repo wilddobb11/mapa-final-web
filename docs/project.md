@@ -10,17 +10,17 @@ It is delivered as a single `dist/index.html` that opens by double click, and as
 
 ## Features
 
-**Lists.** Each list is independent, with its own characters, scenes, maps and missions. No limit of characters.
+**Roles.** Each role is independent, with its own characters, scenes, maps and missions. No limit of roles nor of characters. The app opens on "Mis roles", a card for each one, the last changed first, with what it holds, when it changed and whether it lacks a file: open, create, rename, duplicate, export, import and delete. Deleting cannot be undone; without any role left, an empty "Rol 1" appears.
 
 **Characters.** Name, color and free properties. Edited in its sheet, at the right. An eye in the list hides a character from the relation map only.
 
-**Attributes.** An attribute of the list ("bando") has categories, each with a name and a color; a character has at most one per attribute, the same in every scene. Edited in "Archivo" > "Atributos…" (with a checklist to move many at once) and in the character sheet. "Colorear por", in the "Aspecto" box over both kinds of map, chooses the own color or an attribute for the maps, the character list, the player view and the PNG; it is saved with the list and is not an undo step. The box has a tick for each category: unticked, it gives no color (also saved with the list, not undone). Without category, or with it unticked, a character is almost transparent with a dashed outline; the dead stay gray. The search, the missions and the CSV read attributes like properties. Renaming one does not change the missions that ask for it, and an ended mission only marks what no longer exists.
+**Attributes.** An attribute of the role ("bando") has categories, each with a name and a color; a character has at most one per attribute, the same in every scene. Edited in "Archivo" > "Atributos…" (with a checklist to move many at once) and in the character sheet. "Colorear por", in the "Aspecto" box over both kinds of map, chooses the own color or an attribute for the maps, the character list, the player view and the PNG; it is saved with the role and is not an undo step. The box has a tick for each category: unticked, it gives no color (also saved with the role, not undone). Without category, or with it unticked, a character is almost transparent with a dashed outline; the dead stay gray. The search, the missions and the CSV read attributes like properties. Renaming one does not change the missions that ask for it, and an ended mission only marks what no longer exists.
 
 **Matrix.** A relation from one character to another: a value from -10 to 10 and a type. "Igual en ambos sentidos" is on by default.
 
 **Relation map.** "Generar mapa" lays the characters out by their relations (Fruchterman-Reingold; Barnes-Hut above 300 characters). Nodes have one size; lines show the relation (blue positive, red dashed negative, thicker is stronger). Nodes can be dragged.
 
-**Fading far lines.** "Atenuar lejanas" draws long lines fainter, as much as a slider says (10 to 90 %), with its own choice for "Relaciones" and for the physical maps; it belongs to the app, not to the list. Far is measured on each map, between its short lines (10th percentile) and its long ones (90th). In "Relaciones" the strength protects a line, by the stronger of its two directions, and 10 or -10 never fades; on the physical maps only the distance counts. Lines of a selected character, found by a search or changed ("Ver cambios") are in full. The player view and the PNG follow it.
+**Fading far lines.** "Atenuar lejanas" draws long lines fainter, as much as a slider says (10 to 90 %), with its own choice for "Relaciones" and for the physical maps; it belongs to the app, not to the role. Far is measured on each map, between its short lines (10th percentile) and its long ones (90th). In "Relaciones" the strength protects a line, by the stronger of its two directions, and 10 or -10 never fades; on the physical maps only the distance counts. Lines of a selected character, found by a search or changed ("Ver cambios") are in full. The player view and the PNG follow it.
 
 **Search and locate.** By name, property, attribute or relation type, with an optional name and value (`Ana enemigos`, `amigos 5`). A word that is both a relation type and a name, value or category finds all of them; a property with its value (`facción aliados`) finds only that. What does not match is dimmed. Under the box a list offers what the list of characters holds: attributes, properties and relation types when it is empty; the values of a chosen property, with how many have each; and values, types and characters while typing (50 of each at most). "Localizar" shows a character on the map on screen; from the matrix, on "Relaciones".
 
@@ -28,7 +28,7 @@ It is delivered as a single `dist/index.html` that opens by double click, and as
 
 **Statuses.** "Muerto" is fixed (the character turns gray); others have a name, symbol and color.
 
-**Physical maps.** Maps in an order the user chooses, with layers (shown or hidden, each with an opacity from 10 to 100 %), an optional PNG background per layer (up to 20 MB, reduced to 4096 px per side, 300 MB per list), places (polygon, rectangle, circle, pin) that nest, characters placed on them, groups, and relation lines on request. A full zone shows a counter. "Aplicar ... a las siguientes" copies a place, a layer or a map to the later scenes and asks where they differ.
+**Physical maps.** Maps in an order the user chooses, with layers (shown or hidden, each with an opacity from 10 to 100 %), an optional PNG background per layer (up to 20 MB, reduced to 4096 px per side, 300 MB per role), places (polygon, rectangle, circle, pin) that nest, characters placed on them, groups, and relation lines on request. A full zone shows a counter. "Aplicar ... a las siguientes" copies a place, a layer or a map to the later scenes and asks where they differ.
 
 **Drawing.** Per layer and scene: brush, line, rectangle, circle, polygon, text, eraser, select, background color or none, and a guide grid. The size goes from 1 to 60 for brush and shapes, 5 to 100 for the eraser (its radius) and 10 to 96 for text, each remembered until the app closes; while the slider moves, a sample shows it on the map.
 
@@ -36,19 +36,23 @@ It is delivered as a single `dist/index.html` that opens by double click, and as
 
 **Missions.** A reminder at a place of a map, with requirements on character properties and attributes ("al menos", "igual a"; numbers as written in Spanish, `1.000` is a thousand and `1,5` has decimals). Its card shows who stands there in the scene on screen and who meets each requirement; it is closed by hand as completed or failed, keeping who was there and a note. Missions are not tied to a scene and players never see them.
 
-**Files.** "Guardar" downloads one list as `.json` (format version 8; older versions load). The list then counts as saved: in the `.exe` once the download ends, in a browser as soon as it starts, since the page is not told more. CSV import and export of characters. PNG export of the map on screen (from the matrix, the one of relations), always with the light palette.
+**Files.** "Guardar" downloads the open role as `.json` (format version 8; older versions load), as "Exportar…" does from its card. "Importar…", in "Mis roles", adds one and opens it. The role then counts as saved: in the `.exe` once the download ends, in a browser as soon as it starts, since the page is not told more. CSV import and export of characters. PNG export of the map on screen (from the matrix, the one of relations), always with the light palette.
 
-**Also.** Undo and redo (60 steps per list; Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z), dark mode, a tutorial and an example list on the first run.
+**Also.** Undo and redo (60 steps, of the open role; Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z), dark mode, an example role on the first run, and a tutorial on opening the first role.
 
 ## The screen
 
-The map takes the window and the rest shows when it is needed. One top row: the menu bar (mouse and keyboard), the quick buttons "Guardar", ↶ and ↷, the notice "Sin guardar en archivo" (a dot under 1200 px), the three views and the list selector. One view fills the center: "Relaciones", "Mapas" or "Matriz".
+"Mis roles" covers the window while no role is open. The app stays below at its size, because the maps are measured, but `inert`: neither the keys nor the focus reach it. "‹ Mis roles" goes back to it, applying what was being typed (a repeated name is refused and the role stays), leaving the drawing or the fog and closing the sheet. A reload inside a role comes back to it.
+
+Inside a role:
+
+The map takes the window and the rest shows when it is needed. One top row: the menu bar (mouse and keyboard), the quick buttons "Guardar", ↶ and ↷, the notice "Sin guardar en archivo" (a dot under 1200 px), the three views and "‹ Mis roles". After the quick buttons goes the name of the role, left out under 1100 px. One view fills the center: "Relaciones", "Mapas" or "Matriz".
 
 At the left, the search box and the list of characters. "+" opens the field for a new one; "‹" folds the panel, which is remembered. A click on a character opens its sheet at the right; one on the map only changes the character of a sheet already open, and "Ver ficha", in the right click menu of the map, opens it.
 
 | Menu | Holds |
 | --- | --- |
-| Archivo | New, rename, delete list; "Atributos…"; load and save `.json` (Ctrl+S); CSV import and export; PNG export; "Opciones" (theme, autosave, "Ver cambios") |
+| Archivo | "Atributos…"; save `.json` (Ctrl+S); CSV import and export; PNG export; "Opciones" (theme, autosave, "Ver cambios") |
 | Editar | "Deshacer", "Rehacer" |
 | Ver | Zoom of the tab on screen; "Ver todas las relaciones", "Ocultar personajes…"; "Vista de jugadores" |
 | Mapas | New, rename, delete map; layers, places, missions; apply the map to the later scenes |
@@ -60,10 +64,10 @@ The "Mapas y capas" panel, at the right of the map, lists the maps and their lay
 
 ## Where the data lives
 
-- Autosave to IndexedDB (database `friends`, version 5) on a timer: 1 minute by default, adjustable or off in "Opciones", only when something changed, never on close. Data of the first versions in `localStorage` is read once and never deleted. Each role keeps the date of its last change (`modifiedAt`), which the `.json` does not hold.
+- Autosave to IndexedDB (database `friends`, version 5) on a timer: 1 minute by default, adjustable or off in "Opciones", only when something changed, never on close; also after "Guardar", on opening and leaving a role and after each action of "Mis roles". Data of the first versions in `localStorage` is read once and never deleted. Each role keeps the date of its last change (`modifiedAt`), which the `.json` does not hold.
 - The `.exe` keeps its data in `%LOCALAPPDATA%\friends`, apart from the browser's.
 - The `.json` file is the safe copy.
-- When the autosave holds a damaged list, the others load and a raw copy of everything is kept in the database, once per state of the data. The app has no way to read it back.
+- When the autosave holds a damaged role, the others load and a raw copy of everything is kept in the database, once per state of the data. The app has no way to read it back.
 - A newer build may upgrade the autosave and the file format; an older build cannot open either.
 
 ## How the code is organized
@@ -90,6 +94,7 @@ Every source file (tests aside) starts with a comment that says what it does; th
 | --- | --- |
 | Start | `src/main.js` (startup, wires the views), `index.html`, `src/styles.css` |
 | State and undo | `model/store.js`, `journal.js`, `history.js` |
+| "Mis roles" | `ui/home.js` (the screen), `model/roleSummary.js` (texts and order of the cards) |
 | Characters and relations | `model/role.js`, `attributes.js`, `edges.js`, `fading.js`, `statusView.js`, `search.js`, `suggestions.js`, `csv.js` |
 | Scenes | `model/timeline.js`, `sceneNav.js`, `changes.js`, `apply.js` |
 | Physical maps | `model/maps.js`, `placement.js`, `boardView.js`, `fog.js`, `drawing.js`, `missions.js` |

@@ -31,7 +31,7 @@ function expect(condition, what) {
 // A page in a browser context of its own: storage, files and settings start empty. `fresh` keeps the first-run
 // tutorial. `init` runs in the page before it loads; with `broken` the page is not expected to start; with
 // `slowSave` the autosave keeps its minute, so what is stored was not stored by the clock.
-async function open(browser, { width = 1366, height = 768, fresh = false, init, broken = false, slowSave = false } = {}) {
+async function open(browser, { width = 1366, height = 768, fresh = false, init, broken = false, slowSave = false, home = false } = {}) {
   const dir = await mkdtemp(join(root, 'group-'));
   // Without this, what the page saves would go to the downloads folder of the user.
   const context = await browser.createBrowserContext({ downloadBehavior: { policy: 'deny' } });
@@ -120,7 +120,29 @@ async function open(browser, { width = 1366, height = 768, fresh = false, init, 
     await settle();
   };
 
+  // The names on the cards of "Mis roles", in their order.
+  const cards = () => page.$$eval('.role-open', (l) => l.map((e) => e.textContent));
+  // The app starts in "Mis roles"; most checks are about what is inside a role.
+  const openRole = async (name) => {
+    await page.evaluate((name) => [...document.querySelectorAll('.role-open')].find((b) => !name || b.textContent === name).click(), name);
+    await settle();
+  };
+  if (!broken && !home) await openRole();
+
   const s = {
+    cards,
+    openRole,
+    goHome: () => press('Mis roles', '#topbar'),
+    newRole: async (name) => {
+      if (await page.$eval('#home', (e) => e.hidden)) await s.goHome();
+      answers.push(name);
+      await press('Crear rol', '#home');
+    },
+    // An action of the menu of a card.
+    card: async (name, action) => {
+      await press(`Opciones de ${name}`, '#home');
+      await press(action, '.context-menu');
+    },
     page,
     errors,
     dialogs,
@@ -167,11 +189,11 @@ async function open(browser, { width = 1366, height = 768, fresh = false, init, 
       const path = join(dir, name);
       await writeFile(path, content);
       const input = await page.$(`input[type=file][accept^="${extension}"]`);
-      // It ends with a message or, for a list, with one more in the selector.
-      const lists = () => page.$$eval('#topbar select option', (l) => l.length);
-      const [said, had] = [dialogs.length, await lists()];
+      // It ends with a message or, for a role, with it open.
+      const open = () => page.evaluate(() => sessionStorage.getItem('friends:open-role'));
+      const [said, had] = [dialogs.length, await open()];
       await input.uploadFile(path);
-      await until(async () => dialogs.length > said || (await lists()) > had, `an answer to ${name}`);
+      await until(async () => dialogs.length > said || (await open()) !== had, `an answer to ${name}`);
       await ready();
     },
     // Clicks the element itself, found and clicked in one step: the matrix rebuilds its cells on the next
@@ -282,15 +304,169 @@ group('matrix: set a relation, refuse a bad one, undo', {}, async (s) => {
   expect((await s.text(cell)) === before, 'undo did not restore the value');
 });
 
-group('lists: new, rename, delete', {}, async (s) => {
-  s.answers.push('Segunda');
-  await s.menu('Archivo', 'Nueva…');
-  expect((await s.names()).length === 0, 'the new list is not empty');
+group('my roles: first start', { fresh: true, home: true }, async (s) => {
+  expect((await s.text('#home h1')) === 'Mis roles', 'another title');
+  expect((await s.cards()).join() === 'Ejemplo', 'the example is not the only card');
+  expect((await s.text('.role-card')).includes('8 personajes'), 'the card does not count');
+  expect((await s.count('dialog[open]')) === 0, 'the tutorial covers "Mis roles"');
+  await s.openRole('Ejemplo');
+  expect((await s.count('dialog.tutorial[open]')) === 1, 'no tutorial in the first role');
+  expect((await s.text('.role-name')) === 'Ejemplo' && (await s.$('#home', (e) => e.hidden)), 'the role is not open');
+});
+
+group('my roles: create, rename, duplicate, delete', { home: true }, async (s) => {
+  await s.newRole('Segunda');
+  expect((await s.names()).length === 0 && (await s.text('.role-name')) === 'Segunda', 'the new role is not open and empty');
+  await s.goHome();
+  expect((await s.cards()).join() === 'Segunda,Ejemplo', 'the new role is not first');
   s.answers.push('Otra');
-  await s.menu('Archivo', 'Renombrar…');
-  expect((await s.$('#topbar select', (e) => e.selectedOptions[0].textContent)) === 'Otra', 'not renamed');
-  await s.menu('Archivo', 'Borrar…');
-  expect((await s.count('#topbar select option')) === 1 && (await s.names()).length === 8, 'not deleted');
+  await s.card('Segunda', 'Cambiar nombre…');
+  await s.card('Ejemplo', 'Duplicar');
+  expect((await s.cards()).join() === 'Ejemplo (copia),Otra,Ejemplo', `after renaming and duplicating: ${await s.cards()}`);
+  expect(await s.page.evaluate(() => document.activeElement.getAttribute('aria-label') === 'Opciones de Ejemplo'), 'the focus is lost after the menu');
+  await s.page.evaluate(() => (window.__confirm = window.confirm, (window.confirm = () => false)));
+  await s.card('Otra', 'Eliminar…');
+  expect((await s.cards()).length === 3, 'deleted without agreeing');
+  await s.page.evaluate(() => (window.confirm = window.__confirm));
+  for (const name of ['Otra', 'Ejemplo']) await s.card(name, 'Eliminar…');
+  expect((await s.cards()).join() === 'Ejemplo (copia)', 'not deleted');
+  expect(await s.page.evaluate(() => document.activeElement.className.includes('role-open')), 'the focus is lost after deleting');
+  await s.card('Ejemplo (copia)', 'Eliminar…');
+  expect((await s.cards()).join() === 'Rol 1', 'the last one does not leave an empty role');
+});
+
+group('my roles: export and import', { home: true }, async (s) => {
+  await s.newRole('Vacía');
+  await s.goHome();
+  const before = await s.page.evaluate(() => window.__downloads.length);
+  await s.card('Ejemplo', 'Exportar…');
+  await s.page.waitForFunction((n) => window.__downloads.length > n, {}, before);
+  const file = await s.lastText();
+  const { nombre, personajes } = JSON.parse(file);
+  expect(nombre === 'Ejemplo' && personajes.length === 8, 'another role was exported');
+  await s.upload('.json', 'bad.json', 'nothing');
+  expect((await s.cards()).length === 2 && !(await s.$('#home', (e) => e.hidden)), 'a bad file added a role or left the screen');
+  await s.upload('.json', 'in.json', file);
+  expect((await s.$('#home', (e) => e.hidden)) && (await s.names()).length === 8, 'the imported role is not open');
+  await s.goHome();
+  expect((await s.cards()).length === 3, 'the imported role has no card');
+});
+
+group('my roles: back and forth', {}, async (s) => {
+  await s.tab('places');
+  s.answers.push('Ciudad');
+  await s.menu('Mapas', 'Nuevo…');
+  await s.click('.character-list .name');
+  await s.page.click('#sheet input[aria-label="Nombre"]', { count: 3 });
+  await s.page.keyboard.type('Renombrada');
+  await s.goHome();
+  await s.openRole('Ejemplo');
+  expect((await s.names())[0] === 'Renombrada', 'the typed name was lost');
+  for (const mode of ['Dibujar', 'Niebla']) {
+    await s.press(mode, '#places');
+    await s.goHome();
+    await s.openRole('Ejemplo');
+    expect(!(await s.page.evaluate(() => [...document.querySelectorAll('.mode-strip')].some((e) => e.offsetParent))), `still in "${mode}"`);
+  }
+  // A repeated name is refused: the role stays, with the reason in sight.
+  await s.click('.character-list .name');
+  await s.page.click('#sheet input[aria-label="Nombre"]', { count: 3 });
+  await s.page.keyboard.type((await s.names())[1]);
+  await s.goHome();
+  expect((await s.$('#home', (e) => e.hidden)) && (await s.text('#sheet .status')) !== '', 'a refused name was dropped in silence');
+  await s.page.click('#sheet input[aria-label="Nombre"]', { count: 3 });
+  await s.page.keyboard.type('Libre');
+  await s.newRole('Segunda');
+  await s.autosaved();
+  await s.page.reload();
+  await s.ready();
+  expect((await s.$('#home', (e) => e.hidden)) && (await s.text('.role-name')) === 'Segunda', 'a reload leaves the role');
+  await s.goHome();
+  await s.page.reload();
+  await s.ready();
+  expect(!(await s.$('#home', (e) => e.hidden)) && (await s.cards()).length === 2, 'a reload opens a role');
+});
+
+group('my roles: a reload soon after the first opening, before the autosave clock', { slowSave: true }, async (s) => {
+  await wait(500);
+  await s.page.reload();
+  await s.ready();
+  expect(await s.$('#home', (e) => e.hidden), 'the role was not stored on opening it');
+});
+
+group('my roles: the top row keeps to one line', {}, async (s) => {
+  await s.add('Otro'); // with the notice of what is not in a file
+  for (const width of [1366, 1200, 1199, 1100, 1099, 1000]) {
+    await s.page.setViewport({ width, height: 768 });
+    await s.settle();
+    expect((await s.$('#topbar', (e) => e.offsetHeight)) < 50, `two lines at ${width}`);
+  }
+});
+
+group('my roles: nothing below reacts', {}, async (s) => {
+  await s.add('Nuevo');
+  await s.goHome();
+  const downloads = await s.page.evaluate(() => window.__downloads.length);
+  const said = s.dialogs.length;
+  for (const focus of ['h1', '.role-more']) {
+    await s.$(`#home ${focus}`, (e) => e.focus());
+    for (const key of ['KeyZ', 'KeyY', 'KeyS']) {
+      await s.page.keyboard.down('Control');
+      await s.page.keyboard.press(key);
+      await s.page.keyboard.up('Control');
+    }
+    await s.page.keyboard.press('Delete');
+  }
+  expect((await s.page.evaluate(() => window.__downloads.length)) === downloads && s.dialogs.length === said, 'Ctrl+S saved a role');
+  for (let i = 0; i < 12; i++) {
+    await s.page.keyboard.press('Tab');
+    expect(await s.page.evaluate(() => document.activeElement === document.body || Boolean(document.activeElement.closest('#home'))), 'Tab reached the app below');
+  }
+  await s.openRole('Ejemplo');
+  expect((await s.names()).length === 9, 'a key changed the role below');
+});
+
+group('my roles: names and sizes', { home: true }, async (s) => {
+  const markup = '<img src=x onerror=alert(1)>';
+  for (const name of [markup, 'W'.repeat(300)]) {
+    await s.newRole(name);
+    expect((await s.text('.role-name')) === name, 'the name is not text in the top row');
+    expect(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the top row is wider than the window');
+    await s.goHome();
+  }
+  expect((await s.cards()).includes(markup) && (await s.count('#home img')) === 0, 'the name is not text on the card');
+  for (const width of [1366, 900, 360]) {
+    await s.page.setViewport({ width, height: 700 });
+    await s.settle();
+    const wide = await s.page.evaluate(() => [...document.querySelectorAll('#home, #home *')].filter((e) => e.offsetParent && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < -1)).map((e) => e.className || e.tagName));
+    expect(wide.length === 0, `out of the window at ${width}: ${wide}`);
+    expect(await s.page.evaluate(() => [...document.querySelectorAll('.role-card')].every((e) => e.offsetHeight < 200)), `a card grows with its name at ${width}`);
+  }
+});
+
+group('my roles: data of the earlier version', {}, async (s) => {
+  await s.newRole('Vieja');
+  await s.add('Ana');
+  await s.goHome();
+  await s.autosaved();
+  await s.page.evaluate(
+    () =>
+      new Promise((done) => {
+        indexedDB.open('friends').onsuccess = (e) => {
+          const db = e.target.result;
+          const t = db.transaction('roles', 'readwrite');
+          const roles = t.objectStore('roles');
+          roles.getAll().onsuccess = (r) => r.target.result.forEach(({ modifiedAt, ...role }) => roles.put(role));
+          t.oncomplete = () => (db.close(), done());
+        };
+      }),
+  );
+  await s.page.reload();
+  await s.ready();
+  expect((await s.cards()).join() === 'Ejemplo,Vieja', 'a role is missing');
+  expect(!(await s.text('#home')).includes('Modificado'), 'a date was made up');
+  await s.openRole('Vieja');
+  expect((await s.names()).join() === 'Ana', 'the role does not open');
 });
 
 group('files: save and load, CSV out and in', {}, async (s) => {
@@ -299,13 +475,11 @@ group('files: save and load, CSV out and in', {}, async (s) => {
   const file = JSON.parse(saved);
   expect(file.personajes.length === 8, 'the saved file lacks characters');
   await s.upload('.json', 'copy.json', saved);
-  expect((await s.count('#topbar select option')) === 2, 'the file was not loaded as a new list');
   await s.download('Guardar');
-  expect((await s.lastText()).length === saved.length, 'saving the loaded list gives something else');
+  expect((await s.lastText()).length === saved.length, 'saving the loaded role gives something else');
   await s.download('Archivo', 'Exportar…');
   const csv = await s.lastText();
-  s.answers.push('Vacía');
-  await s.menu('Archivo', 'Nueva…');
+  await s.newRole('Vacía');
   await s.upload('.csv', 'in.csv', csv);
   expect((await s.names()).length === 8, 'the CSV did not come back');
 });
@@ -317,7 +491,9 @@ group('hostile files are refused and add nothing', {}, async (s) => {
     await s.upload('.json', `bad${i}.json`, content);
     expect(s.dialogs.length > said, `no message for file ${i}`);
   }
-  expect((await s.count('#topbar select option')) === 1, 'a bad file added a list');
+  await s.goHome();
+  expect((await s.cards()).length === 1, 'a bad file added a role');
+  await s.openRole();
   const said = s.dialogs.length;
   await s.upload('.csv', 'bad.csv', 'color\n#fff');
   expect(s.dialogs.length > said && (await s.names()).length === 8, 'a CSV without "nombre" was accepted');
@@ -1081,8 +1257,7 @@ group('sheet: opens, commits, follows, fixes, closes', {}, async (s) => {
   await s.press('Borrar personaje', '#sheet');
   expect(!(await shown()) && !(await s.names()).includes('Sela'), 'the sheet of a deleted character stays');
   await row(1);
-  s.answers.push('Otra');
-  await s.menu('Archivo', 'Nueva…');
+  await s.newRole('Otra');
   expect(!(await shown()), 'the sheet of another list stays');
 });
 
@@ -1181,8 +1356,7 @@ group('list: "+", folding, and "Localizar" from the matrix', {}, async (s) => {
 });
 
 group('list: several characters in a row in an empty list', {}, async (s) => {
-  s.answers.push('Nueva');
-  await s.menu('Archivo', 'Nueva…');
+  await s.newRole('Nueva');
   await s.page.click('.add-row input');
   for (const name of ['Uno', 'Dos', 'Tres']) {
     await s.page.keyboard.type(name);
@@ -1601,8 +1775,7 @@ group('maps: a drawing and a place reach the later scenes', {}, async (s) => {
 });
 
 group('a large list: import, matrix, search', {}, async (s) => {
-  s.answers.push('Grande');
-  await s.menu('Archivo', 'Nueva…');
+  await s.newRole('Grande');
   const started = Date.now();
   await s.upload('.csv', 'large.csv', `nombre,Clase\n${Array.from({ length: 1000 }, (_, i) => `P${i},Guerrero`).join('\n')}`);
   expect(Date.now() - started < 15000, 'importing 1000 characters took over 15 s');
@@ -1694,8 +1867,7 @@ group('search suggestions: mouse and keyboard', {}, async (s) => {
   await page.keyboard.press('Tab');
   expect(!(await open()), 'the list stays after leaving the box');
   await page.click(box);
-  s.answers.push('Vacía');
-  await s.menu('Archivo', 'Nueva…');
+  await s.newRole('Vacía');
   expect(!(await open()), 'the list stays after changing list');
   await page.click(box);
   expect(!(await open()), 'an empty list offers something');
@@ -1815,8 +1987,7 @@ group('maps: "Localizar" opens the list of a full zone', {}, async (s) => {
 });
 
 group('a damaged list is named and the others still load', {}, async (s) => {
-  s.answers.push('Sana');
-  await s.menu('Archivo', 'Nueva…');
+  await s.newRole('Sana');
   await s.add('Sigue');
   await s.autosaved();
   // Removes a scene of the first list, as a damaged database would.
@@ -1840,7 +2011,7 @@ group('a damaged list is named and the others still load', {}, async (s) => {
   await s.page.reload();
   await s.ready();
   await s.until(() => s.dialogs.some((d) => d.includes('«Ejemplo»')), 'telling which list is damaged');
-  expect((await s.count('#topbar select option')) === 1 && (await s.names()).join() === 'Sigue', 'the healthy list is not there');
+  expect((await s.names()).join() === 'Sigue', 'the healthy list is not there');
   await s.autosaved();
   await s.page.reload();
   await s.ready();

@@ -10,6 +10,7 @@ import { createAutosave } from './model/autosave.js';
 import { getAutosaveMinutes, setLayersPanel } from './model/settings.js';
 import { mountTopbar } from './ui/topbar.js';
 import { createRoleFiles } from './ui/roleFiles.js';
+import { mountHome } from './ui/home.js';
 import { mountCharacters } from './ui/characters.js';
 import { mountSheet } from './ui/characterSheet.js';
 import { mountLeftPanel } from './ui/leftPanel.js';
@@ -25,6 +26,24 @@ import { createExampleRole } from './ui/example.js';
 import { startTutorial, tutorialSeen } from './ui/tutorial.js';
 import { createTheme } from './ui/theme.js';
 import { createLoading, withLoading } from './ui/loading.js';
+
+// The role open in this tab, for a reload to come back to it; nothing while in "Mis roles".
+const OPEN_ROLE_KEY = 'friends:open-role';
+function rememberOpen(id) {
+  try {
+    if (id) sessionStorage.setItem(OPEN_ROLE_KEY, id);
+    else sessionStorage.removeItem(OPEN_ROLE_KEY);
+  } catch {
+    // Blocked storage: a reload starts in "Mis roles".
+  }
+}
+function rememberedOpen() {
+  try {
+    return sessionStorage.getItem(OPEN_ROLE_KEY);
+  } catch {
+    return null;
+  }
+}
 
 const MESSAGES = {
   kept: 'No se han podido recuperar los datos del autoguardado. Se ha guardado una copia sin modificar en el navegador.',
@@ -126,9 +145,10 @@ async function main() {
   // What is found or located is seen on a map: from the matrix, on the one of relations.
   const leaveMatrix = () => onMatrix() && document.getElementById('tab-map').click();
   const viewMenus = createViewMenus({ map: () => map, places: () => places, onMaps, onMatrix, showMaps: () => onMaps() || document.getElementById('tab-places').click() });
-  const files = createRoleFiles(store, { loading, onSaved: () => autosave?.saveNow() });
+  const files = createRoleFiles(store, { loading, onSaved: () => autosave?.saveNow(), onLoaded: () => home.hide() });
   mountTopbar(document.getElementById('topbar'), store, {
     files,
+    onHome: goHome,
     // "Exportar PNG" exports the map on screen; from the matrix, the one of relations.
     onExport: async () => {
       if (document.getElementById('places').hidden) return exportPng(map.exportCanvas(), store.activeRole().name);
@@ -219,6 +239,27 @@ async function main() {
     uncover();
   });
 
+  const home = mountHome(document.getElementById('home'), store, {
+    files,
+    behind: ['topbar-wrap', 'layout', 'timeline'].map((id) => document.getElementById(id)),
+    onOpen: () => {
+      rememberOpen(store.getState().activeId);
+      autosave?.saveNow(); // so that a reload finds the role
+      if (!tutorialSeen()) startTutorial();
+    },
+    onChange: () => autosave?.saveNow(),
+  });
+  // Leaves the role as a reload would find it: what was being typed applied, no mode and no sheet.
+  function goHome() {
+    document.activeElement?.blur();
+    sheet.close();
+    if (sheet.shownId() !== null) return; // it refused what was typed, with the reason in sight
+    places.leaveMode();
+    rememberOpen(null);
+    home.show();
+    autosave?.saveNow();
+  }
+
   // Deferred so the alert does not interrupt the event that caused it.
   const warn = (message) => setTimeout(() => window.alert(message), 0);
 
@@ -233,7 +274,11 @@ async function main() {
     });
   }
 
-  if (!tutorialSeen()) startTutorial();
+  const last = rememberedOpen();
+  if (store.getState().roles.some((r) => r.id === last)) {
+    store.setActive(last);
+    home.hide();
+  } else home.show();
 
   // Inside the .exe the window is told whether there is anything to lose, so that a Windows shutdown
   // can warn when there is. `window.chrome.webview` exists nowhere else.

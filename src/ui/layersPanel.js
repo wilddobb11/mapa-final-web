@@ -215,7 +215,7 @@ export function createLayersPanel(store, { loading, mapId, showMap, newMap, rena
   // Esc from elsewhere, once nothing else has used it (on the window: after the map's own handlers).
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || e.defaultPrevented || e.repeat || mode !== 'dropdown' || !el.offsetParent) return;
-    if (document.querySelector('dialog[open]') || e.target.closest?.('input, textarea, select')) return;
+    if (document.querySelector('dialog[open]') || el.closest('[inert]') || e.target.closest?.('input, textarea, select')) return;
     hide();
   });
 

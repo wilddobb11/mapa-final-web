@@ -1,5 +1,5 @@
 // The top row: menus "Archivo", "Editar" and "Ayuda", quick buttons, the views (made in index.html),
-// list selector and the CSV of characters. The .json files are in roleFiles.js.
+// name of the open role, the way back to "Mis roles" and the CSV of characters. The .json files are in roleFiles.js.
 
 import { exportCharactersToCsv, importCharactersFromCsv, previewCsvImport, decodeCsv, formatImportSummary } from '../model/csv.js';
 import { sanitizeFileName, downloadBlob } from './exportPng.js';
@@ -30,7 +30,7 @@ function isTextField(target) {
   );
 }
 
-export function mountTopbar(el, store, { files, onExport, viewMenu, mapsMenu, unsaved, views, theme, onLayersPanelChange, loading, onAutosaveChange, onChangeViewsChange }) {
+export function mountTopbar(el, store, { files, onHome, onExport, viewMenu, mapsMenu, unsaved, views, theme, onLayersPanelChange, loading, onAutosaveChange, onChangeViewsChange }) {
   function exportCsv() {
     const role = store.activeRole();
     const name = window.prompt('Nombre del archivo CSV:', role.name);
@@ -51,31 +51,9 @@ export function mountTopbar(el, store, { files, onExport, viewMenu, mapsMenu, un
     window.alert(formatImportSummary(result));
   });
 
-  const select = document.createElement('select');
-  select.setAttribute('aria-label', 'Lista activa');
-  select.addEventListener('change', () => store.setActive(select.value));
-  const listLabel = document.createElement('label');
-  listLabel.className = 'list-select';
-  listLabel.append('Lista: ', select);
-
-  function newList() {
-    const n = store.getState().roles.length + 1;
-    const name = window.prompt('Nombre de la nueva lista:', `Rol ${n}`);
-    if (name === null) return;
-    store.addRole(name.trim() || `Rol ${n}`);
-  }
-
-  function renameList() {
-    const role = store.activeRole();
-    const name = window.prompt('Nuevo nombre de la lista:', role.name);
-    if (name === null || !name.trim()) return;
-    store.renameRole(role.id, name.trim());
-  }
-
-  function deleteList() {
-    const role = store.activeRole();
-    if (window.confirm(`¿Borrar la lista "${role.name}" y todos sus personajes?`)) store.deleteRole(role.id);
-  }
+  const roleName = document.createElement('span');
+  roleName.className = 'role-name';
+  const homeButton = button('‹ Mis roles', onHome, 'Mis roles');
 
   const save = () => files.save(store.activeRole().id);
   const item = (label, run, more) => ({ label, run, ...more });
@@ -83,8 +61,8 @@ export function mountTopbar(el, store, { files, onExport, viewMenu, mapsMenu, un
     {
       label: 'Archivo',
       groups: () => [
-        { title: 'Lista', items: [item('Nueva…', newList), item('Renombrar…', renameList), item('Atributos…', () => openAttributesDialog(store, document.activeElement)), item('Borrar…', deleteList, { danger: true })] },
-        { title: 'Copia en archivo', items: [item('Cargar…', () => files.load()), item('Guardar…', save, { shortcut: 'Ctrl+S' })] },
+        { title: 'Rol', items: [item('Atributos…', () => openAttributesDialog(store, document.activeElement))] },
+        { title: 'Copia en archivo', items: [item('Guardar…', save, { shortcut: 'Ctrl+S' })] },
         { title: 'Personajes (CSV)', items: [item('Importar…', () => csvInput.click()), item('Exportar…', exportCsv)] },
         { title: 'Imagen', items: [item('Exportar PNG…', onExport)] },
         { title: 'Aplicación', items: [item('Opciones…', () => openOptions(document.activeElement, { theme, onLayersPanelChange, onAutosaveChange, onChangeViewsChange }))] },
@@ -114,34 +92,27 @@ export function mountTopbar(el, store, { files, onExport, viewMenu, mapsMenu, un
   quick.className = 'quick-actions';
   quick.append(saveButton, undoButton, redoButton);
 
-  el.replaceChildren(menuBar.el, quick, unsaved, views, listLabel, csvInput);
+  el.replaceChildren(menuBar.el, quick, roleName, unsaved, views, homeButton, csvInput);
 
   function render() {
-    const { roles, activeId } = store.getState();
-    select.replaceChildren(
-      ...roles.map((r) => {
-        const o = document.createElement('option');
-        o.value = r.id;
-        o.textContent = r.name;
-        return o;
-      }),
-    );
-    select.value = activeId;
+    const { id, name } = store.activeRole();
+    roleName.textContent = name;
+    roleName.title = name;
     undoButton.disabled = !store.canUndo();
     redoButton.disabled = !store.canRedo();
     // Invisible rather than removed, so the layout (and the map under the pointer) never jumps.
-    unsaved.style.visibility = store.isDirty(activeId) ? 'visible' : 'hidden';
+    unsaved.style.visibility = store.isDirty(id) ? 'visible' : 'hidden';
   }
 
-  // Behind a modal dialog (the tutorial) or the loading screen, a shortcut must not act on the app.
-  const blocked = () => Boolean(document.querySelector('dialog[open]')) || isLoadingActive();
+  // Behind a modal dialog (the tutorial), the loading screen or "Mis roles", a shortcut must not act on the app.
+  const blocked = () => Boolean(document.querySelector('dialog[open]')) || isLoadingActive() || document.body.classList.contains('at-home');
 
   document.addEventListener('keydown', (e) => {
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
     const key = e.key.toLowerCase();
     if (key === 's' && !e.shiftKey) {
       e.preventDefault(); // never the browser's own "save page"
-      // Not for players: the file name asked for is the name of the list.
+      // Not for players: the file name asked for is the name of the role.
       if (e.repeat || blocked() || document.body.classList.contains('players')) return;
       // Leaving the field first applies what was typed in it.
       const field = document.activeElement;

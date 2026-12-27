@@ -388,7 +388,7 @@ const storedCount = (page, count) =>
   );
 
 async function reloadAndRestore(page, count) {
-  const name = await page.evaluate(() => document.querySelector('#topbar select').selectedOptions[0].textContent);
+  const name = await page.evaluate(() => document.querySelector('.role-name').textContent);
   // The (shortened) autosave tick writes the changed roles; wait until the stored role has all its characters.
   const waitStart = performance.now();
   while (!(await storedCount(page, count))) {
@@ -399,7 +399,7 @@ async function reloadAndRestore(page, count) {
   await page.reload({ waitUntil: 'load', timeout: ACTION_TIMEOUT });
   await waitReady(page);
   await waitForCount(page, count);
-  const restored = await page.evaluate(() => document.querySelector('#topbar select').selectedOptions[0].textContent);
+  const restored = await page.evaluate(() => document.querySelector('.role-name').textContent);
   if (restored !== name) throw new Error(`restored role "${restored}", expected "${name}"`);
   return `${ms(performance.now() - start)} to usable, ${count} characters, role "${name}" (autosave wait ${ms(start - waitStart)})`;
 }

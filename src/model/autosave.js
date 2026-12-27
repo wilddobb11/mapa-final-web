@@ -1,7 +1,8 @@
 // Timed autosave. Every `getIntervalMs()` milliseconds it writes the roles that changed since the last
 // write (all of them on the first write when nothing was stored yet); with no changes it writes nothing.
 // Store notifications never trigger a write, and nothing is written when the page closes or is hidden.
-// The one exception is saveNow(), called after "Guardar", so that a restart never shows an older version.
+// The one exception is saveNow(), called after "Guardar", on opening and leaving a role and after each
+// action of "Mis roles", so that a restart never shows an older version.
 
 // Timed writer of the store to storage: only what changed, never two saves at once, each kind
 // of problem reported once.
