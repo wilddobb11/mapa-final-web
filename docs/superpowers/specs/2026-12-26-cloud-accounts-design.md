@@ -1,6 +1,6 @@
 # Accounts and roles in the cloud: design
 
-State: written 2026-12-26, waiting for the user's approval. Nothing is built.
+State: approved by the user 2026-12-26, with the limits and the Supabase library. Nothing is built. Plan of phase 1: [2026-12-26-my-roles.md](../plans/2026-12-26-my-roles.md).
 
 "Role" here is what the app calls a "lista" today. Lines marked *(call)* were decided by the builder, not by the user.
 
@@ -102,7 +102,7 @@ Nothing is built for them now. What makes them possible later: roles and images 
 ## Constraints
 
 - New work on the branch `cloud`; `master` changes only when the user approves. Never push to `friends`.
-- `@supabase/supabase-js` would be the first runtime dependency, against the rule of none *(call)*: sessions and their renewal are better left to the official library. It needs the user's approval.
+- `@supabase/supabase-js` would be the first runtime dependency, against the rule of none *(call)*: sessions and their renewal are better left to the official library. Approved by the user.
 - The interface is in Spanish, code and documents in English.
 - Two free Supabase projects: one for tests, one real. Tests never touch the real one.
 - Without a sending service, Supabase only sends emails to the project's own team, 2 per hour. Real users need one; the free plan of Resend, for example, sends 100 a day and verifies a domain. A domain has a yearly cost. Only the last phase needs both.
