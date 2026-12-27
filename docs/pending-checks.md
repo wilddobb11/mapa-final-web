@@ -148,5 +148,6 @@ Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 
 
 Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 17, on the published page.
 
-- [ ] Creating an account with its email, logging in and out.
+- [x] Creating an account with its email and logging in (user, 2026-12-27).
+- [ ] Logging out.
 - [ ] Recovering the password.

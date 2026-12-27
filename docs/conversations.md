@@ -175,3 +175,4 @@ After an independent review of the design: deleting a layer leaves its character
 - The user approved phase 1 and asked to start phase 2. Its plan is written, to be built and tested on a Supabase of this computer before touching the user's project.
 - 2026-12-27: the user approved the plan of phase 2 and the use of Docker on this computer. Tasks 1 to 3 built; the project of Supabase is created by the user.
 - The user created the test project of Supabase, loaded the tables and set the panel. The page was connected and published.
+- The user created their account on the published page, after reloading an old copy kept by the browser: "todo en orden".
