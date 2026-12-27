@@ -354,6 +354,56 @@ const checks = {
     await s.press('Entrar como invitado');
     await s.cards(2);
   },
+  'deleting the account: it asks for the email, and leaves the lists of the guest': async (browser) => {
+    const { email, id } = await newAccount(server);
+    const [one, two] = [await person(browser), await person(browser)];
+    const s = await one.tab();
+    await s.press('Entrar como invitado');
+    const guest = await s.roles();
+    await s.press('Iniciar sesión');
+    await s.logIn(email);
+    await s.create();
+    await s.save();
+    const tab = await one.tab(); // another tab, with the role open
+    await tab.openRole('Rol 1');
+    const far = await two.tab(); // another computer
+    await far.logIn(email);
+    await far.openRole('Rol 1');
+    await s.page.bringToFront();
+    await s.back();
+    await s.press('Mi cuenta');
+    await s.press('Eliminar mi cuenta…');
+    await s.dialog('No se puede deshacer');
+    const type = async (text) => {
+      const field = await s.page.$('dialog[open] input');
+      await field.click({ count: 3 });
+      await s.page.keyboard.type(text);
+      await s.press('Eliminar para siempre');
+    };
+    await type('otro@example.test');
+    await s.dialog('no es el de esta cuenta');
+    one.net = 'cut';
+    await type(` ${email.toUpperCase()} `);
+    await s.dialog('hace falta conexión');
+    expect(sql(`select count(*) from auth.users where id = '${id}'`) === '1', 'deleted without connection');
+    one.net = null;
+    await s.press('Eliminar para siempre');
+    await s.atEntrance();
+    expect(sql(`select (select count(*) from auth.users where id = '${id}') + (select count(*) from public.roles where owner = '${id}')`) === '0', 'it is still there');
+    await s.press('Entrar como invitado');
+    await s.atHome();
+    expect((await s.roles()).join() === guest.join(), 'the lists of the guest have changed');
+    const left = await s.page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name));
+    expect(left.join() === 'friends', `left on the computer: ${left.join()}`);
+    for (const t of [tab, far]) {
+      await t.page.bringToFront();
+      await t.addCharacter('Tarde');
+      await t.press('Guardar', '#topbar');
+      await t.page.waitForFunction(() => document.querySelector('#unsaved').textContent.startsWith('Sesión cerrada'), { timeout: 8000 });
+    }
+    expect(sql(`select count(*) from public.roles where owner = '${id}'`) === '0', 'a role came back');
+    for (const p of [one, two]) expect(p.errors.length === 0, p.errors.join());
+  },
   'logging out with something not sent asks first': async (p) => {
     const { email } = await newAccount(server);
     const s = await p.tab();

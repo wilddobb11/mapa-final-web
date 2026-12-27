@@ -33,8 +33,9 @@ function markOf(text) {
 // 'deleted' → 'upload' or 'delete'; null leaves it for later. `tell(text)` lets them know something. `openId()`
 // is the role on screen, or null; `free(insist)` whether it can be replaced now, `insist` when the person asked for
 // it; `onLeave()` runs before it goes.
+// `gone()` runs when the account no longer exists.
 // `fit` makes an image fit; `prepare(role)` runs on what is downloaded; `cache` keeps a little data between visits.
-export function createSync(store, { server, autosave, signedIn, ask, tell, openId, free, onLeave, fit, prepare = () => {}, cache, timers = globalThis }) {
+export function createSync(store, { server, autosave, signedIn, ask, tell, openId, free, onLeave, gone = () => {}, fit, prepare = () => {}, cache, timers = globalThis }) {
   // rows: the list of the cloud; plan and used: of the account; sent: per role, the mark of what the cloud has
   // at a revision and the marks of the saves with no answer.
   const data = { rows: [], plan: null, used: 0, sent: {}, ...cache.read() };
@@ -227,7 +228,13 @@ export function createSync(store, { server, autosave, signedIn, ask, tell, openI
     } else take(theirs);
   }
 
+  function noAccount() {
+    gone();
+    return problem('signed_out');
+  }
+
   async function deletedElsewhere(id) {
+    if (!(await server.usage())) throw noAccount(); // not the role: the account
     if (!mayAsk(id)) throw problem('deleted');
     const answer = await ask('deleted', roleOf(id).name);
     if (!answer) {
@@ -308,7 +315,7 @@ export function createSync(store, { server, autosave, signedIn, ask, tell, openI
         await online(async () => {
           const usage = await server.usage();
           // Without its account the server answers an empty list: that is not having deleted the roles.
-          if (!usage) throw problem('no_account');
+          if (!usage) throw noAccount();
           data.rows = await server.list();
           Object.assign(data, { plan: usage.plan, used: usage.bytes });
           keep();
@@ -388,6 +395,26 @@ export function createSync(store, { server, autosave, signedIn, ask, tell, openI
     });
   }
 
+  // Deletes the account. Afterwards nothing is sent: the page is about to be left.
+  function removeAccount() {
+    return exclusive(async () => {
+      try {
+        await online(() => server.removeAccount());
+      } catch (error) {
+        emit();
+        return { ok: false, message: error.code === 'offline' ? 'Para eliminar la cuenta hace falta conexión. Inténtalo otra vez.' : textOf(error) };
+      }
+      stop();
+      return { ok: true };
+    });
+  }
+
+  function stop() {
+    stopped = true;
+    timers.clearTimeout(timer);
+    unsubscribe();
+  }
+
   // { kind, message } of a role, or of all of them.
   function state(id) {
     const dirty = id ? store.isDirty(id) : store.isDirty();
@@ -419,6 +446,7 @@ export function createSync(store, { server, autosave, signedIn, ask, tell, openI
     refresh,
     open,
     remove,
+    removeAccount,
     // { plan, used } of the account; plan is null until the server has answered once.
     account: () => ({ plan: data.plan, used: data.used }),
     pending: () => dirtyRoles().map((r) => r.name),
@@ -426,10 +454,6 @@ export function createSync(store, { server, autosave, signedIn, ask, tell, openI
       listeners.add(fn);
       return () => listeners.delete(fn);
     },
-    stop() {
-      stopped = true;
-      timers.clearTimeout(timer);
-      unsubscribe();
-    },
+    stop,
   };
 }

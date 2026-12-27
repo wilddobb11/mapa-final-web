@@ -3,7 +3,7 @@
 
 import { fileBytes, toBlob, toDataUrl } from './images.js';
 
-const OURS = /^(limit_\w+|too_many_images|server_full|conflict|bad_role|bad_image|missing_image|not_found)$/;
+const OURS = /^(limit_\w+|too_many_images|server_full|conflict|bad_role|bad_image|missing_image|not_found|files_left)$/;
 const CARD = 'id,name,characters,maps,scenes,bytes,revision,modified_at';
 
 // The code of an error of the library, which comes in several forms.
@@ -66,6 +66,18 @@ export function createServer(client, owner, signedIn) {
         return await toDataUrl(await ask(() => files().download(path(role, id))));
       } catch (error) {
         throw error.code === 'unknown' ? fail(error, 'missing_image') : error;
+      }
+    },
+    // The whole account, which does not come back. Another computer may upload something meanwhile: then again.
+    async removeAccount() {
+      for (let tries = 3; ; tries--) {
+        const paths = await ask(() => client.rpc('delete_my_roles'));
+        if (paths.length) await ask(() => files().remove(paths));
+        try {
+          return await ask(() => client.rpc('delete_account'));
+        } catch (error) {
+          if (error.code !== 'files_left' || tries === 1) throw error;
+        }
       }
     },
     // Removes the files that nothing uses any more.

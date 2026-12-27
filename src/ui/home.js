@@ -12,7 +12,7 @@ const MAX_NAME = 200; // as the server
 
 // `files` saves and loads the .json; `onOpen()` runs after showing the active role and `onChange()` after
 // an action, for it to be stored; `onEntrance()` goes to the entrance; `session` is the account, or null, and
-// `logOut()` closes it. `cloud`, with an account: { sync, open(id), copyRoles() }, whose cards include the roles
+// `logOut()` closes it. `cloud`, with an account: { sync, open(id), copyRoles(), removeAccount() }, whose cards include the roles
 // not yet on this computer; `open` brings one, and answers false after saying why it could not. `behind` are the elements of the app.
 export function mountHome(el, store, { files, behind, onOpen, onChange, onEntrance, session, logOut, cloud }) {
   const button = (label, run, props) => {
@@ -25,7 +25,7 @@ export function mountHome(el, store, { files, behind, onOpen, onChange, onEntran
   const empty = make('p', { className: 'home-empty', textContent: 'Aún no tienes roles. Crea el primero o importa uno desde un archivo.', hidden: true });
   const where = make('p', { className: 'hint' });
   where.setAttribute('role', 'status');
-  const account = button('', () => (session?.user() ? openAccount(session, { returnFocus: account, logOut, copyRoles: cloud?.copyRoles }) : onEntrance()), { className: 'to-entrance' });
+  const account = button('', () => (session?.user() ? openAccount(session, { returnFocus: account, logOut, copyRoles: cloud?.copyRoles, removeAccount: cloud?.removeAccount }) : onEntrance()), { className: 'to-entrance' });
   function renderAccount() {
     account.textContent = session?.user() ? 'Mi cuenta' : 'Iniciar sesión';
     if (!cloud) return void (where.textContent = 'Tus roles se guardan en este equipo.');

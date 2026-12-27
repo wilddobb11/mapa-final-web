@@ -327,6 +327,8 @@ async function main() {
       openId: () => (home.isOpen() ? null : store.getState().activeId),
       // Not in the middle of something, nor in sight of the players.
       free: (insist) => !closing && !document.querySelector('dialog[open]') && !isLoadingActive() && (home.isOpen() || !(document.body.classList.contains('players') || (typing() && !insist))),
+      // Deleted from another computer. What this one has stays, but nothing can be sent.
+      gone: () => void session.logOut(),
       onLeave: (why) => {
         sheet.close();
         places.leaveMode();
@@ -399,6 +401,16 @@ async function main() {
     const left = [...new Set([...sync.pending(), ...((await storage?.unsent()) ?? [])])];
     const names = left.map((name) => `«${name}»`).join(', ');
     if (left.length && !window.confirm(`Hay cambios que no están en la nube, en ${names}. Si cierras la sesión se perderán; para enviarlos, ${IN_PROGRAM ? 'cierra el programa y vuelve a abrirlo' : 'recarga la página'} con conexión. ¿Cerrarla de todos modos?`)) return false;
+    await leaveAccount();
+    return true;
+  }
+  async function removeAccount() {
+    const answer = await sync.removeAccount();
+    if (answer.ok) await leaveAccount();
+    return answer;
+  }
+  // Takes what this computer has of the account away, and starts again without it.
+  async function leaveAccount() {
     reloading = leaving = true;
     sync.stop();
     autosave?.stop();
@@ -407,7 +419,6 @@ async function main() {
     await storage?.destroy();
     rememberOpen(null);
     location.reload();
-    return true;
   }
 
   const home = mountHome(document.getElementById('home'), store, {
@@ -422,7 +433,7 @@ async function main() {
     onEntrance: () => entrance.show(),
     session,
     logOut,
-    cloud: account && { sync, open: openRole, copyRoles },
+    cloud: account && { sync, open: openRole, copyRoles, removeAccount },
   });
   const entrance = mountEntrance(document.getElementById('entrance'), { behind: document.getElementById('home'), stays, onEnter: () => (home.focus(), account && resume()), session });
   session?.subscribe(followAccount);

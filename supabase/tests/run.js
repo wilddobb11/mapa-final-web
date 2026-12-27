@@ -105,7 +105,7 @@ const checks = {
   'only the functions of the app can be called': async () => {
     const names = sql(`select string_agg(p.proname, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute')`);
-    expect(names === 'allow_image,delete_role,image_allowed,image_unused,my_usage,registration_open,save_role,unused_files', names);
+    expect(names === 'allow_image,delete_account,delete_my_roles,delete_role,image_allowed,image_unused,my_usage,registration_open,save_role,unused_files', names);
     const open = sql(`select string_agg(p.proname, ',') from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')`);
     expect(open === 'registration_open', open);
@@ -279,6 +279,31 @@ const checks = {
       answers.push(JSON.stringify([error?.code, data.session, Boolean(data.user)]));
     }
     expect(answers[0] === answers[1], answers.join(' / '));
+  },
+  'an account deletes itself: first its roles and files, then the user': async () => {
+    const [{ a, id }, other] = [await withRole(), await withRole()];
+    ok(await allow(a, id, 'fondo', 100), 'allow');
+    ok(await upload(a, `${a.id}/${id}/fondo`, png(100)), 'upload');
+    ok(await save(a, id, content({ images: ['fondo'] }), 1), 'save with image');
+    ok(await allow(a, id, 'espera', 100), 'a permission waiting');
+    denied(await visitor(server).rpc('delete_my_roles'), 'roles, without an account');
+    denied(await visitor(server).rpc('delete_account'), 'account, without an account');
+    refused(await a.client.rpc('delete_account'), 'files_left');
+    expect(ok(await a.client.from('roles').select('id'), 'roles').length === 1, 'the refusal deleted something');
+    const paths = ok(await a.client.rpc('delete_my_roles'), 'roles');
+    expect(paths.join() === `${a.id}/${id}/fondo`, paths.join());
+    expect((await upload(a, `${a.id}/${id}/espera`, png(100))).error, 'an old permission still serves');
+    refused(await a.client.rpc('delete_account'), 'files_left');
+    ok(await a.client.storage.from('images').remove(paths), 'remove');
+    expect(ok(await a.client.rpc('delete_my_roles'), 'again').length === 0, 'files left');
+    ok(await a.client.rpc('delete_account'), 'account');
+    expect(sql(`select (select count(*) from auth.users where id = '${a.id}') + (select count(*) from public.accounts where user_id = '${a.id}')
+      + (select count(*) from public.roles where owner = '${a.id}') + (select count(*) from public.images where owner = '${a.id}')
+      + (select count(*) from storage.objects where name like '${a.id}/%')`) === '0', 'something was left');
+    refused(await save(a, randomUUID(), content()), 'not_found', 'its old session, save:');
+    refused(await allow(a, randomUUID(), 'x', 10), 'not_found', 'its old session, image:');
+    expect((await visitor(server).auth.signInWithPassword({ email: a.email, password: 'una-clave-larga' })).error, 'it still logs in');
+    expect(ok(await other.a.client.from('roles').select('id'), 'the other').length === 1, 'it touched the other account');
   },
   'deleting the account deletes what is its own': async () => {
     const { a } = await withRole();

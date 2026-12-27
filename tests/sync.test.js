@@ -67,7 +67,7 @@ function computer(net, { disk = { roles: [], dirtyIds: [], cache: {} }, answers 
     return stored;
   };
   const cache = { read: () => structuredClone(disk.cache), write: (data) => (disk.cache = structuredClone(data)) };
-  const c = { store, disk, asked: [], told: [], left: 0, user: true, openId: null, free: true, store_: (x) => (stored = x) };
+  const c = { store, disk, asked: [], told: [], left: 0, gone: 0, user: true, openId: null, free: true, store_: (x) => (stored = x) };
   c.sync = createSync(store, {
     server: net.server,
     autosave: { flush },
@@ -84,6 +84,7 @@ function computer(net, { disk = { roles: [], dirtyIds: [], cache: {} }, answers 
       c.left++;
       c.openId = null;
     },
+    gone: () => c.gone++,
     fit: async (image) => image,
     cache,
     ...options,
@@ -356,6 +357,36 @@ describe('what the review found', () => {
     net.roles.clear();
     await c.sync.refresh();
     expect(c.store.getState().roles).toHaveLength(1);
+  });
+
+  it('without its account, a role with changes does not ask to be saved again', async () => {
+    const { c, id } = await started();
+    net.server.usage = async () => null;
+    net.roles.clear();
+    c.edit('Ana');
+    await c.sync.sendNow({ asked: true });
+    expect([c.asked, c.gone, c.sync.state(id).kind]).toEqual([[], 1, 'signed-out']);
+    expect(c.names()).toBe('Ana');
+  });
+
+  it('the account is deleted once it has no files, and nothing is sent afterwards', async () => {
+    const { c, id } = await started();
+    net.server.removeAccount = async () => void net.roles.clear();
+    c.edit('Ana');
+    expect(await c.sync.removeAccount()).toEqual({ ok: true });
+    await wait(60);
+    expect(net.roles.has(id)).toBe(false);
+  });
+
+  it('if it cannot be deleted it says so, and goes on', async () => {
+    const { c, id } = await started();
+    net.server.removeAccount = async () => {
+      throw fail('offline');
+    };
+    expect(await c.sync.removeAccount()).toEqual({ ok: false, message: expect.stringContaining('hace falta conexión') });
+    c.edit('Ana');
+    await c.sync.sendNow();
+    expect(inCloud(net, id)).toBe('Ana');
   });
 
   it('a full server is tried again by itself', async () => {

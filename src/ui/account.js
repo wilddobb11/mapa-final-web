@@ -1,17 +1,24 @@
-// "Mi cuenta": the email, the plan with its limits, copying the roles of the guest and logging out.
+// "Mi cuenta": the email, the plan with its limits, copying the roles of the guest, logging out and
+// deleting the account.
 
 import { megas } from '../cloud/limits.js';
+import { askDeleteAccount } from './deleteAccount.js';
 import { make, modal } from './dom.js';
 
 // `logOut()` closes the session and leaves the page; it answers false when the person changes their mind;
-// `copyRoles()` offers the roles of the guest.
-export async function openAccount(session, { returnFocus, logOut, copyRoles }) {
+// `copyRoles()` offers the roles of the guest; `removeAccount()` deletes the account.
+export async function openAccount(session, { returnFocus, logOut, copyRoles, removeAccount }) {
   const plan = make('p', { textContent: 'Plan: …' });
   plan.setAttribute('role', 'status');
   const copy = make('button', { type: 'button', textContent: 'Copiar roles de este equipo…' });
   copy.addEventListener('click', () => {
     dialog.close();
     copyRoles();
+  });
+  const remove = make('button', { type: 'button', className: 'danger', textContent: 'Eliminar mi cuenta…' });
+  remove.addEventListener('click', () => {
+    dialog.close();
+    askDeleteAccount(session.user().email, { returnFocus, remove: removeAccount });
   });
   const close = make('button', { type: 'button', textContent: 'Cerrar' });
   const leave = make('button', { type: 'button', textContent: 'Cerrar sesión' });
@@ -21,6 +28,7 @@ export async function openAccount(session, { returnFocus, logOut, copyRoles }) {
     plan,
     make('div', { className: 'edit-row' }, copy),
     make('div', { className: 'edit-row' }, leave, close),
+    make('div', { className: 'edit-row' }, remove),
   );
   close.addEventListener('click', () => dialog.close());
   leave.addEventListener('click', async () => {
