@@ -372,6 +372,8 @@ const checks = {
     await s.back();
     await s.press('Mi cuenta');
     await s.press('Cambiar contraseña…');
+    const rows = await s.page.$$eval('dialog[open] label', (all) => all.map((l) => [l.getBoundingClientRect().left, l.querySelector('input').getBoundingClientRect().left, l.getBoundingClientRect().top].map(Math.round)));
+    expect(rows.every(([label, input, top], i) => label === rows[0][0] && input === rows[0][0] && (!i || top > rows[i - 1][2])), `the fields are not one under another: ${JSON.stringify(rows)}`);
     const type = async (...values) => {
       const inputs = await s.page.$$('dialog[open] input');
       for (const [i, value] of values.entries()) {

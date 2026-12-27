@@ -19,7 +19,7 @@ export function askChangePassword(session, returnFocus) {
   const robot = createRobotCheck(CHECK, robotPlace, () => (status.textContent = 'Completa la comprobación de que no eres un robot.'));
   const save = make('button', { type: 'submit', textContent: 'Cambiar contraseña' });
   const close = make('button', { type: 'button', textContent: 'Cancelar' });
-  const form = make('form', { noValidate: true }, present.row, next.row, again.row, status, robotPlace, make('div', { className: 'edit-row' }, save, close));
+  const form = make('form', { className: 'fields', noValidate: true }, present.row, next.row, again.row, status, robotPlace, make('div', { className: 'edit-row' }, save, close));
   const dialog = modal(
     {
       id: 'change-password-title',
