@@ -1,6 +1,7 @@
 // The bar under the app that moves along the scenes, and the dialog with the scene list and its actions.
 import { newScene, duplicateScene, renameScene, moveScene, deleteScene, currentScene } from '../model/timeline.js';
 import { stepScene, sceneCaption } from '../model/sceneNav.js';
+import { RoleError } from '../model/role.js';
 import { make } from './dom.js';
 
 function button(label, onClick, title) {
@@ -35,6 +36,16 @@ function openSceneList(store, opener) {
     store.commit((r) => renameScene(r, id, { name: newName, label: newLabel }));
   }
 
+  // An account has a maximum of scenes.
+  function add(fn) {
+    try {
+      store.commit(fn);
+    } catch (error) {
+      if (!(error instanceof RoleError)) throw error;
+      window.alert(error.message);
+    }
+  }
+
   const move = (delta) => store.commit((r) => moveScene(r, r.sceneId, position() + delta));
 
   const upButton = button('Subir', () => move(-1));
@@ -47,8 +58,8 @@ function openSceneList(store, opener) {
   const actions = make(
     'div',
     { className: 'scene-actions' },
-    button('Nueva', () => store.commit((r) => newScene(r))),
-    button('Duplicar', () => store.commit((r) => duplicateScene(r, r.sceneId))),
+    button('Nueva', () => add((r) => newScene(r))),
+    button('Duplicar', () => add((r) => duplicateScene(r, r.sceneId))),
     button('Renombrar', rename),
     upButton,
     downButton,

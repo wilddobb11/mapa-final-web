@@ -23,9 +23,12 @@ export function fileBytes(dataUrl) {
   return (base64 / 4) * 3 - (dataUrl.endsWith('==') ? 2 : dataUrl.endsWith('=') ? 1 : 0);
 }
 
+export const MAX_SIDE = 3000;
+export const MAX_CHOSEN_BYTES = 10 * 1024 * 1024;
+
 // The image with fewer pixels if it is over `maxSide` or `maxBytes`. Its width and height, which are the
 // room it takes on the map, do not change: places and characters stay where they are.
-export async function fitImage(image, { maxSide, maxBytes }) {
+export async function fitImage(image, { maxSide = MAX_SIDE, maxBytes }) {
   if (Math.max(image.width, image.height) <= maxSide && fileBytes(image.dataUrl) <= maxBytes) return image;
   const bitmap = await createImageBitmap(toBlob(image.dataUrl));
   try {

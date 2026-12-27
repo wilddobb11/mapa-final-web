@@ -189,6 +189,7 @@ export function mountEntrance(el, { behind, stays, onEnter, session }) {
   );
 
   return {
+    isHidden: () => el.hidden,
     // `from` is how the page was opened, when it was with the link of an email.
     show(from) {
       draw(from === 'recovery' ? 'password' : 'login');

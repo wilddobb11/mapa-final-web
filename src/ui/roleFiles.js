@@ -25,14 +25,15 @@ export function saveLoadingOptions(role) {
 
 // `onSaved` runs when a file has been written (or its download has started) and the autosave may go on, and
 // `onLoaded(role)` once the role of a file is in the store, as the active one.
-export function createRoleFiles(store, { loading, onSaved, onLoaded }) {
+export function createRoleFiles(store, { loading, onSaved, onLoaded, account = false }) {
   // Inside the .exe the window tells when a download has ended, so a role counts as saved only then. A
   // browser does not tell: there it counts as soon as the download starts.
   const host = window.chrome?.webview;
   const downloading = new Map(); // download address -> the role and the version of it that was written
   function saved(id, revision) {
     // Changed since it was written: the file does not have that, so it stays unsaved.
-    if (store.revisionOf(id) === revision) store.markSaved(id);
+    // With an account the mark is about the cloud, and a file does not change it.
+    if (!account && store.revisionOf(id) === revision) store.markSaved(id);
     onSaved();
   }
   host?.addEventListener('message', ({ data }) => {

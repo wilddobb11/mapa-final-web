@@ -13,6 +13,14 @@ import { ignoreSecondClick } from './ui/dom.js';
 import { createRoleFiles } from './ui/roleFiles.js';
 import { CLOUD, RETURN_TO } from './cloud/config.js';
 import { connect } from './cloud/session.js';
+import { createServer } from './cloud/server.js';
+import { createSync } from './cloud/sync.js';
+import { watchLimits } from './cloud/limits.js';
+import { MAX_CHOSEN_BYTES, fitImage } from './cloud/images.js';
+import { layoutIfUnplacedAsync } from './layout/force.js';
+import { askConflict } from './ui/conflict.js';
+import { mountSaveState } from './ui/saveState.js';
+import { chooseRoles, guestRoles } from './ui/copyRoles.js';
 import { forgetGuest, isGuest, mountEntrance } from './ui/entrance.js';
 import { mountHome } from './ui/home.js';
 import { mountCharacters } from './ui/characters.js';
@@ -29,7 +37,7 @@ import { exportPng } from './ui/exportPng.js';
 import { createExampleRole } from './ui/example.js';
 import { startTutorial, tutorialSeen } from './ui/tutorial.js';
 import { createTheme } from './ui/theme.js';
-import { createLoading, withLoading } from './ui/loading.js';
+import { createLoading, isLoadingActive, withLoading } from './ui/loading.js';
 
 // The role open in this tab, for a reload to come back to it; nothing while in "Mis roles".
 const OPEN_ROLE_KEY = 'friends:open-role';
@@ -72,6 +80,29 @@ const ACCOUNT_MESSAGES = {
 // What an account keeps on this computer is apart from what guests keep.
 const accountDatabase = (id) => `friends-account-${id}`;
 const ACCOUNT_SAVE_MS = 2000;
+const LOOK_AGAIN_MS = 30000;
+
+// What the synchronization of an account remembers between visits: the list of the cloud and little more.
+const cloudKey = (id) => `friends:cloud:${id}`;
+const cloudCache = (id) => ({
+  read() {
+    try {
+      return JSON.parse(localStorage.getItem(cloudKey(id))) ?? {};
+    } catch {
+      return {};
+    }
+  },
+  write(data) {
+    try {
+      localStorage.setItem(cloudKey(id), JSON.stringify(data));
+    } catch {
+      // No room: it is asked again next time.
+    }
+  },
+  clear: () => localStorage.removeItem(cloudKey(id)),
+});
+// Whether the roles of the guest were already offered to this account on this computer.
+const copyKey = (id) => `friends:copy-offered:${id}`;
 
 // Decides what to show and whether autosave may run, before the UI is mounted. `account` is its id, or null.
 // Returns { storage, initial, alreadyStored, notice }: `storage` is null when autosave must stay off,
@@ -159,19 +190,34 @@ async function main() {
   const message = notice === 'damaged' ? messages.damaged(started.initial.damaged) : messages[notice];
   // First run (nothing stored at all) or blocked storage without old data: start with the example role.
   const example = !started.initial ? createExampleRole() : null;
-  const store = createStore(example ? { roles: [example], activeId: example.id } : started.initial, { account: Boolean(account) });
+  const store = createStore(example ? { roles: [example], activeId: example.id } : started.initial, {
+    account: Boolean(account),
+    ...(account && { watch: (role) => (sync?.account().plan ? watchLimits(sync.account().plan, role) : () => {}) }),
+  });
   const search = createSearch(store); // before the views, so they redraw with the query already reset
   const changes = createChangeView(store);
+  let sync = null; // with an account, what keeps its roles in the cloud
   let autosave = null; // created after startup; the Opciones dialog may change the interval before (or without) it
   const onMaps = () => !document.getElementById('places').hidden;
   const onMatrix = () => !document.getElementById('matrix').hidden;
   // What is found or located is seen on a map: from the matrix, on the one of relations.
   const leaveMatrix = () => onMatrix() && document.getElementById('tab-map').click();
   const viewMenus = createViewMenus({ map: () => map, places: () => places, onMaps, onMatrix, showMaps: () => onMaps() || document.getElementById('tab-places').click() });
-  const files = createRoleFiles(store, { loading, onSaved: () => autosave?.saveNow(), onLoaded: () => home.hide() });
+  const files = createRoleFiles(store, { loading, onSaved: () => autosave?.saveNow(), onLoaded: () => home.hide(), account: Boolean(account) });
+  let insisting = false; // "Guardar" was pressed: what it asks may interrupt the typing
+  // "Guardar" with an account: at once, and what could not be is said.
+  async function saveToCloud() {
+    const { id } = store.activeRole();
+    insisting = true;
+    await sync.sendNow();
+    insisting = false;
+    const { kind, message } = sync.state(id);
+    if (kind === 'refused' || kind === 'signed-out') window.alert(message);
+  }
   mountTopbar(document.getElementById('topbar'), store, {
     files,
     onHome: goHome,
+    cloud: account && { save: saveToCloud },
     // "Exportar PNG" exports the map on screen; from the matrix, the one of relations.
     onExport: async () => {
       if (document.getElementById('places').hidden) return exportPng(map.exportCanvas(), store.activeRole().name);
@@ -239,6 +285,7 @@ async function main() {
   const map = mountMap(document.getElementById('map'), store, { loading, search, changes, sheet });
   const places = mountPlaces(document.getElementById('places'), store, {
     loading,
+    imageLimits: account && { maxBytes: MAX_CHOSEN_BYTES, fit: fitForAccount },
     search,
     changes,
     sheet,
@@ -262,9 +309,57 @@ async function main() {
     uncover();
   });
 
+  const sameAccount = () => (session?.user()?.id ?? null) === account;
+  // An image within what the account admits.
+  async function fitForAccount(image) {
+    return fitImage(image, { maxBytes: sync.account().plan?.max_image_bytes ?? 2 * 1024 * 1024 });
+  }
+  const typing = () => document.activeElement?.matches('input:not([type=checkbox], [type=radio], [type=range]), textarea, select') ?? false;
+  if (account) {
+    sync = createSync(store, {
+      server: createServer(session.client, account, sameAccount),
+      autosave: { flush: async () => autosave?.flush() },
+      signedIn: sameAccount,
+      ask: askConflict,
+      tell: (text) => warn(text),
+      openId: () => (home.isOpen() ? null : store.getState().activeId),
+      // Not in the middle of something, nor in sight of the players.
+      free: () => !document.querySelector('dialog[open]') && !isLoadingActive() && (home.isOpen() || !(document.body.classList.contains('players') || (typing() && !insisting))),
+      onLeave: (why) => {
+        sheet.close();
+        places.leaveMode();
+        if (why === 'deleted') {
+          rememberOpen(null);
+          home.show();
+        }
+      },
+      fit: fitForAccount,
+      prepare: (role) => layoutIfUnplacedAsync(role),
+      cache: cloudCache(account),
+    });
+    mountSaveState(document.getElementById('unsaved'), store, sync);
+  }
+  // Brings a role that is only in the cloud, or its last version.
+  async function openRole(id) {
+    const { ok, message } = await withLoading(loading, { message: 'Abriendo el rol…' }, () => sync.open(id));
+    if (!ok && message) window.alert(message);
+    return ok;
+  }
+  async function copyRoles({ asked = true } = {}) {
+    const roles = await guestRoles();
+    if (!roles.length) {
+      if (asked) window.alert('En este equipo no hay roles guardados como invitado.');
+      return;
+    }
+    const { plan } = sync.account();
+    for (const role of await chooseRoles(roles, plan && Math.max(0, plan.max_roles - sync.cards().length))) {
+      store.addLoadedRole({ ...role, id: crypto.randomUUID() });
+    }
+    sync.sendNow();
+  }
+
   let reloading = false;
   let leaving = false; // the page goes away with everything stored: nothing to ask
-  const sameAccount = () => (session?.user()?.id ?? null) === account;
 
   // Loads the page again, for whoever is in now. What could not be stored makes the browser ask first.
   async function reload() {
@@ -272,8 +367,13 @@ async function main() {
     reloading = true;
     rememberOpen(null);
     await autosave?.flush();
-    leaving = autosave ? !autosave.pending() : !store.isDirty();
+    leaving = !store.isDirty() || (autosave ? !autosave.pending() : false);
     location.reload();
+  }
+  // The session ended and the same person came back: what was waiting goes, and the page starts again.
+  async function resume() {
+    await sync.refresh();
+    if (!sync.pending().length) reload();
   }
   function stays() {
     if (!sameAccount()) reload();
@@ -284,9 +384,15 @@ async function main() {
     if (home.isOpen() && !sameAccount() && !(account && store.isDirty())) reload();
   }
   async function logOut() {
+    await sync.sendNow();
+    const left = sync.pending();
+    const names = left.map((name) => `«${name}»`).join(', ');
+    if (left.length && !window.confirm(`Hay cambios que no están en la nube, en ${names}. Si cierras la sesión se perderán. ¿Cerrarla de todos modos?`)) return false;
     reloading = leaving = true;
+    sync.stop();
     autosave?.stop();
     await session.logOut();
+    cloudCache(account).clear();
     await storage?.destroy();
     rememberOpen(null);
     location.reload();
@@ -299,14 +405,15 @@ async function main() {
     onOpen: () => {
       rememberOpen(store.getState().activeId);
       autosave?.saveNow(); // so that a reload finds the role
-      if (!tutorialSeen()) startTutorial();
+      if (!tutorialSeen()) startTutorial({ account: Boolean(account) });
     },
     onChange: () => autosave?.saveNow(),
     onEntrance: () => entrance.show(),
     session,
     logOut,
+    cloud: account && { sync, open: openRole, copyRoles },
   });
-  const entrance = mountEntrance(document.getElementById('entrance'), { behind: document.getElementById('home'), stays, onEnter: () => home.focus(), session });
+  const entrance = mountEntrance(document.getElementById('entrance'), { behind: document.getElementById('home'), stays, onEnter: () => (home.focus(), account && resume()), session });
   session?.subscribe(followAccount);
   // Leaves the role as a reload would find it: what was being typed applied, no mode and no sheet.
   function goHome(e) {
@@ -318,6 +425,7 @@ async function main() {
     rememberOpen(null);
     home.show();
     autosave?.saveNow();
+    sync?.sendNow().then(() => sync.refresh());
     followAccount();
   }
 
@@ -330,7 +438,7 @@ async function main() {
   if (storage) {
     autosave = createAutosave(store, storage, {
       getIntervalMs: () => (account ? ACCOUNT_SAVE_MS : getAutosaveMinutes() * 60000),
-      onProblem: (kind) => warn(messages[kind]),
+      onProblem: (kind) => reloading || warn(messages[kind]), // leaving, the browser itself asks if something would be lost
       alreadyStored,
     });
   }
@@ -344,6 +452,25 @@ async function main() {
     home.show();
     if (fromEmail) entrance.show(session.start);
     else if (!session?.user() && !isGuest()) entrance.show();
+  }
+
+  if (account) {
+    let looked = Date.now();
+    const look = () => {
+      looked = Date.now();
+      return sync.refresh();
+    };
+    // Going away sends at once; coming back looks for what another computer did.
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) sync.sendNow();
+      else if (Date.now() - looked > LOOK_AGAIN_MS) look();
+    });
+    window.addEventListener('online', look);
+    look().then(() => {
+      if (!home.isOpen() || !entrance.isHidden() || !sync.account().plan || localStorage.getItem(copyKey(account))) return;
+      localStorage.setItem(copyKey(account), '1');
+      copyRoles({ asked: false });
+    });
   }
 
   // Inside the .exe the window is told whether there is anything to lose, so that a Windows shutdown

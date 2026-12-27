@@ -1,5 +1,7 @@
 // The limits of the plan of an account, as the server gives them, said in Spanish.
 
+import { RoleError } from '../model/role.js';
+
 const MB = 1024 * 1024;
 export const megas = (bytes) => `${(bytes / MB).toLocaleString('es-ES', { maximumFractionDigits: 1 })} MB`;
 
@@ -20,6 +22,16 @@ export const isLimit = (code) => Object.hasOwn(TEXTS, code);
 export const limitText = (code, plan, over) => (plan ? TEXTS[code](plan, over) : 'Se ha llegado a un límite de tu cuenta.');
 
 const COUNTS = [['limit_characters', 'max_characters', 'characters'], ['limit_scenes', 'max_scenes', 'scenes'], ['limit_maps', 'max_maps', 'maps']];
+
+// What an edit may not pass: remembers a role before it, and `check` throws if the edit adds over a limit.
+export function watchLimits(plan, role) {
+  const before = COUNTS.map(([, , list]) => role[list].length);
+  return function check() {
+    COUNTS.forEach(([code, max, list], i) => {
+      if (role[list].length > plan[max] && role[list].length > before[i]) throw new RoleError(limitText(code, plan));
+    });
+  };
+}
 
 // By how much a role passes the limit of a code, or 0.
 export function overBy(code, plan, role, bytes = 0) {

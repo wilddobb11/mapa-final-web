@@ -6,8 +6,8 @@ const LABELS = { 0: 'Desactivado', 1: '1 minuto', 60: '1 hora' };
 const labelOf = (minutes) => LABELS[minutes] ?? `${minutes} minutos`;
 const CHANGE_LABELS = { matrix: 'Matriz', map: 'Relaciones', list: 'Lista de personajes', places: 'Mapas' };
 
-// The "Opciones" dialog.
-export function openOptions(returnFocus, { theme, onLayersPanelChange, onAutosaveChange, onChangeViewsChange }) {
+// The "Opciones" dialog. With an `account` the saving has nothing to choose.
+export function openOptions(returnFocus, { theme, onLayersPanelChange, onAutosaveChange, onChangeViewsChange, account }) {
   if (document.querySelector('dialog[open]')) return;
   const title = make('h2', { id: 'options-title', textContent: 'Opciones' });
   const select = make(
@@ -58,11 +58,15 @@ export function openOptions(returnFocus, { theme, onLayersPanelChange, onAutosav
     title,
     make('div', { className: 'options-row' }, make('label', { htmlFor: themeSelect.id, textContent: 'Tema' }), themeSelect),
     make('div', { className: 'options-row' }, make('label', { htmlFor: panelSelect.id, textContent: 'Paneles de la derecha' }), panelSelect),
-    make('div', { className: 'options-row' }, make('label', { htmlFor: select.id, textContent: 'Autoguardar cada' }), select),
-    make('p', {
-      className: 'hint',
-      textContent: 'Solo se guarda si hay cambios y no se guarda al cerrar la página. Usa «Guardar» para tener un archivo.',
-    }),
+    ...(account
+      ? []
+      : [
+          make('div', { className: 'options-row' }, make('label', { htmlFor: select.id, textContent: 'Autoguardar cada' }), select),
+          make('p', {
+            className: 'hint',
+            textContent: 'Solo se guarda si hay cambios y no se guarda al cerrar la página. Usa «Guardar» para tener un archivo.',
+          }),
+        ]),
     changeViews,
     make('div', { className: 'tutorial-actions' }, close),
   );

@@ -34,7 +34,8 @@ const SCROLL_STEP = 12;
 
 // `onShow` runs before it opens and `onMode(mode)` when "Fijar" is pressed.
 // `mapId` is the map on screen, `showMap` puts another there, and the map actions are those of the "Mapas" menu.
-export function createLayersPanel(store, { loading, mapId, showMap, newMap, renameMap, deleteMap, onToggle, onShow, onMode, home }) {
+// `images`: { maxBytes, fit } of an account, for the backgrounds chosen; a guest has none.
+export function createLayersPanel(store, { loading, images, mapId, showMap, newMap, renameMap, deleteMap, onToggle, onShow, onMode, home }) {
   let mode = getLayersPanel();
   let open = mode === 'fixed';
   let players = false;
@@ -61,13 +62,16 @@ export function createLayersPanel(store, { loading, mapId, showMap, newMap, rena
     const file = input.files[0];
     input.value = '';
     if (!file) return;
-    const problem = checkImageFile(file);
+    const problem = checkImageFile(file, images?.maxBytes);
     if (problem) return window.alert(problem);
     const to = imageFor;
     const { id, sceneId } = store.activeRole();
     let image;
     try {
-      image = await withLoading(loading, { message: 'Preparando la imagen…', delay: 0 }, () => readBackground(file));
+      image = await withLoading(loading, { message: 'Preparando la imagen…', delay: 0 }, async () => {
+        const read = await readBackground(file);
+        return images ? images.fit(read) : read;
+      });
     } catch (error) {
       console.warn(error);
       return window.alert('No se ha podido leer la imagen.');

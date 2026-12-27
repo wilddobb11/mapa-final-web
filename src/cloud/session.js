@@ -131,20 +131,30 @@ function openStorage() {
   }
 }
 
+// What is waited for: more for what is large, at 200 kbit/s at least.
+function timeoutFor(input, { body, method = 'GET' }) {
+  const size = body?.size ?? body?.length ?? (body instanceof FormData ? [...body.values()].reduce((n, v) => n + (v.size ?? v.length), 0) : 0);
+  const reading = method === 'GET' && !String(input).includes('/auth/') ? 60000 : 0;
+  return Math.max(TIMEOUT_MS + size / 25, reading);
+}
+
 // The session of the real page. Takes the link out of the address, for a reload not to use it again.
+// `client` is for src/cloud/server.js.
 export function connect({ url, key }, redirectTo) {
   const link = readLink(location.hash);
   if (link) history.replaceState(null, '', location.pathname + location.search);
   const waitFetch = (input, init = {}) => {
-    const limit = AbortSignal.timeout(TIMEOUT_MS);
+    const limit = AbortSignal.timeout(timeoutFor(input, init));
     return fetch(input, { ...init, signal: init.signal ? AbortSignal.any([init.signal, limit]) : limit });
   };
   const kept = openStorage();
   const storage = kept ?? { getItem: () => null, setItem() {}, removeItem() {} };
   const auth = { flowType: 'implicit', detectSessionInUrl: false, storage };
   const global = { fetch: waitFetch };
-  return createSession({
-    client: createClient(url, key, { global, auth: { ...auth, storageKey: STORAGE_KEY } }),
+  // Without the retries of the library: they hide for seconds that there is no connection, and sync.js has its own.
+  const client = createClient(url, key, { db: { retry: false }, global, auth: { ...auth, storageKey: STORAGE_KEY } });
+  const session = createSession({
+    client,
     recovery: createClient(url, key, { global, auth: { ...auth, storageKey: `${STORAGE_KEY}-link`, persistSession: false, autoRefreshToken: false } }),
     link,
     storage,
@@ -152,4 +162,5 @@ export function connect({ url, key }, redirectTo) {
     redirectTo,
     blocked: !kept,
   });
+  return { ...session, client };
 }

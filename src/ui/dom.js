@@ -2,6 +2,7 @@
 
 import { FileFormatError } from '../model/fileFormat.js';
 import { CsvError } from '../model/csv.js';
+import { RoleError } from '../model/role.js';
 
 // A new element with those properties and children.
 export function make(tag, props = {}, ...children) {
@@ -42,7 +43,7 @@ export function filePicker(accept, onFile) {
     try {
       await onFile(file);
     } catch (error) {
-      const known = error instanceof FileFormatError || error instanceof CsvError;
+      const known = error instanceof FileFormatError || error instanceof CsvError || error instanceof RoleError;
       window.alert(known ? error.message : 'No se ha podido leer el archivo.');
       if (!known) console.error(error);
     }

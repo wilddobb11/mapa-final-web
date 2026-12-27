@@ -50,14 +50,28 @@ async function person(browser, { init, width = 1366 } = {}) {
   const context = await browser.createBrowserContext({ downloadBehavior: { policy: 'deny' } });
   const errors = [];
   const dialogs = [];
+  // `net`: null, 'cut' or 'silent', for the server; `yes`: the answer to the questions of the browser.
+  const self = {
+    net: null,
+    yes: true,
+    async told(text) {
+      for (let i = 0; i < 50 && !dialogs.at(-1)?.includes(text); i++) await new Promise((r) => setTimeout(r, 100));
+      expect(dialogs.at(-1)?.includes(text), `expected the notice "${text}", got "${dialogs.at(-1)}"`);
+    },
+  };
   async function tab(url = PAGE) {
     const page = await context.newPage();
     await page.setViewport({ width, height: 768 });
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => m.type() === 'error' && !/Failed to load resource|ERR_/.test(m.text()) && errors.push(m.text()));
-    page.on('dialog', (d) => (dialogs.push(d.type() === 'beforeunload' ? '' : d.message()), d.accept(d.defaultValue()).catch(() => {})));
+    page.on('dialog', (d) => (dialogs.push(d.type() === 'beforeunload' ? '' : d.message()), (self.yes ? d.accept(d.defaultValue()) : d.dismiss()).catch(() => {})));
     await page.evaluateOnNewDocument(() => localStorage.setItem('friends:tutorial-seen', '1'));
     if (init) await page.evaluateOnNewDocument(init);
+    await page.setRequestInterception(true);
+    page.on('request', (r) => {
+      if (!self.net || !r.url().startsWith(server.url)) return r.continue();
+      if (self.net === 'cut') r.abort();
+    });
     const requests = [];
     page.on('request', (r) => r.url().startsWith(server.url) && r.method() !== 'OPTIONS' && requests.push(r.url()));
     await page.goto(url);
@@ -78,7 +92,7 @@ async function person(browser, { init, width = 1366 } = {}) {
         await until('#home', false, 'the role is not open');
       },
       async back() {
-        await page.click('[aria-label="Mis roles"]');
+        await page.$eval('[aria-label="Mis roles"]', (b) => b.click()); // not the mouse: two quick clicks at a point count as one
         await until('#home', true, 'it does not go back');
       },
       atEntrance: () => until('#entrance', true, 'it does not show the entrance'),
@@ -110,9 +124,68 @@ async function person(browser, { init, width = 1366 } = {}) {
           .catch(async () => Promise.reject(new Error(`expected "${text}", says "${await page.$eval('#entrance [role=status]', (e) => e.textContent)}"`)));
       },
       account: () => page.$eval('#home .to-entrance', (b) => b.textContent),
+      // Goes in with an account, and says no to copying the roles of the guest.
+      async logIn(email) {
+        await this.fill(email, PASSWORD);
+        await this.atHome();
+        await until('#home', true, 'not in "Mis roles"');
+      },
+      openRole: async (name) => {
+        await page.waitForFunction((n) => [...document.querySelectorAll('#home .role-open')].some((b) => b.textContent === n), { timeout: 10000 }, name).catch(() => Promise.reject(new Error(`no card ${name}`)));
+        await page.evaluate((n) => [...document.querySelectorAll('#home .role-open')].find((b) => b.textContent === n).click(), name);
+        await until('#home', false, 'the role is not open');
+      },
+      async addCharacter(name) {
+        const input = await page.$('.add-row input');
+        if (!input || !(await input.isVisible())) await page.click('[title="Añadir personaje"]');
+        await page.waitForSelector('.add-row input', { visible: true, timeout: 5000 });
+        await page.type('.add-row input', name);
+        await page.keyboard.press('Enter');
+      },
+      characters: () => page.$$eval('.character-list li', (all) => all.map((li) => li.textContent.trim())),
+      state: () => page.$eval('#unsaved', (e) => e.textContent),
+      stateIs: (text) => page.waitForFunction((t) => document.querySelector('#unsaved').textContent === t, { timeout: 25000 }, text).catch(async () => Promise.reject(new Error(`expected "${text}", says "${await page.$eval('#unsaved', (e) => `${e.textContent}: ${e.title}`)}"`))),
+      dialog: (text) => page.waitForFunction((t) => document.querySelector('dialog[open]')?.textContent.includes(t), { timeout: 15000 }, text).catch(() => Promise.reject(new Error(`no dialog "${text}"`))),
+      // Looks at the cloud now, as when the connection comes back.
+      look: () => page.evaluate(() => void window.dispatchEvent(new Event('online'))),
+      async save() {
+        await this.press('Guardar', '#topbar');
+        await this.stateIs('Guardado');
+      },
+      // Imports a file in the page, made there by `make`.
+      importRole: async (make, ...args) => {
+        await page.evaluate(`(async () => {
+          const text = await (${make})(...${JSON.stringify(args)});
+          const input = document.querySelector('input[accept*=json]');
+          const files = new DataTransfer();
+          files.items.add(new File([text], 'x.json', { type: 'application/json' }));
+          input.files = files.files;
+          input.dispatchEvent(new Event('change'));
+        })()`);
+        await until('#home', false, 'the file is not open');
+      },
+      // The file "Exportar…" gives of the open role.
+      exported: () =>
+        page.evaluate(async () => {
+          const blobs = [];
+          const create = URL.createObjectURL;
+          URL.createObjectURL = (blob) => (blobs.push(blob), create.call(URL, blob));
+
+          [...document.querySelectorAll('.menu-bar button')].find((b) => b.textContent === 'Archivo').click();
+          [...document.querySelectorAll('.menu button')].filter((b) => b.textContent === 'Exportar…')[0].click();
+          for (let i = 0; i < 100 && !blobs.length; i++) await new Promise((r) => setTimeout(r, 50));
+          URL.createObjectURL = create;
+          return JSON.parse(await blobs[0].text());
+        }),
+      cardNote: (name) => page.evaluate((n) => [...document.querySelectorAll('.role-card')].find((c) => c.querySelector('.role-open').textContent === n)?.querySelector('.role-unsaved')?.textContent ?? '', name),
+      async menuOf(name, label) {
+        await page.evaluate((n) => [...document.querySelectorAll('.role-card')].find((c) => c.querySelector('.role-open').textContent === n).querySelector('.role-more').click(), name);
+        await page.evaluate((l) => [...document.querySelectorAll('.context-menu button')].find((b) => b.textContent === l).click(), label);
+      },
+      cards: (n) => page.waitForFunction((k) => document.querySelectorAll('.role-card').length === k, { timeout: 10000 }, n).catch(async () => Promise.reject(new Error(`expected ${n} cards, ${await page.$$eval('.role-card', (c) => c.length)}`))),
     };
   }
-  return { tab, errors, dialogs };
+  return Object.assign(self, { tab, errors, dialogs, pages: () => context.pages() });
 }
 
 const checks = {
@@ -260,13 +333,220 @@ const checks = {
     expect(left.join() === 'friends', `left on the computer: ${left.join()}`);
     expect(!p.dialogs.some((d) => d === ''), 'it asked before loading the page again');
   },
+  'a role with its map and image opens the same on another computer, and its changes come back': async (browser) => {
+    const { email, id: owner } = await newAccount(server);
+    const [one, two] = [await person(browser), await person(browser)];
+    const a = await one.tab();
+    await a.logIn(email);
+    // A photograph that weighs too much: noise, which is not compressed.
+    await a.importRole(async () => {
+      const canvas = document.createElement('canvas');
+      [canvas.width, canvas.height] = [1800, 1500];
+      const ctx = canvas.getContext('2d');
+      const noise = ctx.createImageData(1800, 1500);
+      for (let i = 0; i < noise.data.length; i += 65536) crypto.getRandomValues(noise.data.subarray(i, i + 65536));
+      for (let i = 3; i < noise.data.length; i += 4) noise.data[i] = 255;
+      ctx.putImageData(noise, 0, 0);
+      const layer = { id: 'capa', nombre: 'Base', imagen: 0, lugares: [{ id: 'sitio', nombre: 'Taberna', color: '#aa0000', forma: { type: 'pin', x: 1700, y: 1400 } }] };
+      return JSON.stringify({
+        formato: 'matriz-relaciones', version: 3, nombre: 'Viaje', personajes: [{ nombre: 'Ana', color: '#112233' }, { nombre: 'Beto', color: '#445566' }],
+        posiciones: [], estados: [], tablas: [[[0, 1, 5, 'amigos']]], imagenes: [{ datos: canvas.toDataURL('image/png'), ancho: 1800, alto: 1500 }],
+        mapas: [{ nombre: 'Costa' }], contenidos: [{ capas: [layer], borrados: [] }],
+        escenas: [{ nombre: 'Uno', tabla: 0, estados: {}, mapas: { 0: 0 }, ubicaciones: { 0: [0, 'capa', 10, 20] }, grupos: [] }], escenaActual: 0,
+      });
+    });
+    await a.save();
+    const [size] = sql(`select metadata ->> 'size' from storage.objects where name like '${owner}/%'`).split('\n');
+    expect(Number(size) > 0 && Number(size) <= 2097152, `the image takes ${size}`);
+    const b = await two.tab();
+    await b.logIn(email);
+    await b.openRole('Viaje');
+    const [mine, theirs] = [await a.exported(), await b.exported()];
+    expect(theirs.imagenes[0].ancho === 1800, 'the image changed its size on the map');
+    expect(JSON.stringify({ ...mine, imagenes: 0 }) === JSON.stringify({ ...theirs, imagenes: 0 }), 'the role is not the same');
+    await b.addCharacter('Carla');
+    await b.save();
+    await a.look();
+    await a.page.waitForFunction(() => document.querySelector('.character-list').textContent.includes('Carla'), { timeout: 10000 });
+    await one.told('ha cambiado en otro ordenador');
+    for (const p of [one, two]) expect(p.errors.length === 0, p.errors.join());
+  },
+  'the same role changed on two computers: it asks, and both can be kept': async (browser) => {
+    const { email } = await newAccount(server);
+    const [one, two] = [await person(browser), await person(browser)];
+    const a = await one.tab();
+    await a.logIn(email);
+    await a.create();
+    await a.addCharacter('Ana');
+    await a.save();
+    const b = await two.tab();
+    await b.logIn(email);
+    await b.openRole('Rol 1');
+    await b.addCharacter('De B');
+    await b.save();
+    await a.addCharacter('De A');
+    await a.press('Guardar', '#topbar');
+    await a.dialog('ha cambiado en otro ordenador');
+    await a.press('Decidir después');
+    await a.stateIs('No se ha guardado en la nube');
+    await a.press('Guardar', '#topbar');
+    await a.dialog('ha cambiado en otro ordenador');
+    await a.press('Conservar los dos');
+    await a.stateIs('Guardado');
+    expect((await a.characters()).join().includes('De A'), 'mine is not the one open');
+    await a.back();
+    expect((await a.roles()).sort().join() === 'Rol 1,Rol 1 (copia)', (await a.roles()).join());
+    await b.back();
+    await b.look();
+    await b.cards(2);
+    await b.openRole('Rol 1 (copia)');
+    expect((await b.characters()).join().includes('De A'), 'the copy is not in the cloud');
+    for (const p of [one, two]) expect(p.errors.length === 0, p.errors.join());
+  },
+  'without connection: it is edited, closed, opened and sent on coming back': async (p) => {
+    const { email, id } = await newAccount(server);
+    const s = await p.tab();
+    await s.logIn(email);
+    await s.create();
+    await s.addCharacter('Ana');
+    await s.save();
+    p.net = 'cut';
+    await s.addCharacter('Beto');
+    await s.press('Guardar', '#topbar');
+    await s.stateIs('Sin conexión');
+    await s.page.close({ runBeforeUnload: true });
+    await new Promise((r) => setTimeout(r, 500));
+    expect(!p.dialogs.includes(''), 'it asked on closing, with everything on the computer');
+    const again = await p.tab();
+    await again.openRole('Rol 1');
+    expect((await again.characters()).length === 2, 'what was typed is missing');
+    await again.back();
+    p.net = null;
+    await again.look();
+    for (let i = 0; i < 50 && sql(`select characters from public.roles where owner = '${id}'`) !== '2'; i++) await new Promise((r) => setTimeout(r, 100));
+    expect(sql(`select characters from public.roles where owner = '${id}'`) === '2', 'not sent on coming back');
+  },
+  'the limits are said before anything is lost': async (p) => {
+    const { email } = await newAccount(server);
+    const s = await p.tab();
+    await s.logIn(email);
+    const many = (n) => JSON.stringify({ formato: 'matriz-relaciones', version: 3, nombre: `De ${n}`, personajes: Array.from({ length: n }, (_, i) => ({ nombre: `P${i}`, color: '#112233' })), posiciones: Array.from({ length: n }, (_, i) => [i * 50, 0]), estados: [], tablas: [[]], imagenes: [], mapas: [], contenidos: [], escenas: [{ nombre: 'Uno', tabla: 0, estados: {}, mapas: {} }], escenaActual: 0 });
+    await s.importRole(many, 150);
+    await s.save();
+    await s.addCharacter('Uno más');
+    await s.page.waitForFunction(() => document.querySelector('#panel, #characters').textContent.includes('150 personajes'), { timeout: 5000 }).catch(() => Promise.reject(new Error('it does not say why')));
+    expect((await s.characters()).length === 150, 'it was added');
+    await s.back();
+    await s.importRole(many, 153);
+    await s.press('Guardar', '#topbar');
+    await s.stateIs('No se ha guardado en la nube');
+    await s.page.waitForFunction(() => document.querySelector('#unsaved').title.includes('sobran 3'), { timeout: 5000 });
+    await p.told('sobran 3');
+    await s.back();
+    for (let i = 0; i < 8; i++) {
+      await s.create();
+      await s.back();
+    }
+    await s.cards(10);
+    await s.press('Crear rol');
+    await p.told('10 roles');
+    expect((await s.roles()).length === 10, 'an eleventh role');
+    expect((await s.cardNote('De 153')).includes('sobran 3'), await s.cardNote('De 153'));
+  },
+  'the roles of the guest are offered once, and copied without touching them': async (p) => {
+    const { email } = await newAccount(server);
+    const s = await p.tab();
+    await s.press('Entrar como invitado');
+    await s.create();
+    await s.addCharacter('Ana');
+    await s.back();
+    await s.press('Iniciar sesión');
+    await s.logIn(email);
+    await s.dialog('Copiar roles a mi cuenta');
+    expect(!(await s.page.$eval('dialog[open]', (d) => d.textContent)).includes('Ejemplo'), 'it offers the example');
+    await s.press('Copiar a mi cuenta');
+    await s.cards(1);
+    await s.page.waitForFunction(() => !document.querySelector('.role-unsaved'), { timeout: 15000 });
+    await s.page.reload();
+    await s.page.waitForSelector('.role-card');
+    await new Promise((r) => setTimeout(r, 1000));
+    expect(!(await s.page.$('dialog[open]')), 'it offers them again');
+    await s.press('Mi cuenta');
+    await s.press('Cerrar sesión');
+    await s.atEntrance();
+    await s.press('Entrar como invitado');
+    await s.cards(2);
+  },
+  'logging out with something not sent asks first': async (p) => {
+    const { email } = await newAccount(server);
+    const s = await p.tab();
+    await s.logIn(email);
+    await s.create();
+    await s.save();
+    p.net = 'cut';
+    await s.addCharacter('Ana');
+    await s.back();
+    p.yes = false;
+    await s.press('Mi cuenta');
+    await s.press('Cerrar sesión');
+    await s.page.waitForFunction(() => [...document.querySelectorAll('dialog[open] button')].some((b) => b.textContent === 'Cerrar sesión'), { timeout: 20000 });
+    expect(p.dialogs.at(-1).includes('«Rol 1»') && p.dialogs.at(-1).includes('se perderán'), p.dialogs.at(-1));
+    expect((await s.roles()).length === 1, 'it went out all the same');
+    p.yes = true;
+    p.net = null;
+    await s.press('Cerrar sesión');
+    await s.atEntrance();
+    await s.logIn(email);
+    await s.openRole('Rol 1');
+    expect((await s.characters()).length === 1, 'the change was lost');
+  },
+  'deleting reaches the other computer, and needs connection': async (browser) => {
+    const { email } = await newAccount(server);
+    const [one, two] = [await person(browser), await person(browser)];
+    const a = await one.tab();
+    await a.logIn(email);
+    await a.create();
+    await a.save();
+    const b = await two.tab();
+    await b.logIn(email);
+    await b.openRole('Rol 1');
+    await a.back();
+    one.net = 'cut';
+    await a.menuOf('Rol 1', 'Eliminar…');
+    await one.told('hace falta conexión');
+    expect((await a.roles()).length === 1, 'it was deleted here');
+    one.net = null;
+    await a.menuOf('Rol 1', 'Eliminar…');
+    await a.cards(0);
+    await b.look();
+    await b.cards(0);
+    await two.told('se ha eliminado en otro ordenador');
+    for (const p of [one, two]) expect(p.errors.length === 0, p.errors.join());
+  },
+  'a tab left open sends nothing to another account that logs in': async (p) => {
+    const [first, second] = [await newAccount(server), await newAccount(server)];
+    const a = await p.tab();
+    await a.logIn(first.email);
+    await a.create();
+    await a.save();
+    const b = await p.tab();
+    await b.press('Mi cuenta');
+    await b.press('Cerrar sesión');
+    await b.atEntrance();
+    await b.logIn(second.email);
+    await a.page.bringToFront();
+    await a.addCharacter('Secreto');
+    await a.press('Guardar', '#topbar');
+    await a.stateIs('Sesión cerrada');
+    await new Promise((r) => setTimeout(r, 1000));
+    expect(sql(`select count(*) from public.roles where owner = '${second.id}'`) === '0', 'the other account has it');
+  },
   'without the server: it says so, and a guest and an open session go on': async (p) => {
     const { email } = await newAccount(server);
     const s = await p.tab();
     await s.fill(email, PASSWORD);
     await s.atHome();
-    await s.page.setRequestInterception(true);
-    s.page.on('request', (r) => (r.url().startsWith(server.url) ? r.abort() : r.continue()));
+    p.net = 'cut';
     await s.page.reload();
     await s.page.waitForSelector('#home h1');
     expect((await s.account()) === 'Mi cuenta', 'the session was forgotten');
@@ -281,8 +561,7 @@ const checks = {
   },
   'a server that does not answer stops being waited for': async (p) => {
     const s = await p.tab();
-    await s.page.setRequestInterception(true);
-    s.page.on('request', (r) => (r.url().startsWith(server.url) ? null : r.continue()));
+    p.net = 'silent';
     await s.fill('ana@example.test', PASSWORD);
     expect(await s.page.$eval('#entrance form button', (b) => b.disabled && b.textContent === 'Entrando…'), 'it does not say it is waiting');
     await s.says('No hay conexión');
@@ -324,11 +603,15 @@ async function worker() {
   for (let next; (next = waiting.shift()); ) {
     const [name, check] = next;
     let timer;
+    let failing; // its tabs, looked at with DEBUG=1
     const late = new Promise((_, reject) => (timer = setTimeout(() => reject(new Error('it takes too long')), TIMEOUT)));
     const work = async () => {
       if (check.toString().startsWith('async (browser)')) return check(browser);
       const p = await person(browser);
-      await check(p);
+      failing = p.pages;
+      await check(p).catch((error) => {
+        throw new Error(`${error.message} [dialogs: ${p.dialogs.join(' / ')}]`);
+      });
       expect(p.errors.length === 0, `page errors: ${p.errors.join(' | ')}`);
     };
     try {
@@ -337,6 +620,7 @@ async function worker() {
     } catch (error) {
       failed++;
       console.log(`FAIL ${name}: ${error.message}`);
+      if (process.env.DEBUG && failing) for (const pg of await failing()) console.log(await Promise.race([new Promise((r) => setTimeout(r, 2000, 'blocked')), pg.evaluate(() => [location.href, document.querySelector('#entrance').hidden, document.querySelector('#entrance [role=status]').textContent, document.querySelector('#home').hidden, localStorage.getItem('friends:session')?.slice(0, 40)].join(' | ')).catch((e) => e.message)]));
     } finally {
       clearTimeout(timer);
     }

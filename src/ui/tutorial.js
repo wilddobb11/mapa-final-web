@@ -96,7 +96,11 @@ const STEPS = [
   },
   {
     title: 'Guardar, cargar y exportar',
-    body: () => [
+    body: ({ account }) => account ? [
+      p('Tu trabajo se guarda solo en tu cuenta, unos segundos después de cada cambio. Arriba dice «Guardado» cuando ya está en la nube; «Guardar» (o Ctrl+S) lo hace en el momento.'),
+      p('Sin conexión puedes seguir: se guarda en este equipo y se envía cuando vuelva.'),
+      p('Para tener un archivo, «Exportar…», en «Archivo» o en la tarjeta del rol. «Importar…», en «Mis roles», lo añade como un rol nuevo.'),
+    ] : [
       p('El navegador autoguarda tu trabajo, pero la copia segura es el archivo: «Guardar» (o Ctrl+S) descarga el rol abierto en un .json.'),
       p('En «Mis roles», «Importar…» abre un .json y lo añade como un rol nuevo. En «Archivo», «Exportar PNG…» crea una imagen del mapa que estás viendo y «Opciones…» tiene el tema claro u oscuro y el autoguardado.'),
       p('El aviso «Sin guardar en archivo» indica que el rol tiene cambios que no están en ningún .json.'),
@@ -121,7 +125,7 @@ function markSeen() {
 }
 
 // The step by step tutorial dialog.
-export function startTutorial() {
+export function startTutorial({ account = false } = {}) {
   if (document.querySelector('dialog.tutorial[open]')) return;
   let step = 0;
 
@@ -139,7 +143,7 @@ export function startTutorial() {
   function render() {
     counter.textContent = `Paso ${step + 1} de ${STEPS.length}`;
     title.textContent = STEPS[step].title;
-    content.replaceChildren(...STEPS[step].body());
+    content.replaceChildren(...STEPS[step].body({ account }));
     previous.disabled = step === 0;
     next.textContent = step === STEPS.length - 1 ? 'Terminar' : 'Siguiente';
   }

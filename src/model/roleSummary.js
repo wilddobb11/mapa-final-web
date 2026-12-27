@@ -2,9 +2,9 @@
 
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-// "24 personajes · 3 mapas · 12 escenas".
+// "24 personajes · 3 mapas · 12 escenas", of a role or of its card in the cloud, which only has the numbers.
 export const countsText = ({ characters, maps, scenes }) =>
-  [count(characters.length, 'personaje', 'personajes'), count(maps.length, 'mapa', 'mapas'), count(scenes.length, 'escena', 'escenas')].join(' · ');
+  [count(characters.length ?? characters, 'personaje', 'personajes'), count(maps.length ?? maps, 'mapa', 'mapas'), count(scenes.length ?? scenes, 'escena', 'escenas')].join(' · ');
 
 // When it changed, seen from `now`; nothing for a role stored before there were dates.
 export function modifiedText(ms, now) {

@@ -2,14 +2,19 @@
 // It covers the app, which keeps its size below (the maps are measured) and cannot be reached meanwhile.
 
 import { openAccount } from './account.js';
+import { limitText, megas } from '../cloud/limits.js';
 import { byLastChange, countsText, modifiedText } from '../model/roleSummary.js';
 import { openContextMenu } from './contextMenu.js';
 import { ignoreSecondClick, make } from './dom.js';
 
+const NEAR = 0.8; // of the space of the account, to warn
+const MAX_NAME = 200; // as the server
+
 // `files` saves and loads the .json; `onOpen()` runs after showing the active role and `onChange()` after
 // an action, for it to be stored; `onEntrance()` goes to the entrance; `session` is the account, or null, and
-// `logOut()` closes it. `behind` are the elements of the app.
-export function mountHome(el, store, { files, behind, onOpen, onChange, onEntrance, session, logOut }) {
+// `logOut()` closes it. `cloud`, with an account: { sync, open(id), copyRoles() }, whose cards include the roles
+// not yet on this computer; `open` brings one, and answers false after saying why it could not. `behind` are the elements of the app.
+export function mountHome(el, store, { files, behind, onOpen, onChange, onEntrance, session, logOut, cloud }) {
   const button = (label, run, props) => {
     const b = make('button', { type: 'button', textContent: label, ...props });
     b.addEventListener('click', run);
@@ -19,13 +24,21 @@ export function mountHome(el, store, { files, behind, onOpen, onChange, onEntran
   const list = make('ul', { className: 'role-cards' });
   const empty = make('p', { className: 'home-empty', textContent: 'Aún no tienes roles. Crea el primero o importa uno desde un archivo.', hidden: true });
   const where = make('p', { className: 'hint' });
-  const account = button('', () => (session?.user() ? openAccount(session, { returnFocus: account, logOut }) : onEntrance()), { className: 'to-entrance' });
+  where.setAttribute('role', 'status');
+  const account = button('', () => (session?.user() ? openAccount(session, { returnFocus: account, logOut, copyRoles: cloud?.copyRoles }) : onEntrance()), { className: 'to-entrance' });
   function renderAccount() {
-    const inside = Boolean(session?.user());
-    account.textContent = inside ? 'Mi cuenta' : 'Iniciar sesión';
-    where.textContent = inside
-      ? 'Muy pronto tus roles se guardarán en tu cuenta. De momento se guardan solo en este equipo.'
-      : 'Tus roles se guardan en este equipo.';
+    account.textContent = session?.user() ? 'Mi cuenta' : 'Iniciar sesión';
+    if (!cloud) return void (where.textContent = 'Tus roles se guardan en este equipo.');
+    const { plan, used } = cloud.sync.account();
+    const { kind, message } = cloud.sync.state();
+    const full = plan && used >= plan.max_account_bytes * NEAR;
+    const n = cloud.sync.cards().length;
+    const parts = ['Tus roles se guardan en tu cuenta'];
+    if (plan) parts.push(`${n} de ${plan.max_roles} roles`, `${megas(used)} de ${megas(plan.max_account_bytes)}${full ? ': queda poco espacio' : ''}`);
+    if (['offline', 'signed-out'].includes(kind)) parts.push(message);
+    const text = parts.join(' · ');
+    if (where.textContent !== text) where.textContent = text;
+    where.classList.toggle('warn', Boolean(full) || ['offline', 'signed-out'].includes(kind));
   }
   session?.subscribe(renderAccount);
   renderAccount();
@@ -34,7 +47,7 @@ export function mountHome(el, store, { files, behind, onOpen, onChange, onEntran
     make(
       'div',
       { className: 'home-body' },
-      make('div', { className: 'home-head' }, title, button('Importar…', () => files.load()), button('Crear rol', create, { className: 'main' })),
+      make('div', { className: 'home-head' }, title, button('Importar…', () => fits() && files.load()), button('Crear rol', create, { className: 'main' })),
       where,
       empty,
       list,
@@ -42,6 +55,24 @@ export function mountHome(el, store, { files, behind, onOpen, onChange, onEntran
   );
 
   const isOpen = () => !el.hidden;
+  const cards = () => cloud?.sync.cards() ?? store.getState().roles;
+
+  // Whether one more role fits in the account; says so when it does not.
+  function fits() {
+    const plan = cloud?.sync.account().plan;
+    if (!plan || cards().length < plan.max_roles) return true;
+    window.alert(limitText('limit_roles', plan));
+    return false;
+  }
+  function validName(name) {
+    if (!cloud || name.length <= MAX_NAME) return true;
+    window.alert(`El nombre admite ${MAX_NAME} caracteres.`);
+    return false;
+  }
+  // Runs something on a role, bringing it first if it is only in the cloud.
+  async function withRole(id, run) {
+    if (!cloud || (await cloud.open(id))) run(store.getState().roles.find((r) => r.id === id));
+  }
 
   function show() {
     el.hidden = false;
@@ -60,29 +91,35 @@ export function mountHome(el, store, { files, behind, onOpen, onChange, onEntran
 
   function open(id, e) {
     ignoreSecondClick(e);
-    store.setActive(id);
-    hide();
+    withRole(id, () => {
+      store.setActive(id);
+      hide();
+    });
   }
 
   function create() {
-    const suggested = `Rol ${store.getState().roles.length + 1}`;
+    if (!fits()) return;
+    const suggested = `Rol ${cards().length + 1}`;
     const name = window.prompt('Nombre del nuevo rol:', suggested);
-    if (name === null) return;
+    if (name === null || !validName(name.trim())) return;
     store.addRole(name.trim() || suggested);
     hide();
   }
 
   function rename(role) {
     const name = window.prompt('Nuevo nombre del rol:', role.name);
-    if (name === null || !name.trim()) return;
+    if (name === null || !name.trim() || !validName(name.trim())) return;
     store.renameRole(role.id, name.trim());
     onChange();
   }
 
-  function remove(role) {
+  async function remove(role) {
     if (!window.confirm(`¿Eliminar el rol «${role.name}» con todo lo que contiene? No se puede deshacer.`)) return;
     const index = [...list.children].findIndex((card) => card.dataset.id === role.id);
-    store.deleteRole(role.id);
+    if (cloud) {
+      const { ok, message } = await cloud.sync.remove(role.id);
+      if (!ok) return window.alert(message);
+    } else store.deleteRole(role.id);
     // To the card that takes its place, or to the last one.
     ((list.children[index] ?? list.lastElementChild)?.querySelector('.role-open') ?? title).focus();
     onChange();
@@ -95,18 +132,27 @@ export function mountHome(el, store, { files, behind, onOpen, onChange, onEntran
       y: bottom,
       returnFocus: more,
       items: [
-        { label: 'Cambiar nombre…', run: () => rename(role) },
+        { label: 'Cambiar nombre…', run: () => withRole(role.id, rename) },
         {
           label: 'Duplicar',
           run: () => {
-            store.duplicateRole(role.id);
-            onChange();
+            if (!fits()) return;
+            withRole(role.id, () => {
+              store.duplicateRole(role.id);
+              onChange();
+            });
           },
         },
-        { label: 'Exportar…', run: () => files.save(role.id) },
+        { label: 'Exportar…', run: () => withRole(role.id, () => files.save(role.id)) },
         { label: 'Eliminar…', run: () => remove(role) },
       ],
     });
+  }
+
+  // What a card of an account says about its place: only when it is not the usual one.
+  function noteOf({ here, state }) {
+    if (state) return state.message;
+    return !here && cloud.sync.state().kind === 'offline' ? 'No está en este equipo: hace falta conexión' : '';
   }
 
   function card(role, now) {
@@ -121,7 +167,8 @@ export function mountHome(el, store, { files, behind, onOpen, onChange, onEntran
       make('p', { textContent: countsText(role) }),
       make('p', { textContent: modifiedText(role.modifiedAt, now) }),
     );
-    if (store.isDirty(role.id)) item.append(make('p', { className: 'role-unsaved', textContent: 'Sin guardar en archivo' }));
+    const note = cloud ? noteOf(role) : store.isDirty(role.id) && 'Sin guardar en archivo';
+    if (note) item.append(make('p', { className: 'role-unsaved', textContent: note }));
     item.dataset.id = role.id;
     return item;
   }
@@ -129,15 +176,17 @@ export function mountHome(el, store, { files, behind, onOpen, onChange, onEntran
   // The cards are made again on each change; the focus goes back to the same button of the same role.
   function render() {
     if (!isOpen()) return;
+    renderAccount();
     const focused = document.activeElement?.closest('.role-card')?.dataset.id;
     const which = document.activeElement?.classList.contains('role-more') ? '.role-more' : '.role-open';
     const now = Date.now();
-    const { roles } = store.getState();
+    const roles = cards();
     list.replaceChildren(...byLastChange(roles).map((role) => card(role, now)));
     empty.hidden = roles.length > 0;
     if (focused) [...list.children].find((c) => c.dataset.id === focused)?.querySelector(which).focus();
   }
 
-  store.subscribe(render);
+  if (cloud) cloud.sync.subscribe(render);
+  else store.subscribe(render);
   return { show, hide, isOpen, focus: () => title.focus() };
 }

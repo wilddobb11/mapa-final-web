@@ -1,13 +1,14 @@
 // Turns a PNG chosen by the user into a layer background: reduced, and kept as PNG or WebP, whichever
 // weighs less.
-const MAX_BYTES = 20 * 1024 * 1024;
+const MB = 1024 * 1024;
+const MAX_BYTES = 20 * MB;
 const MAX_SIDE = 4096;
 const WEBP_QUALITY = 0.9;
 
 // Error message for a background file, or null when accepted.
-export function checkImageFile({ type, size }) {
+export function checkImageFile({ type, size }, max = MAX_BYTES) {
   if (type !== 'image/png') return 'El fondo debe ser una imagen PNG.';
-  if (size > MAX_BYTES) return 'La imagen supera los 20 MB.';
+  if (size > max) return `La imagen supera los ${max / MB} MB.`;
   return null;
 }
 

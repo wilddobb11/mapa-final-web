@@ -20,8 +20,9 @@ function copyName(name, roles) {
 }
 
 // Views change the data with commit(fn) and redraw through subscribe(listener). `now` dates the changes.
-// With an `account` the list can be empty, and "dirty" means not in the cloud yet instead of not in a file.
-export function createStore(initial, { now = Date.now, account = false } = {}) {
+// With an `account` the list can be empty, and "dirty" means not in the cloud yet instead of not in a file;
+// `watch(role)` is called before each edit and what it returns after it, to refuse it with a RoleError.
+export function createStore(initial, { now = Date.now, account = false, watch = () => () => {} } = {}) {
   // What the views show, hidden behind "Mis roles", while an account has no role to show. Never stored.
   const blank = account ? createRole('') : null;
   let roles;
@@ -199,10 +200,12 @@ export function createStore(initial, { now = Date.now, account = false } = {}) {
       const role = activeRole();
       const { sceneId } = role;
       const journal = createJournal();
+      const check = watch(role);
       try {
         recordInto(journal, () => {
           const names = missionNames(role);
           fn(role);
+          check();
           // In the same undo step, and only when the edit did something.
           if (journal.entries.length) keepMissionNames(role, names);
         });

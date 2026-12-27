@@ -133,6 +133,7 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
 .menu button[aria-checked='true']::after { visibility: visible; }
 .menu button[aria-disabled='true']:hover { background: none; }
 .unsaved { font-size: 13px; color: var(--warning); }
+.unsaved:is([data-kind='saved'], [data-kind='saving']) { color: var(--muted); }
 /* The top row keeps to one line: a dot instead of the notice, and less of the name. */
 @media (max-width: 1199.98px) {
   .unsaved { font-size: 0; }
@@ -152,6 +153,7 @@ body.at-home { overflow: hidden; }
 .home-head .main { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
 .home-body .hint { margin: 0.5rem 0 1.25rem; }
 .role-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; }
+.home-body .hint.warn { color: var(--warning); }
 .home-empty { margin: 2rem 0; text-align: center; color: var(--muted); }
 .role-card { position: relative; min-width: 0; padding: 1rem; border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); }
 .role-card:hover { background: var(--hover-bg); }
@@ -371,6 +373,8 @@ html { scroll-padding-bottom: 8rem; }
 .status { min-height: 1.4em; margin: 0 0 0.25rem; color: var(--error); }
 :is(#characters, #sheet) > .status:empty { display: none; }
 .counter { margin: 0 0 0.25rem; font-size: 13px; color: var(--muted); }
+.conflict .choice { display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; margin-bottom: 0.9rem; }
+.copy-list { max-height: 40vh; overflow-y: auto; }
 .add-row, .edit-row, .prop-row { display: flex; gap: 0.5rem; margin-bottom: 0.5rem; }
 .add-row input, .edit-row input[type="text"] { flex: 1; min-width: 0; }
 .prop-row input { flex: 1; min-width: 0; }

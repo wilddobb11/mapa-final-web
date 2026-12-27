@@ -59,7 +59,7 @@ function button(label, onClick, title) {
 // and the tools of the other ui modules. Returns what main.js and the menus call.
 // `sheet` is the character's one, which can lie over the right of the map; `onPanelMode(mode)` runs when
 // "Fijar" is pressed in the layers panel.
-export function mountPlaces(el, store, { loading, search, changes, sheet, onPanelMode }) {
+export function mountPlaces(el, store, { loading, imageLimits, search, changes, sheet, onPanelMode }) {
   let roleId = store.getState().activeId;
   let mapId = null;
   let gone = null; // { id, shown }: the map that went away and the one shown instead, so that redo returns to it
@@ -294,6 +294,7 @@ export function mountPlaces(el, store, { loading, search, changes, sheet, onPane
   }
   const panel = createLayersPanel(store, {
     loading,
+    images: imageLimits,
     mapId: () => mapId,
     showMap,
     newMap,

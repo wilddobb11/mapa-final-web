@@ -30,7 +30,8 @@ function isTextField(target) {
   );
 }
 
-export function mountTopbar(el, store, { files, onHome, onExport, viewMenu, mapsMenu, unsaved, views, theme, onLayersPanelChange, loading, onAutosaveChange, onChangeViewsChange }) {
+// `cloud`, with an account: { save() }, what "Guardar" does then, and the notice is not of this module.
+export function mountTopbar(el, store, { files, onHome, onExport, viewMenu, mapsMenu, unsaved, views, theme, onLayersPanelChange, loading, onAutosaveChange, onChangeViewsChange, cloud }) {
   function exportCsv() {
     const role = store.activeRole();
     const name = window.prompt('Nombre del archivo CSV:', role.name);
@@ -55,17 +56,20 @@ export function mountTopbar(el, store, { files, onHome, onExport, viewMenu, maps
   roleName.className = 'role-name';
   const homeButton = button('‹ Mis roles', onHome, 'Mis roles');
 
-  const save = () => files.save(store.activeRole().id);
+  const exportRole = () => files.save(store.activeRole().id);
+  const save = cloud ? cloud.save : exportRole;
   const item = (label, run, more) => ({ label, run, ...more });
   const menuBar = createMenuBar([
     {
       label: 'Archivo',
       groups: () => [
         { title: 'Rol', items: [item('Atributos…', () => openAttributesDialog(store, document.activeElement))] },
-        { title: 'Copia en archivo', items: [item('Guardar…', save, { shortcut: 'Ctrl+S' })] },
+        cloud
+          ? { title: 'Este rol', items: [item('Guardar', save, { shortcut: 'Ctrl+S' }), item('Exportar…', exportRole)] }
+          : { title: 'Copia en archivo', items: [item('Guardar…', save, { shortcut: 'Ctrl+S' })] },
         { title: 'Personajes (CSV)', items: [item('Importar…', () => csvInput.click()), item('Exportar…', exportCsv)] },
         { title: 'Imagen', items: [item('Exportar PNG…', onExport)] },
-        { title: 'Aplicación', items: [item('Opciones…', () => openOptions(document.activeElement, { theme, onLayersPanelChange, onAutosaveChange, onChangeViewsChange }))] },
+        { title: 'Aplicación', items: [item('Opciones…', () => openOptions(document.activeElement, { theme, onLayersPanelChange, onAutosaveChange, onChangeViewsChange, account: Boolean(cloud) }))] },
       ],
     },
     {
@@ -81,11 +85,11 @@ export function mountTopbar(el, store, { files, onHome, onExport, viewMenu, maps
     },
     { label: 'Ver', groups: viewMenu },
     { label: 'Mapas', groups: mapsMenu },
-    { label: 'Ayuda', groups: () => [{ items: [item('Tutorial', startTutorial)] }] },
+    { label: 'Ayuda', groups: () => [{ items: [item('Tutorial', () => startTutorial({ account: Boolean(cloud) }))] }] },
   ]);
 
   const saveButton = button('Guardar', save);
-  saveButton.title = 'Guardar en archivo (Ctrl+S)';
+  saveButton.title = cloud ? 'Guardar en tu cuenta (Ctrl+S)' : 'Guardar en archivo (Ctrl+S)';
   const undoButton = button('↶', () => store.undo(), 'Deshacer');
   const redoButton = button('↷', () => store.redo(), 'Rehacer');
   const quick = document.createElement('div');
@@ -101,7 +105,7 @@ export function mountTopbar(el, store, { files, onHome, onExport, viewMenu, maps
     undoButton.disabled = !store.canUndo();
     redoButton.disabled = !store.canRedo();
     // Invisible rather than removed, so the layout (and the map under the pointer) never jumps.
-    unsaved.style.visibility = store.isDirty(id) ? 'visible' : 'hidden';
+    if (!cloud) unsaved.style.visibility = store.isDirty(id) ? 'visible' : 'hidden';
   }
 
   // Behind a modal dialog (the tutorial), the loading screen or "Mis roles", a shortcut must not act on the app.
