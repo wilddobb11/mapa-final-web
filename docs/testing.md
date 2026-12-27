@@ -320,7 +320,7 @@ The matrix still scrolls slower than on `master`: it shows about three times as 
 
 Marca cada línea al probarla y anota lo que viste cuando algo sea distinto.
 
-**Estado (2026-12-27):** secciones 1 a 5 y 7 a 9 comprobadas. La sección 6 se omitió. La sección 10 (arreglos de la revisión), la 11 (atributos y colores), la 12 (sugerencias del buscador), la 13 (atenuar las líneas lejanas), la 14 (la nueva interfaz de dibujo), la 15 (la interfaz con el mapa primero) y la 16 («Mis roles») están pendientes. De la 17 (cuentas) está comprobado crear la cuenta, entrar y cerrar sesión; al recuperar la contraseña no llegó el correo (en estudio). La 18 (roles en la nube) está pendiente.
+**Estado (2026-12-27):** secciones 1 a 5 y 7 a 9 comprobadas. La sección 6 se omitió. La sección 10 (arreglos de la revisión), la 11 (atributos y colores), la 12 (sugerencias del buscador), la 13 (atenuar las líneas lejanas), la 14 (la nueva interfaz de dibujo), la 15 (la interfaz con el mapa primero) y la 16 («Mis roles») están pendientes. De la 17 (cuentas) está comprobado crear la cuenta, entrar y cerrar sesión; al recuperar la contraseña no llegó el correo (en estudio). La 18 (roles en la nube) está comprobada.
 
 ### Antes de empezar
 

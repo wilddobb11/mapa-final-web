@@ -156,8 +156,8 @@ Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 
 
 Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 18, on the published page.
 
-- [ ] Copying the roles of the guest on going in.
-- [ ] A role with a map and its image, made on one computer or browser and opened on another.
-- [ ] Going on without connection, and "Guardado" on coming back.
-- [ ] The same role changed in two places: the question.
-- [ ] Logging out and in again: the roles are there.
+- [x] Copying the roles of the guest on going in (user, 2026-12-27).
+- [x] A role with a map and its image, made on one computer or browser and opened on another (user, 2026-12-27).
+- [x] Going on without connection, and "Guardado" on coming back (user, 2026-12-27).
+- [x] The same role changed in two places: the question (user, 2026-12-27).
+- [x] Logging out and in again: the roles are there (user, 2026-12-27).
