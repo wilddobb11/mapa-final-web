@@ -28,39 +28,73 @@
       <ul>
         <li>Como invitado, tus roles no salen de tu equipo.</li>
         <li>Con una cuenta, guardamos tu correo y tus roles para que los tengas en cualquier ordenador.</li>
-        <li>No hay anuncios ni estadísticas de uso, y no vendemos tus datos.</li>
-        <li>Puedes eliminar tu cuenta cuando quieras, desde la propia aplicación.</li>
+        <li>No hay anuncios ni estadísticas de uso, no hacemos perfiles y no vendemos tus datos.</li>
+        <li>Puedes llevarte tus roles y eliminar tu cuenta cuando quieras, desde la propia aplicación.</li>
       </ul>
 
-      <h2>Qué guardamos si creas una cuenta</h2>
+      <h2>Responsable de tus datos</h2>
+      <p>{{owner}}</p>
+      <p>Contacto, también para ejercer tus derechos: {{contact}}</p>
+
+      <h2>Qué datos tratamos, para qué y con qué base legal</h2>
       <ul>
-        <li><strong>Tu correo</strong>, para que puedas entrar, confirmar la cuenta y recuperar la contraseña. No enviamos publicidad.</li>
-        <li><strong>Tu contraseña</strong>, cifrada de forma que nadie puede leerla, tampoco nosotros.</li>
-        <li><strong>Tus roles</strong>: personajes, relaciones, mapas, escenas e imágenes. Solo tu cuenta los ve en la aplicación. No están cifrados frente a quien administra el servicio, que podría verlos; solo lo hará si hace falta para arreglar un fallo, si nos lo pides o si la ley obliga.</li>
-        <li><strong>Datos técnicos de tus accesos</strong>: fecha, dirección IP y navegador, para mantener la sesión abierta y evitar abusos.</li>
+        <li><strong>Correo y contraseña</strong>, para crear tu cuenta, dejarte entrar y recuperar el acceso. De la contraseña solo se guarda un resumen que no permite conocerla. No enviamos publicidad. Base legal: son necesarios para darte el servicio que pides.</li>
+        <li><strong>Tus roles</strong>: personajes, relaciones, mapas, escenas e imágenes, para guardarlos y mostrártelos. Base legal: la misma.</li>
+        <li><strong>Datos técnicos de tus accesos</strong>: fecha, dirección IP y navegador, para mantener tu sesión, arreglar fallos y evitar abusos. Base legal: nuestro interés legítimo en que el servicio sea seguro.</li>
+        <li><strong>Lo que nos escribas</strong>, para responderte. Base legal: atender tu petición.</li>
       </ul>
-      <p>Usamos estos datos para darte el servicio que pides al crear la cuenta y para protegerlo, y para nada más.</p>
+      <p>El correo y la contraseña son obligatorios para tener cuenta; sin ellos puedes entrar como invitado. Los demás datos los pones tú: no escribas en tus roles datos privados de personas reales, y menos los delicados, como los de salud, religión o ideas políticas.</p>
+      <p>No tomamos sobre ti decisiones automáticas que te afecten de forma importante.</p>
 
-      <h2>Qué se guarda en tu equipo</h2>
-      <p>Tus roles, tus opciones y, si tienes cuenta, tu sesión. Hacen falta para que la aplicación funcione, también sin conexión. Al cerrar la sesión se borra de ese equipo lo de tu cuenta.</p>
+      <h2>Quién puede ver tus roles</h2>
+      <p>En la aplicación, solo tu cuenta. Quien administra el servicio podría verlos en la base de datos; solo lo hará si hace falta para arreglar un fallo, si nos lo pides, para atender una denuncia o si la ley obliga.</p>
 
-      <h2>Quién más interviene</h2>
+      <h2>Empresas que intervienen</h2>
       <ul>
         <li><strong>Supabase</strong> guarda las cuentas, los roles y las imágenes. Lugar: {{place}}.</li>
-        <li><strong>Cloudflare</strong> sirve la página y comprueba que quien crea una cuenta o entra no es un robot (Turnstile). Para eso trata tu dirección IP y datos de tu navegador.</li>
-        <li><strong>Resend</strong> envía los correos de confirmar la cuenta y cambiar la contraseña.</li>
+        <li><strong>Cloudflare</strong> sirve la página y, al crear una cuenta, entrar o recuperar la contraseña, comprueba que no eres un robot (Turnstile). Para eso trata tu dirección IP y datos técnicos de tu navegador. <a href="https://www.cloudflare.com/turnstile-privacy-policy/" rel="noopener">Privacidad de Turnstile</a>.</li>
+        <li><strong>Resend</strong> envía los correos de confirmar la cuenta y cambiar la contraseña, así que recibe tu correo.</li>
       </ul>
-      <p>Son empresas que trabajan en varios países, también fuera del tuyo.</p>
+      <p>Solo pueden usar tus datos para prestarnos esos servicios, salvo lo que cada una deba tratar por su cuenta por ley o por seguridad. No los damos a nadie más, excepto si la ley obliga.</p>
+      <p>Estas empresas pueden tratar datos en otros países, entre ellos Estados Unidos. Sus contratos incluyen las garantías que pide la Unión Europea para esos casos (cláusulas contractuales tipo). Puedes pedirnos más información.</p>
 
-      <h2>Cuánto tiempo</h2>
-      <p>Mientras tengas la cuenta. Al eliminarla, tu correo, tus roles y tus imágenes se borran del servidor en ese momento. Pueden seguir hasta 30 días en las copias de seguridad, que solo se usan para recuperar el servicio tras una avería. Si tenías la sesión abierta en otro equipo, puede quedar allí una copia guardada en su navegador, que se borra con los datos del navegador. Los registros técnicos de las empresas anteriores se borran según sus propios plazos.</p>
-      <p>Una cuenta cuyo correo no se confirma se borra a partir del día siguiente, cuando alguien crea otra.</p>
+      <h2>Cuánto tiempo los guardamos</h2>
+      <ul>
+        <li><strong>Cuenta y roles:</strong> mientras tengas la cuenta. Al eliminarla se borran del servidor en ese momento.</li>
+        <li><strong>Copias de seguridad:</strong> hasta 30 días más. Solo se usan para recuperar el servicio tras una avería.</li>
+        <li><strong>Registros técnicos</strong> de esas empresas: según sus plazos.</li>
+        <li><strong>Cuentas sin confirmar:</strong> se borran a partir del día siguiente, cuando alguien crea otra.</li>
+        <li><strong>Mensajes que nos escribas:</strong> hasta un año después de resolver tu petición.</li>
+      </ul>
+
+      <h2>Qué se guarda en tu equipo</h2>
+      <p>Tus roles, tus opciones y, si tienes cuenta, tu sesión. Se guardan en el navegador o en el programa y son imprescindibles para que funcione, también sin conexión; por eso no te pedimos permiso con un aviso de cookies. No hay cookies de publicidad ni de seguimiento.</p>
+      <p>Al cerrar la sesión se borra de ese equipo lo de tu cuenta: hazlo siempre en un ordenador compartido. Lo que guardaste como invitado se queda. Si eliminas la cuenta con la sesión abierta en otro equipo, allí puede quedar una copia, que se borra con los datos del navegador.</p>
+
+      <h2>Cómo los protegemos</h2>
+      <ul>
+        <li>Los datos viajan cifrados y se guardan en discos cifrados.</li>
+        <li>El servidor comprueba en cada petición que solo llegues a lo tuyo.</li>
+        <li>Hay límites y una comprobación contra robots para frenar los abusos.</li>
+      </ul>
+      <p>Ningún sistema es infalible. Si un fallo de seguridad afecta a tus datos, avisaremos a la autoridad que corresponda, en 72 horas cuando la ley lo pida, y a ti si puede perjudicarte de forma seria. Si descubres un fallo, escríbenos antes de hacerlo público.</p>
 
       <h2>Tus derechos</h2>
-      <p>Puedes llevarte tus roles con «Exportar…» y borrarlo todo con «Mi cuenta» → «Eliminar mi cuenta…». Para saber qué tenemos de ti, corregirlo o cualquier otra petición, escríbenos: {{contact}}. Si crees que no tratamos bien tus datos, también puedes reclamar ante la autoridad de protección de datos de tu país.</p>
+      <p>Vivas donde vivas, puedes pedirnos:</p>
+      <ul>
+        <li>saber qué datos tenemos de ti y recibir una copia;</li>
+        <li>rectificar los que estén mal;</li>
+        <li>borrarlos: lo más rápido es «Mi cuenta» → «Eliminar mi cuenta…»;</li>
+        <li>llevártelos: con «Exportar…», en cada rol;</li>
+        <li>limitar su uso u oponerte a él.</li>
+      </ul>
+      <p>Escribe a {{contact}}, si puedes desde el correo de tu cuenta, para saber que eres tú. Es gratis y respondemos en un mes como mucho. También puedes reclamar ante la autoridad de protección de datos de tu país; en España es la <a href="https://www.aepd.es" rel="noopener">AEPD</a>.</p>
+
+      <h2>Menores</h2>
+      <p>Para tener cuenta hay que tener al menos 16 años. Si sabemos que una cuenta es de alguien menor, la eliminaremos. Si eres su madre, padre o tutor, escríbenos.</p>
 
       <h2>Cambios</h2>
-      <p>Si cambia algo importante, lo pondremos aquí con su fecha y, si afecta a lo que ya guardamos, lo avisaremos antes.</p>
+      <p>Si cambia algo, lo pondremos aquí con su fecha. Si es importante, avisaremos antes en la aplicación o por correo.</p>
       <p><a href="condiciones.html">Condiciones de uso</a></p>
     </main>
   </body>

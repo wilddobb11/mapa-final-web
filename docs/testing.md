@@ -57,7 +57,7 @@ Until the audit of 2026-12-23, the browser checks of each screen were one-off sc
 | 2026-12-27 | Accounts (accounts and cloud, phase 2) | 858 | 83/83 browser groups; 20 checks of the server and 11 of the entrance; independent security review; a copy of the `.exe` driven; section below. |
 | 2026-12-27 | Roles in the cloud (accounts and cloud, phase 3) | 917 | 83/83 browser groups; 22 checks of the server; 22 of the accounts; independent review; a copy of the `.exe` driven; section below. |
 | 2026-12-27 | The `.exe` with accounts (accounts and cloud, phase 4) | 923 | 82/82 browser groups; 22 checks of the server, 22 of the accounts and 8 of the real window; independent review; section below. |
-| 2026-12-27 | Opening to the public (accounts and cloud, phase 5, tasks 1 to 4) | 937 | 82/82 browser groups; 24 checks of the server, 25 of the accounts, 9 of the real window and the backup; section below. |
+| 2026-12-27 | Opening to the public (accounts and cloud, phase 5, tasks 1 to 4) | 938 | 82/82 browser groups; 24 checks of the server, 25 of the accounts, 9 of the real window and the backup; section below. |
 
 ## Final stress tests, 2026-12-22
 
@@ -327,7 +327,7 @@ The matrix still scrolls slower than on `master`: it shows about three times as 
 - The check against robots: a stand-in that gives a pass, fails, never answers (15 s) or needs the person; the real one of Cloudflare with its key for tests, in Chrome and inside the program; and a server with the check on, which refuses the three requests without a pass. The key that needs the person was only seen to ask, not solved.
 - Each build has only its own project; the texts and the emails; the link of the terms from the program.
 - A backup put back on this computer. Not tried with a hosted project.
-- All suites: 937 tests; 82/82 browser groups; 25/25 of the accounts; 24/24 of the server; 9/9 of the program; the backup.
+- All suites: 938 tests; 82/82 browser groups; 25/25 of the accounts; 24/24 of the server; 9/9 of the program; the backup.
 - Once, the check of the player view saw a hidden character. It was the check: a frame of the usual view, still to be painted, was counted. Looked at frame by frame, 12 times, the player view never paints it; the check now waits first.
 - After changing the name to Constelarol, all suites again, and the `.exe` built, not run itself.
 - Once, with the program being built at the same time, the real check did not end in 8 s. It takes about 2; the check now waits what the app does.

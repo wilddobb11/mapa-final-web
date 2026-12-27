@@ -6,6 +6,9 @@ const key = import.meta.env.VITE_SUPABASE_KEY;
 
 export const CLOUD = url && key ? { url, key } : null;
 
+// Who is responsible for the data, said before creating an account.
+export const OWNER = import.meta.env.VITE_OWNER;
+
 // Any build with accounts but the real page (tools/pages.js).
 export const IS_TEST = Boolean(CLOUD) && import.meta.env.MODE !== 'production-site';
 

@@ -60,7 +60,7 @@ A free project is paused after a week without use; it is started again from its 
 
 `npm run build:site` builds it: `site/` is the page and `site-check/` the check against robots, each for an address of its own (Cloudflare Pages), with its headers. Its values are in `.env.production-site`, all public; with one missing it is not built, so that nothing of the test project gets in. Every other build says "Versión de pruebas" at the entrance.
 
-- The texts are in `pages/`; whom to write to and where the data is come from those values.
+- The texts are in `pages/`; who is responsible, whom to write to and where the data is come from those values. What is behind them: [privacy.md](privacy.md).
 - The emails are in `supabase/emails/`. In a hosted project they are pasted in its panel, with the subjects of `config.jsonc`.
 - In the panel of Turnstile the check must allow the address where `check/` is published. The secret goes only in the panel of Supabase.
 

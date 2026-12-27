@@ -126,7 +126,7 @@ export function mountEntrance(el, { behind, stays, onEnter, session, check }) {
     });
     const submit = make('button', { type: 'submit', className: 'main', textContent: label, disabled: !session });
     current = { name, inputs, submit };
-    if (session) legal.replaceChildren(legalLinks(name === 'signup' ? 'Al crear la cuenta aceptas las ' : ''));
+    if (session) legal.replaceChildren(legalLinks(name === 'signup'));
     form.replaceChildren(...rows, submit);
     links.replaceChildren(
       ...others.map(([label, to]) => {

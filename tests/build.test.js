@@ -14,6 +14,7 @@ const REAL = {
   VITE_PAGE_URL: 'https://page.example.test/',
   VITE_CHECK_URL: 'https://check.example.test/',
   VITE_CHECK_KEY: '0xreal',
+  VITE_OWNER: 'Persona de Prueba',
   VITE_CONTACT: 'hola@example.test',
   VITE_DATA_PLACE: 'Fráncfort (Alemania)',
 };
@@ -34,6 +35,9 @@ describe('the real page', () => {
     const tests = readFileSync('.env', 'utf8').match(/https:\/\/\w+\.supabase\.co|sb_publishable_\S+/g);
     expect(tests).toHaveLength(2);
     for (const value of tests) expect(page).not.toContain(value);
+  });
+  it('says who is responsible, also before creating an account', () => {
+    for (const file of ['privacidad.html', 'condiciones.html', 'index.html']) expect(read('site', file)).toContain('Persona de Prueba');
   });
   it('brings its texts with whom to write to and where the data is', () => {
     const privacy = read('site', 'privacidad.html');
