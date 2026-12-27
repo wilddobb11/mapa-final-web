@@ -9,16 +9,19 @@ import { addMap, moveMap } from '../src/model/maps.js';
 const names = (store) => store.activeRole().characters.map((c) => c.name);
 const add = (store, name) => store.commit((r) => addCharacter(r, { name }));
 
+// All of the open role but the date of its last change, which undo and redo move forward.
+const content = (store) => structuredClone({ ...store.activeRole(), modifiedAt: null });
+
 // Commits an edit, then undoes and redoes it twice: the state must match each time.
 function thereAndBack(store, edit) {
-  const before = structuredClone(store.activeRole());
+  const before = content(store);
   store.commit(edit);
-  const after = structuredClone(store.activeRole());
+  const after = content(store);
   for (let i = 0; i < 2; i++) {
     expect(store.undo()).toBe(true);
-    expect(store.activeRole()).toEqual(before);
+    expect(content(store)).toEqual(before);
     expect(store.redo()).toBe(true);
-    expect(store.activeRole()).toEqual(after);
+    expect(content(store)).toEqual(after);
   }
 }
 

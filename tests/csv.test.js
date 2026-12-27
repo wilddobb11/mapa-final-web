@@ -357,6 +357,6 @@ describe('attributes in a CSV', () => {
     store.commit((r) => importCharactersFromCsv(r, text));
     expect(role.attributes[0].categories).toHaveLength(2);
     store.undo();
-    expect(role).toEqual(before);
+    expect(role).toEqual({ ...before, modifiedAt: role.modifiedAt }); // undoing is a change too
   });
 });
