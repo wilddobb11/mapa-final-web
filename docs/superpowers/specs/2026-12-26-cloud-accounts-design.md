@@ -1,6 +1,6 @@
 # Accounts and roles in the cloud: design
 
-State: approved by the user 2026-12-26, with the limits and the Supabase library. Nothing is built. Plan of phase 1: [2026-12-26-my-roles.md](../plans/2026-12-26-my-roles.md).
+State: approved by the user 2026-12-26, with the limits and the Supabase library. Phase 1 is built, waiting for the user's review ([plan](../plans/2026-12-26-my-roles.md)), and the entrance of phase 2 is drawn with the accounts disabled.
 
 "Role" here is what the app calls a "lista" today. Lines marked *(call)* were decided by the builder, not by the user.
 
@@ -117,9 +117,9 @@ Each one ends with the user's review.
 4. **The Windows program.**
 5. **Opening to the public:** domain, emails, check against robots, closing the registration, deleting the account, privacy.
 
-The page is hosted on Cloudflare as static files *(call)*, first at a private test address.
+The page is on GitHub Pages while it is built (user, 2026-12-26): <https://wilddobb11.github.io/mapa-final-web/>, public. Cloudflare *(call)* is decided in phase 5.
 
-The user creates the accounts of Supabase, Cloudflare and the email service, and buys the domain; the steps are given when each is needed.
+The user creates the accounts of Supabase, Cloudflare and the email service, and buys the domain; the steps are given when each is needed. That of Supabase is needed to try phase 2; the others can wait for the end.
 
 ## Checks that matter most
 

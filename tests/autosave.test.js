@@ -241,17 +241,18 @@ describe('createAutosave', () => {
     expect(onProblem).toHaveBeenCalledTimes(1);
   });
 
-  it('switching the active role alone is written at the next tick', async () => {
+  it('opening another role alone writes nothing: it goes with the next change', async () => {
     const { b, store } = twoRoleStore();
     const storage = fakeStorage();
     start(store, storage, { alreadyStored: true });
     store.setActive(b.id);
     await vi.advanceTimersByTimeAsync(MIN);
-    expect(storage.calls).toHaveLength(1);
-    expect(storage.calls[0].activeId).toBe(b.id);
-    expect(storage.calls[0].changedIds).toEqual([]);
+    expect(storage.calls).toHaveLength(0);
+    edit(store);
     await vi.advanceTimersByTimeAsync(MIN);
     expect(storage.calls).toHaveLength(1);
+    expect(storage.calls[0].activeId).toBe(b.id);
+    expect(storage.calls[0].changedIds).toEqual([b.id]);
   });
 
   it('stop() ends the ticks and registers no pagehide or visibilitychange handlers', async () => {

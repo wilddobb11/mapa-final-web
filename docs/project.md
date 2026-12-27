@@ -42,7 +42,9 @@ It is delivered as a single `dist/index.html` that opens by double click, and as
 
 ## The screen
 
-"Mis roles" covers the window while no role is open. The app stays below at its size, because the maps are measured, but `inert`: neither the keys nor the focus reach it. "‹ Mis roles" goes back to it, applying what was being typed (a repeated name is refused and the role stays), leaving the drawing or the fog and closing the sheet. A reload inside a role comes back to it.
+The entrance comes first: log in, create an account, recover the password, or "Entrar como invitado". The accounts are not built yet: their forms are shown disabled, with a notice, and nothing typed is kept or sent. A guest is not asked again on that computer; "Iniciar sesión", in "Mis roles", comes back to it.
+
+"Mis roles" covers the window while no role is open. The app stays below at its size, because the maps are measured, but `inert`: neither the keys nor the focus reach it. "‹ Mis roles" goes back to it, applying what was being typed in the sheet or in the matrix (what is refused, like a repeated name, keeps the role open), leaving the drawing or the fog and closing the sheet. A reload inside a role comes back to it.
 
 Inside a role:
 
@@ -64,7 +66,7 @@ The "Mapas y capas" panel, at the right of the map, lists the maps and their lay
 
 ## Where the data lives
 
-- Autosave to IndexedDB (database `friends`, version 5) on a timer: 1 minute by default, adjustable or off in "Opciones", only when something changed, never on close; also after "Guardar", on opening and leaving a role and after each action of "Mis roles". Data of the first versions in `localStorage` is read once and never deleted. Each role keeps the date of its last change (`modifiedAt`), which the `.json` does not hold.
+- Autosave to IndexedDB (database `friends`, version 5) on a timer: 1 minute by default, adjustable or off in "Opciones", only when something changed, never on close; also after "Guardar", on opening and leaving a role and after each action of "Mis roles". Opening a role alone is not a change to write, so that looking in a second tab does not stop the autosave of the first. Data of the first versions in `localStorage` is read once and never deleted. Each role keeps the date of its last change (`modifiedAt`), which the `.json` does not hold.
 - The `.exe` keeps its data in `%LOCALAPPDATA%\friends`, apart from the browser's.
 - The `.json` file is the safe copy.
 - When the autosave holds a damaged role, the others load and a raw copy of everything is kept in the database, once per state of the data. The app has no way to read it back.
@@ -94,7 +96,7 @@ Every source file (tests aside) starts with a comment that says what it does; th
 | --- | --- |
 | Start | `src/main.js` (startup, wires the views), `index.html`, `src/styles.css` |
 | State and undo | `model/store.js`, `journal.js`, `history.js` |
-| "Mis roles" | `ui/home.js` (the screen), `model/roleSummary.js` (texts and order of the cards) |
+| Entrance and "Mis roles" | `ui/entrance.js` (log in or guest), `ui/home.js` (the roles), `model/roleSummary.js` (texts and order of the cards) |
 | Characters and relations | `model/role.js`, `attributes.js`, `edges.js`, `fading.js`, `statusView.js`, `search.js`, `suggestions.js`, `csv.js` |
 | Scenes | `model/timeline.js`, `sceneNav.js`, `changes.js`, `apply.js` |
 | Physical maps | `model/maps.js`, `placement.js`, `boardView.js`, `fog.js`, `drawing.js`, `missions.js` |

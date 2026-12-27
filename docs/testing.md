@@ -49,6 +49,7 @@ Until the audit of 2026-12-23, the browser checks of each screen were one-off sc
 | 2026-12-26 | Fading far lines, phases 1-3 | 812 to 815 | 48/48 browser groups; independent review; section below. |
 | 2026-12-26 | Drawing interface, phases 1-3 | 815 to 819 | 57/57 browser groups; independent review; section below. |
 | 2026-12-26 | Map-first interface | 819 to 820 | 71/71 browser groups; independent review; a copy of the `.exe` driven; section below. |
+| 2026-12-26 | "Mis roles" (accounts and cloud, phase 1) and the entrance screen | 825 to 840 | 83/83 browser groups; independent review; a copy of the `.exe` driven; section below. |
 
 ## Final stress tests, 2026-12-22
 
@@ -271,6 +272,14 @@ Done by Claude and, separately, by an independent reviewer. Nothing approved was
 The matrix still scrolls slower than on `master`: it shows about three times as many cells. The Node benchmark is as on `master`, with no failed step.
 
 
+## "Mis roles" and the entrance (2026-12-26)
+
+- `npm test`: 53 files, 840 tests; browser groups 83/83. New ones: the cards and each of their actions, going back and forth, reloading, keys that must not reach the role below, a relation being typed, double clicks, and the entrance.
+- Faults found and corrected on the way: a reload right after opening the first role went back to the cards; importing a file over 1 MB left the app not answering the mouse (found by the benchmark).
+- Independent review: nothing critical. Its three important findings are corrected, each with a check that failed first: a relation typed in the matrix was lost on leaving, opening a role in a second tab stopped the autosave of the first, and a double click on a card also pressed what appeared under it. The minor ones are in [progress.md](progress.md).
+- The `.exe`: a copy with its own data folder, started on a list made with the earlier version, driven with real clicks. The user's data was not touched.
+- Times as before the change: editing a cell 25 ms with 1000 characters and 104 ms with 5000; hiding one, 16 and 114 ms. The other profiles of the benchmark ran without a failed step.
+
 ## Not tested (as of 2026-12-26)
 
 - A real screen reader, Windows high contrast, 200 % text-only zoom.
@@ -433,9 +442,11 @@ Guarda tus listas antes: lo que guardes con esta versión no lo abre una anterio
 - [ ] En **Matriz**, pulsa una casilla: la relación se edita a la derecha, sin tapar la tabla.
 - [ ] Haz la ventana estrecha: la lista, el mapa y la ficha quedan uno debajo de otro y todo se puede pulsar.
 
-### 16. «Mis roles»
+### 16. Entrada y «Mis roles»
 
-- [ ] Abre la aplicación: sale **Mis roles**, con una tarjeta por rol. Los que ya tenías no dicen cuándo cambiaron hasta que los edites.
+- [ ] La primera vez sale la página de entrada. **Crear cuenta** y **He olvidado la contraseña** enseñan sus formularios, desactivados. Pulsa **Entrar como invitado**.
+- [ ] Cierra y abre: ya no pregunta. **Iniciar sesión**, arriba en **Mis roles**, vuelve a la entrada.
+- [ ] Sale **Mis roles**, con una tarjeta por rol. Los que ya tenías no dicen cuándo cambiaron hasta que los edites.
 - [ ] Pulsa una tarjeta: se abre el rol, con su nombre arriba. La primera vez sale también el tutorial.
 - [ ] Cambia algo y pulsa **‹ Mis roles**: su tarjeta es la primera, con «Modificado hace un momento» y «Sin guardar en archivo».
 - [ ] **Crear rol**: escribe un nombre; se abre vacío. Vuelve: tiene su tarjeta.
@@ -443,5 +454,6 @@ Guarda tus listas antes: lo que guardes con esta versión no lo abre una anterio
 - [ ] En **⋯**, **Exportar…**: se descarga el `.json`. Con **Importar…**, ábrelo: entra como un rol más.
 - [ ] En **⋯**, **Eliminar…**: si cancelas, no pasa nada; si aceptas, desaparece.
 - [ ] Entra en **Dibujar** o en **Niebla** y pulsa **‹ Mis roles**. Al volver al rol, ya no estás en ese modo y lo dibujado sigue ahí.
-- [ ] Empieza a cambiar un nombre en la ficha y, sin pulsar Intro, pulsa **‹ Mis roles**: el cambio queda.
+- [ ] Empieza a cambiar un nombre en la ficha y, sin pulsar Intro, pulsa **‹ Mis roles**: el cambio queda. Lo mismo con un valor escrito en **Matriz**.
+- [ ] Haz doble clic en una tarjeta: se abre el rol y nada más.
 - [ ] Cierra la aplicación y ábrela: están todos. En la página, recargar dentro de un rol te deja en ese rol.

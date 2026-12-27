@@ -9,7 +9,9 @@ import { migrateLegacy } from './model/migrate.js';
 import { createAutosave } from './model/autosave.js';
 import { getAutosaveMinutes, setLayersPanel } from './model/settings.js';
 import { mountTopbar } from './ui/topbar.js';
+import { ignoreSecondClick } from './ui/dom.js';
 import { createRoleFiles } from './ui/roleFiles.js';
+import { isGuest, mountEntrance } from './ui/entrance.js';
 import { mountHome } from './ui/home.js';
 import { mountCharacters } from './ui/characters.js';
 import { mountSheet } from './ui/characterSheet.js';
@@ -212,7 +214,7 @@ async function main() {
     onLocate: locate,
   });
   const leftPanel = mountLeftPanel(document.getElementById('panel'), actions);
-  mountMatrix(document.getElementById('matrix'), store, { changes, onEdit: () => sheet.close() });
+  const matrix = mountMatrix(document.getElementById('matrix'), store, { changes, onEdit: () => sheet.close() });
   const map = mountMap(document.getElementById('map'), store, { loading, search, changes, sheet });
   const places = mountPlaces(document.getElementById('places'), store, {
     loading,
@@ -248,12 +250,15 @@ async function main() {
       if (!tutorialSeen()) startTutorial();
     },
     onChange: () => autosave?.saveNow(),
+    onEntrance: () => entrance.show(),
   });
+  const entrance = mountEntrance(document.getElementById('entrance'), { behind: document.getElementById('home'), onGuest: () => home.focus() });
   // Leaves the role as a reload would find it: what was being typed applied, no mode and no sheet.
-  function goHome() {
+  function goHome(e) {
     document.activeElement?.blur();
     sheet.close();
-    if (sheet.shownId() !== null) return; // it refused what was typed, with the reason in sight
+    if (sheet.shownId() !== null || !matrix.leave()) return; // refused what was typed, with the reason in sight
+    ignoreSecondClick(e);
     places.leaveMode();
     rememberOpen(null);
     home.show();
@@ -278,7 +283,10 @@ async function main() {
   if (store.getState().roles.some((r) => r.id === last)) {
     store.setActive(last);
     home.hide();
-  } else home.show();
+  } else {
+    home.show();
+    if (!isGuest()) entrance.show();
+  }
 
   // Inside the .exe the window is told whether there is anything to lose, so that a Windows shutdown
   // can warn when there is. `window.chrome.webview` exists nowhere else.

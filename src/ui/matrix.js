@@ -293,4 +293,13 @@ export function mountMatrix(el, store, { changes, onEdit }) {
   store.subscribe(render);
   changes.subscribe(scheduleGrid);
   render();
+
+  return {
+    // Saves what was being typed and closes the editor; false, with the reason in sight, if it is refused.
+    leave() {
+      if (applyTyped && !applyTyped()) return false;
+      closeEditor();
+      return true;
+    },
+  };
 }

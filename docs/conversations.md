@@ -170,3 +170,5 @@ After an independent review of the design: deleting a layer leaves its character
 - The user wants a web page, open to anybody who plays, with accounts or as a guest, and the same in the program; roles saved in the cloud. Personal only for now, ready to add links for players later.
 - Chosen: Supabase. Mockups of the entrance, "Mis roles" and an open role approved. The user asked for limits, to widen later with a paid plan.
 - Design in [superpowers/specs](superpowers/specs/2026-12-26-cloud-accounts-design.md), approved, with the limits and the Supabase library; branch `cloud`. The user stressed that the documentation is very important: in the plan of phase 1 each task updates its own.
+- The user approved the plan of phase 1 and publishing the page on GitHub Pages to follow the work; the accounts of the services they create at the end. Phase 1 built, with its independent review.
+- The user tried it ("todo en orden") and asked for the log in page to be seen already, false or disabled. Made disabled, entering as a guest.

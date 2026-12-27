@@ -31,7 +31,7 @@ function expect(condition, what) {
 // A page in a browser context of its own: storage, files and settings start empty. `fresh` keeps the first-run
 // tutorial. `init` runs in the page before it loads; with `broken` the page is not expected to start; with
 // `slowSave` the autosave keeps its minute, so what is stored was not stored by the clock.
-async function open(browser, { width = 1366, height = 768, fresh = false, init, broken = false, slowSave = false, home = false } = {}) {
+async function open(browser, { width = 1366, height = 768, fresh = false, init, broken = false, slowSave = false, home = false, entrance = false } = {}) {
   const dir = await mkdtemp(join(root, 'group-'));
   // Without this, what the page saves would go to the downloads folder of the user.
   const context = await browser.createBrowserContext({ downloadBehavior: { policy: 'deny' } });
@@ -48,7 +48,8 @@ async function open(browser, { width = 1366, height = 768, fresh = false, init, 
     if (answer === null) await d.dismiss();
     else await d.accept(d.type() === 'prompt' ? answer : undefined);
   });
-  await page.evaluateOnNewDocument((fresh, slowSave) => {
+  await page.evaluateOnNewDocument((fresh, slowSave, entrance) => {
+    if (!entrance) localStorage.setItem('friends:guest', '1');
     if (!fresh) localStorage.setItem('friends:tutorial-seen', '1');
     // Autosave in under a second instead of a minute; how many times its clock has rung, and what is being written.
     window.__saves = { rung: 0, writing: 0, written: 0 };
@@ -84,7 +85,7 @@ async function open(browser, { width = 1366, height = 768, fresh = false, init, 
       if (this.canvas.closest?.('#places')) window.__drawn.add(String(text));
       return fill.call(this, text, ...a);
     };
-  }, fresh, slowSave);
+  }, fresh, slowSave, entrance);
   if (init) await page.evaluateOnNewDocument(init);
 
   // The page draws on the next frame after a change: two frames later, what a click did is on screen.
@@ -127,7 +128,7 @@ async function open(browser, { width = 1366, height = 768, fresh = false, init, 
     await page.evaluate((name) => [...document.querySelectorAll('.role-open')].find((b) => !name || b.textContent === name).click(), name);
     await settle();
   };
-  if (!broken && !home) await openRole();
+  if (!broken && !home && !entrance) await openRole();
 
   const s = {
     cards,
@@ -304,6 +305,52 @@ group('matrix: set a relation, refuse a bad one, undo', {}, async (s) => {
   expect((await s.text(cell)) === before, 'undo did not restore the value');
 });
 
+group('entrance: as a guest, once', { entrance: true }, async (s) => {
+  const open = () => s.$('#entrance', (e) => !e.hidden);
+  expect((await open()) && (await s.text('#entrance h1')) === 'Mapa de relaciones', 'the app does not start at the entrance');
+  for (let i = 0; i < 8; i++) {
+    await s.page.keyboard.press('Tab');
+    expect(await s.page.evaluate(() => document.activeElement === document.body || Boolean(document.activeElement.closest('#entrance'))), 'Tab reached what is below');
+  }
+  await s.page.evaluate(() => document.activeElement.blur());
+  const said = s.dialogs.length;
+  await s.page.keyboard.down('Control');
+  await s.page.keyboard.press('KeyS');
+  await s.page.keyboard.up('Control');
+  expect(s.dialogs.length === said, 'Ctrl+S saved a role');
+  await s.page.click('#entrance .guest');
+  await s.settle();
+  expect(!(await open()) && (await s.cards()).join() === 'Ejemplo', 'the guest does not reach "Mis roles"');
+  await s.page.reload();
+  await s.ready();
+  expect(!(await open()), 'a returning guest is asked again');
+  await s.page.click('#home .to-entrance');
+  await s.settle();
+  expect(await open(), '"Iniciar sesión" does not go to the entrance');
+  await s.page.click('#entrance .guest');
+  await s.page.click('.role-open');
+  await s.settle();
+  expect((await s.names()).length === 8, 'the role does not open with the mouse');
+});
+
+group('entrance: the accounts are shown but not available', { entrance: true }, async (s) => {
+  const labels = () => s.page.$$eval('#entrance label', (l) => l.map((e) => e.textContent).join());
+  const off = () => s.$('#entrance form', (f) => [...f.elements].every((e) => e.matches(':disabled')));
+  expect((await s.text('#entrance [role=status]')).includes('aún no están disponibles'), 'it does not say so');
+  expect((await labels()) === 'Correo,Contraseña' && (await off()), 'log in');
+  await s.press('Crear cuenta', '#entrance');
+  expect((await labels()) === 'Correo,Contraseña,Repite la contraseña' && (await off()), 'create an account');
+  await s.press('Ya tengo cuenta', '#entrance');
+  await s.press('He olvidado la contraseña', '#entrance');
+  expect((await labels()) === 'Correo' && (await off()), 'recover the password');
+  for (const width of [1366, 360]) {
+    await s.page.setViewport({ width, height: 600 });
+    await s.settle();
+    const wide = await s.page.evaluate(() => [...document.querySelectorAll('#entrance *')].filter((e) => e.offsetParent && e.getBoundingClientRect().right > innerWidth + 1).length);
+    expect(wide === 0, `out of the window at ${width}`);
+  }
+});
+
 group('my roles: first start', { fresh: true, home: true }, async (s) => {
   expect((await s.text('#home h1')) === 'Mis roles', 'another title');
   expect((await s.cards()).join() === 'Ejemplo', 'the example is not the only card');
@@ -390,6 +437,48 @@ group('my roles: back and forth', {}, async (s) => {
   await s.page.reload();
   await s.ready();
   expect(!(await s.$('#home', (e) => e.hidden)) && (await s.cards()).length === 2, 'a reload opens a role');
+});
+
+group('my roles: a relation being typed is kept on leaving', {}, async (s) => {
+  const value = 'input[aria-label="Valor de la relación"]';
+  const type = async (text) => {
+    await s.tab('matrix');
+    await s.click('.matrix-cell[data-from]');
+    await s.page.click(value, { count: 3 });
+    await s.page.keyboard.type(text);
+    await s.goHome();
+  };
+  await type('11');
+  expect((await s.$('#home', (e) => e.hidden)) && (await s.count(value)) === 1, 'a refused value was dropped in silence');
+  await s.page.click(value, { count: 3 });
+  await s.page.keyboard.type('-9');
+  await s.newRole('Segunda');
+  await s.goHome();
+  await s.openRole('Ejemplo');
+  await s.tab('matrix');
+  expect((await s.text('.matrix-cell[data-from]')) === '-9' && (await s.count(value)) === 0, 'the typed relation was lost');
+});
+
+group('my roles: a double click only opens', { entrance: true }, async (s) => {
+  await s.page.click('#entrance .guest', { count: 2 });
+  await s.settle();
+  expect(!(await s.$('#home', (e) => e.hidden)), 'the second click on the entrance opened a role');
+  const box = await s.$('.role-card', (e) => e.getBoundingClientRect().toJSON());
+  for (let x = box.x + 10; x < box.right - 60; x += 14) {
+    await s.page.mouse.click(x, box.y + box.height / 2, { count: 2 });
+    await s.settle();
+    const touched = await s.page.evaluate(() => [!document.querySelector('#sheet').hidden, document.querySelector('#unsaved').style.visibility !== 'hidden', !document.querySelector('#home').hidden].join());
+    expect(touched === 'false,false,false', `the second click reached the role at ${x}: ${touched}`);
+    const back = await s.$('[aria-label="Mis roles"]', (e) => e.getBoundingClientRect().toJSON());
+    await s.page.mouse.click(back.x + back.width / 2, back.y + back.height / 2, { count: 2 });
+    await s.settle();
+    expect(await s.$('#entrance', (e) => e.hidden), 'the second click on "‹ Mis roles" went to the entrance');
+  }
+  // A role so large that opening it takes longer than a double click.
+  await s.page.evaluate(() => addEventListener('click', () => { for (const end = performance.now() + 700; performance.now() < end;); }, { once: true }));
+  await s.page.mouse.click(box.x + 30, box.y + box.height / 2, { count: 2 });
+  await s.settle();
+  expect(await s.$('#sheet', (e) => e.hidden), 'the second click reached a role slow to open');
 });
 
 group('my roles: a reload soon after the first opening, before the autosave clock', { slowSave: true }, async (s) => {

@@ -3,11 +3,11 @@
 
 import { byLastChange, countsText, modifiedText } from '../model/roleSummary.js';
 import { openContextMenu } from './contextMenu.js';
-import { make } from './dom.js';
+import { ignoreSecondClick, make } from './dom.js';
 
 // `files` saves and loads the .json; `onOpen()` runs after showing the active role and `onChange()` after
-// an action, for it to be stored. `behind` are the elements of the app.
-export function mountHome(el, store, { files, behind, onOpen, onChange }) {
+// an action, for it to be stored; `onEntrance()` goes to the entrance. `behind` are the elements of the app.
+export function mountHome(el, store, { files, behind, onOpen, onChange, onEntrance }) {
   const button = (label, run, props) => {
     const b = make('button', { type: 'button', textContent: label, ...props });
     b.addEventListener('click', run);
@@ -16,7 +16,7 @@ export function mountHome(el, store, { files, behind, onOpen, onChange }) {
   const title = make('h1', { id: 'home-title', textContent: 'Mis roles', tabIndex: -1 });
   const list = make('ul', { className: 'role-cards' });
   el.replaceChildren(
-    make('p', { className: 'home-brand', textContent: 'Mapa de relaciones' }),
+    make('div', { className: 'home-brand' }, make('span', { textContent: 'Mapa de relaciones' }), button('Iniciar sesión', onEntrance, { className: 'to-entrance' })),
     make(
       'div',
       { className: 'home-body' },
@@ -43,7 +43,8 @@ export function mountHome(el, store, { files, behind, onOpen, onChange }) {
     onOpen();
   }
 
-  function open(id) {
+  function open(id, e) {
+    ignoreSecondClick(e);
     store.setActive(id);
     hide();
   }
@@ -100,7 +101,7 @@ export function mountHome(el, store, { files, behind, onOpen, onChange }) {
       'li',
       { className: 'role-card' },
       // Its area is the whole card (in the styles), under "⋯".
-      make('h2', {}, button(role.name, () => open(role.id), { className: 'role-open', title: role.name })),
+      make('h2', {}, button(role.name, (e) => open(role.id, e), { className: 'role-open', title: role.name })),
       more,
       make('p', { textContent: countsText(role) }),
       make('p', { textContent: modifiedText(role.modifiedAt, now) }),
@@ -121,5 +122,5 @@ export function mountHome(el, store, { files, behind, onOpen, onChange }) {
   }
 
   store.subscribe(render);
-  return { show, hide, isOpen };
+  return { show, hide, focus: () => title.focus() };
 }

@@ -49,3 +49,19 @@ export function filePicker(accept, onFile) {
   });
   return input;
 }
+
+// After a click that changes the whole screen, the second one of a double click must not press what is now
+// under the pointer: for half a second, presses at the same point do nothing. `e` is the first click.
+export function ignoreSecondClick(e) {
+  if (!e?.detail) return; // from the keyboard
+  const types = ['pointerdown', 'mousedown', 'click', 'dblclick'];
+  const done = () => types.forEach((type) => window.removeEventListener(type, stop, true));
+  const stop = (next) => {
+    if (Math.hypot(next.clientX - e.clientX, next.clientY - e.clientY) > 5) return;
+    next.preventDefault();
+    next.stopImmediatePropagation();
+    if (next.type === 'dblclick') done(); // the last event of a double click
+  };
+  for (const type of types) window.addEventListener(type, stop, true);
+  setTimeout(done, 500);
+}

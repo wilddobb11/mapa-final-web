@@ -118,6 +118,7 @@ function installProbes() {
   window.setInterval = (fn, delay, ...args) => setIntervalOrig(fn, delay >= 60000 ? delay / 10 : delay, ...args);
   window.addEventListener('unhandledrejection', (e) => console.log(`@@unhandledrejection ${e.reason}`));
   try {
+    localStorage.setItem('friends:guest', '1'); // past the entrance
     if (localStorage.getItem('friends:tutorial-seen') === null) localStorage.setItem('friends:tutorial-seen', '1');
   } catch {}
 }
