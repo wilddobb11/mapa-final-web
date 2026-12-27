@@ -357,6 +357,51 @@ const checks = {
     await s.press('Entrar como invitado');
     await s.cards(2);
   },
+  'changing the password from inside, and a well known one is refused': async (p) => {
+    const email = newEmail();
+    const s = await p.tab();
+    await s.press('Crear cuenta', '#entrance');
+    await s.fill(email, 'Password1', 'Password1');
+    await s.says('muy conocida');
+    expect(sql(`select count(*) from auth.users where email = '${email}'`) === '0', 'the account was created');
+    const { email: mine, client } = await newAccount(server); // `client`: another computer
+    await s.press('Ya tengo cuenta', '#entrance');
+    await s.logIn(mine);
+    await s.create();
+    await s.save();
+    await s.back();
+    await s.press('Mi cuenta');
+    await s.press('Cambiar contraseña…');
+    const type = async (...values) => {
+      const inputs = await s.page.$$('dialog[open] input');
+      for (const [i, value] of values.entries()) {
+        await inputs[i].click({ count: 3 });
+        await s.page.keyboard.type(value);
+      }
+      await s.press('Cambiar contraseña');
+    };
+    await type(PASSWORD, 'otra-clave-1', 'otra-clave-2');
+    await s.dialog('no son iguales');
+    await type('no-es-esta', 'otra-clave-1', 'otra-clave-1');
+    await s.dialog('La contraseña actual no es correcta');
+    await type(PASSWORD, '12345678', '12345678');
+    await s.dialog('muy conocida');
+    await type(PASSWORD, 'otra-clave-1', 'otra-clave-1');
+    await s.dialog('Contraseña cambiada');
+    expect((await client.auth.refreshSession()).error, 'the other computer is still in');
+    await s.press('Cerrar');
+    await s.openRole('Rol 1'); // this one goes on
+    await s.addCharacter('Ana');
+    await s.save();
+    await s.back();
+    await s.press('Mi cuenta');
+    await s.press('Cerrar sesión');
+    await s.atEntrance();
+    await s.fill(mine, PASSWORD);
+    await s.says('no son correctos');
+    await s.fill(mine, 'otra-clave-1');
+    await s.atHome();
+  },
   'deleting the account: it asks for the email, and leaves the lists of the guest': async (browser) => {
     const { email, id } = await newAccount(server);
     const [one, two] = [await person(browser), await person(browser)];
@@ -416,11 +461,11 @@ const checks = {
     for (const page of ['condiciones', 'privacidad']) {
       const text = await (await fetch(`${PAGE}${page}.html`)).text();
       expect(text.includes('Constelarol') && !text.includes('{{'), page);
-      const all = page === 'privacidad' ? ['Responsable', 'base legal', 'Supabase', 'Cloudflare', 'Resend', 'rectificar', 'oponerte', 'autoridad', '16 años', '72 horas', 'autorizas', 'revocar', 'diez días hábiles', 'Superintendencia de Industria y Comercio'] : ['16 años', 'denunciar', 'motivo', 'exportar'];
+      const all = page === 'privacidad' ? ['Responsable', 'base legal', 'Supabase', 'Cloudflare', 'Resend', 'rectificar', 'oponerte', 'autoridad', '18 años', '72 horas', 'autorizas', 'revocar', 'diez días hábiles', 'Superintendencia de Industria y Comercio'] : ['18 años', 'denunciar', 'motivo', 'exportar'];
       for (const part of all) expect(text.includes(part), `${page} lacks "${part}"`);
     }
     await s.press('Crear cuenta', '#entrance');
-    expect(await s.page.$eval('#entrance', (e) => e.textContent.includes('aceptas las condiciones y autorizas el uso de tus datos que explica la privacidad.') && e.textContent.includes('16 años')), 'it does not say what is accepted');
+    expect(await s.page.$eval('#entrance', (e) => e.textContent.includes('aceptas las condiciones y autorizas el uso de tus datos que explica la privacidad.') && e.textContent.includes('18 años')), 'it does not say what is accepted');
     const email = newEmail();
     await s.fill(email, PASSWORD, PASSWORD);
     await s.says('te hemos enviado');

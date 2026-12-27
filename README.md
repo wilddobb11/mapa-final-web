@@ -1,4 +1,4 @@
-# friends
+# Constelarol
 
 Relationship map: per-role characters and relations shown as a node map. Single `index.html`; as a guest it needs no server. The interface is in Spanish.
 

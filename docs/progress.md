@@ -25,9 +25,10 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 - The user pasted the third file of tables in the test project (2026-12-27); checked from outside: closed without an account.
 - The texts were made again after researching the rules ([privacy.md](privacy.md)): who is responsible, legal basis, companies, terms, rights, reports; and what has to be known before creating an account, under its button.
 - The owner is in Colombia: its rules are in the texts too, with the authorization on creating the account. No notice of cookies: the page keeps none.
-- The minimum of the password stays at 8 (user, 2026-12-27).
-- Waiting for the user: name, address and telephone of who is responsible, being thought over; the minimum age, 16 or 18; the contact email, a new one; whether to add the change of password from inside and the refusal of common passwords.
-- Next: task 5, then the independent review and the closing.
+- Accounts are for people of 18 or more; the minimum of the password stays at 8; the most used ones are refused, and "Mi cuenta" changes it (user, 2026-12-27).
+- Now: the page on GitHub Pages, with the test project, is for others to evaluate (user, 2026-12-27). For them to create accounts the confirmation of the email has to be turned off there: Supabase only writes to the members of the project. Tried on this computer: the account is created and goes in at once.
+- Waiting for the user, who needs time for it: name, address and telephone of who is responsible; the contact email, a new one.
+- Next: task 5, with Cloudflare as the closing step; the independent review before opening.
 
 ## The Windows program with accounts (accounts and cloud, phase 4, 2026-12-27)
 

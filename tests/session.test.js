@@ -44,8 +44,8 @@ describe('the check against robots', () => {
   const askPass = async () => 'pass';
   it('its pass goes in the three requests that anybody can make', async () => {
     const { session, client } = make();
-    await session.logIn('a@b.c', 'x', askPass);
-    await session.signUp('a@b.c', 'x', askPass);
+    await session.logIn('a@b.c', 'una-clave', askPass);
+    await session.signUp('a@b.c', 'una-clave', askPass);
     await session.recover('a@b.c', askPass);
     expect(client.auth.signInWithPassword.mock.calls[0][0].options.captchaToken).toBe('pass');
     expect(client.auth.signUp.mock.calls[0][0].options.captchaToken).toBe('pass');
@@ -54,7 +54,7 @@ describe('the check against robots', () => {
   it('is not asked when no account can be created', async () => {
     const { session } = make({ open: { data: false, error: null } });
     const ask = vi.fn(askPass);
-    await session.signUp('a@b.c', 'x', ask);
+    await session.signUp('a@b.c', 'una-clave', ask);
     expect(ask).not.toHaveBeenCalled();
   });
   it('without a pass nothing is asked to the server, and it says why', async () => {
@@ -160,6 +160,30 @@ describe('the actions', () => {
     expect((await session.changePassword('la-misma')).message).toContain('distinta');
     await session.changePassword('la-misma');
     expect(recovery.auth.setSession).toHaveBeenCalledTimes(1);
+  });
+  it('refuses a well known password without asking the server', async () => {
+    const { session, client, recovery } = make({}, '#access_token=a&refresh_token=r&type=recovery');
+    for (const answer of [await session.signUp('a@b.c', '12345678'), await session.changePassword('password')]) {
+      expect(answer).toEqual({ ok: false, message: expect.stringContaining('muy conocida') });
+    }
+    expect(client.rpc).not.toHaveBeenCalled();
+    expect(recovery.auth.updateUser).not.toHaveBeenCalled();
+  });
+  it('replaces the password from inside, once the present one is proved', async () => {
+    stored = JSON.stringify({ user });
+    const { session, client, recovery } = make();
+    const askPass = async () => 'pass';
+    expect(await session.replacePassword('la-de-antes', 'otra-clave', askPass)).toEqual({ ok: true });
+    expect(recovery.auth.signInWithPassword).toHaveBeenCalledWith({ email: user.email, password: 'la-de-antes', options: { captchaToken: 'pass' } });
+    expect(client.auth.updateUser).toHaveBeenCalledWith({ password: 'otra-clave', current_password: 'la-de-antes' });
+    expect(session.user()).toEqual(user);
+  });
+  it('does not replace it with a wrong present one', async () => {
+    stored = JSON.stringify({ user });
+    const { session, client } = make({ signIn: fail('invalid_credentials') });
+    expect(await session.replacePassword('no-es', 'otra-clave')).toEqual({ ok: false, wrong: true, message: 'La contraseña actual no es correcta.' });
+    expect((await session.replacePassword('no-es', '12345678')).message).toContain('muy conocida');
+    expect(client.auth.updateUser).not.toHaveBeenCalled();
   });
   it('logs out, also without connection', async () => {
     stored = JSON.stringify({ user });

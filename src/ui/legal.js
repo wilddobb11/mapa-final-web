@@ -10,7 +10,7 @@ export function legalLinks(signingUp = false) {
   return make(
     'p',
     { className: 'hint legal' },
-    `Guardamos tu correo y tus roles solo para darte la cuenta, que puedes eliminar cuando quieras.${OWNER ? ` Responsable: ${OWNER}.` : ''} Al crearla confirmas que tienes al menos 16 años y aceptas las `,
+    `Guardamos tu correo y tus roles solo para darte la cuenta, que puedes eliminar cuando quieras.${OWNER ? ` Responsable: ${OWNER}.` : ''} Al crearla confirmas que tienes al menos 18 años y aceptas las `,
     link('condiciones'),
     ' y autorizas el uso de tus datos que explica la ',
     link('privacidad'),

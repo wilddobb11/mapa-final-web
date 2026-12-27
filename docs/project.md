@@ -117,7 +117,7 @@ Every source file (tests aside) starts with a comment that says what it does; th
 | State and undo | `model/store.js`, `journal.js`, `history.js` |
 | Accounts | `cloud/config.js` (the project and the check against robots), `cloud/session.js` (log in and out), `cloud/messages.js` (the errors of the server in Spanish) |
 | Roles in the cloud | `cloud/sync.js` (when to send, bring and ask), `cloud/server.js` (what is asked to the server), `cloud/roleContent.js` (a role as the cloud keeps it), `cloud/images.js` (images as files, made to fit), `cloud/limits.js` (the limits of the plan and their texts), `ui/conflict.js`, `ui/saveState.js`, `ui/copyRoles.js` |
-| Entrance and "Mis roles" | `ui/entrance.js` (log in or guest), `ui/robotCheck.js` with `check/index.html` (the check against robots, in a frame), `ui/legal.js` (links to the texts of `pages/`), `ui/account.js` ("Mi cuenta"), `ui/deleteAccount.js`, `ui/home.js` (the roles), `model/roleSummary.js` (texts and order of the cards) |
+| Entrance and "Mis roles" | `ui/entrance.js` (log in or guest), `ui/robotCheck.js` with `check/index.html` (the check against robots, in a frame), `ui/legal.js` (links to the texts of `pages/`), `ui/account.js` ("Mi cuenta"), `ui/changePassword.js`, `ui/deleteAccount.js`, `ui/home.js` (the roles), `model/roleSummary.js` (texts and order of the cards) |
 | Characters and relations | `model/role.js`, `attributes.js`, `edges.js`, `fading.js`, `statusView.js`, `search.js`, `suggestions.js`, `csv.js` |
 | Scenes | `model/timeline.js`, `sceneNav.js`, `changes.js`, `apply.js` |
 | Physical maps | `model/maps.js`, `placement.js`, `boardView.js`, `fog.js`, `drawing.js`, `missions.js` |

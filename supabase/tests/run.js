@@ -316,21 +316,22 @@ const checks = {
 };
 
 // A second service of accounts beside the usual one, on the same data, with the check against robots on. The
-// secret is the public one of Cloudflare for tests: it takes only their pass for tests. Needs Internet.
+// secret is the public one of Cloudflare for tests: it takes only their pass for tests. Needs Internet. It also
+// asks for the present password to change it, which the tool of this computer cannot turn on.
 async function withRobotCheck(work) {
   const usual = 'supabase_auth_mapa-final-web';
   const name = `${usual}-check`;
   const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   const { Config, NetworkSettings } = JSON.parse(docker('inspect', usual))[0];
-  const env = [...Config.Env, 'GOTRUE_SECURITY_CAPTCHA_ENABLED=true', 'GOTRUE_SECURITY_CAPTCHA_PROVIDER=turnstile', 'GOTRUE_SECURITY_CAPTCHA_SECRET=1x0000000000000000000000000000000AA'];
+  const env = [...Config.Env, 'GOTRUE_SECURITY_CAPTCHA_ENABLED=true', 'GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD=true', 'GOTRUE_SECURITY_CAPTCHA_PROVIDER=turnstile', 'GOTRUE_SECURITY_CAPTCHA_SECRET=1x0000000000000000000000000000000AA'];
   docker('run', '-d', '--rm', '--name', name, '--network', Object.keys(NetworkSettings.Networks)[0], '-p', '127.0.0.1:55329:9999', ...env.flatMap((e) => ['-e', e]), Config.Image);
   const url = 'http://127.0.0.1:55329';
   try {
     for (let i = 0; i < 50 && !(await fetch(`${url}/health`).catch(() => null))?.ok; i++) await new Promise((r) => setTimeout(r, 200));
-    await work(async (path, body, pass) => {
+    await work(async (path, body, pass, { method = 'POST', token } = {}) => {
       const answer = await fetch(url + path, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method,
+        headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
         body: JSON.stringify({ ...body, gotrue_meta_security: { captcha_token: pass } }),
       });
       return { status: answer.status, ...(await answer.json()) };
@@ -357,6 +358,20 @@ const last = {
         const answer = await post(path, body, 'XXXX.DUMMY.TOKEN.XXXX');
         expect(answer.status === 200, `${path} with it: ${JSON.stringify(answer)}`);
       }
+      // Somebody with an open session, but without the password, does not keep the account.
+      const enter = async (with_ = password) => post('/token?grant_type=password', { email, password: with_ }, 'XXXX.DUMMY.TOKEN.XXXX');
+      const [mine, other] = [await enter(), await enter()];
+      const change = (body) => post('/user', body, undefined, { method: 'PUT', token: mine.access_token });
+      for (const body of [{ password: 'otra-clave-1' }, { password: 'otra-clave-1', current_password: 'no-es' }]) {
+        const answer = await change(body);
+        expect(answer.status >= 400, `changed with ${JSON.stringify(body)}`);
+      }
+      const changed = await change({ password: 'otra-clave-1', current_password: password });
+      expect(changed.status === 200, `with the present one: ${JSON.stringify(changed)}`);
+      const renew = (s) => post('/token?grant_type=refresh_token', { refresh_token: s.refresh_token });
+      expect((await renew(mine)).status === 200, 'this computer is out too');
+      expect((await renew(other)).status >= 400, 'the other computer is still in');
+      expect((await enter()).status >= 400 && (await enter('otra-clave-1')).status === 200, 'the password is not the new one');
     });
   },
   'the registration closes when the accounts are full': async () => {

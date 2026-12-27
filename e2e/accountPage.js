@@ -25,8 +25,11 @@ export const linkFor = async (...args) => /href="([^"]*verify[^"]*)"/.exec((awai
 // The actions of a person on `page`, already loaded.
 export function handle(page) {
   const shown = (selector) => page.$eval(selector, (e) => !e.hidden);
+  // Only once the page has started: until then the HTML has both screens hidden, as if somebody had entered.
   const until = (selector, visible, what) =>
-    page.waitForFunction((q, v) => document.querySelector(q).hidden !== v, { timeout: 8000 }, selector, visible).catch(() => Promise.reject(new Error(what)));
+    page
+      .waitForFunction((q, v) => document.querySelector('#home h1') && document.querySelector(q).hidden !== v, { timeout: 8000 }, selector, visible)
+      .catch((error) => Promise.reject(new Error(`${what} (${error.message})`)));
   return {
     page,
     shown,

@@ -18,7 +18,7 @@ Anybody can read the page and its public key, so the page protects nothing: the 
 
 ## The accounts
 
-- Passwords are handled by Supabase alone; at least 8 characters.
+- Passwords are handled by Supabase alone; at least 8 characters. The page refuses the most used ones (`src/cloud/passwords.js`, a list of 3,000 and some of ours); the server does not, that is of the paid plan. "Mi cuenta" changes it: the present one is proved first, and the other sessions end, though each may last until its key expires, an hour at most.
 - The link that confirms an email does not log in: anybody could send one of an account of their own, and whoever opened it would keep their roles there. The one of a forgotten password only serves to change it.
 - The page never tells whether an email has an account. For the server not to tell so easily either, the confirmation of phones must be on, though phones are not used. Called directly it can still be found out (a field that differs, "too many emails" only for those that exist); that belongs to Supabase, and the check against robots of phase 5 makes it slow.
 - With the email service of Supabase only the members of the project receive emails, 2 per hour for the whole project (sign-ups and passwords together, on any paid plan too) and one per minute for each person. Over that nothing is sent, and the page answers as if it had been, not to tell who has an account. Only an email service of our own (phase 5) raises it. Its emails are in English until phase 5.
@@ -49,7 +49,7 @@ There will be two: one for tests, connected to the page while it is built, and t
 1. Apply `supabase/migrations/` in order: `npx supabase link` and `npx supabase db push`, which ask the owner to sign in, or paste each file in the SQL editor of the panel. In the test project the first one was pasted (2026-12-27), so the tool does not know it is there: the next ones are pasted too. The second, `20261227100000_cloud_roles.sql`, was pasted too (2026-12-27). The third, `20261228000000_delete_account.sql`, was pasted too (2026-12-27).
 2. In the panel, under Authentication:
    - addresses: the site and the return address are those of the page, <https://wilddobb11.github.io/mapa-final-web/>;
-   - email: confirmation on, minimum password of 8 characters;
+   - email: confirmation on, minimum password of 8 characters, and asking for the present password to change it, if the panel offers it. In the test project the confirmation goes off while others evaluate the page, since they would get no email; anybody can then use an email that is not theirs, so it is never off in the real one, and the accounts of the evaluation are deleted at the end;
    - phone: confirmation on, without turning on access by phone (see "The accounts");
    - anonymous access off, and the limits of requests looked at: those of `config.jsonc` are high only for the tests.
 3. Put in `.env` the address (`VITE_SUPABASE_URL`), the public key that starts with `sb_publishable_` (`VITE_SUPABASE_KEY`) and the address of the page (`VITE_PAGE_URL`), and build. Those three are public. The `.exe` takes them in the same way: it speaks to the project it was built with, and has to be built again when that changes. `.env.local` is ignored by git, for anything else. The key that starts with `sb_secret_` and the password of the database never go in the repository, the page nor a chat.

@@ -1,7 +1,8 @@
-// "Mi cuenta": the email, the plan with its limits, copying the roles of the guest, logging out and
-// deleting the account.
+// "Mi cuenta": the email, the plan with its limits, copying the roles of the guest, changing the password,
+// logging out and deleting the account.
 
 import { megas } from '../cloud/limits.js';
+import { askChangePassword } from './changePassword.js';
 import { askDeleteAccount } from './deleteAccount.js';
 import { make, modal } from './dom.js';
 import { legalLinks } from './legal.js';
@@ -16,6 +17,11 @@ export async function openAccount(session, { returnFocus, logOut, copyRoles, rem
     dialog.close();
     copyRoles();
   });
+  const password = make('button', { type: 'button', textContent: 'Cambiar contraseña…' });
+  password.addEventListener('click', () => {
+    dialog.close();
+    askChangePassword(session, returnFocus);
+  });
   const remove = make('button', { type: 'button', className: 'danger', textContent: 'Eliminar mi cuenta…' });
   remove.addEventListener('click', () => {
     dialog.close();
@@ -27,7 +33,7 @@ export async function openAccount(session, { returnFocus, logOut, copyRoles, rem
     { id: 'account-title', title: 'Mi cuenta', className: 'layers account', onClose: () => returnFocus.focus() },
     make('p', { textContent: session.user().email }),
     plan,
-    make('div', { className: 'edit-row' }, copy),
+    make('div', { className: 'edit-row' }, copy, password),
     make('div', { className: 'edit-row' }, leave, close),
     make('div', { className: 'edit-row' }, remove),
     legalLinks(),

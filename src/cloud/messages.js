@@ -8,6 +8,8 @@ const MESSAGES = {
   registration_closed: 'De momento no se admiten más cuentas. Puedes entrar como invitado.',
   signup_disabled: 'De momento no se admiten más cuentas. Puedes entrar como invitado.',
   weak_password: 'La contraseña es demasiado débil: usa al menos 8 caracteres.',
+  common_password: 'Esa contraseña es muy conocida o fácil de adivinar. Prueba con varias palabras seguidas.',
+  wrong_password: 'La contraseña actual no es correcta.',
   same_password: 'La contraseña nueva tiene que ser distinta de la anterior.',
   email_address_invalid: 'Ese correo no es válido.',
   validation_failed: 'Ese correo no es válido.',

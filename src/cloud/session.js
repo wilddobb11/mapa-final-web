@@ -3,6 +3,7 @@
 
 import { createClient } from '@supabase/supabase-js';
 import { cloudMessage } from './messages.js';
+import { isCommon } from './passwords.js';
 
 const STORAGE_KEY = 'friends:session';
 const TIMEOUT_MS = 15000;
@@ -61,7 +62,7 @@ export function createSession({ client, recovery, link, storage, storageKey, red
       if (error) throw error;
       return { ok: true };
     } catch (error) {
-      return { ok: false, message: cloudMessage(error) };
+      return { ok: false, message: cloudMessage(error), ...(error.code === 'wrong_password' && { wrong: true }) };
     }
   }
 
@@ -87,6 +88,7 @@ export function createSession({ client, recovery, link, storage, storageKey, red
     // Answers the same when the email already has an account: otherwise anybody could find out who has one.
     signUp: (email, password, askPass = noPass) =>
       action(async () => {
+        if (isCommon(password, email)) throw { code: 'common_password' };
         const open = await client.rpc('registration_open');
         if (open.error) return open;
         if (!open.data) throw { code: 'registration_closed' };
@@ -98,6 +100,7 @@ export function createSession({ client, recovery, link, storage, storageKey, red
     // With the link of the email. It does not log in: the new password is asked at the entrance.
     changePassword: (password) =>
       action(async () => {
+        if (isCommon(password)) throw { code: 'common_password' };
         if (!linkUsed) {
           const { access_token, refresh_token } = link;
           const opened = await recovery.auth.setSession({ access_token, refresh_token });
@@ -107,6 +110,15 @@ export function createSession({ client, recovery, link, storage, storageKey, red
         const answer = await recovery.auth.updateUser({ password });
         if (!answer.error) await recovery.auth.signOut();
         return answer;
+      }),
+    // From inside. The present one is proved here too: the server may not be set to ask for it. With the change the
+    // server closes the other sessions of the account. `wrong` in the answer: it was not the present one.
+    replacePassword: (present, next, askPass = noPass) =>
+      action(async () => {
+        if (isCommon(next, user.email)) throw { code: 'common_password' };
+        const proof = await recovery.auth.signInWithPassword({ email: user.email, password: present, options: { captchaToken: await askPass() } });
+        if (proof.error) throw proof.error.code === 'invalid_credentials' ? { code: 'wrong_password' } : proof.error;
+        return client.auth.updateUser({ password: next, current_password: present });
       }),
     // { plan, roles, bytes } of the account, or null if it cannot be known now.
     async usage() {

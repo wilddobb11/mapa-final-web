@@ -330,7 +330,8 @@ The matrix still scrolls slower than on `master`: it shows about three times as 
 - All suites: 938 tests; 82/82 browser groups; 25/25 of the accounts; 24/24 of the server; 9/9 of the program; the backup.
 - Once, the check of the player view saw a hidden character. It was the check: a frame of the usual view, still to be painted, was counted. Looked at frame by frame, 12 times, the player view never paints it; the check now waits first.
 - After changing the name to Constelarol, all suites again, and the `.exe` built, not run itself.
-- Not explained: in one run of the accounts, "logging out with something not sent asks first" did not enter again in 8 s. 24 repetitions, 16 of them four at a time, passed.
+- Two runs of the accounts failed with "it does not enter". The helper of the checks was wrong twice: it took the page for entered before it had started (the cause of a third failure, under load), and gave that text to any error of the browser. Corrected; the first two were not made to happen again, so their cause is not proved.
+- Passwords: 3,000 common ones refused before asking the server; from inside, a wrong present one is refused, the other computer goes out and this one goes on. On the server, set to ask for the present one, a session without it cannot change it. Signing up with the confirmation of the email off, once by hand.
 - Once, with the program being built at the same time, the real check did not end in 8 s. It takes about 2; the check now waits what the app does.
 
 ## Not tested (as of 2026-12-27)
@@ -551,3 +552,4 @@ En la página, después de pegar el tercer archivo de tablas en `mapa-pruebas`.
 2. Con una cuenta de prueba, no la tuya: «Mi cuenta» → «Eliminar mi cuenta…». Escribe otro correo: no deja.
 3. Escribe el correo correcto y elimina. Vuelves a la entrada, y con esa cuenta ya no se puede entrar.
 4. Entra como invitado: tus listas siguen ahí.
+5. Con una cuenta de prueba: «Mi cuenta» → «Cambiar contraseña…». Con la actual mal escrita, o con «12345678» como nueva, no deja. Con una buena, la cambia; al cerrar sesión se entra solo con la nueva.

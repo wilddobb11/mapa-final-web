@@ -12,7 +12,7 @@ The owner is in **Colombia** (user, 2026-12-27): its Law 1581 of 2012 is the fir
 | --- | --- | --- |
 | Law 1581, arts. 9 and 12; decree 1377, arts. 5 to 8 | Authorization before keeping anything, informed, by writing or by an unmistakable act, with proof kept. Giving a service is not an exception, as it is in Europe | Under "Crear cuenta nueva", and pressing it. The proof: the date of the account and the text of that day, in the history of this repository |
 | Decree 1377, art. 13 | A policy with name, town, address, email and **telephone** of who is responsible, purposes, rights, how to use them, date and how long the database will last | `privacidad.html`; the owner's data still missing |
-| Law 1581, art. 7; decree 1377, art. 12 | Data of anybody **under 18** only in their best interest and authorized by their parents | **The texts say 16. To decide by the user: 18 is the simple way** |
+| Law 1581, art. 7; decree 1377, art. 12 | Data of anybody **under 18** only in their best interest and authorized by their parents | 18 for everybody (user, 2026-12-27) |
 | Law 1581, arts. 14 and 15 | Questions answered in 10 working days (5 more, explained); claims in 15 (8 more) | `privacidad.html` |
 | Law 1581, art. 17 n | Tell the Superintendencia de Industria y Comercio (SIC) about a breach | Below |
 | Law 1581, art. 26 | Sending data to a country without enough protection needs an express authorization, or being necessary for the contract | In the authorization |
@@ -26,7 +26,7 @@ A reform of the law is in Congress (bill 282 of 2026), not passed as far as was 
 | --- | --- | --- |
 | GDPR, art. 13 | Who is responsible and how to write to them; purposes and legal basis; who receives the data; other countries; how long; rights; complaints; what is compulsory; automatic decisions | `privacidad.html` |
 | Spain, LOPDGDD art. 11 | A first layer where the data is asked (who, what for, rights) and a link to the rest | Under "Crear cuenta nueva" |
-| Age | 16 in the GDPR, which countries may lower to 13 (art. 8); 14 in Spain (LOPDGDD art. 7); under 13 the United States ask for the parents (COPPA) | 16 for everybody |
+| Age | 16 in the GDPR, which countries may lower to 13 (art. 8); 14 in Spain (LOPDGDD art. 7); under 13 the United States ask for the parents (COPPA) | 18 for everybody |
 | Storage in the device, LSSI art. 22.2 | Permission, except for what is strictly necessary for what the person asked for | Only the necessary: no notice. Statistics or advertising would need it. Looked at on the published page, logging in too (2026-12-27): no cookie is kept. Colombia has no law of its own for them; with personal data in them, Law 1581 applies |
 | Spain, LSSI art. 10 | Name, address, tax number and email of whoever offers the service, if it is an economic activity | Not for an owner in Colombia; name and email are there anyway |
 | GDPR, art. 27 | An owner outside the Union who offers the service in it names a representative there, unless it is occasional, without delicate data on a large scale and of little risk | **To decide by the owner** |
@@ -63,8 +63,7 @@ A reform of the law is in Congress (bill 282 of 2026), not passed as far as was 
 
 Looked at, not certified: the parts on passwords, sessions, data and headers.
 
-- **Met:** at least 8 characters, any of them, pasting allowed; the emails do not tell who has an account; a forgotten password closes every session; closing the session clears the computer; deleting the account ends it everywhere; headers and content policy; nothing secret in the page; dependencies without known failures (`npm audit`, 2026-12-27).
-- **Missing at the first level:** common passwords refused (6.2.4); changing the password from inside, asking for the present one (6.2.2, 6.2.3). Now it is changed only through the email.
+- **Met:** at least 8 characters, any of them, pasting allowed; the most used passwords refused (6.2.4), by the page, not by the server; changing it from inside with the present one, which closes the other sessions (6.2.2, 6.2.3); the emails do not tell who has an account; a forgotten password closes every session; closing the session clears the computer; deleting the account ends it everywhere; headers and content policy; nothing secret in the page; dependencies without known failures (`npm audit`, 2026-12-27).
 - **Recommended:** 15 characters when the password is the only thing asked (also NIST 800-63B). Supabase refuses leaked passwords and ends idle sessions only on the paid plan.
 - **Kept in the device:** the roles, not encrypted, to go on without connection (against 14.3.3). The texts say to log out on a shared computer.
 

@@ -184,3 +184,4 @@ After an independent review of the design: deleting a layer leaves its character
 - The user pasted the third file of tables and asked for the name inside the app and the program too: "Constelarol".
 - The user asked for the code to be pushed (done) and for the rules on privacy and safety to be researched, wanting it complete and safe: texts made again, `docs/privacy.md` written.
 - The user is in Colombia, keeps the minimum of 8 characters and is thinking over the name of who is responsible. They asked what cookies are and whether the notice is needed: it is not. Texts adapted to the law of Colombia.
+- The user approved 18 years and the two improvements of passwords: built. They need time for the data of who is responsible; meanwhile the page stays on GitHub Pages for others to evaluate, and Cloudflare will be the closing step.

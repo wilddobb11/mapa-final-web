@@ -35,7 +35,7 @@ function rememberGuest() {
   }
 }
 
-const MIN_PASSWORD = 8; // the server asks for the same
+export const MIN_PASSWORD = 8; // the server asks for the same
 const SENT = 'te hemos enviado un enlace';
 // The server does not say when it sent nothing for having sent too many: that would tell who has an account.
 const WAIT = 'Mira también en el correo no deseado. Solo podemos enviar unos pocos correos por hora: si no llega, espera una hora y pídelo una sola vez.';

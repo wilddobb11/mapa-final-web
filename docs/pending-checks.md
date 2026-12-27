@@ -136,7 +136,7 @@ Steps: [test guide](testing.md#guía-de-pruebas-de-constelarol), section 15. On 
 
 ## Entrance and "Mis roles" (phase 1 of accounts and cloud)
 
-Steps: [test guide](testing.md#guía-de-pruebas-de-constelarol), section 16. On the page <https://wilddobb11.github.io/mapa-final-web/>; code on the local branch `cloud`.
+Steps: [test guide](testing.md#guía-de-pruebas-de-constelarol), section 16. On the page <https://wilddobb11.github.io/mapa-final-web/>; code on the branch `cloud`.
 
 - [ ] The entrance, going in as a guest.
 - [ ] The cards: opening, creating, renaming, duplicating, exporting, importing, deleting.
@@ -176,5 +176,7 @@ Steps: [test guide](testing.md#guía-de-pruebas-de-constelarol), section 19.
 Steps: [test guide](testing.md#guía-de-pruebas-de-constelarol), section 20, on the published page.
 
 - [x] The third file of tables pasted in the test project.
+- [ ] Confirmation of the email off in the test project, and somebody else creating an account.
+- [ ] "Mi cuenta" > "Cambiar contraseña…"; a well known password is refused.
 - [ ] The privacy page and the terms, read.
 - [ ] Deleting a test account; the lists of the guest stay.
