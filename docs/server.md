@@ -19,7 +19,7 @@ Anybody can read the page and its public key, so the page protects nothing: the 
 - Passwords are handled by Supabase alone; at least 8 characters.
 - The link that confirms an email does not log in: anybody could send one of an account of their own, and whoever opened it would keep their roles there. The one of a forgotten password only serves to change it.
 - The page never tells whether an email has an account. For the server not to tell so easily either, the confirmation of phones must be on, though phones are not used. Called directly it can still be found out (a field that differs, "too many emails" only for those that exist); that belongs to Supabase, and the check against robots of phase 5 makes it slow.
-- With the email service of Supabase only the members of the project receive emails, 2 per hour. Its emails are in English until phase 5.
+- With the email service of Supabase only the members of the project receive emails, 2 per hour for the whole project (sign-ups and passwords together, on any paid plan too) and one per minute for each person. Over that nothing is sent, and the page answers as if it had been, not to tell who has an account. Only an email service of our own (phase 5) raises it. Its emails are in English until phase 5.
 
 ## On this computer
 

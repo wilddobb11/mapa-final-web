@@ -149,5 +149,5 @@ Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 
 Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 17, on the published page.
 
 - [x] Creating an account with its email and logging in (user, 2026-12-27).
-- [ ] Logging out.
-- [ ] Recovering the password.
+- [x] Logging out and in again (user, 2026-12-27).
+- [ ] Recovering the password. Tried 2026-12-27: no email arrived. Cause not confirmed; probably the 2 emails per hour of Supabase, which the page does not tell ([server.md](server.md#the-accounts)).
