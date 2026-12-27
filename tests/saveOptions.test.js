@@ -1,6 +1,6 @@
 // When saving a file shows the loading screen.
 import { describe, it, expect } from 'vitest';
-import { saveLoadingOptions, IMMEDIATE_SAVE_CHARACTERS } from '../src/ui/topbar.js';
+import { saveLoadingOptions, IMMEDIATE_SAVE_CHARACTERS } from '../src/ui/roleFiles.js';
 
 describe('saveLoadingOptions', () => {
   it('shows the overlay at once only for large roles', () => {

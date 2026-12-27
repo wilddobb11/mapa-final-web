@@ -166,7 +166,7 @@ async function open(browser, { width = 1366, height = 768, fresh = false, init, 
     upload: async (extension, name, content) => {
       const path = join(dir, name);
       await writeFile(path, content);
-      const input = await page.$(`#topbar input[type=file][accept^="${extension}"]`);
+      const input = await page.$(`input[type=file][accept^="${extension}"]`);
       // It ends with a message or, for a list, with one more in the selector.
       const lists = () => page.$$eval('#topbar select option', (l) => l.length);
       const [said, had] = [dialogs.length, await lists()];

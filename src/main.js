@@ -9,6 +9,7 @@ import { migrateLegacy } from './model/migrate.js';
 import { createAutosave } from './model/autosave.js';
 import { getAutosaveMinutes, setLayersPanel } from './model/settings.js';
 import { mountTopbar } from './ui/topbar.js';
+import { createRoleFiles } from './ui/roleFiles.js';
 import { mountCharacters } from './ui/characters.js';
 import { mountSheet } from './ui/characterSheet.js';
 import { mountLeftPanel } from './ui/leftPanel.js';
@@ -125,7 +126,9 @@ async function main() {
   // What is found or located is seen on a map: from the matrix, on the one of relations.
   const leaveMatrix = () => onMatrix() && document.getElementById('tab-map').click();
   const viewMenus = createViewMenus({ map: () => map, places: () => places, onMaps, onMatrix, showMaps: () => onMaps() || document.getElementById('tab-places').click() });
+  const files = createRoleFiles(store, { loading, onSaved: () => autosave?.saveNow() });
   mountTopbar(document.getElementById('topbar'), store, {
+    files,
     // "Exportar PNG" exports the map on screen; from the matrix, the one of relations.
     onExport: async () => {
       if (document.getElementById('places').hidden) return exportPng(map.exportCanvas(), store.activeRole().name);
@@ -147,7 +150,6 @@ async function main() {
     }), // only called after the map is mounted
     onLayersPanelChange: (mode) => setPanels(mode),
     loading,
-    onSaved: () => autosave?.saveNow(),
     onAutosaveChange: () => autosave?.reschedule(),
     onChangeViewsChange: () => changes.refresh(),
   });

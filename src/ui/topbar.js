@@ -1,31 +1,14 @@
 // The top row: menus "Archivo", "Editar" and "Ayuda", quick buttons, the views (made in index.html),
-// list selector and file actions (.json, CSV).
+// list selector and the CSV of characters. The .json files are in roleFiles.js.
 
-import { serializeRole, parseRoleFile, FileFormatError } from '../model/fileFormat.js';
-import { exportCharactersToCsv, importCharactersFromCsv, previewCsvImport, decodeCsv, formatImportSummary, CsvError } from '../model/csv.js';
-import { layoutIfUnplacedAsync } from '../layout/force.js';
+import { exportCharactersToCsv, importCharactersFromCsv, previewCsvImport, decodeCsv, formatImportSummary } from '../model/csv.js';
 import { sanitizeFileName, downloadBlob } from './exportPng.js';
 import { startTutorial } from './tutorial.js';
 import { openOptions } from './options.js';
 import { openAttributesDialog } from './attributes.js';
 import { createMenuBar } from './menuBar.js';
+import { filePicker } from './dom.js';
 import { isLoadingActive, withLoading } from './loading.js';
-
-// Files above this size show the loading overlay at once, so it can paint before the parse blocks the page; smaller ones keep the default delay and never flash it.
-const IMMEDIATE_OVERLAY_BYTES = 1024 * 1024;
-
-// Roles with more characters than this show the saving overlay at once, because serializing blocks the page and a delayed overlay could never appear.
-export const IMMEDIATE_SAVE_CHARACTERS = 500;
-
-// The same for long timelines: the file holds one table per distinct scene table.
-const IMMEDIATE_SAVE_CHARACTER_TABLES = 30000;
-
-// Large lists show the loading overlay at once when saved.
-export function saveLoadingOptions(role) {
-  const tables = new Set(role.scenes.map((scene) => scene.tableId)).size;
-  const large = role.characters.length > IMMEDIATE_SAVE_CHARACTERS || role.characters.length * tables > IMMEDIATE_SAVE_CHARACTER_TABLES;
-  return { message: 'Guardando archivo…', ...(large && { delay: 0 }) };
-}
 
 function button(label, onClick, title) {
   const b = document.createElement('button');
@@ -47,64 +30,7 @@ function isTextField(target) {
   );
 }
 
-// Hidden file input; calls onFile with the chosen file.
-function filePicker(accept, onFile) {
-  const input = document.createElement('input');
-  input.type = 'file';
-  input.accept = accept;
-  input.hidden = true;
-  input.addEventListener('change', async () => {
-    const file = input.files[0];
-    input.value = ''; // so the same file can be chosen again
-    if (!file) return;
-    try {
-      await onFile(file);
-    } catch (error) {
-      const known = error instanceof FileFormatError || error instanceof CsvError;
-      window.alert(known ? error.message : 'No se ha podido leer el archivo.');
-      if (!known) console.error(error);
-    }
-  });
-  return input;
-}
-
-export function mountTopbar(el, store, { onExport, viewMenu, mapsMenu, unsaved, views, theme, onLayersPanelChange, loading, onSaved, onAutosaveChange, onChangeViewsChange }) {
-  // Inside the .exe the window tells when a download has ended, so a list counts as saved only then. A
-  // browser does not tell: there it counts as soon as the download starts.
-  const host = window.chrome?.webview;
-  const downloading = new Map(); // download address -> the list and the version of it that was written
-  function saved(id, revision) {
-    // Changed since it was written: the file does not have that, so it stays unsaved.
-    if (store.revisionOf(id) === revision) store.markSaved(id);
-    onSaved();
-  }
-  host?.addEventListener('message', ({ data }) => {
-    const url = typeof data === 'string' && data.startsWith('downloaded ') ? data.slice('downloaded '.length) : null;
-    const file = downloading.get(url);
-    if (!file) return;
-    downloading.delete(url);
-    saved(file.id, file.revision);
-  });
-
-  async function save() {
-    const role = store.activeRole();
-    const name = window.prompt('Nombre del archivo:', role.name);
-    if (name === null) return;
-    try {
-      await withLoading(loading, saveLoadingOptions(role), async () => {
-        const blob = new Blob([JSON.stringify(serializeRole(role))], { type: 'application/json' });
-        const revision = store.revisionOf(role.id);
-        const url = downloadBlob(blob, `${sanitizeFileName(name, 'json')}.json`);
-        if (!host) return saved(role.id, revision);
-        downloading.set(url, { id: role.id, revision });
-        onSaved(); // the autosave does not wait for the file
-      });
-    } catch (error) {
-      console.error(error);
-      window.alert('No se ha podido guardar el archivo.');
-    }
-  }
-
+export function mountTopbar(el, store, { files, onExport, viewMenu, mapsMenu, unsaved, views, theme, onLayersPanelChange, loading, onAutosaveChange, onChangeViewsChange }) {
   function exportCsv() {
     const role = store.activeRole();
     const name = window.prompt('Nombre del archivo CSV:', role.name);
@@ -113,15 +39,6 @@ export function mountTopbar(el, store, { onExport, viewMenu, mapsMenu, unsaved, 
     const blob = new Blob(['\uFEFF', exportCharactersToCsv(role)], { type: 'text/csv;charset=utf-8' });
     downloadBlob(blob, `${sanitizeFileName(name, 'csv')}.csv`);
   }
-
-  const loadInput = filePicker('.json,application/json', (file) =>
-    withLoading(loading, { message: 'Cargando archivo…', ...(file.size > IMMEDIATE_OVERLAY_BYTES && { delay: 0 }) }, async (task) => {
-      const role = parseRoleFile(decodeCsv(await file.arrayBuffer()));
-      // Placed before it enters the store: no undo step, not an unsaved change.
-      await layoutIfUnplacedAsync(role, { signal: task.signal });
-      store.addLoadedRole(role);
-    }),
-  );
 
   const csvInput = filePicker('.csv,text/csv', async (file) => {
     const result = await withLoading(loading, { message: 'Importando CSV…' }, async () => {
@@ -160,13 +77,14 @@ export function mountTopbar(el, store, { onExport, viewMenu, mapsMenu, unsaved, 
     if (window.confirm(`¿Borrar la lista "${role.name}" y todos sus personajes?`)) store.deleteRole(role.id);
   }
 
+  const save = () => files.save(store.activeRole().id);
   const item = (label, run, more) => ({ label, run, ...more });
   const menuBar = createMenuBar([
     {
       label: 'Archivo',
       groups: () => [
         { title: 'Lista', items: [item('Nueva…', newList), item('Renombrar…', renameList), item('Atributos…', () => openAttributesDialog(store, document.activeElement)), item('Borrar…', deleteList, { danger: true })] },
-        { title: 'Copia en archivo', items: [item('Cargar…', () => loadInput.click()), item('Guardar…', save, { shortcut: 'Ctrl+S' })] },
+        { title: 'Copia en archivo', items: [item('Cargar…', () => files.load()), item('Guardar…', save, { shortcut: 'Ctrl+S' })] },
         { title: 'Personajes (CSV)', items: [item('Importar…', () => csvInput.click()), item('Exportar…', exportCsv)] },
         { title: 'Imagen', items: [item('Exportar PNG…', onExport)] },
         { title: 'Aplicación', items: [item('Opciones…', () => openOptions(document.activeElement, { theme, onLayersPanelChange, onAutosaveChange, onChangeViewsChange }))] },
@@ -196,7 +114,7 @@ export function mountTopbar(el, store, { onExport, viewMenu, mapsMenu, unsaved, 
   quick.className = 'quick-actions';
   quick.append(saveButton, undoButton, redoButton);
 
-  el.replaceChildren(menuBar.el, quick, unsaved, views, listLabel, loadInput, csvInput);
+  el.replaceChildren(menuBar.el, quick, unsaved, views, listLabel, csvInput);
 
   function render() {
     const { roles, activeId } = store.getState();
