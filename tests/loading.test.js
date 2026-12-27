@@ -1,3 +1,4 @@
+// The loading screen: its delay, progress and cancelling.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createOverlayTimer, describeFailure, isLoadingActive, createLoading, withLoading, normalizeFraction } from '../src/ui/loading.js';
 

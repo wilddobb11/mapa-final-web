@@ -1,5 +1,7 @@
+// Shapes of places: inside, area, cells for characters and limits.
 import { describe, it, expect } from 'vitest';
 import { PIN_RADIUS, CELL, isValidShape, contains, area, bounds, placeAt, zoneCells, placeCells, moveShape, handles, resizeShape, parentOf } from '../src/map/geometry.js';
+import { cpuTime } from './cpuTime.js';
 
 const rect = { type: 'rect', x: 0, y: 0, w: 200, h: 100 };
 const L = { type: 'polygon', points: [[0, 0], [200, 0], [200, 50], [50, 50], [50, 200], [0, 200]] };
@@ -66,9 +68,7 @@ describe('limits', () => {
   it('a thin shape across the whole map does not freeze the page', () => {
     const n = 1e6;
     const thin = { type: 'polygon', points: [[-n, -n], [n, n], [n, n - 1]] };
-    const start = performance.now();
-    zoneCells(thin);
-    expect(performance.now() - start).toBeLessThan(1000);
+    expect(cpuTime(() => zoneCells(thin)).ms).toBeLessThan(1000);
   });
 
   it('keeps only the cells that belong to the place itself', () => {

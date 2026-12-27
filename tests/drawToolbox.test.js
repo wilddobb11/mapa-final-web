@@ -1,3 +1,4 @@
+// The sizes the drawing tools remember.
 import { describe, expect, it } from 'vitest';
 import { createSizes } from '../src/ui/drawToolbox.js';
 

@@ -1,3 +1,4 @@
+// Fog of war: covering, uncovering, shapes, and uncovering in the later scenes.
 import { describe, it, expect } from 'vitest';
 import { createRole } from '../src/model/role.js';
 import { newScene, duplicateScene, showScene } from '../src/model/timeline.js';

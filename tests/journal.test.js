@@ -1,3 +1,4 @@
+// Undoing each kind of edit of a list.
 import { describe, it, expect } from 'vitest';
 import { createJournal, recordInto, note, revert } from '../src/model/journal.js';
 import {

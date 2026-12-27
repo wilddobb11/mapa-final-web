@@ -26,6 +26,8 @@
 4. The player view with the sheet or "Aspecto" open: neither is seen (tasks 2 and 3).
 5. A folded left panel after a restart: it is still folded and can be opened by keyboard (task 2).
 
+**State (2026-12-26):** the five tasks are built; what differs is noted in `docs/progress.md`. Waiting for the user's evaluation.
+
 ---
 
 ### Task 1: Look, top row, three views, matrix

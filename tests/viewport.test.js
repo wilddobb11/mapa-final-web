@@ -1,3 +1,4 @@
+// Zoom, pan and fit of the maps, and the part of the matrix that is drawn.
 import { describe, it, expect } from 'vitest';
 import { visibleRange, zoomAt, panBy, fitView, centerOn } from '../src/map/viewport.js';
 

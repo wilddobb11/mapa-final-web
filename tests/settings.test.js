@@ -1,3 +1,4 @@
+// What the settings remember, with damaged values and blocked storage.
 import { describe, it, expect } from 'vitest';
 import { AUTOSAVE_CHOICES, DEFAULT_AUTOSAVE_MINUTES, getAutosaveMinutes, setAutosaveMinutes, getLayersPanel, setLayersPanel, getAspectOpen, setAspectOpen, getPanelFolded, setPanelFolded, getFading, setFading } from '../src/model/settings.js';
 

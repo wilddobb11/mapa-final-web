@@ -1,3 +1,4 @@
+// What the players see of a map, and undo in their view.
 import { describe, it, expect } from 'vitest';
 import { createRole, addCharacter, setStatus, setRelation } from '../src/model/role.js';
 import { placeCharacter, createGroup, addToGroup, setSecret } from '../src/model/placement.js';

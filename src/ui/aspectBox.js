@@ -1,6 +1,6 @@
 // "Aspecto", over the maps: how they look. It chooses what colors the characters (their own color or an
 // attribute, whose categories it lists with how many are in each and a box to tick: unticked, it gives no
-// color) and whether far lines fade. There is one per map tab, open or closed together.
+// color) and whether far lines fade. There is one in each of the two map views, open or closed together.
 import { categoryCounts, colorAttribute, isColored } from '../model/attributes.js';
 import { getAspectOpen, setAspectOpen } from '../model/settings.js';
 import { openAttributesDialog } from './attributes.js';

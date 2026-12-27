@@ -1,3 +1,4 @@
+// Scenes and statuses: adding, copying, moving and deleting.
 import { describe, it, expect } from 'vitest';
 import {
   createRole,

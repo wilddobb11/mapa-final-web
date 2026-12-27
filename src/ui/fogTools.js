@@ -1,4 +1,4 @@
-// The fog tools of the maps tab, with their toolbox and bar: covering and uncovering the working layer, by pointer and by keyboard.
+// The fog tools of the "Mapas" view, with their toolbox and bar: covering and uncovering the working layer, by pointer and by keyboard.
 // Coordinates: `screen` is in CSS pixels of the canvas, `world` in map units.
 import { activeLayerOf } from '../model/maps.js';
 import { RoleError } from '../model/role.js';

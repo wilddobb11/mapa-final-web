@@ -8,9 +8,9 @@ Summary of the tests carried out. The detail of each phase (commands, tables, ch
 | --- | --- |
 | `npm test` | Automated tests of the logic (Vitest). |
 | `npm run build` | Builds `dist/index.html`. |
-| `npm run test:browser` | Builds and checks the page in headless Chrome (`e2e/run.js`), temporary profile. |
+| `npm run test:browser` | Builds and checks the page in headless Chrome (`e2e/run.js`), several groups at the same time, each on an empty page of its own; what they save is not written to disk. |
 | `npm run bench` | Times and memory of the model and layout on large generated roles (Node). |
-| `npm run bench:browser` | The same on the built page in headless Chrome, temporary profile. |
+| `npm run bench:browser` | Builds the page and measures the same on it in headless Chrome, temporary profile. |
 
 Until the audit of 2026-12-23, the browser checks of each screen were one-off scripts run in headless Chrome with a temporary profile, not kept in the repository; since then `e2e/run.js` keeps a suite. No test used the user's real data.
 
@@ -48,6 +48,7 @@ Until the audit of 2026-12-23, the browser checks of each screen were one-off sc
 | 2026-12-26 | Search suggestions, phases 1-3 | 800 to 801 | 38/38 browser groups; independent review; section below. |
 | 2026-12-26 | Fading far lines, phases 1-3 | 812 to 815 | 48/48 browser groups; independent review; section below. |
 | 2026-12-26 | Drawing interface, phases 1-3 | 815 to 819 | 57/57 browser groups; independent review; section below. |
+| 2026-12-26 | Map-first interface | 819 to 820 | 71/71 browser groups; independent review; a copy of the `.exe` driven; section below. |
 
 ## Final stress tests, 2026-12-22
 
@@ -246,10 +247,27 @@ Done by Claude and, separately, by an independent reviewer. Nothing approved was
 
 ## Map-first interface (2026-12-26)
 
-- `npm test`: 53 files, 820 tests; browser groups 67/67, ten new: the character sheet, the sheet over both maps, the list with its folding and the matrix, adding in an empty list, the menu of the fog, and five window sizes where a panel over the map covers no control. The checks of the old layout were adapted, not removed.
-- `node e2e/run.js 1/8` runs one of eight parts, which can run at the same time; `node e2e/run.js sheet` runs the groups with that text in the name.
+- `npm test`: 52 files, 819 tests; browser groups 71/71. New ones: the character sheet, the sheet over both maps, the list with its folding, adding in an empty list, the matrix and the three views, the relation map, the menu of the fog, and window sizes where a panel over the map covers no control. The checks of the old layout were adapted, not removed.
+- `node e2e/run.js 2/4` runs one of four parts and `node e2e/run.js sheet` the groups with that text in the name; `E2E_WORKERS` sets how many run at the same time (half of the processors if not said).
 - Screenshots looked at: 1366 and 1000 px in both themes, 360 px in dark.
 - A subagent reviewed the whole branch; its findings are fixed but for one, noted in [progress.md](progress.md).
+
+**Review of the tests** (a second subagent, at the user's request):
+
+- The browser checks went from 3 min 53 s, one at a time, to about 25 s; five complete runs without a failure.
+- Three checks could hardly fail and now do: the fog applied to later scenes, things marked hidden for the players, and "Guardar" before a restart. To prove the checks, 39 faults were put one at a time in a copy of the app: all were noticed (two, only after making the fault stronger).
+- The timed unit tests count processor time, not the clock: one failed when the computer was busy. `smoke.test.js` (1 + 1 = 2) was removed.
+- Until this review the browser checks left what they saved in the user's downloads folder (about 1,300 small files named "Ejemplo…", "Misiones…" or "Pueblos…").
+- The browser benchmark had stopped working with the new views; repaired. It showed that with long lists the new interface was up to four times slower than `master` in edits, for some style rules. Corrected:
+
+| js time, or time per frame | 1000 x 20: `master` / before / now | 5000 x 20: `master` / before / now |
+| --- | --- | --- |
+| Edit a cell | 21 / 80 / 25 ms | 93 / 394 / 103 ms |
+| Hide a character | 29 / 44 / 16 ms | 174 / 249 / 108 ms |
+| Scroll the matrix | 7 / 34 / 20 ms | 7 / 92 / 31 ms |
+
+The matrix still scrolls slower than on `master`: it shows about three times as many cells. The Node benchmark is as on `master`, with no failed step.
+
 
 ## Not tested (as of 2026-12-26)
 
@@ -340,7 +358,7 @@ Archivos de ejemplo: `prueba-mapa.json` (se abre con **Archivo › Cargar**) y `
 
 Guarda tus listas antes: lo que guardes con esta versión no lo abre una anterior.
 
-- [x] **Capas** abre el panel; **Fijar** y **Soltar** (también en **Archivo › Opciones**) cambian entre columna fija y desplegable, y se recuerda al reabrir.
+- [x] **Capas** abre el panel; **Fijar** y **Soltar** (también en **Archivo › Opciones**) cambian entre columna fija y sobre el mapa, y se recuerda al reabrir.
 - [x] Ocultar con el ojo y cambiar la **opacidad** de una capa se ve al momento y en la vista de jugadores.
 - [x] **▲ ▼** y arrastrar cambian el orden de capas y mapas; **Deshacer** lo devuelve.
 - [x] «⋯»: renombrar, poner y quitar fondo, aplicar a las siguientes y borrar.

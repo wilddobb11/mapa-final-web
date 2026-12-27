@@ -1,3 +1,4 @@
+// The example list of the first run.
 import { describe, it, expect } from 'vitest';
 import { createExampleRole } from '../src/ui/example.js';
 import { serializeRole, parseRole } from '../src/model/fileFormat.js';

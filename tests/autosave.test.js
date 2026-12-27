@@ -1,3 +1,4 @@
+// When the autosave writes and what: only changes, at each tick, and what happens when a write fails.
 import 'fake-indexeddb/auto';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createAutosave } from '../src/model/autosave.js';

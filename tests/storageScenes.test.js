@@ -1,3 +1,4 @@
+// Scenes in the autosave database: only what changed is written.
 import 'fake-indexeddb/auto';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { openStorage } from '../src/model/storage.js';

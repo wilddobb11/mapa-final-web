@@ -1,3 +1,4 @@
+// The search on screen: its result, and when it is worked out again or cleared.
 import { describe, it, expect, vi } from 'vitest';
 import { createStore } from '../src/model/store.js';
 import { addCharacter, setRelation } from '../src/model/role.js';

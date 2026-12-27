@@ -1,8 +1,10 @@
+// What the search box suggests; every suggestion finds something.
 import { describe, it, expect } from 'vitest';
 import { addAttribute, addCategory, assign } from '../src/model/attributes.js';
 import { addCharacter, createRole } from '../src/model/role.js';
 import { searchRole } from '../src/model/search.js';
 import { MAX_SHOWN, suggest, suggestionIndex } from '../src/model/suggestions.js';
+import { cpuTime } from './cpuTime.js';
 
 const prop = (key, value) => ({ key, value });
 
@@ -88,12 +90,9 @@ describe('suggest', () => {
   it('is fast on 2500 characters with thousands of values', () => {
     const role = createRole('R');
     for (let i = 0; i < 2500; i++) addCharacter(role, { name: `P${i}`, properties: Array.from({ length: 5 }, (_, k) => prop(`k${k}`, `valor ${i} ${k}`)) });
-    const start = performance.now();
-    const index = suggestionIndex(role);
-    const built = performance.now();
-    suggest(index, 'valor 12');
-    expect(built - start).toBeLessThan(1000);
-    expect(performance.now() - built).toBeLessThan(200);
+    const { result: index, ms: building } = cpuTime(() => suggestionIndex(role));
+    expect(building).toBeLessThan(1000);
+    expect(cpuTime(() => suggest(index, 'valor 12')).ms).toBeLessThan(200);
   });
 });
 

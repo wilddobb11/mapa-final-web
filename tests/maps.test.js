@@ -1,3 +1,4 @@
+// Maps and layers of a list, shared between scenes.
 import { describe, it, expect } from 'vitest';
 import { createRole, RoleError } from '../src/model/role.js';
 import { newScene, showScene, renameScene } from '../src/model/timeline.js';

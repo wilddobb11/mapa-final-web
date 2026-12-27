@@ -1,3 +1,4 @@
+// Checks and size of the background images.
 import { describe, it, expect } from 'vitest';
 import { checkImageFile, fitSize, smallerImage } from '../src/ui/imageImport.js';
 

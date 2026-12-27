@@ -1,3 +1,4 @@
+// Attributes with colored categories: names, assigning, coloring and undo.
 import { describe, it, expect } from 'vitest';
 import { createStore } from '../src/model/store.js';
 import { RoleError, createRole, addCharacter, removeCharacter } from '../src/model/role.js';

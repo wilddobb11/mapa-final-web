@@ -1,4 +1,4 @@
-// The drawing tools of the maps tab, with their bar and toolbox: what is drawn by hand on the working layer, by pointer and by keyboard.
+// The drawing tools of the "Mapas" view, with their bar and toolbox: what is drawn by hand on the working layer, by pointer and by keyboard.
 // Coordinates: `screen` is in CSS pixels of the canvas, `world` in map units.
 import { activeLayerOf, contentOf } from '../model/maps.js';
 import { RoleError } from '../model/role.js';
@@ -188,7 +188,7 @@ export function createDrawTools({ store, mapId, view, center, redraw, onChange, 
   const filled = make('input', { type: 'checkbox' });
   const grid = make('input', { type: 'checkbox' });
   for (const control of [filled, grid]) control.addEventListener('change', () => changed());
-  // Shown by the maps tab floating over the map: in the bar it would wrap it and move the map.
+  // Shown by places.js at the bottom of the map, with the actions of what is selected.
   const removeButton = button('Borrar trazo', () => removeSelected());
   removeButton.className = 'danger';
   removeButton.hidden = true;

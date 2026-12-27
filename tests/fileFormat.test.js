@@ -1,8 +1,10 @@
+// The .json file: writing, reading every version, refusing damaged ones, and speed with a large list.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { FileFormatError, serializeRole, parseRole, parseRoleFile } from '../src/model/fileFormat.js';
 import { MIN_VALUE, MAX_VALUE, RoleError, createRole, addCharacter, updateCharacter, setRelation, getRelation, normalizeColor, setStatus, saveStatusDef } from '../src/model/role.js';
 import { showScene, newScene, duplicateScene, renameScene } from '../src/model/timeline.js';
 import { mulberry32, createDenseRole } from '../bench/generate.js';
+import { cpuTime } from './cpuTime.js';
 
 const SPEC_EXAMPLE = {
   formato: 'matriz-relaciones',
@@ -393,16 +395,16 @@ describe('parseRole against the per-pair reference', () => {
 
   it('does no per-pair character lookup', () => {
     const data = serializeRole(createDenseRole(60));
-    const find = vi.spyOn(Array.prototype, 'find');
+    const searches = ['find', 'findIndex', 'indexOf', 'includes', 'some', 'filter'].map((name) => vi.spyOn(Array.prototype, name));
     parseRole(data);
-    expect(find.mock.calls.length).toBeLessThan(60);
+    const calls = searches.map((s) => s.mock.calls.length);
+    expect(calls[0]).toBeLessThan(60);
+    expect(calls.reduce((a, b) => a + b), `calls: ${calls}`).toBeLessThan((60 * 59) / 10); // one per pair would be 3540
   });
 
   it('parses a dense 400-character file in well under the cubic time', () => {
     const text = JSON.stringify(serializeRole(createDenseRole(400)));
-    const start = performance.now();
-    const role = parseRoleFile(text);
-    const elapsed = performance.now() - start;
+    const { result: role, ms: elapsed } = cpuTime(() => parseRoleFile(text));
     expect(role.characters).toHaveLength(400);
     expect(Object.keys(role.relations)).toHaveLength(400 * 399);
     expect(elapsed).toBeLessThan(1500);

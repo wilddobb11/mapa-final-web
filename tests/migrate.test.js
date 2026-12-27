@@ -1,3 +1,4 @@
+// Moving the old localStorage data to IndexedDB.
 import 'fake-indexeddb/auto';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { openStorage } from '../src/model/storage.js';

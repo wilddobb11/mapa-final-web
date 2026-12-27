@@ -1,3 +1,4 @@
+// The generated lists that tests and benchmarks use.
 import { describe, it, expect } from 'vitest';
 import { createDenseRole, createSparseRole, createCampaign, createMapCampaign } from '../bench/generate.js';
 import { serializeRole, parseRole } from '../src/model/fileFormat.js';

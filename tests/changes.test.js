@@ -1,3 +1,4 @@
+// What is different from the scene before.
 import { describe, expect, it } from 'vitest';
 import { createRole, addCharacter, setRelation, setStatus, updateCharacter } from '../src/model/role.js';
 import { newScene, showScene, moveScene, DEAD_ID } from '../src/model/timeline.js';

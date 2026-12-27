@@ -1,3 +1,4 @@
+// Missions in the .json file.
 import { describe, it, expect } from 'vitest';
 import { serializeRole, parseRole, FileFormatError } from '../src/model/fileFormat.js';
 import { createRole, addCharacter } from '../src/model/role.js';

@@ -1,3 +1,4 @@
+// What the relation map draws: nodes, colors and lines.
 import { describe, it, expect, vi } from 'vitest';
 import { buildModel, createModelTracker, NODE_RADIUS } from '../src/ui/map.js';
 import { createRole, addCharacter, setRelation, setPositions, getRelation, setPosition, updateCharacter, removeCharacter } from '../src/model/role.js';

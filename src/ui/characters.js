@@ -174,6 +174,7 @@ export function mountCharacters(el, store, { search, changes, onLocate, maps, sh
       const ref = rowRefs.get(c.id);
       ref.row.hidden = matches !== null && !matches.has(c.id);
       ref.check.checked = c.visible;
+      ref.row.classList.toggle('off', !c.visible);
       ref.check.setAttribute('aria-label', `Mostrar ${c.name}`);
       const dead = isDead(role, c.id);
       const color = colorOf(role, c); // null without category in the attribute that colors the maps

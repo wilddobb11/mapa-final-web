@@ -1,3 +1,4 @@
+// Moving between scenes and the caption of the one on screen.
 import { describe, expect, it } from 'vitest';
 import { createRole } from '../src/model/role.js';
 import { newScene, renameScene, showScene } from '../src/model/timeline.js';

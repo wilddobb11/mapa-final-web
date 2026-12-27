@@ -1,9 +1,10 @@
-// End-to-end checks of the built page in headless Chrome, each group on a temporary profile.
-// `npm run test:browser` builds and runs them. CHROME overrides where Chrome is.
-// `node e2e/run.js 2/4` runs the second of four parts, which can run at the same time; `node e2e/run.js text`
-// runs only the groups with that text in the name.
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+// End-to-end checks of the built page in headless Chrome. Each group has a page of its own, with nothing stored.
+// `npm run test:browser` builds and runs them, several at the same time, each at its own Chrome.
+// `node e2e/run.js 2/4` runs the second of four parts; `node e2e/run.js text` only the groups with that text in
+// the name. E2E_WORKERS sets how many run at the same time, and CHROME where Chrome is.
+import { rmSync } from 'node:fs';
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
@@ -15,22 +16,26 @@ import { serializeRole } from '../src/model/fileFormat.js';
 
 const PAGE = pathToFileURL(fileURLToPath(new URL('../dist/index.html', import.meta.url))).href;
 const CHROME = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const wait = (ms = 150) => new Promise((r) => setTimeout(r, ms));
+// Half of the processors: each Chrome keeps more than one busy.
+const WORKERS = Number(process.env.E2E_WORKERS) || Math.max(1, Math.floor(availableParallelism() / 2));
+const GROUP_TIMEOUT = 120000; // a group that hangs fails, and the others go on
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const results = [];
 const wanted = process.argv[2] ?? '1/1';
 const part = /^(\d+)\/(\d+)$/.exec(wanted)?.slice(1).map(Number);
-let groups = 0;
+const groups = [];
 function expect(condition, what) {
   if (!condition) throw new Error(what);
 }
 
-// A page on its own profile. `fresh` keeps the first-run tutorial.
-// `init` runs in the page before it loads; with `broken` the page is not expected to start.
-async function open({ width = 1366, height = 768, fresh = false, init, broken = false } = {}) {
-  const dir = await mkdtemp(join(tmpdir(), 'friends-e2e-'));
-  const browser = await puppeteer.launch({ executablePath: CHROME, userDataDir: join(dir, 'profile'), ignoreDefaultArgs: ['--hide-scrollbars'] }); // scroll bars take room, as for the user
-  const page = await browser.newPage();
+// A page in a browser context of its own: storage, files and settings start empty. `fresh` keeps the first-run
+// tutorial. `init` runs in the page before it loads; with `broken` the page is not expected to start; with
+// `slowSave` the autosave keeps its minute, so what is stored was not stored by the clock.
+async function open(browser, { width = 1366, height = 768, fresh = false, init, broken = false, slowSave = false } = {}) {
+  const dir = await mkdtemp(join(root, 'group-'));
+  // Without this, what the page saves would go to the downloads folder of the user.
+  const context = await browser.createBrowserContext({ downloadBehavior: { policy: 'deny' } });
+  const page = await context.newPage();
   await page.setViewport({ width, height });
   const errors = [];
   const dialogs = [];
@@ -43,13 +48,24 @@ async function open({ width = 1366, height = 768, fresh = false, init, broken = 
     if (answer === null) await d.dismiss();
     else await d.accept(d.type() === 'prompt' ? answer : undefined);
   });
-  await page.evaluateOnNewDocument((fresh) => {
+  await page.evaluateOnNewDocument((fresh, slowSave) => {
     if (!fresh) localStorage.setItem('friends:tutorial-seen', '1');
-    // Autosave in seconds instead of minutes.
-    const interval = window.setInterval;
+    // Autosave in under a second instead of a minute; how many times its clock has rung, and what is being written.
+    window.__saves = { rung: 0, writing: 0, written: 0 };
     const timeout = window.setTimeout;
-    window.setInterval = (fn, ms, ...a) => interval(fn, ms >= 60000 ? ms / 40 : ms, ...a);
-    window.setTimeout = (fn, ms, ...a) => timeout(fn, ms >= 60000 ? ms / 40 : ms, ...a);
+    window.setTimeout = (fn, ms, ...a) => {
+      if (!(ms >= 60000)) return timeout(fn, ms, ...a);
+      return timeout(() => (window.__saves.rung++, fn(...a)), slowSave ? ms : ms / 100);
+    };
+    const transaction = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function (stores, mode, ...a) {
+      const t = transaction.call(this, stores, mode, ...a);
+      if (mode === 'readwrite') {
+        window.__saves.writing++;
+        for (const end of ['complete', 'abort']) t.addEventListener(end, () => (window.__saves.writing--, window.__saves.written++));
+      }
+      return t;
+    };
     // Keeps what is downloaded, to read it back.
     window.__downloads = [];
     window.__urls = [];
@@ -68,10 +84,23 @@ async function open({ width = 1366, height = 768, fresh = false, init, broken = 
       if (this.canvas.closest?.('#places')) window.__drawn.add(String(text));
       return fill.call(this, text, ...a);
     };
-  }, fresh);
+  }, fresh, slowSave);
   if (init) await page.evaluateOnNewDocument(init);
 
-  const ready = () => page.waitForFunction(() => document.querySelector('#places canvas') && !document.querySelector('.loading-overlay'));
+  // The page draws on the next frame after a change: two frames later, what a click did is on screen.
+  const settle = () =>
+    page.evaluate(() => {
+      const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+      return frame().then(frame);
+    });
+  // Waits for something the page does in its own time.
+  const until = async (fn, what) => {
+    for (const end = Date.now() + 30000; !(await fn()); await wait(20)) expect(Date.now() < end, `it never happened: ${what}`);
+  };
+  const ready = async () => {
+    await page.waitForFunction(() => document.querySelector('#places canvas') && !document.querySelector('.loading-overlay'));
+    await settle();
+  };
   await page.goto(PAGE);
   if (!broken) await ready();
 
@@ -88,7 +117,7 @@ async function open({ width = 1366, height = 768, fresh = false, init, broken = 
       scope,
     );
     expect(done, `no button "${label}" in ${scope}`);
-    await wait();
+    await settle();
   };
 
   const s = {
@@ -99,6 +128,13 @@ async function open({ width = 1366, height = 768, fresh = false, init, broken = 
     dir,
     press,
     ready,
+    settle,
+    until,
+    // What is on screen now has reached the autosave: its clock rang twice (the first may have rung just before the change) and nothing is being written.
+    autosaved: async () => {
+      const rung = await page.evaluate(() => window.__saves.rung);
+      await page.waitForFunction((n) => window.__saves.rung >= n + 2 && !window.__saves.writing, {}, rung);
+    },
     $: (selector, fn, ...args) => page.$eval(selector, fn, ...args),
     count: (selector) => page.$$eval(selector, (list) => list.length),
     text: (selector) => page.$eval(selector, (e) => e.textContent),
@@ -107,7 +143,7 @@ async function open({ width = 1366, height = 768, fresh = false, init, broken = 
       await page.click(`#tab-${id}`);
       // A canvas keeps its 300 px default until the first paint, which can come late on a busy machine.
       if (id === 'places') await page.waitForFunction(() => document.querySelector('#places canvas').width !== 300);
-      await wait();
+      await settle();
     },
     add: async (name) => {
       if (await page.$eval('.add-row', (e) => e.hidden)) await press('Añadir personaje', '#panel');
@@ -131,8 +167,11 @@ async function open({ width = 1366, height = 768, fresh = false, init, broken = 
       const path = join(dir, name);
       await writeFile(path, content);
       const input = await page.$(`#topbar input[type=file][accept^="${extension}"]`);
+      // It ends with a message or, for a list, with one more in the selector.
+      const lists = () => page.$$eval('#topbar select option', (l) => l.length);
+      const [said, had] = [dialogs.length, await lists()];
       await input.uploadFile(path);
-      await wait(400);
+      await until(async () => dialogs.length > said || (await lists()) > had, `an answer to ${name}`);
       await ready();
     },
     // Clicks the element itself, found and clicked in one step: the matrix rebuilds its cells on the next
@@ -144,7 +183,7 @@ async function open({ width = 1366, height = 768, fresh = false, init, broken = 
         return Boolean(found);
       }, selector);
       expect(done, `nothing to click at ${selector}`);
-      await wait();
+      await settle();
     },
     // Whether there is red at that point of the maps canvas, in CSS pixels.
     redAt: ([x, y]) =>
@@ -174,50 +213,38 @@ async function open({ width = 1366, height = 768, fresh = false, init, broken = 
       await page.mouse.down();
       await page.mouse.move(box.x + to[0], box.y + to[1], { steps: 6 });
       await page.mouse.up();
-      await wait();
+      await settle();
     },
     setColor: async (selector, value) => {
       await page.$eval(selector, (i, v) => {
         i.value = v;
         i.dispatchEvent(new Event('change'));
       }, value);
-      await wait();
+      await settle();
     },
     async close() {
-      await browser.close();
-      await rm(dir, { recursive: true, force: true }).catch(() => {});
+      await context.close();
     },
   };
   return s;
 }
 
-// One group of checks on one page; a failure is recorded and the next group goes on.
-async function group(name, options, fn) {
-  if (part ? groups++ % part[1] !== part[0] - 1 : !name.includes(wanted)) return;
-  const s = await open(options);
-  const started = Date.now();
-  try {
-    await fn(s);
-    expect(!s.errors.length, `page errors: ${s.errors.join(' | ')}`);
-    results.push([true, name, Date.now() - started]);
-  } catch (error) {
-    results.push([false, `${name}: ${error.message}`, Date.now() - started]);
-  } finally {
-    await s.close();
-  }
+// One group of checks on one page.
+function group(name, options, fn) {
+  groups.push({ name, options, fn });
 }
 
-await group('first run shows the tutorial and the example', { fresh: true }, async (s) => {
+group('first run shows the tutorial and the example', { fresh: true }, async (s) => {
   expect((await s.count('dialog[open]')) === 1, 'no tutorial on first run');
   await s.page.keyboard.press('Escape');
-  await wait();
+  await s.settle();
   expect((await s.names()).length === 8, 'the example does not have 8 characters');
   await s.page.reload();
   await s.ready();
   expect((await s.count('dialog[open]')) === 0, 'the tutorial came back');
 });
 
-await group('characters: add, undo, search, markup stays text', {}, async (s) => {
+group('characters: add, undo, search, markup stays text', {}, async (s) => {
   const hostile = '<img src=x onerror=alert(1)>';
   await s.add(hostile);
   expect((await s.names()).includes(hostile), 'the name is not shown as typed');
@@ -228,15 +255,20 @@ await group('characters: add, undo, search, markup stays text', {}, async (s) =>
   await s.add('   ');
   expect((await s.names()).length === 8, 'an empty name was added');
   await s.page.type('#search input', 'Lira');
-  await wait(400);
+  await s.settle();
   expect((await s.names()).join() === 'Lira', `search shows ${await s.names()}`);
   await s.page.keyboard.press('Escape');
-  await wait(400);
+  await s.settle();
   expect((await s.names()).length === 8, 'Esc did not clear the search');
 });
 
-await group('matrix: set a relation, refuse a bad one, undo', {}, async (s) => {
+group('matrix: set a relation, refuse a bad one, undo', {}, async (s) => {
   await s.tab('matrix');
+  const seen = await s.$('#matrix .matrix-scroll', (e) => {
+    const box = e.getBoundingClientRect();
+    return [e.scrollLeft, [...e.querySelectorAll('.matrix-header')].filter((h) => h.getBoundingClientRect().top < box.top + 20 && h.getBoundingClientRect().right <= box.left + e.clientWidth && h.textContent).map((h) => h.textContent)];
+  });
+  expect(seen[0] === 0 && (await s.names()).every((n) => seen[1].includes(n)), `the columns in sight are ${seen}`);
   const cell = '#matrix .matrix-cell[data-from]';
   const before = await s.text(cell);
   await s.click(cell);
@@ -250,7 +282,7 @@ await group('matrix: set a relation, refuse a bad one, undo', {}, async (s) => {
   expect((await s.text(cell)) === before, 'undo did not restore the value');
 });
 
-await group('lists: new, rename, delete', {}, async (s) => {
+group('lists: new, rename, delete', {}, async (s) => {
   s.answers.push('Segunda');
   await s.menu('Archivo', 'Nueva…');
   expect((await s.names()).length === 0, 'the new list is not empty');
@@ -261,7 +293,7 @@ await group('lists: new, rename, delete', {}, async (s) => {
   expect((await s.count('#topbar select option')) === 1 && (await s.names()).length === 8, 'not deleted');
 });
 
-await group('files: save and load, CSV out and in', {}, async (s) => {
+group('files: save and load, CSV out and in', {}, async (s) => {
   await s.download('Guardar');
   const saved = await s.lastText();
   const file = JSON.parse(saved);
@@ -278,7 +310,7 @@ await group('files: save and load, CSV out and in', {}, async (s) => {
   expect((await s.names()).length === 8, 'the CSV did not come back');
 });
 
-await group('hostile files are refused and add nothing', {}, async (s) => {
+group('hostile files are refused and add nothing', {}, async (s) => {
   const bad = ['', 'not json', '{"formato":"matriz-relaciones"', '{}', '[]', '{"formato":"matriz-relaciones","version":99}', '{"formato":"matriz-relaciones","version":5,"nombre":"x","personajes":7}'];
   for (const [i, content] of bad.entries()) {
     const said = s.dialogs.length;
@@ -291,15 +323,15 @@ await group('hostile files are refused and add nothing', {}, async (s) => {
   expect(s.dialogs.length > said && (await s.names()).length === 8, 'a CSV without "nombre" was accepted');
 });
 
-await group('autosave survives a reload', {}, async (s) => {
+group('autosave survives a reload', {}, async (s) => {
   await s.add('Persistente');
-  await wait(2500);
+  await s.autosaved();
   await s.page.reload();
   await s.ready();
   expect((await s.names()).includes('Persistente'), 'the change was lost');
 });
 
-await group('scenes keep their own relations', {}, async (s) => {
+group('scenes keep their own relations', {}, async (s) => {
   await s.tab('matrix');
   const cell = '#matrix .matrix-cell[data-from]';
   const first = await s.text(cell);
@@ -315,12 +347,12 @@ await group('scenes keep their own relations', {}, async (s) => {
   expect((await s.text(cell)) === '-10', 'the edit was lost');
 });
 
-await group('menu bar by keyboard, redo and Ctrl+S', {}, async (s) => {
+group('menu bar by keyboard, redo and Ctrl+S', {}, async (s) => {
   const key = async (k, ...mods) => {
     for (const m of mods) await s.page.keyboard.down(m);
     await s.page.keyboard.press(k);
     for (const m of mods) await s.page.keyboard.up(m);
-    await wait();
+    await s.settle();
   };
   const focused = () => s.page.evaluate(() => document.activeElement.textContent);
   await s.page.focus('.menu-bar > button');
@@ -331,6 +363,16 @@ await group('menu bar by keyboard, redo and Ctrl+S', {}, async (s) => {
   }
   expect(trail.join() === 'Editar,Deshacer,Rehacer,Acercar,Ver', `the keyboard went ${trail.join()}`);
   expect((await s.count('.menu')) === 0, 'a menu stayed open');
+
+  // The arrows go round the three views, which show one at a time.
+  await s.page.focus('#tab-map');
+  const views = [];
+  for (const k of ['ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowLeft', 'Home', 'End']) {
+    await key(k);
+    views.push(await s.page.$$eval('#board > section', (l) => `${document.activeElement.id.slice(4)}:${l.filter((e) => e.offsetParent).map((e) => e.id)}`));
+  }
+  expect(views.join() === ['places', 'matrix', 'map', 'matrix', 'map', 'matrix'].map((v) => `${v}:${v}`).join(), `the views went ${views}`);
+  await key('Home');
 
   await s.add('Nuevo');
   await s.undo();
@@ -361,7 +403,7 @@ await group('menu bar by keyboard, redo and Ctrl+S', {}, async (s) => {
   expect(s.dialogs.length === asked, 'Ctrl+S asked for a name in the player view');
 });
 
-await group('menus "Ver" and "Mapas": every action, from the relations tab too', {}, async (s) => {
+group('menus "Ver" and "Mapas": every action, from the relations tab too', {}, async (s) => {
   const shown = () => s.$('#places', (e) => !e.hidden);
   const maps = () => s.page.$$eval('#places .map-select option', (l) => l.map((o) => o.textContent));
   const dialog = () => s.page.$eval('dialog[open]', (d) => d.textContent);
@@ -398,8 +440,7 @@ await group('menus "Ver" and "Mapas": every action, from the relations tab too',
   const before = await s.canvasBox();
   await s.press('Seleccionar Taberna');
   expect((await s.count('.map-context button:not([hidden])')) === 3, 'no actions for the selected place');
-  const after = await s.canvasBox();
-  expect(Math.abs(after.y + after.height - before.y - before.height) < 1, 'the map moved at the bottom');
+  expect(JSON.stringify(await s.canvasBox()) === JSON.stringify(before), 'selecting a place moved the map');
 
   // From the drawing tools, "Lugares" goes back to the places first.
   await s.press('Dibujar', '#places');
@@ -418,12 +459,12 @@ await group('menus "Ver" and "Mapas": every action, from the relations tab too',
   expect(await s.$('.player-bar', (e) => [...e.querySelectorAll('button')].find((x) => x.textContent === 'Rehacer').getAttribute('aria-disabled') === 'true'), 'nothing was redone');
 });
 
-await group('right click on the map: new map and new layer', {}, async (s) => {
+group('right click on the map: new map and new layer', {}, async (s) => {
   const items = () => s.page.$$eval('.context-menu button', (l) => l.map((b) => b.textContent).join());
   const rightClick = async () => {
     const box = await s.canvasBox();
     await s.page.mouse.click(box.x + 30, box.y + box.height / 2, { button: 'right' });
-    await wait();
+    await s.settle();
   };
   const maps = () => s.count('#places .map-select option');
   await s.tab('places');
@@ -449,12 +490,12 @@ await group('right click on the map: new map and new layer', {}, async (s) => {
   expect((await maps()) === 1, 'no new map');
 });
 
-await group('review fixes: Ctrl+S in the matrix, held Enter, redo of a map, menus', {}, async (s) => {
+group('review fixes: Ctrl+S in the matrix, held Enter, redo of a map, menus', {}, async (s) => {
   const ctrl = async (k) => {
     await s.page.keyboard.down('Control');
     await s.page.keyboard.press(k);
     await s.page.keyboard.up('Control');
-    await wait();
+    await s.settle();
   };
   const downloads = () => s.page.evaluate(() => window.__downloads.length);
   // Ctrl+S in the relation editor applies what was typed, or saves nothing.
@@ -477,7 +518,7 @@ await group('review fixes: Ctrl+S in the matrix, held Enter, redo of a map, menu
   await s.page.keyboard.down('Enter');
   for (let i = 0; i < 4; i++) await s.page.keyboard.down('Enter');
   await s.page.keyboard.up('Enter');
-  await wait();
+  await s.settle();
   expect((await s.names()).includes('Uno'), 'holding Enter ran "Deshacer"');
   await s.page.keyboard.press('Escape');
 
@@ -491,22 +532,22 @@ await group('review fixes: Ctrl+S in the matrix, held Enter, redo of a map, menu
 
   // Scrolling the page closes an open menu.
   await s.page.setViewport({ width: 600, height: 700 });
-  await wait(300);
+  await s.settle();
   await s.press('Archivo', '.menu-bar');
   await s.page.evaluate(() => window.scrollBy(0, 200));
-  await wait(300);
+  await s.settle();
   expect((await s.count('.menu')) === 0, 'the menu stayed while the page scrolled');
 
   // Without maps, the zoom of the "Ver" menu is off.
   await s.page.setViewport({ width: 1366, height: 768 });
-  await wait(300); // the resize closes menus
+  await s.settle(); // the resize closes menus
   await s.menu('Mapas', 'Borrar…');
   await s.menu('Mapas', 'Borrar…');
   await s.press('Ver', '.menu-bar');
   expect(await s.$('.menu button', (b) => b.getAttribute('aria-disabled') === 'true'), 'zoom is offered with no map');
 });
 
-await group('layers panel: maps, layers, order, eye, opacity and both modes', {}, async (s) => {
+group('layers panel: maps, layers, order, eye, opacity and both modes', {}, async (s) => {
   const panel = '.layers-panel';
   const shown = () => s.$(panel, (e) => !e.hidden);
   const maps = () => s.page.$$eval('.layers-panel .map-row .pick', (l) => l.map((e) => e.textContent));
@@ -540,7 +581,7 @@ await group('layers panel: maps, layers, order, eye, opacity and both modes', {}
   await s.page.keyboard.press('Escape');
 
   // Opacity and the eye change what is painted, and are kept.
-  const ink = async () => (await wait(300), s.$('#places canvas', (c) => {
+  const ink = async () => (await s.settle(), s.$('#places canvas', (c) => {
     const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
     let sum = 0;
     for (let i = 3; i < d.length; i += 4) sum += d[i];
@@ -551,7 +592,7 @@ await group('layers panel: maps, layers, order, eye, opacity and both modes', {}
   await s.$(slider, (i) => (i.dataset.same = '1'));
   await s.page.focus(slider);
   await s.page.keyboard.press('Home');
-  await wait();
+  await s.settle();
   expect((await s.$(slider, (i) => i.value + i.dataset.same + (document.activeElement === i))) === '101true', 'the slider was rebuilt, lost the focus or did not reach 10 %');
   const faint = await ink();
   expect(faint < full * 0.5, `opacity 10 % painted ${faint} of ${full}`);
@@ -580,9 +621,9 @@ await group('layers panel: maps, layers, order, eye, opacity and both modes', {}
   await s.press('Cerrar el panel', panel);
   await s.page.focus('.map-float button[aria-pressed]');
   await s.page.keyboard.press('Enter');
-  await wait();
+  await s.settle();
   await s.page.keyboard.press('Escape');
-  await wait();
+  await s.settle();
   expect(!(await shown()) && (await focused()) === 'Capas', `after Esc the focus is on "${await focused()}"`);
   await s.menu('Ver', 'Panel de capas');
   expect(await shown(), '"Ver" does not open it');
@@ -593,7 +634,7 @@ await group('layers panel: maps, layers, order, eye, opacity and both modes', {}
   const wide = await width();
   await s.menu('Mapas', 'Capas…');
   await s.press('Fijar', panel);
-  await wait(300);
+  await s.settle();
   expect((await width()) < wide - 200, 'the fixed panel did not take its own column');
   await s.page.reload();
   await s.ready();
@@ -608,7 +649,7 @@ await group('layers panel: maps, layers, order, eye, opacity and both modes', {}
   expect(!(await shown()), 'the option did not turn it back into a dropdown');
 
   await s.page.setViewport({ width: 360, height: 700 });
-  await wait(300);
+  await s.settle();
   await s.press('Capas', '#places');
   expect((await s.page.evaluate(() => document.documentElement.scrollWidth)) <= 360, 'sideways scroll at 360 px');
   const under = await s.page.evaluate(() => {
@@ -618,7 +659,7 @@ await group('layers panel: maps, layers, order, eye, opacity and both modes', {}
   expect(under, 'on a narrow screen the panel is not under the map, across it');
 });
 
-await group('layers panel: dragging layers and maps with the mouse', {}, async (s) => {
+group('layers panel: dragging layers and maps with the mouse', {}, async (s) => {
   const panel = '.layers-panel';
   const maps = () => s.page.$$eval('.layers-panel .map-row .pick', (l) => l.map((e) => e.textContent).join());
   const layers = () => s.page.$$eval('.layers-panel .layer-row label', (l) => l.map((e) => e.textContent).join());
@@ -635,7 +676,7 @@ await group('layers panel: dragging layers and maps with the mouse', {}, async (
     await s.page.mouse.move(...to, { steps: 6 });
     await before?.();
     await s.page.mouse.up();
-    await wait();
+    await s.settle();
   };
   await s.tab('places');
   await s.press('Capas', '#places');
@@ -670,13 +711,13 @@ await group('layers panel: dragging layers and maps with the mouse', {}, async (
     await s.page.keyboard.down('Control');
     await s.page.keyboard.press('z');
     await s.page.keyboard.up('Control');
-    await wait();
+    await s.settle();
   });
   expect((await maps()) === 'Posada del Cruce,Cueva' && (await layers()).startsWith('Capa 1,Alta,Media'), `after undo mid-drag: ${await maps()} / ${await layers()}`);
   expect((await s.count('.layers-panel .drop-before, .layers-panel .drop-after, .layers-panel .dragged')) === 0, 'a drag mark stayed');
 });
 
-await group('review fixes: dialog styles, a collapsed map, Esc and focus of the panel', {}, async (s) => {
+group('review fixes: dialog styles, a collapsed map, Esc and focus of the panel', {}, async (s) => {
   const panel = '.layers-panel';
   const open = () => s.$(panel, (e) => !e.hidden);
   const focused = () => s.page.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.labels?.[0]?.textContent ?? document.activeElement.textContent);
@@ -697,13 +738,13 @@ await group('review fixes: dialog styles, a collapsed map, Esc and focus of the 
   // Esc closes the dropdown also after clicking it, or the map.
   await s.page.click('.panel-head h2');
   await s.page.keyboard.press('Escape');
-  await wait();
+  await s.settle();
   expect(!(await open()), 'Esc after clicking the panel did not close it');
   await s.press('Capas', '#places');
   const box = await s.canvasBox();
   await s.page.mouse.click(box.x + 30, box.y + box.height / 2);
   await s.page.keyboard.press('Escape');
-  await wait();
+  await s.settle();
   expect(!(await open()), 'Esc from the map did not close it');
 
   // Esc during a drag, released over the same name, does not choose it.
@@ -718,9 +759,9 @@ await group('review fixes: dialog styles, a collapsed map, Esc and focus of the 
   await s.page.mouse.down();
   await s.page.mouse.move(x + 20, y, { steps: 4 });
   await s.page.keyboard.press('Escape');
-  await wait();
+  await s.settle();
   await s.page.mouse.up();
-  await wait();
+  await s.settle();
   expect((await s.$('#places .map-select', (e) => e.selectedOptions[0].textContent)) === 'Cueva', 'the cancelled drag showed the map');
 
   // A panel that started fixed still gives the focus back somewhere when it closes.
@@ -731,11 +772,11 @@ await group('review fixes: dialog styles, a collapsed map, Esc and focus of the 
   await s.press('Soltar', panel);
   await s.page.focus('.panel-head [aria-label="Cerrar el panel"]');
   await s.page.keyboard.press('Enter');
-  await wait();
+  await s.settle();
   expect((await focused()) === 'Capas', `after closing, the focus is on "${(await focused()).slice(0, 40)}"`);
 });
 
-await group('theme is remembered and the relation map exports', {}, async (s) => {
+group('theme is remembered and the relation map exports', {}, async (s) => {
   const theme = () => s.page.evaluate(() => document.documentElement.dataset.theme);
   const before = await theme();
   await s.menu('Archivo', 'Opciones…');
@@ -747,6 +788,41 @@ await group('theme is remembered and the relation map exports', {}, async (s) =>
   expect((await theme()) !== before, 'the theme was forgotten');
   await s.download('Archivo', 'Exportar PNG…');
   expect((await s.page.evaluate(() => window.__downloads.at(-1).type)) === 'image/png', 'no PNG');
+});
+
+group('relation map: the eye of the list, "Generar mapa" and "Reorganizar"', {}, async (s) => {
+  // Where each name was last drawn on the relation map.
+  await s.page.evaluate(() => {
+    const fill = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...a) {
+      if (this.canvas.closest?.('#map')) window.__at[text] = [Math.round(x), Math.round(y)];
+      return fill.call(this, text, x, y, ...a);
+    };
+  });
+  const drawn = async (act) => {
+    await s.page.evaluate(() => (window.__at = {}));
+    await act();
+    await s.page.waitForFunction(() => ![...document.querySelectorAll('#map button')].some((b) => b.disabled));
+    await s.press('Ajustar', '#map');
+    return s.page.evaluate(() => window.__at);
+  };
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const eye = () => s.click('.character-list input[aria-label="Mostrar Lira"]');
+  const names = await s.names();
+  const all = await drawn(() => s.press('Generar mapa', '#map'));
+  expect(names.every((n) => all[n]), `the map shows ${Object.keys(all)}`);
+  const again = await drawn(() => s.press('Reorganizar', '#map'));
+  expect(names.every((n) => again[n]) && !same(again, all), '"Reorganizar" gives the same places');
+  expect(same(await drawn(() => s.undo()), all), '"Deshacer" does not give the places back');
+
+  // The eye counts from the next "Generar mapa".
+  await eye();
+  const without = await drawn(() => s.press('Generar mapa', '#map'));
+  expect(!without.Lira && without.Sela, 'the eye does not take the character off the map');
+  expect((await s.names()).includes('Lira') && (await s.$('#sheet', (e) => e.hidden)), 'the eye takes it off the list, or opens its sheet');
+  expect((await s.$('.character-list li:first-child .eye', (e) => getComputedStyle(e).opacity)) === '1', 'the eye of a hidden character does not show');
+  await eye();
+  expect((await drawn(() => s.press('Generar mapa', '#map'))).Lira, 'the eye does not bring the character back');
 });
 
 // Keeps the opacity of each batch of relation lines (the only strokes given a path), apart for each map and for an exported image.
@@ -763,7 +839,7 @@ const watchLines = () => {
 const linesOf = async (s, where, act) => {
   await s.page.evaluate((where) => window.__lines[where].clear(), where);
   await act();
-  await wait(300);
+  await s.settle();
   return s.page.evaluate((where) => [...window.__lines[where]].sort(), where);
 };
 const slideFade = (s, tab, value) =>
@@ -772,7 +848,7 @@ const slideFade = (s, tab, value) =>
     i.dispatchEvent(new Event('input'));
   }, value);
 
-await group('far lines fade on the relation map', { init: watchLines }, async (s) => {
+group('far lines fade on the relation map', { init: watchLines }, async (s) => {
   const { page } = s;
   const box = '#map .fade-control input[type=checkbox]';
   const slider = '#map .fade-control input[type=range]';
@@ -813,7 +889,7 @@ await group('far lines fade on the relation map', { init: watchLines }, async (s
   expect(found.includes(1) && found.every((o) => o === 1 || o === 0.12), `with a search: ${found}`);
 });
 
-await group('far lines fade on the physical maps, strong ones too', { init: watchLines }, async (s) => {
+group('far lines fade on the physical maps, strong ones too', { init: watchLines }, async (s) => {
   const { page } = s;
   // Two towns of 3, everyone related with a 10.
   const role = createRole('Pueblos');
@@ -870,7 +946,7 @@ await group('far lines fade on the physical maps, strong ones too', { init: watc
   await s.press('Vista de jugadores', '#places');
   is(await linesOf(s, 'places', () => s.click('.player-bar > .check-row input')), most, 'for the players');
   await page.keyboard.press('Escape');
-  await wait(300);
+  await s.settle();
 
   // Selected, all the lines of a character are in full.
   await s.click('.character-list .name');
@@ -891,16 +967,17 @@ await group('far lines fade on the physical maps, strong ones too', { init: watc
 
 // With the panel fixed the map is narrow in a window that is not.
 for (const [width, fixed] of [[360, false], [320, false], [900, true], [960, true], [1000, true], [1100, true], [1200, true], [1366, true]]) {
-  await group(`far lines: the control is clear of the others at ${width} px`, { width, init: fixed ? () => localStorage.setItem('friends:settings', '{"layersPanel":"fixed","aspectOpen":true}') : () => localStorage.setItem('friends:settings', '{"aspectOpen":true}') }, async (s) => {
+  group(`far lines: the control is clear of the others at ${width} px`, { width, init: fixed ? () => localStorage.setItem('friends:settings', '{"layersPanel":"fixed","aspectOpen":true}') : () => localStorage.setItem('friends:settings', '{"aspectOpen":true}') }, async (s) => {
     await s.tab('places');
     if (fixed) expect(await s.count('#places .layers-panel:not([hidden])'), 'the panel is not fixed');
     await s.click('.character-list .name');
     await s.press('Localizar', '#sheet');
     const at = await s.canvasBox();
     await s.page.mouse.click(at.x + at.width / 2, at.y + at.height / 2, { button: 'right' });
-    await wait();
+    await s.settle();
     await s.press('Ver relaciones');
     await s.press('Cerrar la ficha');
+    expect(await s.$('#places .map-context', (e) => e.offsetWidth > 0), 'the bar of the selection does not show');
     for (const on of [false, true]) {
       if (on) await s.click('#places .fade-control input');
       const wrong = await s.page.evaluate(() => {
@@ -921,7 +998,7 @@ for (const [width, fixed] of [[360, false], [320, false], [900, true], [960, tru
   });
 }
 
-await group('sheet: opens, commits, follows, fixes, closes', {}, async (s) => {
+group('sheet: opens, commits, follows, fixes, closes', {}, async (s) => {
   const { page } = s;
   const shown = () => s.$('#sheet', (e) => e.offsetParent !== null);
   const name = () => s.$('#sheet input[aria-label="Nombre"]', (i) => i.value);
@@ -929,7 +1006,7 @@ await group('sheet: opens, commits, follows, fixes, closes', {}, async (s) => {
   const map = () => s.$('#map .map-stage', (e) => e.clientWidth);
   const row = async (i) => {
     await (await page.$$('.character-list .name'))[i].click();
-    await wait();
+    await s.settle();
   };
   const type = async (text) => {
     await page.click('#sheet input[aria-label="Nombre"]', { count: 3 });
@@ -945,12 +1022,12 @@ await group('sheet: opens, commits, follows, fixes, closes', {}, async (s) => {
   expect((await s.names())[2] === 'Uno' && (await name()) === 'Vex', 'going to another one lost what was typed');
   await type('Dos');
   await page.keyboard.press('Escape');
-  await wait();
+  await s.settle();
   expect(!(await shown()) && (await s.names())[3] === 'Dos', 'Esc did not close, or lost what was typed');
   expect((await focused()) === 'Dos', `the focus went to ${await focused()}`);
   // A refused name keeps the sheet, with the reason.
   await page.keyboard.press('Enter');
-  await wait();
+  await s.settle();
   expect((await shown()) && (await focused()) === 'Nombre', 'by keyboard the focus does not go to the sheet');
   await type('uno');
   await s.press('Cerrar la ficha');
@@ -960,10 +1037,10 @@ await group('sheet: opens, commits, follows, fixes, closes', {}, async (s) => {
   await type('uno');
   const [x, y] = await s.$('#sheet .panel-head .icon', (b) => [b.getBoundingClientRect().x + 9, b.getBoundingClientRect().y + 9]);
   await page.mouse.click(x, y);
-  await wait();
+  await s.settle();
   expect((await shown()) && (await s.text('#sheet [role=alert]')) !== '', 'by mouse, a repeated name closes the sheet without a word');
   await page.mouse.click(x, y);
-  await wait();
+  await s.settle();
   expect(!(await shown()), 'it does not close after a refusal');
 
   // Fixed: beside the map, for the layers too; Esc does not close it; remembered.
@@ -971,7 +1048,7 @@ await group('sheet: opens, commits, follows, fixes, closes', {}, async (s) => {
   await s.press('Fijar', '#sheet');
   expect((await shown()) && (await map()) < width - 250, 'fixed, it does not leave the map its own room');
   await page.keyboard.press('Escape');
-  await wait();
+  await s.settle();
   expect(await shown(), 'Esc closed the fixed sheet');
   await s.tab('places');
   await s.press('Capas', '#places');
@@ -1000,7 +1077,7 @@ await group('sheet: opens, commits, follows, fixes, closes', {}, async (s) => {
   await s.press('Vista de jugadores', '#places');
   expect(!(await shown()), 'players see the sheet');
   await page.keyboard.press('Escape');
-  await wait();
+  await s.settle();
   await s.press('Borrar personaje', '#sheet');
   expect(!(await shown()) && !(await s.names()).includes('Sela'), 'the sheet of a deleted character stays');
   await row(1);
@@ -1009,23 +1086,22 @@ await group('sheet: opens, commits, follows, fixes, closes', {}, async (s) => {
   expect(!(await shown()), 'the sheet of another list stays');
 });
 
-await group('sheet: the map brings its character out from under it, and opens it', {}, async (s) => {
+group('sheet: the map brings its character out from under it, and opens it', {}, async (s) => {
   const { page } = s;
   const name = () => s.$('#sheet', (e) => (e.offsetParent ? e.querySelector('input[aria-label="Nombre"]').value : null));
   const menuAt = async (x, y) => {
     await page.mouse.click(x, y, { button: 'right' });
-    await wait();
+    await s.settle();
     return s.count('.context-menu');
   };
   for (const tab of ['map', 'places']) {
     await s.tab(tab);
     for (let i = 0; i < 8; i++) {
       await (await page.$$('.character-list .name'))[i].click();
-      await wait(60);
+      await s.settle();
     }
     // Located with the sheet open, it is in the middle of what is left in sight.
     await s.press('Localizar', '#sheet');
-    await wait(900);
     const [x, y] = await page.evaluate((tab) => {
       const stage = document.querySelector(`#${tab} .map-stage`).getBoundingClientRect();
       const sheet = document.querySelector('#sheet').getBoundingClientRect();
@@ -1038,23 +1114,37 @@ await group('sheet: the map brings its character out from under it, and opens it
     expect((await name()) === who, `${tab}: "Ver ficha" shows ${await name()}, not ${who}`);
     expect(await page.evaluate(() => document.activeElement.matches('#sheet input')), `${tab}: the focus is not in the sheet`);
     await s.press('Cerrar la ficha');
+    // A click on it does not open the sheet, only changes the one that is open.
+    await page.mouse.click(x, y);
+    await s.settle();
+    expect((await name()) === null, `${tab}: a click on the map opens the sheet`);
+    const other = (await s.names()).findIndex((n) => n !== who);
+    await (await page.$$('.character-list .name'))[other].click();
+    await s.settle();
+    expect((await name()) !== who, `${tab}: the list does not show another one`);
+    await page.mouse.click(x, y);
+    await s.settle();
+    expect((await name()) === who, `${tab}: with the sheet open, a click on ${who} shows ${await name()}`);
+    await s.press('Cerrar la ficha');
   }
 });
 
-await group('list: "+", folding, and "Localizar" from the matrix', {}, async (s) => {
+group('list: "+", folding, and "Localizar" from the matrix', {}, async (s) => {
   const { page } = s;
   const field = () => s.$('.add-row', (e) => e.offsetParent !== null);
   const width = (id) => s.$(id, (e) => e.offsetWidth);
   expect(!(await field()), 'the field for a new one shows before asking');
+  const heights = await page.$$eval('.character-list li', (l) => l.map((e) => e.offsetHeight));
+  expect(heights.length === 8 && heights.every((h) => h === 36), `the rows are ${heights} px high`);
   await s.press('Añadir personaje', '#panel');
   await page.keyboard.type('Uno');
   await page.keyboard.press('Enter');
   await page.keyboard.type('Dos');
   await page.keyboard.press('Enter');
-  await wait();
+  await s.settle();
   expect((await field()) && (await s.names()).slice(-2).join() === 'Uno,Dos', 'two in a row were not added');
   await page.keyboard.press('Escape');
-  await wait();
+  await s.settle();
   expect(!(await field()), 'Esc does not hide the field');
   expect(await page.evaluate(() => document.activeElement.getAttribute('aria-label') === 'Añadir personaje'), 'the focus was lost');
 
@@ -1064,8 +1154,10 @@ await group('list: "+", folding, and "Localizar" from the matrix', {}, async (s)
   await page.reload();
   await s.ready();
   expect((await width('#panel')) < 60, 'folded was forgotten');
-  await s.press('Mostrar los personajes');
-  expect((await width('#board')) === before, 'it does not unfold');
+  await page.focus('[aria-label="Mostrar los personajes"]');
+  await page.keyboard.press('Enter');
+  await s.settle();
+  expect((await width('#board')) === before, 'by keyboard, it does not unfold');
 
   // The matrix fills the view, and what is looked for shows on a map.
   await s.tab('matrix');
@@ -1079,7 +1171,7 @@ await group('list: "+", folding, and "Localizar" from the matrix', {}, async (s)
   await page.click('#search input');
   await page.keyboard.type('zzzz');
   await page.keyboard.press('Enter');
-  await wait();
+  await s.settle();
   expect(await s.$('#map', (e) => e.hidden), 'a search without results leaves the matrix');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
@@ -1088,7 +1180,7 @@ await group('list: "+", folding, and "Localizar" from the matrix', {}, async (s)
   expect(await s.$('#tab-map', (e) => e.getAttribute('aria-selected') === 'true'), '"Localizar" stays on the matrix');
 });
 
-await group('list: several characters in a row in an empty list', {}, async (s) => {
+group('list: several characters in a row in an empty list', {}, async (s) => {
   s.answers.push('Nueva');
   await s.menu('Archivo', 'Nueva…');
   await s.page.click('.add-row input');
@@ -1096,12 +1188,12 @@ await group('list: several characters in a row in an empty list', {}, async (s) 
     await s.page.keyboard.type(name);
     await s.page.keyboard.press('Enter');
   }
-  await wait();
+  await s.settle();
   expect((await s.names()).join() === 'Uno,Dos,Tres', `added ${await s.names()}`);
 });
 
-for (const [width, height] of [[900, 700], [1000, 700], [1100, 700], [1366, 768], [1366, 500]]) {
-  await group(`panels over the map cover no control at ${width} x ${height}`, { width, height }, async (s) => {
+for (const [width, height] of [[900, 700], [1000, 700], [1100, 700], [1366, 768], [1366, 500], [900, 500]]) {
+  group(`panels over the map cover no control at ${width} x ${height}`, { width, height }, async (s) => {
     await s.tab('places');
     // The controls of the map that a press at their center does not reach.
     const covered = () =>
@@ -1132,27 +1224,46 @@ for (const [width, height] of [[900, 700], [1000, 700], [1100, 700], [1366, 768]
   });
 }
 
-await group('fog: "Aplicar a las siguientes"', {}, async (s) => {
+group('fog: "Aplicar a las siguientes"', {}, async (s) => {
+  const said = () => s.text('#places .map-status');
+  // How many colors the players see: one when all is covered.
+  const seen = async () => {
+    await s.press('Vista de jugadores', '#places');
+    expect(await s.$('.fog-apply', (e) => e.offsetParent === null), 'players see it');
+    const colors = await s.$('#places canvas', (c) => new Set(new Uint32Array(c.getContext('2d').getImageData(0, 0, c.width, c.height).data.buffer)).size);
+    await s.page.keyboard.press('Escape');
+    await s.settle();
+    return colors;
+  };
   await s.tab('places');
   await s.press('Niebla', '#places');
   await s.press('Cubrir todo', '.fog-bar');
+  await s.press('Escena siguiente', '#timeline');
+  await s.press('Cubrir todo', '.fog-bar');
+  expect((await seen()) === 1, 'the next scene is not covered');
+  // Only what is uncovered goes on to the later scenes.
+  await s.press('Escena anterior', '#timeline');
+  await s.press('Destapar', '.fog-tools');
+  await s.press('Rectángulo', '.fog-tools');
+  await s.drag([300, 200], [600, 400]);
   await s.press('Aplicar a las siguientes (niebla)', '.fog-bar');
   await s.press('La niebla de esta capa', '.context-menu');
+  expect((await said()).startsWith('Niebla aplicada'), `the layer: "${await said()}"`);
   await s.press('Aplicar a las siguientes (niebla)', '.fog-bar');
   await s.press('La niebla de todo el mapa', '.context-menu');
-  expect(/Niebla aplicada|No había nada/.test(await s.text('#places .map-status')), `it says "${await s.text('#places .map-status')}"`);
-  await s.press('Vista de jugadores', '#places');
-  expect(await s.$('.fog-apply', (e) => e.offsetParent === null), 'players see it');
+  expect((await said()).startsWith('No había nada'), `the map, already applied: "${await said()}"`);
+  await s.press('Escena siguiente', '#timeline');
+  expect((await seen()) > 1, 'nothing was uncovered in the next scene');
 });
 
-await group('maps: put a character in a place and take it off', {}, async (s) => {
+group('maps: put a character in a place and take it off', {}, async (s) => {
   await s.tab('places');
   await s.add('Nuevo');
   const menu = async () => {
     const handle = (await s.page.$$('.character-list li .name')).at(-1);
     await handle.evaluate((e) => e.scrollIntoView({ block: 'nearest' }));
     await handle.click({ button: 'right' });
-    await wait();
+    await s.settle();
     return s.page.$$eval('.context-menu button', (b) => b.map((x) => x.textContent));
   };
   expect(!(await menu()).includes('Quitar del mapa'), 'a new character is already placed');
@@ -1162,9 +1273,20 @@ await group('maps: put a character in a place and take it off', {}, async (s) =>
   await s.press('Quitar del mapa', '.context-menu');
   expect(!(await menu()).includes('Quitar del mapa'), 'the character is still placed');
   await s.page.keyboard.press('Escape');
+  // The same by dragging its row onto the map, which does not open its sheet.
+  const row = await (await s.page.$$('.character-list li .name')).at(-1).boundingBox();
+  const map = await s.canvasBox();
+  await s.page.mouse.move(row.x + 10, row.y + row.height / 2);
+  await s.page.mouse.down();
+  await s.page.mouse.move(map.x + map.width / 2, map.y + map.height / 2, { steps: 6 });
+  await s.page.mouse.up();
+  await s.settle();
+  expect((await menu()).includes('Quitar del mapa'), 'dropped on the map, it is not placed');
+  expect(await s.$('#sheet', (e) => e.hidden), 'the drag opened the sheet');
+  await s.page.keyboard.press('Escape');
 });
 
-await group('maps: draw, erase, select, undo and export', {}, async (s) => {
+group('maps: draw, erase, select, undo and export', {}, async (s) => {
   await s.tab('places');
   await s.press('Dibujar', '#places');
   await s.setColor('.draw-tools input[type=color]', '#ff0000');
@@ -1184,18 +1306,18 @@ await group('maps: draw, erase, select, undo and export', {}, async (s) => {
   await s.drag(rest, [50, 410]);
   expect((await s.redAt([50, 410])) && !(await s.redAt(gap)), 'the mark did not move');
   await s.page.keyboard.press('Delete');
-  await wait();
+  await s.settle();
   expect((await s.ink()) === 0, 'the mark was not deleted');
   await s.undo();
   await s.press('Texto', '.draw-tools');
   s.answers.push(null);
   const box = await s.canvasBox();
   await s.page.mouse.click(box.x + 600, box.y + 440);
-  await wait();
+  await s.settle();
   const without = await s.ink();
   s.answers.push('Rótulo');
   await s.page.mouse.click(box.x + 600, box.y + 440);
-  await wait();
+  await s.settle();
   expect((await s.ink()) > without, 'no text');
   await s.download('Archivo', 'Exportar PNG…');
   const red = await s.page.evaluate(async () => {
@@ -1209,14 +1331,14 @@ await group('maps: draw, erase, select, undo and export', {}, async (s) => {
   });
   expect(red > 500, 'the PNG has no drawing');
   await s.press('Salir (Esc)', '.mode-strip');
-  await wait(2500);
+  await s.autosaved();
   await s.page.reload();
   await s.ready();
   await s.tab('places');
   expect((await s.ink()) > 500, 'the drawing was lost on reload');
 });
 
-await group('maps: the frame and the exit of the drawing and fog modes', {}, async (s) => {
+group('maps: the frame and the exit of the drawing and fog modes', {}, async (s) => {
   const { page } = s;
   await s.tab('places');
   // The mode the strip names while it shows, or null; the frame goes with it.
@@ -1224,7 +1346,7 @@ await group('maps: the frame and the exit of the drawing and fog modes', {}, asy
   const focused = () => page.evaluate(() => document.activeElement.textContent);
   const esc = async () => {
     await page.keyboard.press('Escape');
-    await wait();
+    await s.settle();
   };
   const is = async (wanted, when) => {
     const now = await strip();
@@ -1248,13 +1370,13 @@ await group('maps: the frame and the exit of the drawing and fog modes', {}, asy
   await s.press('Polígono', '.fog-tools');
   const box = await s.canvasBox();
   await page.mouse.click(box.x + 300, box.y + 400);
-  await wait();
+  await s.settle();
   const pressed = () => s.$('.fog-tools [data-tool="polygon"]', (b) => b.getAttribute('aria-pressed') === 'true');
   await page.keyboard.down('Escape');
   await page.keyboard.down('Escape');
   await page.keyboard.down('Escape');
   await page.keyboard.up('Escape');
-  await wait();
+  await s.settle();
   expect(await pressed(), 'a held Esc went on to let go of the tool');
   await is('Modo niebla', 'after cancelling the shape');
   await esc();
@@ -1263,7 +1385,7 @@ await group('maps: the frame and the exit of the drawing and fog modes', {}, asy
 
   // What the Esc closes is not the mode.
   await page.evaluate(() => [...document.querySelectorAll('.menu-bar button')].find((b) => b.textContent === 'Ver').click());
-  await wait();
+  await s.settle();
   await esc();
   await is('Modo niebla', 'after closing a menu');
   await s.press('Capas', '#places');
@@ -1303,18 +1425,29 @@ await group('maps: the frame and the exit of the drawing and fog modes', {}, asy
   await is(null, 'back from the player view, the drawing left');
 });
 
-await group('maps: the toolbox of the drawing mode', {}, async (s) => {
+group('maps: the toolbox of the drawing mode', {}, async (s) => {
   const { page } = s;
   await s.tab('places');
   const map = async () => JSON.stringify(await s.canvasBox());
   const before = await map();
+  const on = () => page.$$eval('.draw-tools button[aria-pressed=true]', (list) => list.map((b) => b.title).join());
+  for (const [mode, tools] of [['Niebla', '.fog-tools'], ['Dibujar', '.draw-tools']]) {
+    await s.press(mode, '#places');
+    if (mode === 'Dibujar') expect((await on()) === 'Pincel', `at first ${await on()}`);
+    expect((await map()) === before, `"${mode}" moves the map`);
+    const labels = await page.$$eval(`${tools} button`, (l) => l.filter((b) => b.offsetParent).map((b) => b.getAttribute('aria-label') ?? b.textContent));
+    expect(labels.length > 5, `the tools of "${mode}" are ${labels}`);
+    for (const label of labels) {
+      await s.press(label, tools);
+      expect((await map()) === before, `"${label}" moves the map`);
+    }
+    await s.press('Salir (Esc)', '.mode-strip');
+  }
   await s.press('Dibujar', '#places');
-  expect((await map()) === before, 'drawing moves the map');
+  await s.press('Pincel', '.draw-tools');
   const names = await page.$$eval('.draw-tools button', (list) => list.map((b) => [b.title, b.getAttribute('aria-label')].join('=')));
   const wanted = ['Mover', 'Seleccionar', 'Pincel', 'Línea', 'Rectángulo', 'Círculo', 'Polígono', 'Texto', 'Goma'];
   expect(names.join() === wanted.map((n) => `${n}=${n}`).join(), `the tools are ${names}`);
-  const on = () => page.$$eval('.draw-tools button[aria-pressed=true]', (list) => list.map((b) => b.title).join());
-  expect((await on()) === 'Pincel', `at first ${await on()}`);
 
   const slider = '.draw-size input';
   const size = (value) =>
@@ -1339,10 +1472,10 @@ await group('maps: the toolbox of the drawing mode', {}, async (s) => {
   // The sample in the middle, gone by itself.
   const middle = await s.$('#places canvas', (c) => c.clientWidth / 2);
   await size(60);
-  await wait(100);
+  await s.settle();
   const sample = await thick(middle);
-  await wait(1200);
-  expect(sample > 20 && (await thick(middle)) === 0, `the sample: ${sample}, then ${await thick(middle)}`);
+  expect(sample > 20, `the sample: ${sample}`);
+  await s.until(async () => (await thick(middle)) === 0, 'the sample goes by itself');
 
   // Thick and thin lines; the sample was as thick as the line, but for its thin outline.
   await s.drag([20, 440], [160, 440]);
@@ -1387,48 +1520,58 @@ await group('maps: the toolbox of the drawing mode', {}, async (s) => {
   expect(await page.evaluate((q) => document.activeElement.matches(q), slider), 'the slider lost the focus');
 });
 
-for (const [width, height, fixed] of [[1366, 768, false], [1366, 768, true], [1366, 600, false], [1366, 450, false], [1100, 700, true], [900, 700, true], [360, 700, false]]) {
-  await group(`maps: the toolbox is clear of the rest at ${width} x ${height}${fixed ? ', panel fixed' : ''}`, { width, height, init: fixed ? () => localStorage.setItem('friends:settings', '{"layersPanel":"fixed"}') : undefined }, async (s) => {
+for (const [width, height, fixed] of [[1366, 768, false], [1366, 768, true], [1366, 600, false], [1366, 450, false], [1100, 700, true], [1000, 700, false], [900, 700, true], [900, 500, false], [360, 700, false]]) {
+  group(`maps: the toolboxes are clear of the rest at ${width} x ${height}${fixed ? ', panel fixed' : ''}`, { width, height, init: fixed ? () => localStorage.setItem('friends:settings', '{"layersPanel":"fixed"}') : undefined }, async (s) => {
     await s.tab('places');
-    await s.press('Dibujar', '#places');
-    // "Borrar trazo" shown as with a selection.
-    await s.$('.map-context', (e) => {
-      e.hidden = false;
-      for (const b of e.children) b.hidden = b.textContent !== 'Borrar trazo';
-    });
-    const wrong = await s.page.evaluate(() => {
-      const parts = Object.fromEntries(['.draw-tools', '.mode-strip', '.map-zoom', '.map-context', '.map-float'].map((q) => [q, document.querySelector(`#places ${q}`).getBoundingClientRect()]));
-      const stage = document.querySelector('#places .map-stage').getBoundingClientRect();
-      const names = Object.keys(parts);
-      const meet = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-      const pairs = names.flatMap((a, i) => names.slice(i + 1).filter((b) => meet(parts[a], parts[b])).map((b) => `${a} meets ${b}`));
-      const tools = parts['.draw-tools'];
-      const box = document.querySelector('.draw-tools');
-      if (box.offsetHeight - box.clientHeight > 4) pairs.push('the toolbox scrolls sideways');
-      if (tools.bottom > stage.bottom || tools.height < 60) pairs.push(`toolbox of ${Math.round(tools.height)} px`);
-      return pairs;
-    });
-    expect(!wrong.length, wrong.join('; '));
+    // For each mode, its toolbox and the actions shown as with a selection.
+    for (const [mode, toolbox, actions] of [[null, '.place-tools', ['Editar lugar', 'Borrar lugar', 'Aplicar lugar a las siguientes']], ['Niebla', '.fog-tools', []], ['Dibujar', '.draw-tools', ['Borrar trazo']]]) {
+      if (mode) await s.press(mode, '#places');
+      const wrong = await s.page.evaluate((mode, toolbox, actions) => {
+        const find = (q) => document.querySelector(`#places ${q}`);
+        find('.map-context').hidden = !actions.length;
+        for (const e of find('.map-context').children) e.hidden = !actions.includes(e.textContent);
+        const wanted = [toolbox, '.map-lead', '.map-zoom', '.map-float', ...(mode ? ['.mode-strip'] : []), ...(actions.length ? ['.map-context'] : [])];
+        const parts = wanted.map((q) => [q, find(q).getBoundingClientRect()]);
+        const meet = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+        const found = parts.flatMap(([p, a], i) => parts.slice(i + 1).filter(([q, b]) => meet(a, b) && !find(p).contains(find(q))).map(([q]) => `${p} meets ${q}`));
+        for (const [q, box] of parts) if (!box.width || !box.height) found.push(`${q} does not show`);
+        const box = find(toolbox);
+        if (box.offsetHeight - box.clientHeight > 4) found.push('the toolbox scrolls sideways');
+        const tools = parts[0][1];
+        // In rows it can be one row high, but not cut to that.
+        if (tools.bottom > find('.map-stage').getBoundingClientRect().bottom || (tools.height < 60 && box.scrollHeight > box.clientHeight)) found.push(`toolbox of ${Math.round(tools.height)} px`);
+        return found;
+      }, mode, toolbox, actions);
+      expect(!wrong.length, `${mode ?? 'places'}: ${wrong.join('; ')}`);
+      if (mode) await s.press('Salir (Esc)', '.mode-strip');
+    }
   });
 }
 
-await group('maps: players see nothing under fog or marked hidden', {}, async (s) => {
+group('maps: players see nothing under fog or marked hidden', {}, async (s) => {
   await s.tab('places');
   const names = ['Lira', 'Sela', 'Morwen', 'Vex', 'Grum', 'Nyx', 'Tavi', 'Brom'];
   const drawn = () => s.page.evaluate(() => [...window.__drawn]);
   const enter = async () => {
     await s.page.evaluate(() => window.__drawn.clear());
     await s.press('Vista de jugadores', '#places');
-    await wait(300);
+    await s.settle();
   };
   const leave = async () => {
     await s.page.keyboard.press('Escape');
-    await wait(300);
+    await s.settle();
   };
   await enter();
   const shown = await drawn();
   expect(shown.includes('Lira') && shown.includes('Taberna'), 'players see nothing without fog');
   await leave();
+  await s.click('.character-list .name');
+  await s.$('#sheet', (e) => [...e.querySelectorAll('label')].find((l) => l.textContent === 'Oculto para jugadores').click());
+  await enter();
+  const others = await drawn();
+  expect(!others.includes('Lira') && others.includes('Sela'), `with Lira hidden the players get ${others}`);
+  await leave();
+  await s.press('Cerrar la ficha');
   await s.press('Niebla', '#places');
   await s.press('Cubrir todo', '.fog-bar');
   await enter();
@@ -1441,7 +1584,7 @@ await group('maps: players see nothing under fog or marked hidden', {}, async (s
   await leave();
 });
 
-await group('maps: a drawing and a place reach the later scenes', {}, async (s) => {
+group('maps: a drawing and a place reach the later scenes', {}, async (s) => {
   await s.tab('places');
   await s.press('Dibujar', '#places');
   await s.setColor('.draw-tools input[type=color]', '#ff0000');
@@ -1457,7 +1600,7 @@ await group('maps: a drawing and a place reach the later scenes', {}, async (s) 
   expect((await s.ink()) > 500, 'applying did not take the drawing');
 });
 
-await group('a large list: import, matrix, search', {}, async (s) => {
+group('a large list: import, matrix, search', {}, async (s) => {
   s.answers.push('Grande');
   await s.menu('Archivo', 'Nueva…');
   const started = Date.now();
@@ -1467,11 +1610,11 @@ await group('a large list: import, matrix, search', {}, async (s) => {
   await s.tab('matrix');
   expect((await s.count('#matrix .matrix-cell')) < 2000, 'the matrix draws every cell');
   await s.page.type('#search input', 'P999');
-  await wait(600);
+  await s.until(async () => (await s.names()).length < 1000, 'the search of a large list'); // it waits for a pause in the typing
   expect((await s.names()).join() === 'P999', `search shows ${(await s.names()).slice(0, 5)}`);
 });
 
-await group('search suggestions: mouse and keyboard', {}, async (s) => {
+group('search suggestions: mouse and keyboard', {}, async (s) => {
   const { page } = s;
   await withSides(s, (file) => file.personajes.forEach((p, i) => (p.propiedades = [{ clave: 'facción', valor: i < 3 ? 'Rebeldes del Norte' : 'Aliados' }])));
   const box = '#search input';
@@ -1485,7 +1628,7 @@ await group('search suggestions: mouse and keyboard', {}, async (s) => {
       return [r.x + r.width / 2, r.y + r.height / 2];
     }, text);
     await page.mouse.click(...at);
-    await wait(300);
+    await s.settle();
   };
 
   // By mouse: an empty box, a property, one of its values.
@@ -1526,7 +1669,7 @@ await group('search suggestions: mouse and keyboard', {}, async (s) => {
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
-  await wait(300);
+  await s.settle();
   expect((await value()) === 'bando Sur' && (await s.names()).join() === 'Morwen' && !(await open()), `"${await value()}" shows ${await s.names()}`);
 
   // Enter with nothing marked goes to the next match, as without the list.
@@ -1534,7 +1677,7 @@ await group('search suggestions: mouse and keyboard', {}, async (s) => {
   await page.keyboard.type('Mor');
   expect(await open(), 'a name being typed is not offered');
   await page.keyboard.press('Enter');
-  await wait(300);
+  await s.settle();
   expect((await value()) === 'Mor' && !(await open()), 'Enter took a suggestion that was not marked');
 
   // An edit with the list open, another list, and leaving the box.
@@ -1558,7 +1701,7 @@ await group('search suggestions: mouse and keyboard', {}, async (s) => {
   expect(!(await open()), 'an empty list offers something');
 });
 
-await group('search suggestions: a long list at 360 px and in a low window', { width: 360, height: 700 }, async (s) => {
+group('search suggestions: a long list at 360 px and in a low window', { width: 360, height: 700 }, async (s) => {
   const { page } = s;
   await withSides(s, (file) => file.personajes.forEach((p, i) => (p.propiedades = Array.from({ length: 12 }, (_, k) => ({ clave: 'cosa', valor: `${i} ${k} ${'W'.repeat(k ? 60 : 5000)}` })))));
   for (const height of [700, 420]) {
@@ -1577,7 +1720,7 @@ await group('search suggestions: a long list at 360 px and in a low window', { w
     const top = await page.evaluate(() => scrollY);
     await page.mouse.move(180, at.top + 30);
     for (let i = 0; i < 6; i++) await page.mouse.wheel({ deltaY: 4000 });
-    await wait(300);
+    await s.settle();
     expect((await page.evaluate(() => scrollY)) === top, 'scrolling past the end of the list moves the page');
     await page.keyboard.press('ArrowUp');
     const seen = await page.evaluate(() => {
@@ -1589,18 +1732,26 @@ await group('search suggestions: a long list at 360 px and in a low window', { w
   }
 });
 
-await group('a narrow screen has no sideways scroll', { width: 360, height: 700 }, async (s) => {
+group('a narrow screen has no sideways scroll', { width: 360, height: 700 }, async (s) => {
   const wide = () => s.page.evaluate(() => document.documentElement.scrollWidth);
   expect((await wide()) <= 360, `the page is ${await wide()} px wide`);
   await s.tab('places');
   await s.press('Dibujar', '#places');
   expect((await wide()) <= 360, `drawing, the page is ${await wide()} px wide`);
+  await s.click('.character-list .name');
+  expect((await wide()) <= 360, `with the sheet, the page is ${await wide()} px wide`);
+  const [sheet, map] = [await s.$('#sheet', (e) => e.getBoundingClientRect().toJSON()), await s.$('#board', (e) => e.getBoundingClientRect().toJSON())];
+  expect(sheet.top >= map.bottom - 1 && sheet.width > 340, 'the sheet is not under the map, across it');
+  await s.tab('matrix');
+  expect((await wide()) <= 360, `with the matrix, the page is ${await wide()} px wide`);
 });
 
-await group('after "Guardar", a restart shows what was saved', {}, async (s) => {
+group('after "Guardar", a restart shows what was saved', { slowSave: true }, async (s) => {
+  const written = () => s.page.evaluate(() => !window.__saves.writing && window.__saves.written);
   await s.add('Dos');
+  const before = await written();
   await s.download('Guardar');
-  await wait(100);
+  await s.until(async () => (await written()) > before, '"Guardar" writes the autosave at once');
   await s.page.reload();
   await s.ready();
   expect((await s.names()).includes('Dos'), 'the change saved to the file is gone');
@@ -1615,15 +1766,15 @@ const asExe = () => {
   window.__fromHost = (data) => listeners.forEach((fn) => fn({ data }));
 };
 
-await group('in the .exe a list is saved only when its download ends', { init: asExe }, async (s) => {
+group('in the .exe a list is saved only when its download ends', { init: asExe }, async (s) => {
   const unsaved = () => s.$('#unsaved', (e) => e.style.visibility);
   const finish = async () => {
     await s.page.evaluate(() => window.__fromHost(`downloaded ${window.__urls.at(-1)}`));
-    await wait();
+    await s.settle();
   };
   await s.add('Dos');
   await s.download('Guardar');
-  await wait();
+  await s.settle();
   expect((await unsaved()) === 'visible', 'marked as saved before the download ended');
   await finish();
   expect((await unsaved()) === 'hidden', 'not marked as saved when the download ended');
@@ -1634,20 +1785,19 @@ await group('in the .exe a list is saved only when its download ends', { init: a
   expect((await unsaved()) === 'visible', 'a change made after "Guardar" counts as saved');
 });
 
-await group('a startup error is shown and logged', { broken: true, init: () => {
+group('a startup error is shown and logged', { broken: true, init: () => {
   const find = Document.prototype.getElementById;
   Document.prototype.getElementById = function (id) {
     return id === 'topbar' ? null : find.call(this, id);
   };
 } }, async (s) => {
-  await wait(1500);
+  await s.until(() => s.count('[role=alert].startup-error'), 'the message of a startup error');
   expect((await s.count('.loading-overlay')) === 0, 'the loading screen stayed');
-  expect((await s.count('[role=alert].startup-error')) === 1, 'no message');
   expect(s.errors.length > 0, 'the error was not logged');
   s.errors.length = 0;
 });
 
-await group('maps: "Localizar" opens the list of a full zone', {}, async (s) => {
+group('maps: "Localizar" opens the list of a full zone', {}, async (s) => {
   const role = createRole('Zona');
   const mapId = addMap(role, 'M').id;
   const layerId = contentOf(role, mapId).layers[0].id;
@@ -1659,16 +1809,16 @@ await group('maps: "Localizar" opens the list of a full zone', {}, async (s) => 
   await s.tab('places');
   const row = (await s.page.$$('.character-list li .name'))[0];
   await row.click({ button: 'right' });
-  await wait();
+  await s.settle();
   await s.press('Localizar en el mapa', '.context-menu');
   expect((await s.count('dialog[open]')) === 1, 'no list opened');
 });
 
-await group('a damaged list is named and the others still load', {}, async (s) => {
+group('a damaged list is named and the others still load', {}, async (s) => {
   s.answers.push('Sana');
   await s.menu('Archivo', 'Nueva…');
   await s.add('Sigue');
-  await wait(2500);
+  await s.autosaved();
   // Removes a scene of the first list, as a damaged database would.
   await s.page.evaluate(
     () =>
@@ -1689,17 +1839,15 @@ await group('a damaged list is named and the others still load', {}, async (s) =
   );
   await s.page.reload();
   await s.ready();
-  await wait(500);
-  expect(s.dialogs.some((d) => d.includes('«Ejemplo»')), `not told: ${s.dialogs}`);
+  await s.until(() => s.dialogs.some((d) => d.includes('«Ejemplo»')), 'telling which list is damaged');
   expect((await s.count('#topbar select option')) === 1 && (await s.names()).join() === 'Sigue', 'the healthy list is not there');
-  await wait(2500);
+  await s.autosaved();
   await s.page.reload();
   await s.ready();
-  await wait(500);
   expect(s.dialogs.filter((d) => d.includes('«Ejemplo»')).length === 1 && (await s.names()).join() === 'Sigue', 'told again after the next autosave');
 });
 
-await group('missions: create, read who is there, close, reopen, undo', {}, async (s) => {
+group('missions: create, read who is there, close, reopen, undo', {}, async (s) => {
   const role = createRole('Misiones');
   const mapId = addMap(role, 'Ciudad').id;
   const layerId = contentOf(role, mapId).layers[0].id;
@@ -1728,7 +1876,7 @@ await group('missions: create, read who is there, close, reopen, undo', {}, asyn
   await s.page.keyboard.down('Control');
   await s.page.keyboard.press('z');
   await s.page.keyboard.up('Control');
-  await wait();
+  await s.settle();
   expect((await dialog()).includes('Rescate'), 'Ctrl+Z changed something behind the card');
   await type('textarea[name=note]', 'sin bajas');
   await s.press('Completada');
@@ -1762,7 +1910,7 @@ await group('missions: create, read who is there, close, reopen, undo', {}, asyn
   expect((await noteShown()) === 'a medias', `the note was lost on Cerrar: "${await noteShown()}"`);
   await type('textarea[name=note]', 'casi');
   await s.page.keyboard.press('Escape');
-  await wait();
+  await s.settle();
   await reopenCard();
   expect((await noteShown()) === 'casi', `the note was lost on Esc: "${await noteShown()}"`);
   await s.press('Cerrar');
@@ -1785,7 +1933,7 @@ await group('missions: create, read who is there, close, reopen, undo', {}, asyn
   const painted = async (change) => {
     await s.page.evaluate(() => (window.__mark = null));
     await change();
-    await wait(300);
+    await s.settle();
     return s.page.evaluate(() => window.__mark);
   };
   const top = (await s.canvasBox()).y;
@@ -1828,7 +1976,7 @@ await group('missions: create, read who is there, close, reopen, undo', {}, asyn
   await s.press('Salir de la vista de jugadores', '#places');
 });
 
-await group('attributes: create, assign, split, rename, undo', {}, async (s) => {
+group('attributes: create, assign, split, rename, undo', {}, async (s) => {
   const { page } = s;
   const field = async (label, value) => {
     await page.evaluate((label, value) => {
@@ -1836,7 +1984,7 @@ await group('attributes: create, assign, split, rename, undo', {}, async (s) => 
       input.value = value;
       input.dispatchEvent(new Event('change'));
     }, label, value);
-    await wait();
+    await s.settle();
   };
   const fields = () => page.$$eval('dialog[open] input[type=text]', (l) => l.map((i) => i.value).filter(Boolean));
   const alert = () => page.$$eval('dialog[open] [role=alert]', (l) => l.at(-1).textContent);
@@ -1859,7 +2007,7 @@ await group('attributes: create, assign, split, rename, undo', {}, async (s) => 
   await page.keyboard.press('Enter');
   await page.keyboard.type('Venezolano');
   await page.keyboard.press('Enter');
-  await wait();
+  await s.settle();
   expect((await fields()).join() === 'nacionalidad,Chileno,Venezolano', `the window shows ${await fields()}`);
   await field('Nombre del nuevo atributo', 'NACIONALIDAD');
   await s.press('Añadir atributo');
@@ -1879,7 +2027,7 @@ await group('attributes: create, assign, split, rename, undo', {}, async (s) => 
       e.value = [...e.options].find((o) => o.textContent === text).value;
       e.dispatchEvent(new Event('change'));
     }, text);
-    await wait();
+    await s.settle();
   };
   await choose('Venezolano');
   expect((await members())[first] === 'Venezolano', 'the editor did not assign');
@@ -1909,7 +2057,7 @@ await group('attributes: create, assign, split, rename, undo', {}, async (s) => 
     color.dispatchEvent(new Event('change'));
   });
   await page.keyboard.press('Escape');
-  await wait();
+  await s.settle();
   expect((await s.count('dialog[open]')) === 0 && (await focused()) === 'Editar atributos…', 'Esc did not close, or the focus was lost');
   const split = { [first]: 'Chile Norte', [second]: 'Chile Sur', [third]: 'Chile Sur' };
   expect(JSON.stringify(await members()) === JSON.stringify(split), `split: ${JSON.stringify(await members())}`);
@@ -1946,7 +2094,7 @@ await group('attributes: create, assign, split, rename, undo', {}, async (s) => 
   expect(Object.keys(await members()).length === 3 && (await s.count(select)) === 1, 'undo did not bring it back');
 });
 
-await group('attributes: refusals stay in sight, and other names being typed are kept', {}, async (s) => {
+group('attributes: refusals stay in sight, and other names being typed are kept', {}, async (s) => {
   const { page } = s;
   await withSides(s, (file) => {
     for (let i = 0; i < 20; i++) file.atributos[0].categorias.push({ nombre: `c${i}`, color: '#123456' });
@@ -1960,12 +2108,12 @@ await group('attributes: refusals stay in sight, and other names being typed are
   await type('Nueva categoría de bando', 'Este');
   await type('Nueva categoría de raza', 'Elfo');
   await page.keyboard.press('Enter');
-  await wait();
+  await s.settle();
   expect((await s.$('dialog[open] input[aria-label="Nueva categoría de bando"]', (i) => i.value)) === 'Este', 'adding a category erased what was typed in another attribute');
   expect((await s.$('dialog[open] input[aria-label="Nueva categoría de raza"]', (i) => i.value)) === '', 'the added name stays in its field');
   await type('Nueva categoría de raza', 'elfo');
   await page.keyboard.press('Enter');
-  await wait();
+  await s.settle();
   const at = await s.$('dialog[open]', (d) => {
     const box = d.querySelector('[role=alert]').getBoundingClientRect();
     const [x, y] = [box.left + 10, box.top + box.height / 2];
@@ -1974,7 +2122,7 @@ await group('attributes: refusals stay in sight, and other names being typed are
   expect(at.scrolled > 300 && at.text.includes('Ya existe') && at.onTop, `the message is out of sight: ${JSON.stringify(at)}`);
 });
 
-await group('attributes by keyboard only, on a narrow screen and with odd names', { width: 360, height: 700 }, async (s) => {
+group('attributes by keyboard only, on a narrow screen and with odd names', { width: 360, height: 700 }, async (s) => {
   const { page } = s;
   const focused = () => page.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent);
   const tabTo = async (label) => {
@@ -1998,17 +2146,17 @@ await group('attributes by keyboard only, on a narrow screen and with odd names'
   await page.keyboard.press('Tab');
   await tabTo(`Personajes de ${hostile}!`);
   await page.keyboard.press('Enter');
-  await wait();
+  await s.settle();
   await page.keyboard.press('Space');
   await tabTo('Aceptar');
   await page.keyboard.press('Enter');
-  await wait();
+  await s.settle();
   expect((await focused()) === `Personajes de ${hostile}!`, 'the focus did not return');
   const long = 'W'.repeat(40);
   await tabTo('Nueva categoría de bando');
   await page.keyboard.type(long);
   await page.keyboard.press('Enter');
-  await wait();
+  await s.settle();
   const wide = await page.$eval('dialog[open]', (d) => d.scrollWidth - d.clientWidth);
   expect(wide <= 0, `the window scrolls sideways by ${wide} px`);
   await s.press(`Personajes de ${long}`);
@@ -2016,7 +2164,7 @@ await group('attributes by keyboard only, on a narrow screen and with odd names'
   expect(wideList <= 0, `the list of characters scrolls sideways by ${wideList} px`);
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
-  await wait();
+  await s.settle();
   expect((await s.count('dialog[open]')) === 0, 'Esc did not close both windows');
   expect((await s.count('dialog img')) === 0 && !s.dialogs.length, 'a name became markup');
   await s.download('Guardar');
@@ -2043,7 +2191,7 @@ const countNear = () => {
   };
 };
 
-await group('aspect: both maps, list, players, PNG, deleted attribute, opening', { init: countNear }, async (s) => {
+group('aspect: both maps, list, players, PNG, deleted attribute, opening', { init: countNear }, async (s) => {
   const { page } = s;
   const NORTH = [255, 0, 255];
   const SOUTH = [0, 255, 255];
@@ -2061,7 +2209,7 @@ await group('aspect: both maps, list, players, PNG, deleted attribute, opening',
       e.value = [...e.options].find((o) => o.textContent === text).value;
       e.dispatchEvent(new Event('change'));
     }, text);
-    await wait(300);
+    await s.settle();
   };
   const chosen = (tab) => s.$(`#${tab} .aspect-box select`, (e) => e.selectedOptions[0].textContent);
   const shown = (selector) => s.$(selector, (e) => Boolean(e.offsetParent));
@@ -2071,27 +2219,28 @@ await group('aspect: both maps, list, players, PNG, deleted attribute, opening',
   await s.click('#map .aspect-button');
   expect((await chosen('map')) === 'Color propio' && !(await rows('map')).length, 'without attributes the box shows more than the own color');
   await withSides(s);
-  await wait(300);
+  await s.settle();
   expect((await painted('map', NORTH)) === 0, 'colored without having chosen it');
   await choose('map', 'bando');
   expect((await painted('map', NORTH)) > 200 && (await painted('map', SOUTH)) > 100, 'the relation map did not take the colors');
   expect((await rows('map')).join() === 'Norte 2,Sur 1,Sin categoría 5', `the box shows ${await rows('map')}`);
+  expect((await s.text('#map .aspect-button')) === 'Aspecto: bando', `the button reads "${await s.text('#map .aspect-button')}"`);
   expect((await dot(0)) === 'rgb(255, 0, 255),false' && (await dot(3)).endsWith(',true'), `dots: ${await dot(0)} / ${await dot(3)}`);
   await s.download('Archivo', 'Exportar PNG…');
   expect((await inImage(NORTH)) > 200, 'the colors are not in the image of the relation map');
 
   await s.tab('places');
-  await wait(300);
+  await s.settle();
   expect((await chosen('places')) === 'bando', 'the box of the other tab shows another choice');
   expect((await painted('places', NORTH)) > 100, 'the physical map did not take the colors');
   await s.download('Archivo', 'Exportar PNG…');
   expect((await inImage(NORTH)) > 100, 'the colors are not in the image of the physical map');
   await s.press('Vista de jugadores', '#places');
-  await wait(300);
+  await s.settle();
   expect((await painted('places', NORTH)) > 100, 'the player view does not take the colors');
   expect(!(await shown('#places .aspect-box')), 'players see the box');
   await page.keyboard.press('Escape');
-  await wait(300);
+  await s.settle();
   for (const [mode, leave] of [['Niebla', 'Salir (Esc)'], ['Dibujar', 'Salir (Esc)']]) {
     await s.press(mode, '#places');
     expect(!(await shown('#places .aspect-box')), `the box stays with "${mode}"`);
@@ -2105,7 +2254,7 @@ await group('aspect: both maps, list, players, PNG, deleted attribute, opening',
   const discs = () => painted('places', NORTH);
   await page.focus(box);
   await page.keyboard.press('Space');
-  await wait(300);
+  await s.settle();
   expect((await discs()) === 0 && (await painted('places', SOUTH)) > 50, 'unticking a category does not take its color, or takes others');
   expect((await dot(0)).endsWith(',true'), 'the list keeps the color of an unticked category');
   expect((await rows('places')).join() === 'Norte 2,Sur 1,Sin categoría 5', 'unticking changes the counts');
@@ -2115,25 +2264,29 @@ await group('aspect: both maps, list, players, PNG, deleted attribute, opening',
   expect((await painted('map', NORTH)) === 0, 'the relation map keeps the color');
   await s.tab('places');
   await page.click('#places .aspect-box li label .color-name');
-  await wait(300);
+  await s.settle();
   expect((await discs()) > 100, 'ticking it again does not bring the color back');
 
   // The chosen attribute deleted, and the deletion undone.
   await s.press('Editar atributos…', '#places .aspect-box');
   await s.press('Borrar el atributo bando');
   await s.press('Cerrar');
-  await wait(300);
+  await s.settle();
   expect((await chosen('places')) === 'Color propio' && (await painted('places', NORTH)) === 0, 'the deleted attribute still colors the map');
   expect(!(await dot(3)).endsWith(',true'), 'the list still shows the deleted attribute');
   await s.undo();
-  await wait(300);
+  await s.settle();
   expect((await chosen('places')) === 'bando' && (await painted('places', NORTH)) > 100, 'undo did not bring the coloring back');
   await choose('places', 'Color propio');
   expect((await painted('places', NORTH)) === 0 && !(await rows('places')).length, 'the own color did not come back');
 
-  // Closed in both tabs, and after a reload.
-  await s.click('#places .aspect-button');
-  expect(!(await shown('#places .aspect-box select')), 'the box does not close');
+  // Closed with Esc in both tabs, and after a reload.
+  expect((await s.text('#places .aspect-button')) === 'Aspecto', 'the button still names an attribute');
+  await page.focus('#places .aspect-box select');
+  await page.keyboard.press('Escape');
+  await s.settle();
+  expect(!(await shown('#places .aspect-box select')), 'Esc does not close the box');
+  expect(await page.evaluate(() => document.activeElement.matches('#places .aspect-button')), 'after Esc the focus is not on the button');
   await s.tab('map');
   expect(!(await shown('#map .aspect-box select')), 'the other tab stays open');
   await page.reload();
@@ -2141,10 +2294,12 @@ await group('aspect: both maps, list, players, PNG, deleted attribute, opening',
   expect(!(await shown('#map .aspect-box select')), 'the closed state was forgotten');
   await s.click('#map .aspect-button');
   expect(await shown('#map .aspect-box select'), 'the box does not open');
+  await s.click('#map .aspect-button');
+  expect(!(await shown('#map .aspect-box select')), 'the button does not close the box');
 });
 
 for (const [width, height] of [[1366, 768], [1000, 700], [360, 700]]) {
-  await group(`aspect: many long categories at ${width} px`, { width, height, init: () => localStorage.setItem('friends:settings', '{"aspectOpen":true}') }, async (s) => {
+  group(`aspect: many long categories at ${width} px`, { width, height, init: () => localStorage.setItem('friends:settings', '{"aspectOpen":true}') }, async (s) => {
     await withSides(s, (file) => {
       for (let i = 0; i < 30; i++) file.atributos[0].categorias.push({ nombre: `${i} ${'W'.repeat(37)}`, color: '#123456' });
       file.colorearPor = 0;
@@ -2167,14 +2322,14 @@ for (const [width, height] of [[1366, 768], [1000, 700], [360, 700]]) {
   });
 }
 
-await group('attributes in the search, the missions and the CSV', {}, async (s) => {
+group('attributes in the search, the missions and the CSV', {}, async (s) => {
   await withSides(s, (file) => (file.misiones[0].requisitos = [{ clave: 'bando', condicion: 'igual', valor: 'norte' }]));
   const find = async (text) => {
     await s.$('#search input', (i, v) => {
       i.value = v;
       i.dispatchEvent(new Event('input'));
     }, text);
-    await wait(300);
+    await s.settle();
     return (await s.names()).join();
   };
   expect((await find('norte')) === 'Lira,Sela', `"norte" finds ${await find('norte')}`);
@@ -2227,7 +2382,68 @@ await group('attributes in the search, the missions and the CSV', {}, async (s) 
   expect(file.atributos[0].categorias.length === 2, 'a row that is skipped created a category');
 });
 
-for (const [ok, name, ms] of results) console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} (${ms} ms)`);
-const failed = results.filter(([ok]) => !ok).length;
-console.log(`${results.length - failed}/${results.length} groups passed`);
-process.exitCode = failed ? 1 : 0;
+// Runs a group and returns what failed, or null.
+async function run(browser, { options, fn }) {
+  let s;
+  let timer;
+  const checks = async () => {
+    s = await open(browser, options);
+    await fn(s);
+    expect(!s.errors.length, `page errors: ${s.errors.join(' | ')}`);
+  };
+  const late = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`not finished after ${GROUP_TIMEOUT / 1000} s`)), GROUP_TIMEOUT);
+  });
+  try {
+    await Promise.race([checks(), late]);
+    return null;
+  } catch (error) {
+    return error.message;
+  } finally {
+    clearTimeout(timer);
+    await s?.close().catch(() => {}); // the browser may be gone
+  }
+}
+
+const chosen = groups.filter(({ name }, i) => (part ? i % part[1] === part[0] - 1 : name.includes(wanted)));
+if (!chosen.length) {
+  console.error(`No group for "${wanted}".`);
+  process.exit(1);
+}
+const started = Date.now();
+const root = await mkdtemp(join(tmpdir(), 'friends-e2e-'));
+const browsers = new Set();
+// However it ends, also by Ctrl+C: Puppeteer closes the browsers it started, and their profiles go after them.
+process.on('exit', () => {
+  for (const browser of browsers) browser.process()?.kill();
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+});
+
+const failed = [];
+const queue = [...chosen];
+async function worker() {
+  let browser;
+  while (queue.length) {
+    const next = queue.shift();
+    const from = Date.now();
+    let error;
+    try {
+      if (!browser?.connected) {
+        // Scroll bars take room, as for the user.
+        browser = await puppeteer.launch({ executablePath: CHROME, userDataDir: await mkdtemp(join(root, 'profile-')), ignoreDefaultArgs: ['--hide-scrollbars'] });
+        browsers.add(browser);
+      }
+      error = await run(browser, next);
+    } catch (problem) {
+      error = problem.message;
+    }
+    if (error) failed.push(`${next.name}: ${error}`);
+    console.log(`${error ? 'FAIL' : 'ok  '} ${next.name}${error ? `: ${error}` : ''} (${Date.now() - from} ms)`);
+  }
+  await browser?.close();
+}
+await Promise.all(Array.from({ length: Math.min(WORKERS, chosen.length) }, worker));
+
+if (failed.length) console.log(`\nFailed:\n${failed.map((f) => `  ${f}`).join('\n')}`);
+console.log(`${chosen.length - failed.length}/${chosen.length} groups passed in ${((Date.now() - started) / 1000).toFixed(1)} s, ${WORKERS} at a time`);
+process.exitCode = failed.length ? 1 : 0;

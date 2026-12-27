@@ -1,3 +1,4 @@
+// Reading the data that the first versions kept in localStorage.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { readLegacy, backupLegacyUnreadable } from '../src/model/legacyStorage.js';
 import { serializeRole } from '../src/model/fileFormat.js';

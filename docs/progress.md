@@ -7,7 +7,7 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 - Everything planned is complete, approved and on `master`: first version, optimization, search, locate and accessibility, timeline and statuses, physical maps, fog of war with the player view, drawing tools, missions, the simpler interface (menu bar, redo) and the maps and layers panel. The user checked it by hand, the interface and the panel included (confirmed 2026-12-25).
 - The code review of 2026-12-25 and all its fixes are on `master`; report in [code-review.md](code-review.md), entries below.
 - The map-first interface is built on the local branch `map-first`, waiting for the user's evaluation with the `.exe`; nothing of it is on GitHub. Design and plan in `docs/superpowers/`. `release/` holds its build; the previous one is kept in `.superpowers/backup/`, and the desktop zip still holds the previous one.
-- Untried by the user: the items under "Review fixes", "Attributes", "Search suggestions", "Fading far lines" and "Drawing interface" in [pending-checks.md](pending-checks.md).
+- Untried by the user: the items under "Review fixes", "Attributes", "Search suggestions", "Fading far lines", "Drawing interface" and "Map-first interface" in [pending-checks.md](pending-checks.md).
 - The desktop zip holds the build of 2026-12-26 with attributes, the search suggestions, the fading of far lines and the drawing interface, not run, and the test guide, whose sections 10 to 14 are untried.
 - Attributes with colored categories (part 1 of 4), with the ticks of the color box, are on `master` and pushed (2026-12-26).
 - Search suggestions (part 2 of 4) are finished, approved, on `master` and pushed (2026-12-26).
@@ -18,8 +18,10 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 
 ## Pending: looks, for a future update (user, 2026-12-23)
 
-1. With a place selected, the hint line appears above the map and moves its content down about 30 px (the place buttons now float over the map and no longer do).
-2. At 1366 px wide and under about 450 px high the map has no height (older than the drawing tools).
+Both are solved on the branch `map-first` (measured 2026-12-26):
+
+1. With a place selected, the hint line appeared above the map and moved its content down about 30 px. It floats over the map now.
+2. At 1366 px wide and under about 450 px high the map had no height. At 450 px it has 360.
 
 ## Pending: minor faults, not fixed (audit and reviews, 2026-12-23)
 
@@ -45,7 +47,7 @@ From the review of the code review fixes (2026-12-25):
 
 From the attributes review (2026-12-26):
 
-12. At 360 px the unfolded color box covers part of the message of an empty map, and the buttons of a selected place cover its last lines when it has many categories.
+12. At 360 px the unfolded color box covers part of the message of an empty map, and the buttons of a selected place cover its last lines when it has many categories. On `map-first`: only while "Aspecto" is open, about 7 px of the message.
 13. Assigning 20,000 characters at once takes about 2 s (5,000: 0.2 s).
 
 From the search suggestions review (2026-12-26):
@@ -54,12 +56,12 @@ From the search suggestions review (2026-12-26):
 
 From the review of the fading of far lines (2026-12-26):
 
-15. In some narrow windows (seen at 480 and 900 px) ticking "Atenuar lejanas" in "Relaciones" adds a line to the bar and moves the map 36 px.
+15. In some narrow windows (seen at 480 and 900 px) ticking "Atenuar lejanas" in "Relaciones" adds a line to the bar and moves the map 36 px. Solved on `map-first`: the control is in "Aspecto", over the map.
 16. With ten or more towns of the same size, all related, the shortest lines between towns do not fade; with one big town and a single far character, the longest lines inside the town fade like theirs. Both follow from the agreed measure.
 
 From the drawing interface review (2026-12-26):
 
-17. In windows about 900 to 1000 px wide and 500 px high, the map is too low for the toolbox: at 900 x 500 almost none of it shows.
+17. In windows about 900 to 1000 px wide and 500 px high, the map is too low for the toolbox: at 900 x 500 almost none of it shows. On `map-first` the tools lie in rows there: one row shows and the rest scrolls.
 18. Holding Enter down on "Dibujar" or on "Salir (Esc)" enters the mode again and can leave brush marks (older than this work).
 
 ## Pending: accessibility gaps
@@ -261,5 +263,6 @@ New work is recorded here, one short entry per phase, newest at the bottom.
 **Differs from the design:** Esc closes the sheet only while it lies over the map; fixed it stays, as the layers panel did.
 **Independent review** (one subagent, whole branch): no data loss, nothing shown to players. Fixed, with checks: in an empty list the field closed after the first character; under 1100 px the sheet covered controls of the fog and drawing; the relation editor and the sheet together left no matrix; a map was fitted under the tools; a refused name was lost on closing with the mouse; the layers panel came up by itself after "Soltar"; and smaller ones of focus, touch sizes and names.
 **Left:** at 360 px the bars still take about half of the map while drawing.
-**Checks:** `npm test` 820; browser groups 67/67; screenshots at 1366, 1000, 900 and 360 px.
-**The `.exe`:** `release/` rebuilt. A temporary copy built from the same page, with its own data folder, opened, showed the sheet, renamed a character and changed view without errors; the one in `release/` has not been run.
+**Checks:** `npm test` 819; browser groups 71/71; screenshots at 1366, 1000, 900 and 360 px.
+**Tests reviewed afterwards** (a second subagent, asked by the user, with all documents and comments checked): the browser checks take 25 s instead of almost 4 min; long lists had become slower to edit and are again as on `master`; figures in [testing.md](testing.md#map-first-interface-2026-12-26).
+**The `.exe`:** `release/` rebuilt, the last time after the changes for long lists. Before those changes, a temporary copy with the page of then, with its own data folder, opened, showed the sheet, renamed a character and changed view without errors; the one in `release/` has not been run.

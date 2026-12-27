@@ -1,3 +1,4 @@
+// File names of what is exported.
 import { describe, it, expect } from 'vitest';
 import { sanitizeFileName } from '../src/ui/exportPng.js';
 

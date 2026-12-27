@@ -1,3 +1,4 @@
+// Characters and relations of a list: adding, editing, removing and limits.
 import { describe, it, expect } from 'vitest';
 import {
   RoleError,

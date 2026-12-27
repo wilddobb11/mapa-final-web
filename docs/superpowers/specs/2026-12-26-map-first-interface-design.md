@@ -1,6 +1,6 @@
 # Map-first interface - design
 
-2026-12-26. State: approved by the user (2026-12-26). They will review once, at the end, with the `.exe`; nothing is pushed to GitHub before that.
+2026-12-26. State: approved by the user (2026-12-26). They will review once, at the end, with the `.exe`; nothing is pushed to GitHub before that. Built; waiting for that review.
 
 ## Intent
 

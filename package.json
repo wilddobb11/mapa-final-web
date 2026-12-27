@@ -10,7 +10,7 @@
     "build:exe": "vite build && dotnet publish desktop -c Release -o release",
     "test": "vitest run",
     "bench": "node bench/bench.js",
-    "bench:browser": "node bench/browser/run.js"
+    "bench:browser": "npm run build && node bench/browser/run.js"
   },
   "devDependencies": {
     "fake-indexeddb": "^6.2.9",

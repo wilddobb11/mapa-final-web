@@ -1,6 +1,6 @@
 // Usage: npm run bench:browser [-- --profile "dense 200"] [-- --target dist]
 // Drives the built page (dist/index.html, opened from file://) in the installed Chrome and times
-// what a user does. Add new actions in runProfile.
+// what a user does. Add new actions in runProfile. Ends with code 1 if an action failed or the page had an error.
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -28,6 +28,7 @@ const PROFILES = [
 
 const rows = [];
 function record(profile, action, result) {
+  if (result.startsWith('FAILED')) process.exitCode = 1;
   rows.push([profile, action, result]);
   console.log(`${profile}\t${action}\t${result}`);
 }
@@ -182,7 +183,11 @@ async function averageSteps(page, type, count) {
 }
 
 const heapMb = async (page) => mb(await page.evaluate(() => performance.memory.usedJSHeapSize));
-const clickTab = (page, id) => page.evaluate((id) => document.getElementById(id).click(), id);
+// Shows one of the three views: 'map', 'places' or 'matrix'.
+const showView = async (page, name) => {
+  await page.click(`#tab-${name}`);
+  await page.waitForSelector(`#${name}`, { visible: true, timeout: 60000 });
+};
 
 async function waitForCount(page, count) {
   await page.waitForFunction(
@@ -216,6 +221,7 @@ async function loadFile(page, file, count) {
 }
 
 async function generateMap(page) {
+  await showView(page, 'map');
   await page.evaluate(() => Object.assign(window.__gap, { max: 0, last: 0, on: true }));
   const start = performance.now();
   const button = await page.evaluateHandle(() => [...document.querySelectorAll('.map-toolbar button')].find((b) => b.textContent === 'Generar mapa'));
@@ -239,7 +245,7 @@ async function generateMap(page) {
 // Opens the first matrix cell in the real editor and types a new value; returns a function that
 // presses the editor's save button (timed by the caller).
 async function prepareEdit(page) {
-  await clickTab(page, 'tab-matrix');
+  await showView(page, 'matrix');
   await page.waitForSelector('.matrix-cell[data-from]', { visible: true, timeout: 60000 });
   // The grid redraws itself while it settles, which can detach a cell between lookup and click.
   for (let attempt = 1; ; attempt++) {
@@ -292,7 +298,8 @@ async function undo(page) {
 }
 
 async function mapCenter(page) {
-  const box = await (await page.$('canvas.map-canvas')).boundingBox();
+  await showView(page, 'map');
+  const box = await (await page.$('#map canvas.map-canvas')).boundingBox();
   return [box.x + box.width / 2, box.y + box.height / 2];
 }
 
@@ -333,7 +340,7 @@ async function zoom(page) {
 }
 
 async function scrollMatrix(page) {
-  await clickTab(page, 'tab-matrix');
+  await showView(page, 'matrix');
   const box = await (await page.waitForSelector('.matrix-scroll', { timeout: 60000 })).boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await startSteps(page);
@@ -348,7 +355,7 @@ async function scrollMatrix(page) {
 }
 
 async function hideShow(page) {
-  await clickTab(page, 'tab-characters');
+  await showView(page, 'map');
   const toggle = () => timedInPage(page, () => document.querySelector('#characters .character-list input[type=checkbox]').click());
   const hide = [];
   const show = [];
@@ -457,6 +464,7 @@ async function runProfile(profile) {
   } catch (error) {
     record(tag, 'run', `FAILED: ${String(error.message).split('\n')[0].slice(0, 160)}`);
   } finally {
+    if (problems.some((p) => /^(page|browser|unhandled)/.test(p))) process.exitCode = 1; // a dialog is not a failure
     record(tag, 'errors / dialogs / crashes', problems.length ? [...new Set(problems)].slice(0, 6).join(' | ') : 'none');
     await browser?.close().catch(() => {});
     if (pid) await killTree(pid);

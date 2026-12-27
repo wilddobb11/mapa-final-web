@@ -1,3 +1,4 @@
+// Drawings in the .json file, and damaged ones.
 import { describe, it, expect } from 'vitest';
 import { createRole } from '../src/model/role.js';
 import { newScene } from '../src/model/timeline.js';

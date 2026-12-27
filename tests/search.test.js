@@ -1,7 +1,9 @@
+// What the search matches, words and speed included.
 import { describe, it, expect } from 'vitest';
 import { createRole, addCharacter, setRelation } from '../src/model/role.js';
 import { parseQuery, matchCharacter, typeWords, searchRole } from '../src/model/search.js';
 import { addAttribute, addCategory, assign } from '../src/model/attributes.js';
+import { cpuTime } from './cpuTime.js';
 
 const person = (name, properties = []) => ({ name, properties });
 const prop = (key, value) => ({ key, value });
@@ -68,9 +70,8 @@ describe('matchCharacter', () => {
 
   it('is fast on 2500 characters with 5 properties each', () => {
     const many = Array.from({ length: 2500 }, (_, i) => person(`P${i}`, Array.from({ length: 5 }, (_, j) => prop(`k${j}`, `v${i}`))));
-    const start = performance.now();
-    for (const c of many) matchCharacter(c, ['k4', 'v2499']);
-    expect(performance.now() - start).toBeLessThan(20 * 3); // 20 ms budget, slack for a loaded machine
+    const { ms } = cpuTime(() => many.forEach((c) => matchCharacter(c, ['k4', 'v2499'])));
+    expect(ms).toBeLessThan(20 * 3); // 20 ms budget, slack for a slower machine
   });
 });
 

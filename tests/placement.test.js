@@ -1,3 +1,4 @@
+// Where characters stand on the maps, and what follows when a place moves.
 import { describe, it, expect } from 'vitest';
 import { createRole, addCharacter, removeCharacter, RoleError } from '../src/model/role.js';
 import { newScene, showScene } from '../src/model/timeline.js';

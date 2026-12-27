@@ -1,3 +1,4 @@
+// The automatic layout of the relation map: links, results that must not change, large lists and cancelling.
 import { describe, it, expect, vi } from 'vitest';
 import { createRole, addCharacter, setRelation, getRelation } from '../src/model/role.js';
 import {
@@ -10,6 +11,7 @@ import {
   layoutIfUnplaced,
   layoutIfUnplacedAsync,
 } from '../src/layout/force.js';
+import { cpuTime } from './cpuTime.js';
 
 function roleWith(...names) {
   const role = createRole('Test');
@@ -148,10 +150,7 @@ describe('computeLayout', () => {
       seen.add(`${Math.min(a, b)}|${Math.max(a, b)}`);
       links.push({ a: `n${a}`, b: `n${b}`, w: (rand() * 2 - 1) || 0.5 });
     }
-    const start = performance.now();
-    const pos = computeLayout(nodes, links);
-    const elapsed = performance.now() - start;
-    console.log(`300-node layout: ${Math.round(elapsed)} ms`);
+    const { result: pos, ms: elapsed } = cpuTime(() => computeLayout(nodes, links));
     expect(elapsed).toBeLessThan(10000);
     expect(Object.values(pos).every((p) => p.every(Number.isFinite))).toBe(true);
   }, 30000);

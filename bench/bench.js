@@ -1,5 +1,6 @@
 // Usage: npm run bench            (all profiles, one child process each)
 //        npm run bench -- --only "dense 1000"   (one profile, in this process)
+// Ends with code 1 if a step failed.
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createStore } from '../src/model/store.js';
@@ -243,6 +244,7 @@ function runAll() {
   const [w0, w1] = [width(0), width(1)];
   console.log(`${'profile'.padEnd(w0)}  ${'measurement'.padEnd(w1)}  result`);
   for (const [p, m, v] of rows) console.log(`${p.padEnd(w0)}  ${m.padEnd(w1)}  ${v}`);
+  if (rows.some(([, , v]) => v.startsWith('FAILED'))) process.exitCode = 1;
 }
 
 const only = process.argv.indexOf('--only');

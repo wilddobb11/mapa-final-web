@@ -1,3 +1,4 @@
+// Search on the relation map, and why a character cannot be located.
 import { describe, it, expect } from 'vitest';
 import { edgeMatches, nextMatchNode, locateStatus, splitEdges } from '../src/ui/map.js';
 

@@ -1,4 +1,4 @@
-// The "Relaciones" map tab: canvas drawing of nodes and relation lines, layout generation,
+// The "Relaciones" view: canvas drawing of nodes and relation lines, layout generation,
 // zoom, dragging, locating and PNG image.
 
 import { buildLinks, computeLayoutAsync } from '../layout/force.js';
@@ -383,7 +383,7 @@ function drawMap(ctx, model, view, options = {}) {
   for (const e of lit.filter(touchesSelected)) drawEdgeLabel(ctx, e, selected, view, colors);
 }
 
-// Builds the tab and returns what the rest of the app can ask of it.
+// Builds the view and returns what the rest of the app can ask of it.
 // `sheet` is the character's one (characterSheet.js), which can lie over the right of the map.
 export function mountMap(el, store, { loading, search, changes, sheet }) {
   let lastRoleId = store.getState().activeId;

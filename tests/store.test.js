@@ -1,3 +1,4 @@
+// The store: edits, undo, lists, and what counts as unsaved.
 import { describe, it, expect, vi } from 'vitest';
 import { createStore } from '../src/model/store.js';
 import { addCharacter, createRole, setRelation, setPosition, setPositions } from '../src/model/role.js';

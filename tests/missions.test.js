@@ -1,3 +1,4 @@
+// Missions: requirements, who meets them, closing, reopening and their marks.
 import { describe, it, expect } from 'vitest';
 import { createRole, addCharacter, removeCharacter, RoleError } from '../src/model/role.js';
 import { newScene, showScene, deleteScene } from '../src/model/timeline.js';

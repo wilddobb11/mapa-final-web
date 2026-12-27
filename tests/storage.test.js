@@ -1,3 +1,4 @@
+// The autosave database: saving, loading, damaged data and two tabs at once.
 import 'fake-indexeddb/auto';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { openStorage, isStoredRole } from '../src/model/storage.js';

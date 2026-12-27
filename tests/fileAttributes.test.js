@@ -1,3 +1,4 @@
+// Attributes in the .json file, and damaged ones.
 import { describe, it, expect } from 'vitest';
 import { serializeRole, parseRole, FileFormatError } from '../src/model/fileFormat.js';
 import { createRole, addCharacter } from '../src/model/role.js';

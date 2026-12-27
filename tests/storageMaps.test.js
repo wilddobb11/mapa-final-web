@@ -1,3 +1,4 @@
+// Maps, images and missions in the autosave database.
 import 'fake-indexeddb/auto';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { openStorage } from '../src/model/storage.js';

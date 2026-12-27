@@ -1,3 +1,4 @@
+// Light and dark theme: the choice, the system, what is remembered and the contrast of the colors.
 import { readFileSync } from 'node:fs';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { resolveTheme, readChoice, saveChoice, createTheme, MAP_PALETTE } from '../src/ui/theme.js';

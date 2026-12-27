@@ -1,3 +1,4 @@
+// The stack of undo steps and its limit.
 import { describe, it, expect } from 'vitest';
 import { createHistory } from '../src/model/history.js';
 

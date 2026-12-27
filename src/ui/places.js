@@ -1,4 +1,4 @@
-// The "Mapas" tab: the physical maps of the role, drawn for the scene on screen.
+// The "Mapas" view: the physical maps of the role, drawn for the scene on screen.
 import { centerOn, fitView, panBy, zoomAt } from '../map/viewport.js';
 import { bounds } from '../map/geometry.js';
 import { addMap, addLayer, renameMap, deleteMap, activeLayerOf, contentOf } from '../model/maps.js';
@@ -55,7 +55,7 @@ function button(label, onClick, title) {
   return b;
 }
 
-// Builds the tab: state (map on screen, view per map, mode "places", "fog" or "draw"), the canvas,
+// Builds the view: state (map on screen, view per map, mode "places", "fog" or "draw"), the canvas,
 // and the tools of the other ui modules. Returns what main.js and the menus call.
 // `sheet` is the character's one, which can lie over the right of the map; `onPanelMode(mode)` runs when
 // "Fijar" is pressed in the layers panel.
@@ -473,7 +473,7 @@ export function mountPlaces(el, store, { loading, search, changes, sheet, onPane
   function draw() {
     frame = 0;
     const size = [stage.clientWidth, stage.clientHeight];
-    if (!size[0] || !size[1]) return; // the tab is not on screen
+    if (!size[0] || !size[1]) return; // the view is not on screen
     const dpr = window.devicePixelRatio || 1;
     const width = Math.round(size[0] * dpr);
     const height = Math.round(size[1] * dpr);

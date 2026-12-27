@@ -1,4 +1,4 @@
-// What the "Mapas" tab paints on a canvas: layers, places, characters, groups, counters and marks. It
+// What the "Mapas" view paints on a canvas: layers, places, characters, groups, counters and marks. It
 // holds no state: the screen and the exported image use it alike.
 import { bounds } from '../map/geometry.js';
 import { GROUP_RADIUS, markCentre, MARK_RADIUS } from '../model/boardView.js';

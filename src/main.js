@@ -151,7 +151,7 @@ async function main() {
     onAutosaveChange: () => autosave?.reschedule(),
     onChangeViewsChange: () => changes.refresh(),
   });
-  // Enter in the search box and "Localizar" act on the tab on screen.
+  // Enter in the search box and "Localizar" act on the map on screen; from the matrix, on the one of relations.
   mountSearch(document.getElementById('search'), store, search, {
     onNext: () => {
       if (search.count()) leaveMatrix();
@@ -180,7 +180,7 @@ async function main() {
     actions,
     search,
     changes,
-    // The maps tab is mounted below; these are only called from user actions.
+    // The "Mapas" view is mounted below; these are only called from user actions.
     maps: {
       canDrop: () => places.canDrop(),
       drop: (id, x, y) => places.drop(id, x, y),
@@ -213,6 +213,7 @@ async function main() {
   const tab = (name) => ({ button: document.getElementById(`tab-${name}`), panel: document.getElementById(name) });
   wireTabs([tab('map'), tab('places'), tab('matrix')], (shown) => {
     if (shown.panel.id !== 'places') places.stopDrawing();
+    document.getElementById('layout').classList.toggle('on-matrix', onMatrix());
     uncover();
   });
 

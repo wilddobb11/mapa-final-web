@@ -32,7 +32,7 @@ export function valueShade(value) {
   return { mix: strong ? 82 + 3 * (size - 6) : 10 + 9 * size, strong };
 }
 
-// Builds the tab.
+// Builds the view.
 // `onEdit` runs when a relation is opened.
 export function mountMatrix(el, store, { changes, onEdit }) {
   let open = null; // { roleId, sceneId, fromId, toId } while the editor is shown

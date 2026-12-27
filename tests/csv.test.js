@@ -1,3 +1,4 @@
+// Reading and writing CSV: quotes, separators, repeated names and attributes.
 import { describe, it, expect } from 'vitest';
 import { createRole, addCharacter } from '../src/model/role.js';
 import { CsvError, parseCsv, exportCharactersToCsv, importCharactersFromCsv, previewCsvImport, decodeCsv, formatImportSummary } from '../src/model/csv.js';

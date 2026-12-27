@@ -1,6 +1,6 @@
 // "Mapas y capas": the panel at the right of the map. Maps in their order; layers from top to bottom.
 // What is in a layer and their order belong to the scene on screen; showing, opacity and the layer worked
-// on are the same in every scene. A dropdown lies over the map; fixed, it has its own column.
+// on are the same in every scene. 'dropdown' lies over the map; 'fixed' has its own column.
 import { MIN_OPACITY, activeLayerOf, addImage, addLayer, contentOf, deleteLayer, moveLayer, moveMap, renameLayer, setBackground } from '../model/maps.js';
 import { placedOn } from '../model/placement.js';
 import { RoleError } from '../model/role.js';
@@ -352,6 +352,7 @@ export function createLayersPanel(store, { loading, mapId, showMap, newMap, rena
     }
     el.hidden = !open || players || covered;
     el.classList.toggle('dropdown', mode === 'dropdown');
+    el.parentElement?.classList.toggle('panel-over', !el.hidden && mode === 'dropdown');
     pin.textContent = mode === 'fixed' ? 'Soltar' : 'Fijar';
     close.hidden = mode === 'fixed';
     if (el.hidden) {

@@ -1,3 +1,4 @@
+// Statuses of a character as they are shown.
 import { describe, expect, it } from 'vitest';
 import { createRole, addCharacter, setStatus, saveStatusDef, setPositions } from '../src/model/role.js';
 import { newScene, showScene, DEAD_ID } from '../src/model/timeline.js';

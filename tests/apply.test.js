@@ -1,3 +1,4 @@
+// Taking a map, a layer or a place to the later scenes: what it would change, what it asks, and that one undo takes it back.
 import { describe, it, expect } from 'vitest';
 import { createRole, addCharacter } from '../src/model/role.js';
 import { newScene, showScene, currentScene } from '../src/model/timeline.js';

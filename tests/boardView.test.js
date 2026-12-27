@@ -1,3 +1,4 @@
+// What a physical map draws: layers, places, characters, counters of full zones, groups and lines, and the area to export.
 import { describe, it, expect } from 'vitest';
 import { createRole, addCharacter, updateCharacter, setStatus, setRelation } from '../src/model/role.js';
 import { placeCharacter, placeInto, locationOf, createGroup, addToGroup, removeFromGroup } from '../src/model/placement.js';

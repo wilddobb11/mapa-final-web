@@ -1,4 +1,4 @@
-// "Atenuar lejanas": the tick and slider in the "Aspecto" box of a map tab. Each tab has its own, kept in the settings.
+// "Atenuar lejanas": the tick and slider in the "Aspecto" box of a map. "Relaciones" and "Mapas" each have their own, kept in the settings.
 import { getFading, MAX_FADING, MIN_FADING, setFading } from '../model/settings.js';
 import { make } from './dom.js';
 

@@ -1,3 +1,4 @@
+// Redo, also across scenes and in the player view.
 import { describe, it, expect } from 'vitest';
 import { createStore } from '../src/model/store.js';
 import { addCharacter, removeCharacter, updateCharacter, setRelation, setStatus, setPosition } from '../src/model/role.js';

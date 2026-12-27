@@ -160,3 +160,4 @@ After an independent review of the design: deleting a layer leaves its character
 - The user wanted a more comfortable interface without knowing how to define it, and asked for a walk through the app compared with popular ones: what to move, what to hide.
 - Decisions of the user: the map rules and the rest appears when it is needed; change whatever can be improved. They approved the design, including that the matrix and the relation map are no longer seen side by side.
 - For this work the user reviews once, at the end, with the `.exe`, instead of phase by phase; nothing goes to GitHub until then, so that their backup stays intact. Built on the local branch `map-first`.
+- With the `.exe` delivered, the user asked for a check of all documents and comments, and for a subagent to review, optimize and rerun the tests. Done; it uncovered slower edits in long lists, corrected.

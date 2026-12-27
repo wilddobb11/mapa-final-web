@@ -1,5 +1,5 @@
-// The "Ver" and "Mapas" menus. "Ver" zooms the tab on screen; what belongs to the physical maps shows
-// their tab first. The matrix has no zoom. `map` and `places` are read when a menu opens, after both are mounted.
+// The "Ver" and "Mapas" menus. "Ver" zooms the map on screen; what belongs to the physical maps shows
+// that view first. The matrix has no zoom. `map` and `places` are read when a menu opens, after both are mounted.
 export function createViewMenus({ map, places, onMaps, onMatrix, showMaps }) {
   const zoomed = () => (onMaps() ? places().menu : map());
   // An item of the physical maps; `needsMap` ones are off while the list has none.

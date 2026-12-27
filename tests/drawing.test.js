@@ -1,3 +1,4 @@
+// Marks drawn on a layer: adding, erasing, moving, picking and their limits.
 import { describe, it, expect } from 'vitest';
 import { createRole } from '../src/model/role.js';
 import { newScene, showScene } from '../src/model/timeline.js';

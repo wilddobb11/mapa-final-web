@@ -79,7 +79,7 @@ export const MIN_FADING = 0.1;
 export const MAX_FADING = 0.9; // under 1, so that a line never disappears
 const DEFAULT_FADING = 0.7;
 
-// "Atenuar lejanas" of a map tab, 'map' or 'places': whether it is on and how much it fades.
+// "Atenuar lejanas" of a map view, 'map' or 'places': whether it is on and how much it fades.
 export function getFading(tab, storage) {
   const saved = readSettings(storage).fading?.[tab];
   const valid = typeof saved?.amount === 'number' && saved.amount >= MIN_FADING && saved.amount <= MAX_FADING;

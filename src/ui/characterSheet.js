@@ -10,7 +10,7 @@ import { make } from './dom.js';
 const GAP = 8; // pixels between the sheet and the edge of the map
 
 const LOCATE_PROBLEMS = {
-  nowhere: 'Ese personaje no está colocado en ningún mapa.', // on the maps tab
+  nowhere: 'Ese personaje no está colocado en ningún mapa.', // on "Mapas"
   hidden: 'Ese personaje está oculto: marca su ojo en la lista y pulsa «Generar mapa».',
   unplaced: 'Ese personaje aún no está en el mapa: pulsa «Generar mapa».',
 };
@@ -198,6 +198,8 @@ export function mountSheet(el, store, { onLocate, onMode, giveFocus }) {
     if (id && !character) return set(null); // deleted, undone, or another list
     el.hidden = !character;
     el.classList.toggle('over', mode === 'dropdown');
+    el.parentElement.classList.toggle('sheet-open', Boolean(character));
+    el.parentElement.classList.toggle('sheet-over', Boolean(character) && mode === 'dropdown');
     pin.textContent = mode === 'fixed' ? 'Soltar' : 'Fijar';
     if (character) renderFields(character);
   }

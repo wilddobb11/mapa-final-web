@@ -1,3 +1,4 @@
+// How much a relation line fades with its length and strength.
 import { describe, expect, it } from 'vitest';
 import { farness, lineOpacity, lineScale } from '../src/model/fading.js';
 import { relationFade } from '../src/ui/map.js';

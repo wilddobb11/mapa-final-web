@@ -217,7 +217,7 @@ html { scroll-padding-bottom: 8rem; }
 /* The tools of a map, as icons in two columns; those with a text take both. */
 .toolbox { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; width: calc(2 * var(--control) + 28px); max-height: 100%; overflow: hidden auto; }
 .toolbox button { padding: 0; }
-.toolbox button:not(:has(svg)), .toolbox select { grid-column: 1 / -1; }
+.toolbox button:not([data-tool]), .toolbox select { grid-column: 1 / -1; }
 .toolbox select { width: 100%; padding: 0 0.25rem; }
 .toolbox svg { display: block; width: 22px; height: 22px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .toolbox input[type='color'] { box-sizing: border-box; width: 100%; height: var(--control); }
@@ -250,7 +250,7 @@ html { scroll-padding-bottom: 8rem; }
   .map-status { flex: 1 1 0; min-width: 0; }
   .toolbox:not([hidden]) { display: flex; flex-wrap: wrap; width: auto; flex: 0 1 auto; }
   .toolbox button { flex: none; min-width: var(--control); }
-  .toolbox button:not(:has(svg)) { padding: 0 0.6rem; }
+  .toolbox button:not([data-tool]) { padding: 0 0.6rem; }
   .toolbox :is(select, input[type='color']) { width: auto; min-width: 3rem; }
   .draw-size { flex-direction: row; }
 }
@@ -271,6 +271,8 @@ html { scroll-padding-bottom: 8rem; }
 .draw-field { display: flex; align-items: center; gap: 0.25rem; padding: 0 0.15rem; }
 .draw-field input[type='color'] { width: 36px; min-height: 28px; height: 28px; padding: 0; }
 
+/* The classes sheet-open, sheet-over, panel-over, on-matrix and off are set by the scripts: with ":has()" every
+   change of a long list made the browser look at the whole page again. */
 /* The panels at the right: the sheet of a character and "Mapas y capas". Over the map, under its top buttons
    and above the zoom; or in a column of their own. */
 #sheet { box-sizing: border-box; width: 19rem; overflow-y: auto; padding: 0.75rem; border-left: 1px solid var(--border); background: var(--bg); overflow-wrap: anywhere; }
@@ -284,12 +286,12 @@ html { scroll-padding-bottom: 8rem; }
 @media (min-width: 900px) {
   #sheet.over { position: absolute; z-index: 6; top: 3.9rem; right: 0.5rem; bottom: 3.9rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); }
   /* Beside the matrix it needs no floating. */
-  #layout:has(#matrix:not([hidden])) #sheet { position: static; border-width: 0 0 0 1px; border-radius: 0; background: var(--bg); box-shadow: none; }
+  #layout.on-matrix #sheet { position: static; border-width: 0 0 0 1px; border-radius: 0; background: var(--bg); box-shadow: none; }
   /* With a panel over the map, the bars, the tools and "Aspecto" keep to the room at its left; the buttons
      above it and the zoom under it stay where they are. */
-  body:not(.players) :is(#layout:has(> #sheet.over:not([hidden])), #places .map-row-area:has(> .layers-panel.dropdown:not([hidden]))) {
+  body:not(.players) :is(#layout.sheet-over, #places .map-row-area.panel-over) {
     .map-top { flex-wrap: nowrap; }
-    .map-top > :first-child { max-width: calc(100% - 19.5rem); }
+    .map-lead, .map-top > .map-toolbar { max-width: calc(100% - 19.5rem); }
     .map-float { flex: none; }
     .map-middle { margin-right: 19.5rem; }
     .map-bottom { position: relative; min-height: calc(var(--control) + 8px); padding-right: 19.5rem; }
@@ -330,7 +332,7 @@ html { scroll-padding-bottom: 8rem; }
 .prop-row input { flex: 1; min-width: 0; }
 
 .character-list { list-style: none; margin: 0; padding: 0; }
-.character-list li { display: flex; align-items: center; gap: 0.6rem; min-height: var(--control); padding: 0 0.5rem; border-radius: 8px; cursor: pointer; }
+.character-list li { display: flex; align-items: center; gap: 0.6rem; min-height: var(--control); padding: 0 0.5rem; border-radius: 8px; cursor: pointer; content-visibility: auto; contain-intrinsic-height: auto var(--control); } /* rows out of sight are not laid out: the list is always there, and can be long */
 .character-list li:hover { background: var(--hover-bg); }
 .character-list li.selected { background: var(--selected-bg); }
 .swatch { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--swatch-border); flex: none; }
@@ -340,7 +342,8 @@ html { scroll-padding-bottom: 8rem; }
 .character-list .eye::before { content: ''; display: block; width: 100%; height: 100%; background: var(--muted); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center / contain no-repeat; }
 .character-list .eye:not(:checked)::before { mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM4 3l16 18'/%3E%3C/svg%3E"); }
 .character-list li:is(:hover, :focus-within) .eye, .character-list .eye:not(:checked) { opacity: 1; }
-.character-list li:has(.eye:not(:checked)) .name { color: var(--muted); }
+.character-list button.name:focus-visible { outline-offset: -2px; } /* the row cuts what leaves it */
+.character-list li.off .name { color: var(--muted); }
 @media (hover: none) { .character-list .eye { opacity: 1; } }
 @media (pointer: coarse) {
   .character-list .eye { width: 44px; height: 44px; }
@@ -421,7 +424,7 @@ html { scroll-padding-bottom: 8rem; }
 .matrix-cell.value.strong { color: var(--strong-text); }
 .matrix-editor { box-sizing: border-box; flex: none; width: 19rem; overflow-y: auto; padding: 0.75rem; border-left: 1px solid var(--border); overflow-wrap: anywhere; }
 /* The sheet takes its place; what was being typed is still there when it closes. */
-.matrix-editor:empty, #layout:has(> #sheet:not([hidden])) .matrix-editor { display: none; }
+.matrix-editor:empty, #layout.sheet-open .matrix-editor { display: none; }
 .matrix-editor h2 { margin-top: 0; }
 .matrix-editor .edit-row { flex-wrap: wrap; }
 @media (max-width: 899.98px) {
