@@ -19,6 +19,7 @@ export function createAutosave(store, storage, { getIntervalMs, onProblem, alrea
     const dirty = ids.filter((id) => store.isDirty(id)).join();
     return { ids, dirty, revisions: new Map(roles.map((r) => [r.id, store.revisionOf(r.id)])) };
   }
+  let last = 'saved'; // how the last write ended
   let written = alreadyStored ? snapshot() : null; // null: no roles were ever stored for this database
 
   function problem(kind) {
@@ -26,6 +27,9 @@ export function createAutosave(store, storage, { getIntervalMs, onProblem, alrea
     reported.add(kind);
     onProblem(kind);
   }
+
+  const behind = (now) =>
+    !written || written.dirty !== now.dirty || written.ids.join() !== now.ids.join() || now.ids.some((id) => written.revisions.get(id) !== now.revisions.get(id));
 
   async function write() {
     if (stopped) return;
@@ -37,8 +41,7 @@ export function createAutosave(store, storage, { getIntervalMs, onProblem, alrea
       : [...now.ids];
     // Opening another role is not a change: it would stop the autosave of another tab.
     // A deleted or reordered role changes what is stored even when no remaining role changed.
-    const sameList = written && written.ids.length === now.ids.length && written.ids.every((id, i) => id === now.ids[i]);
-    if (written && changedIds.length === 0 && sameList && written.dirty === now.dirty) return;
+    if (!behind(now)) return;
     const dirtyIds = roles.filter((r) => store.isDirty(r.id)).map((r) => r.id);
     let result;
     try {
@@ -46,6 +49,7 @@ export function createAutosave(store, storage, { getIntervalMs, onProblem, alrea
     } catch {
       result = 'failed';
     }
+    last = result;
     if (result === 'saved') {
       written = now;
     } else if (result === 'conflict') {
@@ -81,6 +85,15 @@ export function createAutosave(store, storage, { getIntervalMs, onProblem, alrea
     if (getIntervalMs() > 0) inFlight = inFlight.then(write);
   }
 
+  // The same, waiting for it: 'saved', 'failed' or 'conflict'.
+  function flush() {
+    inFlight = inFlight.then(write);
+    return inFlight.then(() => last);
+  }
+
+  // Whether something is not on this computer yet.
+  const pending = () => behind(snapshot());
+
   schedule();
-  return { reschedule: schedule, saveNow, stop };
+  return { reschedule: schedule, saveNow, flush, pending, stop };
 }

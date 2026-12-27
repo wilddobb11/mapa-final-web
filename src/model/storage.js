@@ -531,5 +531,17 @@ export async function openStorage({ name = 'friends' } = {}) {
     }
   }
 
-  return { load, save, clear, backupUnreadable, close };
+  // Removes the whole database, backups included: the copy of an account that logs out. Other tabs let go of
+  // it by themselves. Resolves whether it is gone.
+  function destroy() {
+    close();
+    return new Promise((resolve) => {
+      const request = indexedDB.deleteDatabase(name);
+      request.onsuccess = () => resolve(true);
+      request.onerror = () => resolve(false);
+      request.onblocked = () => resolve(false); // it goes when the last one closes
+    });
+  }
+
+  return { load, save, clear, backupUnreadable, close, destroy };
 }

@@ -15,6 +15,15 @@ export function isGuest() {
   }
 }
 
+// With an account, whoever comes after logging out chooses again.
+export function forgetGuest() {
+  try {
+    localStorage.removeItem(GUEST_KEY);
+  } catch {
+    // Blocked storage: it was never remembered.
+  }
+}
+
 function rememberGuest() {
   try {
     localStorage.setItem(GUEST_KEY, '1');
@@ -79,8 +88,8 @@ function mistake(name, { email, password, repeated }) {
 }
 
 // `behind` is what it covers, out of reach meanwhile. `onEnter()` runs after it closes, with an account or as
-// a guest. `session` is that of src/cloud/session.js, or null.
-export function mountEntrance(el, { behind, onEnter, session }) {
+// a guest; `stays()` is asked before, and answers false when the page is going to be loaded again. `session` is that of src/cloud/session.js, or null.
+export function mountEntrance(el, { behind, stays, onEnter, session }) {
   const form = make('form', { noValidate: true });
   const links = make('div', { className: 'entrance-links' });
   const notice = make('p', { className: 'entrance-notice' });
@@ -93,6 +102,7 @@ export function mountEntrance(el, { behind, onEnter, session }) {
   }
 
   function enter() {
+    if (!stays()) return say('Cargando tus roles…');
     el.hidden = true;
     behind.inert = false;
     form.replaceChildren(); // no password stays in the page

@@ -55,7 +55,7 @@ async function person(browser, { init, width = 1366 } = {}) {
     await page.setViewport({ width, height: 768 });
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => m.type() === 'error' && !/Failed to load resource|ERR_/.test(m.text()) && errors.push(m.text()));
-    page.on('dialog', (d) => (dialogs.push(d.message()), d.accept(d.defaultValue())));
+    page.on('dialog', (d) => (dialogs.push(d.type() === 'beforeunload' ? '' : d.message()), d.accept(d.defaultValue()).catch(() => {})));
     await page.evaluateOnNewDocument(() => localStorage.setItem('friends:tutorial-seen', '1'));
     if (init) await page.evaluateOnNewDocument(init);
     const requests = [];
@@ -64,12 +64,23 @@ async function person(browser, { init, width = 1366 } = {}) {
     const shown = (selector) => page.$eval(selector, (e) => !e.hidden);
     const until = (selector, visible, what) =>
       page.waitForFunction((q, v) => document.querySelector(q).hidden !== v, { timeout: 8000 }, selector, visible).catch(() => Promise.reject(new Error(what)));
-    await page.waitForSelector('#home .role-card');
+    await page.waitForSelector('#home h1');
     return {
       page,
       requests,
       shown,
       atHome: () => until('#entrance', false, 'it does not enter'),
+      // The names of the cards.
+      roles: () => page.$$eval('#home .role-open', (all) => all.map((b) => b.textContent)),
+      // Makes a role, named by the answer to the question, and leaves it open.
+      async create() {
+        await page.evaluate(() => [...document.querySelectorAll('#home button')].find((b) => b.textContent === 'Crear rol').click());
+        await until('#home', false, 'the role is not open');
+      },
+      async back() {
+        await page.click('[aria-label="Mis roles"]');
+        await until('#home', true, 'it does not go back');
+      },
       atEntrance: () => until('#entrance', true, 'it does not show the entrance'),
       press: (text, root = 'body') =>
         page.evaluate(
@@ -123,7 +134,7 @@ const checks = {
     await c.atHome();
     expect((await c.account()) === 'Mi cuenta', 'no "Mi cuenta"');
     await c.page.reload();
-    await c.page.waitForSelector('#home .role-card');
+    await c.page.waitForSelector('#home h1');
     expect(!(await c.shown('#entrance')) && (await c.account()) === 'Mi cuenta', 'the reload lost the session');
     await c.press('Mi cuenta');
     await c.page.waitForFunction(() => document.querySelector('dialog[open]').textContent.includes('Gratis'), { timeout: 5000 });
@@ -131,7 +142,7 @@ const checks = {
     await c.press('Cerrar sesión');
     await c.atEntrance();
     await c.page.reload();
-    await c.page.waitForSelector('#home .role-card');
+    await c.page.waitForSelector('#home h1');
     expect(await c.shown('#entrance'), 'still inside after logging out');
     const again = await p.tab(link);
     await again.says('Si ya confirmaste el correo');
@@ -206,7 +217,7 @@ const checks = {
     const a = await p.tab();
     await a.fill(email, PASSWORD);
     await a.atHome();
-    await a.page.click('.role-open');
+    await a.create();
     const b = await p.tab();
     await b.press('Mi cuenta');
     await b.press('Cerrar sesión');
@@ -214,8 +225,40 @@ const checks = {
     await new Promise((r) => setTimeout(r, 300));
     expect(!(await a.shown('#home')) && !(await a.shown('#entrance')), 'the role was closed');
     await a.page.bringToFront(); // Chrome does not draw a tab behind, and the click waits for it
-    await a.page.click('[aria-label="Mis roles"]');
+    await a.back();
     expect((await a.account()) === 'Iniciar sesión', 'it still says "Mi cuenta"');
+    expect((await a.roles()).length === 1, 'what was not in the cloud is gone from the tab');
+  },
+  'each account and the guest see only their own roles': async (p) => {
+    const [one, two] = [await newAccount(server), await newAccount(server)];
+    const s = await p.tab();
+    await s.press('Entrar como invitado');
+    await s.create();
+    await s.back();
+    const guest = await s.roles();
+    expect(guest.length === 2, guest.join());
+    await s.press('Iniciar sesión');
+    await s.fill(one.email, PASSWORD);
+    await s.atHome();
+    expect((await s.roles()).length === 0, 'the roles of the guest');
+    await s.create();
+    await s.back();
+    expect((await s.roles()).join() === 'Rol 1', (await s.roles()).join());
+    await s.press('Mi cuenta');
+    await s.press('Cerrar sesión');
+    await s.atEntrance();
+    await s.fill(two.email, PASSWORD);
+    await s.atHome();
+    expect((await s.roles()).length === 0, 'the roles of the other account');
+    await s.press('Mi cuenta');
+    await s.press('Cerrar sesión');
+    await s.atEntrance();
+    await s.press('Entrar como invitado');
+    await s.atHome();
+    expect((await s.roles()).sort().join() === guest.sort().join(), `the guest has ${(await s.roles()).join()}`);
+    const left = await s.page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name));
+    expect(left.join() === 'friends', `left on the computer: ${left.join()}`);
+    expect(!p.dialogs.some((d) => d === ''), 'it asked before loading the page again');
   },
   'without the server: it says so, and a guest and an open session go on': async (p) => {
     const { email } = await newAccount(server);
@@ -225,7 +268,7 @@ const checks = {
     await s.page.setRequestInterception(true);
     s.page.on('request', (r) => (r.url().startsWith(server.url) ? r.abort() : r.continue()));
     await s.page.reload();
-    await s.page.waitForSelector('#home .role-card');
+    await s.page.waitForSelector('#home h1');
     expect((await s.account()) === 'Mi cuenta', 'the session was forgotten');
     await s.press('Mi cuenta');
     await s.page.waitForFunction(() => document.querySelector('dialog[open]').textContent.includes('sin conexión'), { timeout: 5000 });
@@ -259,8 +302,9 @@ const checks = {
     const p = await person(browser, { init: () => Object.defineProperty(window, 'localStorage', { get: () => { throw new DOMException('blocked', 'SecurityError'); } }) });
     const s = await p.tab();
     await s.fill(email, PASSWORD);
+    await s.says('no deja guardar datos');
+    await s.press('Entrar como invitado');
     await s.atHome();
-    expect((await s.account()) === 'Mi cuenta', 'no session');
     expect(p.errors.length === 0, p.errors.join());
   },
   'in the Windows program the accounts are still disabled': async (browser) => {

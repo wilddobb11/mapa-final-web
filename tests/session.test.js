@@ -31,6 +31,15 @@ const make = (answers, link = '') => {
   return { client, recovery, session: createSession({ client, recovery, link: readLink(link), storage, storageKey: 'k', redirectTo: 'https://page/' }) };
 };
 
+describe('a browser that keeps nothing', () => {
+  it('says that an account cannot be used, without asking the server', async () => {
+    const client = fakeClient();
+    const session = createSession({ client, recovery: client, link: null, storage, storageKey: 'k', redirectTo: '', blocked: true });
+    expect(await session.logIn('a@b.c', 'x')).toEqual({ ok: false, message: expect.stringContaining('no deja guardar datos') });
+    expect(client.auth.signInWithPassword).not.toHaveBeenCalled();
+  });
+});
+
 describe('the start', () => {
   it('without a session nor a link asks nothing to the server', () => {
     const { session, client } = make();

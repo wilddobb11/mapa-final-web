@@ -26,7 +26,8 @@ export function readLink(hash) {
 
 // `recovery` is a second client that keeps nothing, for the link of a forgotten password. `start` says how
 // the page was opened: 'none', 'in' or the kind of the link.
-export function createSession({ client, recovery, link, storage, storageKey, redirectTo }) {
+// `blocked`: the browser keeps nothing, so the session would end on reaching the roles of the account.
+export function createSession({ client, recovery, link, storage, storageKey, redirectTo, blocked = false }) {
   const listeners = new Set();
   let user = null;
   let linkUsed = false;
@@ -73,6 +74,7 @@ export function createSession({ client, recovery, link, storage, storageKey, red
     },
     logIn: (email, password) =>
       action(async () => {
+        if (blocked) throw { code: 'storage_blocked' };
         const answer = await client.auth.signInWithPassword({ email: email.trim(), password });
         if (!answer.error) setUser(answer.data.user);
         return answer;
@@ -119,14 +121,13 @@ export function createSession({ client, recovery, link, storage, storageKey, red
   };
 }
 
-// The storage of the browser; where it is blocked, one that lasts as long as the page.
+// The storage of the browser, or null where it is blocked.
 function openStorage() {
   try {
     localStorage.getItem(STORAGE_KEY);
     return localStorage;
   } catch {
-    const kept = new Map();
-    return { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value), removeItem: (key) => kept.delete(key) };
+    return null;
   }
 }
 
@@ -138,7 +139,8 @@ export function connect({ url, key }, redirectTo) {
     const limit = AbortSignal.timeout(TIMEOUT_MS);
     return fetch(input, { ...init, signal: init.signal ? AbortSignal.any([init.signal, limit]) : limit });
   };
-  const storage = openStorage();
+  const kept = openStorage();
+  const storage = kept ?? { getItem: () => null, setItem() {}, removeItem() {} };
   const auth = { flowType: 'implicit', detectSessionInUrl: false, storage };
   const global = { fetch: waitFetch };
   return createSession({
@@ -148,5 +150,6 @@ export function connect({ url, key }, redirectTo) {
     storage,
     storageKey: STORAGE_KEY,
     redirectTo,
+    blocked: !kept,
   });
 }

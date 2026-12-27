@@ -20,12 +20,18 @@ function copyName(name, roles) {
 }
 
 // Views change the data with commit(fn) and redraw through subscribe(listener). `now` dates the changes.
-export function createStore(initial, { now = Date.now } = {}) {
+// With an `account` the list can be empty, and "dirty" means not in the cloud yet instead of not in a file.
+export function createStore(initial, { now = Date.now, account = false } = {}) {
+  // What the views show, hidden behind "Mis roles", while an account has no role to show. Never stored.
+  const blank = account ? createRole('') : null;
   let roles;
   let activeId;
   if (initial && initial.roles?.length) {
     roles = initial.roles.map(ensureTimeline);
     activeId = roles.some((r) => r.id === initial.activeId) ? initial.activeId : roles[0].id;
+  } else if (account) {
+    roles = [];
+    activeId = blank.id;
   } else {
     roles = [createRole(DEFAULT_ROLE_NAME)];
     activeId = roles[0].id;
@@ -43,11 +49,11 @@ export function createStore(initial, { now = Date.now } = {}) {
     role.modifiedAt = now();
     bump(role.id);
   };
-  // Ids of roles with changes not saved to a file.
+  // Ids of roles with changes not saved to a file or, with an account, not sent to the cloud.
   const dirty = new Set(initial?.dirtyIds?.filter((id) => roles.some((r) => r.id === id)));
 
   const notify = () => listeners.forEach((listener) => listener());
-  const activeRole = () => roles.find((r) => r.id === activeId);
+  const activeRole = () => roles.find((r) => r.id === activeId) ?? blank;
   const canUndo = () => history.canUndo() && ownSteps !== 0;
   const canRedo = () => undone.canUndo() && (ownSteps === null || ownUndone > 0);
   const emptyRedo = () => {
@@ -79,6 +85,7 @@ export function createStore(initial, { now = Date.now } = {}) {
   const addAsActive = (role) => {
     roles.push(role);
     edited(role);
+    if (account) dirty.add(role.id);
     activeId = role.id;
     resetHistory();
     notify();
@@ -96,6 +103,7 @@ export function createStore(initial, { now = Date.now } = {}) {
       const index = roles.findIndex((r) => r.id === id);
       if (index === -1) return undefined;
       const copy = ensureTimeline({ ...structuredClone(roles[index]), id: crypto.randomUUID(), name: copyName(roles[index].name, roles) });
+      delete copy.cloudRevision;
       roles.splice(index + 1, 0, copy);
       edited(copy);
       dirty.add(copy.id);
@@ -106,6 +114,32 @@ export function createStore(initial, { now = Date.now } = {}) {
     isDirty: (id) => (id === undefined ? dirty.size > 0 : dirty.has(id)),
     markSaved: (id) => {
       if (dirty.delete(id)) notify();
+    },
+    // A role as the cloud has it, new or in place of the one with its id: not a change to send. The views
+    // leave the old one before, as when another role is opened.
+    fromCloud(role) {
+      const index = roles.findIndex((r) => r.id === role.id);
+      const open = role.id === activeId;
+      if (open) {
+        activeId = blank.id;
+        resetHistory();
+        notify();
+      }
+      if (index === -1) roles.push(role);
+      else roles[index] = role;
+      if (open) activeId = role.id;
+      dirty.delete(role.id);
+      bump(role.id);
+      notify();
+    },
+    // The cloud has the role as it was at `revision`; what changed since is still to be sent.
+    sent(id, { revision, cloudRevision }) {
+      const role = roles.find((r) => r.id === id);
+      if (!role) return;
+      role.cloudRevision = cloudRevision;
+      if ((revisions.get(id) ?? 0) === revision) dirty.delete(id);
+      bump(id);
+      notify();
     },
     renameRole(id, name) {
       const role = roles.find((r) => r.id === id);
@@ -121,12 +155,12 @@ export function createStore(initial, { now = Date.now } = {}) {
       roles.splice(index, 1);
       dirty.delete(id);
       revisions.delete(id);
-      if (roles.length === 0) {
+      if (roles.length === 0 && !account) {
         roles.push(createRole(DEFAULT_ROLE_NAME));
         edited(roles[0]);
       }
       if (id === activeId || !roles.some((r) => r.id === activeId)) {
-        activeId = roles[Math.min(index, roles.length - 1)].id;
+        activeId = (roles[Math.min(index, roles.length - 1)] ?? blank).id;
         resetHistory();
       }
       notify();

@@ -7,8 +7,9 @@ import { openContextMenu } from './contextMenu.js';
 import { ignoreSecondClick, make } from './dom.js';
 
 // `files` saves and loads the .json; `onOpen()` runs after showing the active role and `onChange()` after
-// an action, for it to be stored; `onEntrance()` goes to the entrance; `session` is the account, or null. `behind` are the elements of the app.
-export function mountHome(el, store, { files, behind, onOpen, onChange, onEntrance, session }) {
+// an action, for it to be stored; `onEntrance()` goes to the entrance; `session` is the account, or null, and
+// `logOut()` closes it. `behind` are the elements of the app.
+export function mountHome(el, store, { files, behind, onOpen, onChange, onEntrance, session, logOut }) {
   const button = (label, run, props) => {
     const b = make('button', { type: 'button', textContent: label, ...props });
     b.addEventListener('click', run);
@@ -16,8 +17,9 @@ export function mountHome(el, store, { files, behind, onOpen, onChange, onEntran
   };
   const title = make('h1', { id: 'home-title', textContent: 'Mis roles', tabIndex: -1 });
   const list = make('ul', { className: 'role-cards' });
+  const empty = make('p', { className: 'home-empty', textContent: 'Aún no tienes roles. Crea el primero o importa uno desde un archivo.', hidden: true });
   const where = make('p', { className: 'hint' });
-  const account = button('', () => (session?.user() ? openAccount(session, { returnFocus: account, onLogOut: onEntrance }) : onEntrance()), { className: 'to-entrance' });
+  const account = button('', () => (session?.user() ? openAccount(session, { returnFocus: account, logOut }) : onEntrance()), { className: 'to-entrance' });
   function renderAccount() {
     const inside = Boolean(session?.user());
     account.textContent = inside ? 'Mi cuenta' : 'Iniciar sesión';
@@ -34,6 +36,7 @@ export function mountHome(el, store, { files, behind, onOpen, onChange, onEntran
       { className: 'home-body' },
       make('div', { className: 'home-head' }, title, button('Importar…', () => files.load()), button('Crear rol', create, { className: 'main' })),
       where,
+      empty,
       list,
     ),
   );
@@ -81,7 +84,7 @@ export function mountHome(el, store, { files, behind, onOpen, onChange, onEntran
     const index = [...list.children].findIndex((card) => card.dataset.id === role.id);
     store.deleteRole(role.id);
     // To the card that takes its place, or to the last one.
-    (list.children[index] ?? list.lastElementChild).querySelector('.role-open').focus();
+    ((list.children[index] ?? list.lastElementChild)?.querySelector('.role-open') ?? title).focus();
     onChange();
   }
 
@@ -129,10 +132,12 @@ export function mountHome(el, store, { files, behind, onOpen, onChange, onEntran
     const focused = document.activeElement?.closest('.role-card')?.dataset.id;
     const which = document.activeElement?.classList.contains('role-more') ? '.role-more' : '.role-open';
     const now = Date.now();
-    list.replaceChildren(...byLastChange(store.getState().roles).map((role) => card(role, now)));
+    const { roles } = store.getState();
+    list.replaceChildren(...byLastChange(roles).map((role) => card(role, now)));
+    empty.hidden = roles.length > 0;
     if (focused) [...list.children].find((c) => c.dataset.id === focused)?.querySelector(which).focus();
   }
 
   store.subscribe(render);
-  return { show, hide, focus: () => title.focus() };
+  return { show, hide, isOpen, focus: () => title.focus() };
 }

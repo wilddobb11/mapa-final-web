@@ -13,7 +13,7 @@ import { ignoreSecondClick } from './ui/dom.js';
 import { createRoleFiles } from './ui/roleFiles.js';
 import { CLOUD, RETURN_TO } from './cloud/config.js';
 import { connect } from './cloud/session.js';
-import { isGuest, mountEntrance } from './ui/entrance.js';
+import { forgetGuest, isGuest, mountEntrance } from './ui/entrance.js';
 import { mountHome } from './ui/home.js';
 import { mountCharacters } from './ui/characters.js';
 import { mountSheet } from './ui/characterSheet.js';
@@ -62,11 +62,23 @@ const MESSAGES = {
     'Si quieres conservar los cambios de esta pestaña, usa «Guardar»; después, recárgala.',
 };
 
-// Decides what to show and whether autosave may run, before the UI is mounted.
+// The same problems with an account, whose roles are also in the cloud.
+const ACCOUNT_MESSAGES = {
+  unavailable: 'Este navegador no deja guardar en el equipo: tus cambios solo estarán en la nube.',
+  failed: 'No se ha podido guardar en este equipo. Tus cambios solo estarán en la nube.',
+  conflict: 'Otra pestaña ha cambiado tus roles, así que esta ya no guarda. Recárgala; si quieres conservar lo que hiciste aquí, usa antes «Exportar…».',
+};
+
+// What an account keeps on this computer is apart from what guests keep.
+const accountDatabase = (id) => `friends-account-${id}`;
+const ACCOUNT_SAVE_MS = 2000;
+
+// Decides what to show and whether autosave may run, before the UI is mounted. `account` is its id, or null.
 // Returns { storage, initial, alreadyStored, notice }: `storage` is null when autosave must stay off,
 // `initial` is the state for the store (null: start with the example role).
-async function startup() {
-  const storage = await openStorage();
+async function startup(account) {
+  const storage = await openStorage(account ? { name: accountDatabase(account) } : {});
+  if (!storage && account) return { storage: null, initial: { roles: [] }, alreadyStored: false, notice: 'unavailable' };
   if (!storage) {
     // Blocked storage: old data is still shown (read-only), nothing is saved.
     return { storage: null, initial: readLegacy(), alreadyStored: false, notice: 'unavailable' };
@@ -79,6 +91,7 @@ async function startup() {
     return { storage, initial: loaded, alreadyStored: false, notice: 'damaged' };
   }
 
+  if (loaded.status === 'empty' && account) return { storage, initial: { roles: [] }, alreadyStored: false, notice: null };
   if (loaded.status === 'empty') {
     const legacy = readLegacy();
     if (legacy) {
@@ -97,7 +110,7 @@ async function startup() {
   // Unreadable: copy it aside before autosave may overwrite it.
   const backup = await storage.backupUnreadable();
   if (backup === 'kept') return { storage, initial: { roles: [] }, alreadyStored: false, notice: 'kept' };
-  return { storage: null, initial: null, alreadyStored: false, notice: 'unavailable' };
+  return { storage: null, initial: account ? { roles: [] } : null, alreadyStored: false, notice: 'unavailable' };
 }
 
 // Shows one panel of a tab list at a time. Only the selected tab
@@ -129,18 +142,24 @@ function wireTabs(tabs, onShow) {
 // only through the callbacks given here.
 async function main() {
   const loading = createLoading();
+  const session = CLOUD && connect(CLOUD, RETURN_TO);
+  // Whose roles this page shows. It does not change while it lasts: with another one the page is loaded again,
+  // so that what is of one account is never in memory with the other.
+  const account = session?.user()?.id ?? null;
+  if (account) forgetGuest();
   let started;
   try {
-    started = await withLoading(loading, { message: 'Cargando tus roles…' }, startup);
+    started = await withLoading(loading, { message: 'Cargando tus roles…' }, () => startup(account));
   } catch (error) {
     console.error(error);
-    started = { storage: null, initial: readLegacy(), alreadyStored: false, notice: 'unavailable' }; // read-only
+    started = { storage: null, initial: account ? { roles: [] } : readLegacy(), alreadyStored: false, notice: 'unavailable' }; // read-only
   }
   const { storage, alreadyStored, notice } = started;
-  const message = notice === 'damaged' ? MESSAGES.damaged(started.initial.damaged) : MESSAGES[notice];
+  const messages = account ? { ...MESSAGES, ...ACCOUNT_MESSAGES } : MESSAGES;
+  const message = notice === 'damaged' ? messages.damaged(started.initial.damaged) : messages[notice];
   // First run (nothing stored at all) or blocked storage without old data: start with the example role.
   const example = !started.initial ? createExampleRole() : null;
-  const store = createStore(example ? { roles: [example], activeId: example.id } : started.initial);
+  const store = createStore(example ? { roles: [example], activeId: example.id } : started.initial, { account: Boolean(account) });
   const search = createSearch(store); // before the views, so they redraw with the query already reset
   const changes = createChangeView(store);
   let autosave = null; // created after startup; the Opciones dialog may change the interval before (or without) it
@@ -243,7 +262,37 @@ async function main() {
     uncover();
   });
 
-  const session = CLOUD && connect(CLOUD, RETURN_TO);
+  let reloading = false;
+  let leaving = false; // the page goes away with everything stored: nothing to ask
+  const sameAccount = () => (session?.user()?.id ?? null) === account;
+
+  // Loads the page again, for whoever is in now. What could not be stored makes the browser ask first.
+  async function reload() {
+    if (reloading) return;
+    reloading = true;
+    rememberOpen(null);
+    await autosave?.flush();
+    leaving = autosave ? !autosave.pending() : !store.isDirty();
+    location.reload();
+  }
+  function stays() {
+    if (!sameAccount()) reload();
+    return sameAccount();
+  }
+  // Another tab logged in or out: seen in "Mis roles", never over an open role.
+  function followAccount() {
+    if (home.isOpen() && !sameAccount() && !(account && store.isDirty())) reload();
+  }
+  async function logOut() {
+    reloading = leaving = true;
+    autosave?.stop();
+    await session.logOut();
+    await storage?.destroy();
+    rememberOpen(null);
+    location.reload();
+    return true;
+  }
+
   const home = mountHome(document.getElementById('home'), store, {
     files,
     behind: ['topbar-wrap', 'layout', 'timeline'].map((id) => document.getElementById(id)),
@@ -255,8 +304,10 @@ async function main() {
     onChange: () => autosave?.saveNow(),
     onEntrance: () => entrance.show(),
     session,
+    logOut,
   });
-  const entrance = mountEntrance(document.getElementById('entrance'), { behind: document.getElementById('home'), onEnter: () => home.focus(), session });
+  const entrance = mountEntrance(document.getElementById('entrance'), { behind: document.getElementById('home'), stays, onEnter: () => home.focus(), session });
+  session?.subscribe(followAccount);
   // Leaves the role as a reload would find it: what was being typed applied, no mode and no sheet.
   function goHome(e) {
     document.activeElement?.blur();
@@ -267,6 +318,7 @@ async function main() {
     rememberOpen(null);
     home.show();
     autosave?.saveNow();
+    followAccount();
   }
 
   // Deferred so the alert does not interrupt the event that caused it.
@@ -277,8 +329,8 @@ async function main() {
   // Timed autosave, created only after startup has loaded (or loaded nothing). It stays off without storage.
   if (storage) {
     autosave = createAutosave(store, storage, {
-      getIntervalMs: () => getAutosaveMinutes() * 60000,
-      onProblem: (kind) => warn(MESSAGES[kind]),
+      getIntervalMs: () => (account ? ACCOUNT_SAVE_MS : getAutosaveMinutes() * 60000),
+      onProblem: (kind) => warn(messages[kind]),
       alreadyStored,
     });
   }
@@ -304,7 +356,9 @@ async function main() {
   }
 
   window.addEventListener('beforeunload', (e) => {
-    if (!store.isDirty()) return;
+    // With an account it is enough that this computer has it, unless the session ended and its copy went away.
+    const unsafe = account && autosave && sameAccount() ? autosave.pending() : store.isDirty();
+    if (leaving || !unsafe) return;
     e.preventDefault();
     e.returnValue = '';
   });

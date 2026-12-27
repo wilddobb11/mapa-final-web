@@ -152,6 +152,7 @@ body.at-home { overflow: hidden; }
 .home-head .main { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
 .home-body .hint { margin: 0.5rem 0 1.25rem; }
 .role-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; }
+.home-empty { margin: 2rem 0; text-align: center; color: var(--muted); }
 .role-card { position: relative; min-width: 0; padding: 1rem; border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); }
 .role-card:hover { background: var(--hover-bg); }
 .role-card h2 { margin: 0 2.25rem 0.4rem 0; font-size: 17px; }

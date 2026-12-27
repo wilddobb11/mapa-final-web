@@ -10,6 +10,7 @@ const MESSAGES = {
   email_address_invalid: 'Ese correo no es válido.',
   validation_failed: 'Ese correo no es válido.',
   email_address_not_authorized: 'Todavía no podemos enviar correos a esa dirección. Puedes entrar como invitado.',
+  storage_blocked: 'Este navegador no deja guardar datos, y una cuenta los necesita. Puedes entrar como invitado.',
   over_request_rate_limit: 'Demasiados intentos seguidos. Espera unos minutos.',
   bad_link: 'El enlace ha caducado o ya se ha usado. Si ya confirmaste el correo, prueba a entrar; si no, pide otro.',
 };
