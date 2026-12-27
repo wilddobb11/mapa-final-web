@@ -42,7 +42,9 @@ It is delivered as a single `dist/index.html` that opens by double click, and as
 
 ## The screen
 
-The entrance comes first: log in, create an account, recover the password, or "Entrar como invitado". The accounts are not built yet: their forms are shown disabled, with a notice, and nothing typed is kept or sent. A guest is not asked again on that computer; "Iniciar sesión", in "Mis roles", comes back to it.
+The entrance comes first: log in, create an account, recover the password, or "Entrar como invitado". What is wrong is said before asking the server, and the answers do not tell whether an email has an account. The link of an email comes back to the page: one confirms the account and does not log in, the other asks for the new password. A guest, or somebody logged in, is not asked again on that computer; in "Mis roles" the button at the top says "Iniciar sesión" or "Mi cuenta" (email, plan, "Cerrar sesión"). With an account the roles are still those of the computer, and it says so: the cloud is phase 3.
+
+The page is built with or without a project of accounts ([server.md](server.md)). Without one, and in the `.exe`, their forms are shown disabled, with a notice.
 
 "Mis roles" covers the window while no role is open. The app stays below at its size, because the maps are measured, but `inert`: neither the keys nor the focus reach it. "‹ Mis roles" goes back to it, applying what was being typed in the sheet or in the matrix (what is refused, like a repeated name, keeps the role open), leaving the drawing or the fog and closing the sheet. A reload inside a role comes back to it.
 
@@ -68,6 +70,7 @@ The "Mapas y capas" panel, at the right of the map, lists the maps and their lay
 
 - Autosave to IndexedDB (database `friends`, version 5) on a timer: 1 minute by default, adjustable or off in "Opciones", only when something changed, never on close; also after "Guardar", on opening and leaving a role and after each action of "Mis roles". Opening a role alone is not a change to write, so that looking in a second tab does not stop the autosave of the first. Data of the first versions in `localStorage` is read once and never deleted. Each role keeps the date of its last change (`modifiedAt`), which the `.json` does not hold.
 - The `.exe` keeps its data in `%LOCALAPPDATA%\friends`, apart from the browser's.
+- The session of the account is in `localStorage` (`friends:session`): the email and the keys of the session, never the password. Logging out removes it.
 - The `.json` file is the safe copy.
 - When the autosave holds a damaged role, the others load and a raw copy of everything is kept in the database, once per state of the data. The app has no way to read it back.
 - A newer build may upgrade the autosave and the file format; an older build cannot open either.
@@ -84,7 +87,7 @@ The "Mapas y capas" panel, at the right of the map, lists the maps and their lay
 
 Things to know before changing it:
 
-- No runtime dependencies in the web app. The page has a strict Content Security Policy.
+- One runtime dependency, `@supabase/supabase-js`, only for the accounts. The page has a strict Content Security Policy: it can connect to the project of the accounts and to nothing else, and without a project to nothing. A guest sends no request.
 - `role.relations`, `statuses`, `spots`, `groups`, `fog` and `secrets` point to the scene on screen.
 - Map contents, fog, drawings and marks are never edited in place: a change makes a new object with a new id, which is what lets scenes share them and undo and autosave work.
 
@@ -96,7 +99,8 @@ Every source file (tests aside) starts with a comment that says what it does; th
 | --- | --- |
 | Start | `src/main.js` (startup, wires the views), `index.html`, `src/styles.css` |
 | State and undo | `model/store.js`, `journal.js`, `history.js` |
-| Entrance and "Mis roles" | `ui/entrance.js` (log in or guest), `ui/home.js` (the roles), `model/roleSummary.js` (texts and order of the cards) |
+| Accounts | `cloud/config.js` (the project), `cloud/session.js` (all that is asked to the server), `cloud/messages.js` (its errors in Spanish) |
+| Entrance and "Mis roles" | `ui/entrance.js` (log in or guest), `ui/account.js` ("Mi cuenta"), `ui/home.js` (the roles), `model/roleSummary.js` (texts and order of the cards) |
 | Characters and relations | `model/role.js`, `attributes.js`, `edges.js`, `fading.js`, `statusView.js`, `search.js`, `suggestions.js`, `csv.js` |
 | Scenes | `model/timeline.js`, `sceneNav.js`, `changes.js`, `apply.js` |
 | Physical maps | `model/maps.js`, `placement.js`, `boardView.js`, `fog.js`, `drawing.js`, `missions.js` |
@@ -106,7 +110,7 @@ Every source file (tests aside) starts with a comment that says what it does; th
 | Screen: characters and relations | `ui/characters.js`, `characterSheet.js`, `leftPanel.js`, `characterDialogs.js`, `statuses.js`, `attributes.js`, `matrix.js`, `map.js`, `aspectBox.js`, `changeView.js` |
 | Screen: maps tab | `ui/places.js`, `placesPaint.js`, `placesExport.js`, `layersPanel.js`, `placeTools.js`, `placeList.js`, `groups.js`, `drawTools.js`, `drawToolbox.js`, `drawPaint.js`, `fogTools.js`, `fogPaint.js`, `playerView.js`, `missions.js`, `applyDialog.js`, `imageImport.js`, `exportPng.js` |
 | Server | `supabase/migrations/` (tables, rules and functions), `config.jsonc` (the one of this computer), `tests/`; explained in [server.md](server.md) |
-| Outside the web app | `desktop/` (.exe), `tests/` (one file per module or topic), `e2e/run.js`, `bench/` |
+| Outside the web app | `desktop/` (.exe), `tests/` (one file per module or topic), `e2e/run.js` (the app) and `accounts.js` (the entrance with real accounts), `bench/` |
 
 ## Build and test
 

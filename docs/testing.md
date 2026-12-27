@@ -10,6 +10,7 @@ Summary of the tests carried out. The detail of each phase (commands, tables, ch
 | `npm run build` | Builds `dist/index.html`. |
 | `npm run test:browser` | Builds and checks the page in headless Chrome (`e2e/run.js`), several groups at the same time, each on an empty page of its own; what they save is not written to disk. |
 | `npm run test:server` | Checks the server of this computer from outside: what each account can reach and every limit ([server.md](server.md)). |
+| `npm run test:accounts` | The entrance with real accounts in headless Chrome, against the same local server, emails included. |
 | `npm run bench` | Times and memory of the model and layout on large generated roles (Node). |
 | `npm run bench:browser` | Builds the page and measures the same on it in headless Chrome, temporary profile. |
 
@@ -283,8 +284,10 @@ The matrix still scrolls slower than on `master`: it shows about three times as 
 
 ## Server of the accounts (2026-12-27)
 
-- `npm run test:server`: 15 checks with two accounts and nobody, on the Supabase of this computer. Reading, writing, files and functions of the other account; each limit at its value and one over; ten saves at once; old revisions; contents that are not a role; images without permission, of a false size, replaced; the registration when it is full.
-- To prove the checks, the server was broken on purpose in five ways (a table without rules, uploads without permission, direct writes, saves without a lock, images replaced): all were noticed.
+- `npm run test:server`: 16 checks with two accounts and nobody, on the Supabase of this computer. Reading, writing, files and functions of the other account; each limit at its value and one over; ten saves at once; old revisions; contents that are not a role; images without permission, of a false size, replaced; the registration when it is full.
+- `npm run test:accounts`: 11 checks. Creating an account with its email, recovering the password, used links, mistakes, Enter pressed several times, logging out in another tab, no server or one that does not answer, a guest that sends nothing, blocked storage, the Windows program.
+- They uncovered that the server told which emails had an account; closed in its settings and in the page.
+- To prove the checks of the server, it was broken on purpose in five ways (a table without rules, uploads without permission, direct writes, saves without a lock, images replaced): all were noticed.
 
 ## Not tested (as of 2026-12-26)
 

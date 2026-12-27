@@ -1,0 +1,148 @@
+// The account of this computer: log in, create one, recover the password, log out. The only module that
+// speaks to the server about it; every action answers { ok: true } or { ok: false, message }.
+
+import { createClient } from '@supabase/supabase-js';
+import { cloudMessage } from './messages.js';
+
+const STORAGE_KEY = 'friends:session';
+const TIMEOUT_MS = 15000;
+
+// What the link of an email brings in the address: null, or { kind } 'confirmed', 'bad-link' or 'recovery',
+// this one with its tokens.
+export function readLink(hash) {
+  const data = new URLSearchParams(hash.replace(/^#/, ''));
+  if (data.has('error_code') || data.has('error_description')) return { kind: 'bad-link' };
+  const access_token = data.get('access_token');
+  const refresh_token = data.get('refresh_token');
+  if (!access_token || !refresh_token) return null;
+  // Confirming does not log in: anybody could send a link of an account of their own, and whoever opened it
+  // would keep their roles there.
+  return data.get('type') === 'recovery' ? { kind: 'recovery', access_token, refresh_token } : { kind: 'confirmed' };
+}
+
+// `recovery` is a second client that keeps nothing, for the link of a forgotten password. `start` says how
+// the page was opened: 'none', 'in' or the kind of the link.
+export function createSession({ client, recovery, link, storage, storageKey, redirectTo }) {
+  const listeners = new Set();
+  let user = null;
+  let linkUsed = false;
+
+  function setUser(next) {
+    const changed = next?.id !== user?.id || next?.email !== user?.email;
+    user = next ? { id: next.id, email: next.email } : null;
+    if (changed) for (const fn of listeners) fn(user);
+  }
+
+  // Read directly, not asked to the library: with an old session and no connection it takes half a minute.
+  function storedUser() {
+    try {
+      return JSON.parse(storage.getItem(storageKey))?.user ?? null;
+    } catch {
+      return null;
+    }
+  }
+  setUser(storedUser());
+
+  // Renewals, and what happens in other tabs. Only being told to log out ends the session, not a failed renewal.
+  client.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_OUT') setUser(null);
+    else if (session) setUser(session.user);
+  });
+
+  // `work` returns the answer of the library, or throws its error.
+  async function action(work) {
+    try {
+      const { error } = await work();
+      if (error) throw error;
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, message: cloudMessage(error) };
+    }
+  }
+
+  return {
+    start: link?.kind ?? (user ? 'in' : 'none'),
+    user: () => user,
+    subscribe(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    logIn: (email, password) =>
+      action(async () => {
+        const answer = await client.auth.signInWithPassword({ email: email.trim(), password });
+        if (!answer.error) setUser(answer.data.user);
+        return answer;
+      }),
+    // Answers the same when the email already has an account: otherwise anybody could find out who has one.
+    signUp: (email, password) =>
+      action(async () => {
+        const open = await client.rpc('registration_open');
+        if (open.error) return open;
+        if (!open.data) throw { code: 'registration_closed' };
+        const answer = await client.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: redirectTo } });
+        return answer.error?.code === 'user_already_exists' ? { error: null } : answer;
+      }),
+    recover: (email) => action(() => client.auth.resetPasswordForEmail(email.trim(), { redirectTo })),
+    // With the link of the email. It does not log in: the new password is asked at the entrance.
+    changePassword: (password) =>
+      action(async () => {
+        if (!linkUsed) {
+          const { access_token, refresh_token } = link;
+          const opened = await recovery.auth.setSession({ access_token, refresh_token });
+          if (opened.error) return opened;
+          linkUsed = true;
+        }
+        const answer = await recovery.auth.updateUser({ password });
+        if (!answer.error) await recovery.auth.signOut();
+        return answer;
+      }),
+    // { plan, roles, bytes } of the account, or null if it cannot be known now.
+    async usage() {
+      try {
+        return (await client.rpc('my_usage')).data;
+      } catch {
+        return null;
+      }
+    },
+    // Without connection the session is forgotten here all the same.
+    logOut: () =>
+      action(async () => {
+        const { error } = await client.auth.signOut({ scope: 'local' });
+        if (error) storage.removeItem(storageKey);
+        setUser(null);
+        return { error: null };
+      }),
+  };
+}
+
+// The storage of the browser; where it is blocked, one that lasts as long as the page.
+function openStorage() {
+  try {
+    localStorage.getItem(STORAGE_KEY);
+    return localStorage;
+  } catch {
+    const kept = new Map();
+    return { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value), removeItem: (key) => kept.delete(key) };
+  }
+}
+
+// The session of the real page. Takes the link out of the address, for a reload not to use it again.
+export function connect({ url, key }, redirectTo) {
+  const link = readLink(location.hash);
+  if (link) history.replaceState(null, '', location.pathname + location.search);
+  const waitFetch = (input, init = {}) => {
+    const limit = AbortSignal.timeout(TIMEOUT_MS);
+    return fetch(input, { ...init, signal: init.signal ? AbortSignal.any([init.signal, limit]) : limit });
+  };
+  const storage = openStorage();
+  const auth = { flowType: 'implicit', detectSessionInUrl: false, storage };
+  const global = { fetch: waitFetch };
+  return createSession({
+    client: createClient(url, key, { global, auth: { ...auth, storageKey: STORAGE_KEY } }),
+    recovery: createClient(url, key, { global, auth: { ...auth, storageKey: `${STORAGE_KEY}-link`, persistSession: false, autoRefreshToken: false } }),
+    link,
+    storage,
+    storageKey: STORAGE_KEY,
+    redirectTo,
+  });
+}

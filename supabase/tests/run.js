@@ -210,6 +210,15 @@ const checks = {
     expect((await upload(a, `${a.id}/${id}/w0.png`, png(10))).error, 'an expired permission');
     ok(await allow(a, id, 'nueva', 1), 'after they expire');
   },
+  'signing up again does not tell that the email has an account': async () => {
+    const { email } = await newAccount(server);
+    const answers = [];
+    for (const who of [email, `nuevo-${randomUUID()}@example.test`]) {
+      const { data, error } = await visitor(server).auth.signUp({ email: who, password: 'una-clave-larga' });
+      answers.push(JSON.stringify([error?.code, data.session, Boolean(data.user)]));
+    }
+    expect(answers[0] === answers[1], answers.join(' / '));
+  },
   'deleting the account deletes what is its own': async () => {
     const { a } = await withRole();
     const admin = createClient(server.url, server.secret, { auth: { persistSession: false } });

@@ -171,6 +171,8 @@ body.at-home { overflow: hidden; }
 .entrance-card h1:focus-visible { outline: none; } /* only takes the focus so that a screen reader starts there */
 .entrance-card .hint { margin: 0.3rem 0 0; }
 .entrance-notice { margin: 1rem 0; padding: 0.6rem 0.8rem; border-radius: 8px; background: var(--selected-bg); font-size: 14px; }
+.entrance-notice:empty { display: none; }
+.entrance-notice.wrong { background: none; border: 1px solid var(--danger); }
 .entrance-card form { display: grid; gap: 0.9rem; }
 .entrance-card label { display: grid; gap: 0.25rem; font-size: 13px; }
 .entrance-card input { width: 100%; min-height: var(--control); padding: 0 0.6rem; border: 1px solid var(--field-border); border-radius: 8px; color: var(--text); background: var(--field-bg); }

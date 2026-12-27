@@ -14,6 +14,13 @@ Anybody can read the page and its public key, so the page protects nothing: the 
 - **Images:** private bucket, PNG up to 2 MB, never replaced. A file cannot be measured while it arrives, so the page first asks permission with its size. Once stored the real size counts, whatever was said; a false size could gain 20 MB at most, once (10 permissions waiting, for an hour). Files left behind by a deleted role keep counting until they are removed.
 - **New accounts:** the database counts them one at a time and refuses the one that does not fit.
 
+## The accounts
+
+- Passwords are handled by Supabase alone; at least 8 characters.
+- The link that confirms an email does not log in: anybody could send one of an account of their own, and whoever opened it would keep their roles there. The one of a forgotten password only serves to change it.
+- The page never tells whether an email has an account. For the server not to tell either, the confirmation of phones must be on, though phones are not used. An empty field of its answer still differs; it belongs to Supabase.
+- With the email service of Supabase only the members of the project receive emails, 2 per hour. Its emails are in English until phase 5.
+
 ## On this computer
 
 Needs Docker running. Emails are not sent: they stay in the mailbox at <http://127.0.0.1:55324>.
@@ -21,8 +28,22 @@ Needs Docker running. Emails are not sent: they stay in the mailbox at <http://1
 ```
 npm run server        # starts it (the first time downloads some GB)
 npm run test:server   # the checks, from outside, with the public key
+npm run test:accounts # the entrance in a browser, against this server
 npx supabase db reset --local   # empties it and applies the files again
 npx supabase stop     # stops it
 ```
 
 Its ports (553xx) are not the usual ones, so it lives beside other local projects.
+
+## A project in Supabase
+
+There will be two: one for tests, connected to the page while it is built, and the real one (phase 5). For each:
+
+1. Apply `supabase/migrations/` in order: `npx supabase link` and `npx supabase db push`, which ask the owner to sign in, or paste each file in the SQL editor of the panel.
+2. In the panel, under Authentication:
+   - addresses: the site and the return address are those of the page, <https://wilddobb11.github.io/mapa-final-web/>;
+   - email: confirmation on, minimum password of 8 characters;
+   - phone: confirmation on, without turning on access by phone (see "The accounts").
+3. Put in `.env` the address (`VITE_SUPABASE_URL`), the public key that starts with `sb_publishable_` (`VITE_SUPABASE_KEY`) and the address of the page (`VITE_PAGE_URL`), and build. Those three are public. The key that starts with `sb_secret_` and the password of the database never go in the repository, the page nor a chat.
+
+A free project is paused after a week without use; it is started again from its panel. The checks of `supabase/tests/` create and delete accounts: they only know the local server.

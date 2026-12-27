@@ -11,6 +11,8 @@ import { getAutosaveMinutes, setLayersPanel } from './model/settings.js';
 import { mountTopbar } from './ui/topbar.js';
 import { ignoreSecondClick } from './ui/dom.js';
 import { createRoleFiles } from './ui/roleFiles.js';
+import { CLOUD, RETURN_TO } from './cloud/config.js';
+import { connect } from './cloud/session.js';
 import { isGuest, mountEntrance } from './ui/entrance.js';
 import { mountHome } from './ui/home.js';
 import { mountCharacters } from './ui/characters.js';
@@ -241,6 +243,7 @@ async function main() {
     uncover();
   });
 
+  const session = CLOUD && connect(CLOUD, RETURN_TO);
   const home = mountHome(document.getElementById('home'), store, {
     files,
     behind: ['topbar-wrap', 'layout', 'timeline'].map((id) => document.getElementById(id)),
@@ -251,8 +254,9 @@ async function main() {
     },
     onChange: () => autosave?.saveNow(),
     onEntrance: () => entrance.show(),
+    session,
   });
-  const entrance = mountEntrance(document.getElementById('entrance'), { behind: document.getElementById('home'), onGuest: () => home.focus() });
+  const entrance = mountEntrance(document.getElementById('entrance'), { behind: document.getElementById('home'), onEnter: () => home.focus(), session });
   // Leaves the role as a reload would find it: what was being typed applied, no mode and no sheet.
   function goHome(e) {
     document.activeElement?.blur();
@@ -279,13 +283,15 @@ async function main() {
     });
   }
 
+  const fromEmail = ['confirmed', 'recovery', 'bad-link'].includes(session?.start);
   const last = rememberedOpen();
-  if (store.getState().roles.some((r) => r.id === last)) {
+  if (!fromEmail && store.getState().roles.some((r) => r.id === last)) {
     store.setActive(last);
     home.hide();
   } else {
     home.show();
-    if (!isGuest()) entrance.show();
+    if (fromEmail) entrance.show(session.start);
+    else if (!session?.user() && !isGuest()) entrance.show();
   }
 
   // Inside the .exe the window is told whether there is anything to lose, so that a Windows shutdown

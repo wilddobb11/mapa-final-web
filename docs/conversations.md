@@ -173,3 +173,4 @@ After an independent review of the design: deleting a layer leaves its character
 - The user approved the plan of phase 1 and publishing the page on GitHub Pages to follow the work; the accounts of the services they create at the end. Phase 1 built, with its independent review.
 - The user tried it ("todo en orden") and asked for the log in page to be seen already, false or disabled. Made disabled, entering as a guest.
 - The user approved phase 1 and asked to start phase 2. Its plan is written, to be built and tested on a Supabase of this computer before touching the user's project.
+- 2026-12-27: the user approved the plan of phase 2 and the use of Docker on this computer. Tasks 1 to 3 built; the project of Supabase is created by the user.

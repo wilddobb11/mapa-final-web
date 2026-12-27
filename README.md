@@ -10,7 +10,7 @@ npm run test:browser   # build and check the page in headless Chrome
 npm run build   # builds dist/index.html
 ```
 
-Open `dist/index.html` directly in a browser (double click). Enter with "Entrar como invitado" (the accounts are not available yet). "Mis roles" opens, with an example role the first time; opening the first role shows a tutorial.
+Open `dist/index.html` directly in a browser (double click). Enter with "Entrar como invitado"; the accounts only work in a page built with a project ([docs/server.md](docs/server.md)). "Mis roles" opens, with an example role the first time; opening the first role shows a tutorial.
 
 Windows executable: `npm run build:exe` (needs the .NET 10 SDK) builds `release/Mapa de relaciones.exe`; double click it (needs the WebView2 runtime, included in Windows 11).
 

@@ -1,0 +1,27 @@
+// What went wrong with the server, in Spanish. The text of the server is never shown.
+
+const MESSAGES = {
+  invalid_credentials: 'El correo o la contraseña no son correctos.',
+  email_not_confirmed: 'Falta confirmar el correo: abre el enlace que te enviamos. Si no lo encuentras, crea la cuenta otra vez y te enviaremos otro.',
+  registration_closed: 'De momento no se admiten más cuentas. Puedes entrar como invitado.',
+  signup_disabled: 'De momento no se admiten más cuentas. Puedes entrar como invitado.',
+  weak_password: 'La contraseña es demasiado débil: usa al menos 8 caracteres.',
+  same_password: 'La contraseña nueva tiene que ser distinta de la anterior.',
+  email_address_invalid: 'Ese correo no es válido.',
+  validation_failed: 'Ese correo no es válido.',
+  email_address_not_authorized: 'Todavía no podemos enviar correos a esa dirección. Puedes entrar como invitado.',
+  over_email_send_rate_limit: 'Se han enviado demasiados correos. Inténtalo otra vez dentro de una hora.',
+  over_request_rate_limit: 'Demasiados intentos seguidos. Espera unos minutos.',
+  bad_link: 'El enlace ha caducado o ya se ha usado. Pide otro.',
+};
+for (const code of ['otp_expired', 'session_not_found', 'session_expired', 'refresh_token_not_found', 'bad_jwt', 'user_not_found']) MESSAGES[code] = MESSAGES.bad_link;
+
+const OFFLINE = 'No hay conexión con el servidor. Puedes entrar como invitado.';
+const UNKNOWN = 'No se ha podido completar. Inténtalo otra vez dentro de un rato.';
+
+// `error` is that of the library, or { code } with one of ours.
+export function cloudMessage(error) {
+  if (MESSAGES[error?.code]) return MESSAGES[error.code];
+  if (error?.name === 'AuthRetryableFetchError' || /fetch|network|timed? ?out|abort/i.test(`${error?.name} ${error?.message}`)) return OFFLINE;
+  return UNKNOWN;
+}

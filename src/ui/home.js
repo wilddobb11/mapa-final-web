@@ -1,13 +1,14 @@
 // "Mis roles": a card for each role, to open, create, rename, duplicate, export, import and delete them.
 // It covers the app, which keeps its size below (the maps are measured) and cannot be reached meanwhile.
 
+import { openAccount } from './account.js';
 import { byLastChange, countsText, modifiedText } from '../model/roleSummary.js';
 import { openContextMenu } from './contextMenu.js';
 import { ignoreSecondClick, make } from './dom.js';
 
 // `files` saves and loads the .json; `onOpen()` runs after showing the active role and `onChange()` after
-// an action, for it to be stored; `onEntrance()` goes to the entrance. `behind` are the elements of the app.
-export function mountHome(el, store, { files, behind, onOpen, onChange, onEntrance }) {
+// an action, for it to be stored; `onEntrance()` goes to the entrance; `session` is the account, or null. `behind` are the elements of the app.
+export function mountHome(el, store, { files, behind, onOpen, onChange, onEntrance, session }) {
   const button = (label, run, props) => {
     const b = make('button', { type: 'button', textContent: label, ...props });
     b.addEventListener('click', run);
@@ -15,13 +16,24 @@ export function mountHome(el, store, { files, behind, onOpen, onChange, onEntran
   };
   const title = make('h1', { id: 'home-title', textContent: 'Mis roles', tabIndex: -1 });
   const list = make('ul', { className: 'role-cards' });
+  const where = make('p', { className: 'hint' });
+  const account = button('', () => (session?.user() ? openAccount(session, { returnFocus: account, onLogOut: onEntrance }) : onEntrance()), { className: 'to-entrance' });
+  function renderAccount() {
+    const inside = Boolean(session?.user());
+    account.textContent = inside ? 'Mi cuenta' : 'Iniciar sesión';
+    where.textContent = inside
+      ? 'Muy pronto tus roles se guardarán en tu cuenta. De momento se guardan solo en este equipo.'
+      : 'Tus roles se guardan en este equipo.';
+  }
+  session?.subscribe(renderAccount);
+  renderAccount();
   el.replaceChildren(
-    make('div', { className: 'home-brand' }, make('span', { textContent: 'Mapa de relaciones' }), button('Iniciar sesión', onEntrance, { className: 'to-entrance' })),
+    make('div', { className: 'home-brand' }, make('span', { textContent: 'Mapa de relaciones' }), account),
     make(
       'div',
       { className: 'home-body' },
       make('div', { className: 'home-head' }, title, button('Importar…', () => files.load()), button('Crear rol', create, { className: 'main' })),
-      make('p', { className: 'hint', textContent: 'Tus roles se guardan en este equipo.' }),
+      where,
       list,
     ),
   );
