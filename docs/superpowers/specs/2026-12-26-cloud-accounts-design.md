@@ -58,7 +58,7 @@ Free plan *(all calls; the user delegated them)*:
 | Scenes per role | 60 |
 | Maps per role | 8 |
 | Size of a role, without images | 3 MB |
-| Image chosen by the user | 10 MB, PNG as today |
+| Image chosen by the user | 10 MB, PNG as today (the app keeps it as PNG or WebP, whichever weighs less) |
 | Image as stored | 2 MB; reduced to 3000 px per side, then further until it fits |
 | Roles of an account together, without images | 10 MB (added in phase 2: they take room in the database, 500 MB in all) |
 | Name of a role | 200 characters (added in phase 2) |

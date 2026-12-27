@@ -294,7 +294,7 @@ The matrix still scrolls slower than on `master`: it shows about three times as 
 - The user's test project, from outside and with the public key: without an account every table and function is refused, and the published page reaches it. The checks that create accounts were only run on the local server.
 - The `.exe`, a copy with its own data: accounts disabled, the rest as in phase 1.
 
-## Not tested (as of 2026-12-26)
+## Not tested (as of 2026-12-27)
 
 - A real screen reader, Windows high contrast, 200 % text-only zoom.
 - Touch on a real device; a second screen.
@@ -306,7 +306,7 @@ The matrix still scrolls slower than on `master`: it shows about three times as 
 
 Marca cada línea al probarla y anota lo que viste cuando algo sea distinto.
 
-**Estado (2026-12-26):** secciones 1 a 5 y 7 a 9 comprobadas. La sección 6 se omitió. La sección 10 (arreglos de la revisión), la 11 (atributos y colores), la 12 (sugerencias del buscador), la 13 (atenuar las líneas lejanas), la 14 (la nueva interfaz de dibujo), la 15 (la interfaz con el mapa primero), la 16 («Mis roles») y la 17 (cuentas) están pendientes.
+**Estado (2026-12-27):** secciones 1 a 5 y 7 a 9 comprobadas. La sección 6 se omitió. La sección 10 (arreglos de la revisión), la 11 (atributos y colores), la 12 (sugerencias del buscador), la 13 (atenuar las líneas lejanas), la 14 (la nueva interfaz de dibujo), la 15 (la interfaz con el mapa primero) y la 16 («Mis roles») están pendientes. De la 17 (cuentas) está comprobado crear la cuenta y entrar; faltan cerrar sesión y recuperar la contraseña.
 
 ### Antes de empezar
 

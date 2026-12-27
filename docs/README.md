@@ -13,4 +13,4 @@
 
 Also: [README](../README.md) (build and use) and [CLAUDE.md](../CLAUDE.md) (project rules).
 
-While a piece of work is in progress, its design and plan are in `superpowers/` (now: the map-first interface, and accounts with roles in the cloud, whose phase 1 is built). When it is finished they are moved into `history.md` and `project.md` is updated.
+While a piece of work is in progress, its design and plan are in `superpowers/` (now: the map-first interface, and accounts with roles in the cloud, whose phases 1 and 2 are built). When it is finished they are moved into `history.md` and `project.md` is updated.

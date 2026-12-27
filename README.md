@@ -1,6 +1,6 @@
 # friends
 
-Local relationship map: per-role characters and relations shown as a node map. Single `index.html`, no server needed. The interface is in Spanish.
+Relationship map: per-role characters and relations shown as a node map. Single `index.html`; as a guest it needs no server. The interface is in Spanish.
 
 ```
 npm install
@@ -10,7 +10,7 @@ npm run test:browser   # build and check the page in headless Chrome
 npm run build   # builds dist/index.html
 ```
 
-Open `dist/index.html` directly in a browser (double click). Enter with "Entrar como invitado"; the accounts are being built ([docs/server.md](docs/server.md)). "Mis roles" opens, with an example role the first time; opening the first role shows a tutorial.
+Open `dist/index.html` directly in a browser (double click). Enter with "Entrar como invitado", or create an account ([docs/server.md](docs/server.md)); roles are still kept on the computer in both cases, saving them in the cloud is the next step. Published at <https://wilddobb11.github.io/mapa-final-web/>. "Mis roles" opens, with an example role the first time; opening the first role shows a tutorial.
 
 Windows executable: `npm run build:exe` (needs the .NET 10 SDK) builds `release/Mapa de relaciones.exe`; double click it (needs the WebView2 runtime, included in Windows 11).
 

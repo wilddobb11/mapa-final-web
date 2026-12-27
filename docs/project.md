@@ -6,7 +6,7 @@ What the app is and how it works today. It replaces reading the designs one afte
 
 "Mapa de relaciones": a local app to keep the characters of a tabletop RPG (or any cast), how they relate, where they are and what is pending. The interface is in Spanish; code and documents are in English.
 
-It is delivered as a single `dist/index.html` that opens by double click, and as a Windows `.exe`. It needs no server and no network. PC first; a phone layout is postponed.
+It is delivered as a single `dist/index.html` that opens by double click, and as a Windows `.exe`. As a guest it needs no server and no network. On the page there can also be an account ([server.md](server.md)); its roles are still kept on the computer until phase 3 of the cloud. PC first; a phone layout is postponed.
 
 ## Features
 
