@@ -41,7 +41,7 @@ Its ports (553xx) are not the usual ones, so it lives beside other local project
 
 There will be two: one for tests, connected to the page while it is built, and the real one (phase 5). For each:
 
-1. Apply `supabase/migrations/` in order: `npx supabase link` and `npx supabase db push`, which ask the owner to sign in, or paste each file in the SQL editor of the panel. In the test project the first one was pasted (2026-12-27), so the tool does not know it is there: the next ones are pasted too. The second, `20261227100000_cloud_roles.sql`, is needed by the page of phase 3: paste it before publishing that page.
+1. Apply `supabase/migrations/` in order: `npx supabase link` and `npx supabase db push`, which ask the owner to sign in, or paste each file in the SQL editor of the panel. In the test project the first one was pasted (2026-12-27), so the tool does not know it is there: the next ones are pasted too. The second, `20261227100000_cloud_roles.sql`, was pasted too (2026-12-27).
 2. In the panel, under Authentication:
    - addresses: the site and the return address are those of the page, <https://wilddobb11.github.io/mapa-final-web/>;
    - email: confirmation on, minimum password of 8 characters;

@@ -177,4 +177,4 @@ After an independent review of the design: deleting a layer leaves its character
 - The user created the test project of Supabase, loaded the tables and set the panel. The page was connected and published.
 - The user created their account on the published page, after reloading an old copy kept by the browser: "todo en orden".
 - The user approved phase 2 and asked for phase 3, saying they have no roles of their own at stake yet. Its plan is written.
-- The user found that logging out works and that the email to recover the password did not arrive: probably the limit of Supabase, which the notice of the page now tells. They approved the plan of phase 3; built.
+- The user found that logging out works and that the email to recover the password did not arrive: probably the limit of Supabase, which the notice of the page now tells. They approved the plan of phase 3; built, reviewed and, once they pasted the second file of tables, published.
