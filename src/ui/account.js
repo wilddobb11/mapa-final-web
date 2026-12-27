@@ -4,6 +4,7 @@
 import { megas } from '../cloud/limits.js';
 import { askDeleteAccount } from './deleteAccount.js';
 import { make, modal } from './dom.js';
+import { legalLinks } from './legal.js';
 
 // `logOut()` closes the session and leaves the page; it answers false when the person changes their mind;
 // `copyRoles()` offers the roles of the guest; `removeAccount()` deletes the account.
@@ -29,6 +30,7 @@ export async function openAccount(session, { returnFocus, logOut, copyRoles, rem
     make('div', { className: 'edit-row' }, copy),
     make('div', { className: 'edit-row' }, leave, close),
     make('div', { className: 'edit-row' }, remove),
+    legalLinks(),
   );
   close.addEventListener('click', () => dialog.close());
   leave.addEventListener('click', async () => {

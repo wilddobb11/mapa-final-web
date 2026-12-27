@@ -21,6 +21,8 @@ State: waiting for the user's approval and answers. Nothing built.
 - **The check against robots** of Supabase covers signing up, logging in and recovering the password, not renewing the session. So the program needs it too, and its address (`https://friends.local`) is nobody's.
 - An account that owns files cannot be deleted before its files.
 
+**State:** approved (user, 2026-12-27), as Constelarol. Tasks 1 to 4 built; what differs is in [progress.md](../../progress.md). `public/check.html` is `check/index.html`, `public/` is `pages/`, `scripts/` is `tools/`.
+
 ## Global Constraints
 
 - Never `sb_secret_…`, the password of the database, the key of the email service nor the secret of Turnstile in the repository, the page or the chat: the user pastes them where they go.
@@ -54,9 +56,9 @@ State: waiting for the user's approval and answers. Nothing built.
 
 **Produces:** `delete_my_roles() → setof text` (deletes the roles and gives the files left) and `delete_account()`, which raises `files_left` while there are any. `sync.removeAccount() → { ok, message }`. A save that arrives later is refused, since its account does not exist.
 
-- [ ] **Step 1:** Failing checks in `supabase/tests/run.js`: it deletes the user, roles and files of that account only; refused with files left and without a session; the old session cannot save nor upload.
-- [ ] **Step 2:** Failing checks in `e2e/accounts.js`: wrong email typed; deleted, and the entrance appears with the lists of the guest intact; another tab and another computer say that the session ended; cut between the files and the user, and repeated.
-- [ ] **Step 3:** Implement, all suites, commit.
+- [x] **Step 1:** Failing checks in `supabase/tests/run.js`: it deletes the user, roles and files of that account only; refused with files left and without a session; the old session cannot save nor upload.
+- [x] **Step 2:** Failing checks in `e2e/accounts.js`: wrong email typed; deleted, and the entrance appears with the lists of the guest intact; another tab and another computer say that the session ended; cut between the files and the user, and repeated.
+- [x] **Step 3:** Implement, all suites, commit.
 
 ### Task 2: The check against robots
 
@@ -64,16 +66,16 @@ State: waiting for the user's approval and answers. Nothing built.
 
 **Produces:** `askPass() → Promise<string>`, given to `signInWithPassword`, `signUp` and `resetPasswordForEmail` as `captchaToken`. `VITE_CHECK_URL` and `VITE_CHECK_KEY`; without them nothing is asked, as now. The frame only answers to the page and the program (`postMessage` with the origins checked on both sides).
 
-- [ ] **Step 1:** Prove first, with the test keys of Cloudflare, that the frame gives a pass in the browser and inside the program. If the program cannot, stop and raise it.
-- [ ] **Step 2:** Failing checks: each of the three forms sends a pass; one refused, expired or that never comes gives its message in 15 s and keeps what was typed; the server refuses without it.
-- [ ] **Step 3:** Implement, all suites, commit.
+- [x] **Step 1:** Prove first, with the test keys of Cloudflare, that the frame gives a pass in the browser and inside the program. If the program cannot, stop and raise it.
+- [x] **Step 2:** Failing checks: each of the three forms sends a pass; one refused, expired or that never comes gives its message in 15 s and keeps what was typed; the server refuses without it.
+- [x] **Step 3:** Implement, all suites, commit.
 
 ### Task 3: Privacy, terms and emails in Spanish
 
 **Files:** create `public/privacidad.html`, `public/condiciones.html`, `supabase/emails/` (confirm, recover); modify `src/ui/entrance.js`, `src/ui/account.js`, `supabase/config.jsonc`; documents.
 
-- [ ] **Step 1:** The two pages, with the light and dark looks of the app and no script; links at the entrance ("Al crear la cuenta aceptas…") and in "Mi cuenta".
-- [ ] **Step 2:** The emails, used by the local server and checked in its mailbox; the user pastes them in the panel in task 5.
+- [x] **Step 1:** The two pages, with the light and dark looks of the app and no script; links at the entrance ("Al crear la cuenta aceptas…") and in "Mi cuenta".
+- [x] **Step 2:** The emails, used by the local server and checked in its mailbox; the user pastes them in the panel in task 5.
 - [ ] **Step 3:** The user reads the texts before the opening. Commit.
 
 ### Task 4: Two environments and backups
@@ -82,9 +84,9 @@ State: waiting for the user's approval and answers. Nothing built.
 
 **Produces:** `npm run build:site` builds the real page in `site/`; `npm run build` goes on building the one of tests, with a visible "Versión de pruebas" at its entrance. `npm run backup` and `npm run backup:restore`, the second only on the local server unless told the project by name.
 
-- [ ] **Step 1:** Failing check: each build only holds the address and keys of its own.
-- [ ] **Step 2:** Headers: the content policy, no frames from others, no referrer, the page never kept old by the browser.
-- [ ] **Step 3:** A backup of the local server, emptied, put back: the same accounts, roles and images, and logging in works. Commit.
+- [x] **Step 1:** Failing check: each build only holds the address and keys of its own.
+- [x] **Step 2:** Headers: the content policy, no frames from others, no referrer, the page never kept old by the browser.
+- [x] **Step 3:** A backup of the local server, emptied, put back: the same accounts, roles and images, and logging in works. Commit.
 
 ### Task 5: The real project, with the user
 

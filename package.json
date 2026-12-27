@@ -6,6 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:site": "vite build --mode production-site --outDir site --emptyOutDir",
+    "backup": "node tools/backup.js",
+    "backup:restore": "node tools/backup.js restore",
     "test:browser": "npm run build && node e2e/run.js",
     "build:exe": "vite build && dotnet publish desktop -c Release -o release",
     "test": "vitest run",
@@ -13,6 +16,7 @@
     "bench:browser": "npm run build && node bench/browser/run.js",
     "server": "supabase start",
     "test:server": "node supabase/tests/run.js",
+    "test:backup": "node supabase/tests/backup.js",
     "test:accounts": "node e2e/accounts.js",
     "test:program": "node e2e/program.js"
   },

@@ -12,6 +12,7 @@ Summary of the tests carried out. The detail of each phase (commands, tables, ch
 | `npm run test:server` | Checks the server of this computer from outside: what each account can reach and every limit ([server.md](server.md)). |
 | `npm run test:accounts` | The entrance with real accounts in headless Chrome, against the same local server, emails included. |
 | `npm run test:program` | The real window of the Windows program, a copy with its own data, against the local server: closing, Windows shutdown, the same account in a browser. |
+| `npm run test:backup` | A backup saved, the local server emptied and the backup put back: the same accounts, roles and images. |
 | `npm run bench` | Times and memory of the model and layout on large generated roles (Node). |
 | `npm run bench:browser` | Builds the page and measures the same on it in headless Chrome, temporary profile. |
 
@@ -56,6 +57,7 @@ Until the audit of 2026-12-23, the browser checks of each screen were one-off sc
 | 2026-12-27 | Accounts (accounts and cloud, phase 2) | 858 | 83/83 browser groups; 20 checks of the server and 11 of the entrance; independent security review; a copy of the `.exe` driven; section below. |
 | 2026-12-27 | Roles in the cloud (accounts and cloud, phase 3) | 917 | 83/83 browser groups; 22 checks of the server; 22 of the accounts; independent review; a copy of the `.exe` driven; section below. |
 | 2026-12-27 | The `.exe` with accounts (accounts and cloud, phase 4) | 923 | 82/82 browser groups; 22 checks of the server, 22 of the accounts and 8 of the real window; independent review; section below. |
+| 2026-12-27 | Opening to the public (accounts and cloud, phase 5, tasks 1 to 4) | 937 | 82/82 browser groups; 24 checks of the server, 25 of the accounts, 9 of the real window and the backup; section below. |
 
 ## Final stress tests, 2026-12-22
 
@@ -319,6 +321,15 @@ The matrix still scrolls slower than on `master`: it shows about three times as 
 - The variables of WebView2 (`WEBVIEW2_USER_DATA_FOLDER`) do not win over the folder written in the program: tests must not rely on them.
 - All suites: 923 tests; 82/82 browser groups (one moved to the accounts); 22/22 of the accounts; 22/22 of the server. The `.exe` of `release/` itself has not been run.
 
+## Opening to the public (2026-12-27, tasks 1 to 4)
+
+- Deleting the account: the order of the calls, refused with something left, an old session and an old permission no longer serve, the other accounts untouched; in the browser, the wrong email, without connection, and with another tab and another computer open, which do not bring it back.
+- The check against robots: a stand-in that gives a pass, fails, never answers (15 s) or needs the person; the real one of Cloudflare with its key for tests, in Chrome and inside the program; and a server with the check on, which refuses the three requests without a pass. The key that needs the person was only seen to ask, not solved.
+- Each build has only its own project; the texts and the emails; the link of the terms from the program.
+- A backup put back on this computer. Not tried with a hosted project.
+- All suites: 937 tests; 82/82 browser groups; 25/25 of the accounts; 24/24 of the server; 9/9 of the program; the backup.
+- Once, with the program being built at the same time, the real check did not end in 8 s. It takes about 2; the check now waits what the app does.
+
 ## Not tested (as of 2026-12-27)
 
 - A real screen reader, Windows high contrast, 200 % text-only zoom.
@@ -528,3 +539,12 @@ Cierra antes el programa si lo tienes abierto.
 4. Cambia algo y cierra el programa enseguida con la X. Mira en la página: el cambio también está.
 5. Quita la conexión, cambia algo y cierra: no pregunta. Vuelve a conectarte y abre el programa: el cambio se envía.
 6. «Cerrar sesión» y entra como invitado: tus listas siguen ahí.
+
+### 20. Preparar la apertura al público
+
+En la página, después de pegar el tercer archivo de tablas en `mapa-pruebas`.
+
+1. En la entrada debe poner «Versión de pruebas». Abre «condiciones» y «privacidad» y léelas: di qué quieres cambiar.
+2. Con una cuenta de prueba, no la tuya: «Mi cuenta» → «Eliminar mi cuenta…». Escribe otro correo: no deja.
+3. Escribe el correo correcto y elimina. Vuelves a la entrada, y con esa cuenta ya no se puede entrar.
+4. Entra como invitado: tus listas siguen ahí.

@@ -1,5 +1,7 @@
 node_modules
 dist
+site
+site-check
 .superpowers
 release
 desktop/bin

@@ -170,3 +170,11 @@ Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 
 - [ ] Logging in shows the roles of the page, and a change made in one appears in the other.
 - [ ] Closing right after a change: it is on the page.
 - [ ] Logging out: the lists of the guest are still there.
+
+## Opening to the public (phase 5, in progress)
+
+Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 20, on the published page.
+
+- [ ] The third file of tables pasted in the test project.
+- [ ] The privacy page and the terms, read.
+- [ ] Deleting a test account; the lists of the guest stay.

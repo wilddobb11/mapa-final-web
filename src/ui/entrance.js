@@ -1,8 +1,10 @@
 // The entrance: log in, create an account, recover the password, or go in as a guest. Without a session
 // (no project, or the Windows program) the forms of the accounts are drawn disabled.
 
+import { IS_TEST } from '../cloud/config.js';
 import { cloudMessage } from '../cloud/messages.js';
 import { ignoreSecondClick, make } from './dom.js';
+import { legalLinks } from './legal.js';
 import { createRobotCheck } from './robotCheck.js';
 
 const GUEST_KEY = 'friends:guest';
@@ -95,6 +97,7 @@ export function mountEntrance(el, { behind, stays, onEnter, session, check }) {
   const links = make('div', { className: 'entrance-links' });
   const notice = make('p', { className: 'entrance-notice' });
   notice.setAttribute('role', 'status');
+  const legal = make('div');
   const robotPlace = make('div');
   const robot = createRobotCheck(check, robotPlace, () => say('Completa la comprobación de que no eres un robot.'));
   let current; // the form on screen: { name, inputs, submit }
@@ -123,6 +126,7 @@ export function mountEntrance(el, { behind, stays, onEnter, session, check }) {
     });
     const submit = make('button', { type: 'submit', className: 'main', textContent: label, disabled: !session });
     current = { name, inputs, submit };
+    if (session) legal.replaceChildren(legalLinks(name === 'signup' ? 'Al crear la cuenta aceptas las ' : ''));
     form.replaceChildren(...rows, submit);
     links.replaceChildren(
       ...others.map(([label, to]) => {
@@ -184,10 +188,12 @@ export function mountEntrance(el, { behind, stays, onEnter, session, check }) {
       { className: 'entrance-card' },
       title,
       make('p', { className: 'hint', textContent: 'Personajes, relaciones y mapas de tus partidas de rol.' }),
+      ...(IS_TEST ? [make('p', { className: 'hint', textContent: 'Versión de pruebas: las cuentas y sus roles pueden borrarse.' })] : []),
       notice,
       form,
       robotPlace,
       links,
+      legal,
       make('p', { className: 'entrance-or', textContent: 'o' }),
       guest,
       make('p', { className: 'hint', textContent: 'Sin registro. Tus roles se guardan solo en este equipo.' }),

@@ -1,0 +1,67 @@
+<!doctype html>
+<!-- What is kept of each person and why, for the public. If the app keeps something new, it goes here. The build fills what goes in double braces (tools/pages.js). -->
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'" />
+    <title>Privacidad · Constelarol</title>
+    <style>
+      :root { color-scheme: light dark; --bg: #eef0f3; --surface: #fff; --text: #222; --muted: #666; --link: #1a56c4; }
+      @media (prefers-color-scheme: dark) { :root { --bg: #1e1e21; --surface: #26262b; --text: #e8e8e8; --muted: #a8a8ad; --link: #8ab4f8; } }
+      body { margin: 0; padding: 1rem; font: 16px/1.6 system-ui, sans-serif; color: var(--text); background: var(--bg); }
+      main { max-width: 42rem; margin: 1rem auto; padding: 1.5rem 1.75rem; border-radius: 12px; background: var(--surface); }
+      h1 { margin: 0; font-size: 24px; }
+      h2 { margin: 1.75rem 0 0.4rem; font-size: 18px; }
+      p, ul { margin: 0.5rem 0; }
+      ul { padding-left: 1.25rem; }
+      a { color: var(--link); }
+      .date { color: var(--muted); font-size: 14px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Privacidad</h1>
+      <p class="date">Constelarol, el mapa de relaciones para partidas de rol. Última actualización: 27 de diciembre de 2026.</p>
+
+      <h2>En pocas palabras</h2>
+      <ul>
+        <li>Como invitado, tus roles no salen de tu equipo.</li>
+        <li>Con una cuenta, guardamos tu correo y tus roles para que los tengas en cualquier ordenador.</li>
+        <li>No hay anuncios ni estadísticas de uso, y no vendemos tus datos.</li>
+        <li>Puedes eliminar tu cuenta cuando quieras, desde la propia aplicación.</li>
+      </ul>
+
+      <h2>Qué guardamos si creas una cuenta</h2>
+      <ul>
+        <li><strong>Tu correo</strong>, para que puedas entrar, confirmar la cuenta y recuperar la contraseña. No enviamos publicidad.</li>
+        <li><strong>Tu contraseña</strong>, cifrada de forma que nadie puede leerla, tampoco nosotros.</li>
+        <li><strong>Tus roles</strong>: personajes, relaciones, mapas, escenas e imágenes. Solo tu cuenta los ve en la aplicación. No están cifrados frente a quien administra el servicio, que podría verlos; solo lo hará si hace falta para arreglar un fallo, si nos lo pides o si la ley obliga.</li>
+        <li><strong>Datos técnicos de tus accesos</strong>: fecha, dirección IP y navegador, para mantener la sesión abierta y evitar abusos.</li>
+      </ul>
+      <p>Usamos estos datos para darte el servicio que pides al crear la cuenta y para protegerlo, y para nada más.</p>
+
+      <h2>Qué se guarda en tu equipo</h2>
+      <p>Tus roles, tus opciones y, si tienes cuenta, tu sesión. Hacen falta para que la aplicación funcione, también sin conexión. Al cerrar la sesión se borra de ese equipo lo de tu cuenta.</p>
+
+      <h2>Quién más interviene</h2>
+      <ul>
+        <li><strong>Supabase</strong> guarda las cuentas, los roles y las imágenes. Lugar: {{place}}.</li>
+        <li><strong>Cloudflare</strong> sirve la página y comprueba que quien crea una cuenta o entra no es un robot (Turnstile). Para eso trata tu dirección IP y datos de tu navegador.</li>
+        <li><strong>Resend</strong> envía los correos de confirmar la cuenta y cambiar la contraseña.</li>
+      </ul>
+      <p>Son empresas que trabajan en varios países, también fuera del tuyo.</p>
+
+      <h2>Cuánto tiempo</h2>
+      <p>Mientras tengas la cuenta. Al eliminarla, tu correo, tus roles y tus imágenes se borran del servidor en ese momento. Pueden seguir hasta 30 días en las copias de seguridad, que solo se usan para recuperar el servicio tras una avería. Si tenías la sesión abierta en otro equipo, puede quedar allí una copia guardada en su navegador, que se borra con los datos del navegador. Los registros técnicos de las empresas anteriores se borran según sus propios plazos.</p>
+      <p>Una cuenta cuyo correo no se confirma se borra a partir del día siguiente, cuando alguien crea otra.</p>
+
+      <h2>Tus derechos</h2>
+      <p>Puedes llevarte tus roles con «Exportar…» y borrarlo todo con «Mi cuenta» → «Eliminar mi cuenta…». Para saber qué tenemos de ti, corregirlo o cualquier otra petición, escríbenos: {{contact}}. Si crees que no tratamos bien tus datos, también puedes reclamar ante la autoridad de protección de datos de tu país.</p>
+
+      <h2>Cambios</h2>
+      <p>Si cambia algo importante, lo pondremos aquí con su fecha y, si afecta a lo que ya guardamos, lo avisaremos antes.</p>
+      <p><a href="condiciones.html">Condiciones de uso</a></p>
+    </main>
+  </body>
+</html>

@@ -103,7 +103,7 @@ How it works inside: the store marks what is not in the cloud, and that mark is 
 
 Things to know before changing it:
 
-- One runtime dependency, `@supabase/supabase-js`, only for the accounts. The page has a strict Content Security Policy: it can connect to the project of the accounts and to nothing else, and without a project to nothing. A guest sends no request.
+- One runtime dependency, `@supabase/supabase-js`, only for the accounts. The page has a strict Content Security Policy: it can connect to the project of the accounts and frame the check against robots, and nothing else; without them, nothing. A guest sends no request.
 - `role.relations`, `statuses`, `spots`, `groups`, `fog` and `secrets` point to the scene on screen.
 - Map contents, fog, drawings and marks are never edited in place: a change makes a new object with a new id, which is what lets scenes share them and undo and autosave work.
 
@@ -115,9 +115,9 @@ Every source file (tests aside) starts with a comment that says what it does; th
 | --- | --- |
 | Start | `src/main.js` (startup, wires the views), `index.html`, `src/styles.css` |
 | State and undo | `model/store.js`, `journal.js`, `history.js` |
-| Accounts | `cloud/config.js` (the project), `cloud/session.js` (log in and out), `cloud/messages.js` (the errors of the server in Spanish) |
+| Accounts | `cloud/config.js` (the project and the check against robots), `cloud/session.js` (log in and out), `cloud/messages.js` (the errors of the server in Spanish) |
 | Roles in the cloud | `cloud/sync.js` (when to send, bring and ask), `cloud/server.js` (what is asked to the server), `cloud/roleContent.js` (a role as the cloud keeps it), `cloud/images.js` (images as files, made to fit), `cloud/limits.js` (the limits of the plan and their texts), `ui/conflict.js`, `ui/saveState.js`, `ui/copyRoles.js` |
-| Entrance and "Mis roles" | `ui/entrance.js` (log in or guest), `ui/account.js` ("Mi cuenta"), `ui/home.js` (the roles), `model/roleSummary.js` (texts and order of the cards) |
+| Entrance and "Mis roles" | `ui/entrance.js` (log in or guest), `ui/robotCheck.js` with `check/index.html` (the check against robots, in a frame), `ui/legal.js` (links to the texts of `pages/`), `ui/account.js` ("Mi cuenta"), `ui/deleteAccount.js`, `ui/home.js` (the roles), `model/roleSummary.js` (texts and order of the cards) |
 | Characters and relations | `model/role.js`, `attributes.js`, `edges.js`, `fading.js`, `statusView.js`, `search.js`, `suggestions.js`, `csv.js` |
 | Scenes | `model/timeline.js`, `sceneNav.js`, `changes.js`, `apply.js` |
 | Physical maps | `model/maps.js`, `placement.js`, `boardView.js`, `fog.js`, `drawing.js`, `missions.js` |
@@ -126,8 +126,9 @@ Every source file (tests aside) starts with a comment that says what it does; th
 | Screen: top and bars | `ui/topbar.js`, `roleFiles.js` (the `.json` of a role), `menuBar.js`, `viewMenus.js`, `contextMenu.js`, `timeline.js`, `search.js`, `suggestions.js`, `fadeControl.js`, `modeFrame.js`, `freeArea.js`, `options.js`, `theme.js`, `tutorial.js`, `loading.js`, `example.js`, `dom.js` (shared element and dialog helpers) |
 | Screen: characters and relations | `ui/characters.js`, `characterSheet.js`, `leftPanel.js`, `characterDialogs.js`, `statuses.js`, `attributes.js`, `matrix.js`, `map.js`, `aspectBox.js`, `changeView.js` |
 | Screen: maps tab | `ui/places.js`, `placesPaint.js`, `placesExport.js`, `layersPanel.js`, `placeTools.js`, `placeList.js`, `groups.js`, `drawTools.js`, `drawToolbox.js`, `drawPaint.js`, `fogTools.js`, `fogPaint.js`, `playerView.js`, `missions.js`, `applyDialog.js`, `imageImport.js`, `exportPng.js` |
-| Server | `supabase/migrations/` (tables, rules and functions), `config.jsonc` (the one of this computer), `tests/`; explained in [server.md](server.md) |
-| Outside the web app | `desktop/` (.exe), `tests/` (one file per module or topic), `e2e/run.js` (the app), `accounts.js` (the accounts, in a browser), `program.js` with `closeWindow.ps1` (the real window of the `.exe`) and `accountPage.js` (what the last two share), `bench/` |
+| Server | `supabase/migrations/` (tables, rules and functions), `config.jsonc` (the one of this computer), `emails/`, `tests/`; explained in [server.md](server.md) |
+| Building | `vite.config.js`, `tools/pages.js` (texts, headers and the check, beside the page), `tools/backup.js` |
+| Outside the web app | `desktop/` (.exe), `tests/` (one file per module or topic), `e2e/run.js` (the app), `accounts.js` (the accounts, in a browser), `program.js` with `closeWindow.ps1` (the real window of the `.exe`) `accountPage.js` and `checkServer.js` (what the last two share), `bench/` |
 
 ## Build and test
 

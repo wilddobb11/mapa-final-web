@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from 'vite'
 import { viteSingleFile } from 'vite-plugin-singlefile'
+import { pagesBeside } from './tools/pages.js'
 
 // The page can only connect to the project of the accounts, and frame the check against robots; without them, to nothing.
 const connectOnlyTo = (address, check) => ({
@@ -15,5 +16,5 @@ const connectOnlyTo = (address, check) => ({
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd())
-  return { plugins: [connectOnlyTo(env.VITE_SUPABASE_URL, env.VITE_CHECK_URL), viteSingleFile()] }
+  return { plugins: [connectOnlyTo(env.VITE_SUPABASE_URL, env.VITE_CHECK_URL), viteSingleFile(), pagesBeside(mode, env)] }
 })

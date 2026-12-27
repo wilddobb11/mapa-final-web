@@ -8,18 +8,19 @@ export function expect(condition, message) {
 let made = 0;
 export const newEmail = () => `w${process.pid}-${++made}@example.test`;
 
-// The link of the newest email to that address, waiting for it.
-export async function linkFor(server, email, after = 0) {
+// The newest email to that address, waiting for it: { subject, html }.
+export async function mailFor(server, email, after = 0) {
   for (let i = 0; i < 40; i++) {
     const found = await (await fetch(`${server.mail}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`)).json();
     if (found.messages.length > after) {
-      const text = (await (await fetch(`${server.mail}/api/v1/message/${found.messages[0].ID}`)).json()).HTML;
-      return /href="([^"]*verify[^"]*)"/.exec(text)[1].replaceAll('&amp;', '&');
+      const { Subject, HTML } = await (await fetch(`${server.mail}/api/v1/message/${found.messages[0].ID}`)).json();
+      return { subject: Subject, html: HTML };
     }
     await new Promise((r) => setTimeout(r, 100));
   }
   throw new Error(`no email for ${email}`);
 }
+export const linkFor = async (...args) => /href="([^"]*verify[^"]*)"/.exec((await mailFor(...args)).html)[1].replaceAll('&amp;', '&');
 
 // The actions of a person on `page`, already loaded.
 export function handle(page) {

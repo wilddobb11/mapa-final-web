@@ -183,6 +183,7 @@ body.at-home { overflow: hidden; }
 .entrance-card .main { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
 .robot-check { position: absolute; width: 300px; height: 65px; border: 0; opacity: 0; pointer-events: none; }
 .robot-check.needed { position: static; display: block; margin: 0.9rem auto 0; opacity: 1; pointer-events: auto; }
+.legal a { color: var(--focus); }
 .entrance-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; margin-top: 0.4rem; }
 .entrance-links button { padding: 0; border: 0; background: none; color: var(--focus); }
 .entrance-links button:hover:not(:disabled) { background: none; text-decoration: underline; }

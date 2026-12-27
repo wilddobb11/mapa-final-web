@@ -6,6 +6,9 @@ const key = import.meta.env.VITE_SUPABASE_KEY;
 
 export const CLOUD = url && key ? { url, key } : null;
 
+// Any build with accounts but the real page (tools/pages.js).
+export const IS_TEST = Boolean(CLOUD) && import.meta.env.MODE !== 'production-site';
+
 // The check against robots (check/): its address and its public key, or null without one.
 const check = { url: import.meta.env.VITE_CHECK_URL, key: import.meta.env.VITE_CHECK_KEY };
 export const CHECK = check.url && check.key ? check : null;

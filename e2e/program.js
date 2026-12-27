@@ -43,6 +43,8 @@ for (const [from, to, name = 'MainForm'] of [
   ['SpecialFolder.LocalApplicationData), "friends");', `SpecialFolder.LocalApplicationData), Environment.GetEnvironmentVariable("TEST_DATA")!);`],
   ['Language = "es-ES" }', `Language = "es-ES", AdditionalBrowserArguments = "--remote-debugging-port=" + Environment.GetEnvironmentVariable("TEST_PORT") }`],
   ['var settings = core.Settings;', `var settings = core.Settings; core.Profile.DefaultDownloadFolderPath = Environment.GetEnvironmentVariable("TEST_DATA") + "-downloads";`],
+  ['StartsWith("https://")', 'StartsWith("http")'], // the page of the tests
+  ['Process.Start(new ProcessStartInfo(args.Uri) { UseShellExecute = true });', 'File.WriteAllText(Environment.GetEnvironmentVariable("TEST_DATA") + "-link", args.Uri);'],
   [String.raw`@"Local\friends-mapa-de-relaciones"`, 'Environment.GetEnvironmentVariable("TEST_PORT")', 'Program'], // several at a time
 ]) {
   if (source[name].split(from).length !== 2) throw new Error(`${name}.cs has changed: ${from}`);
@@ -185,9 +187,13 @@ const checks = {
     await s.page.waitForFunction(() => document.querySelector('.role-open')?.textContent === 'Ejemplo', { timeout: 8000 });
     expect(!s.errors.length, s.errors.join());
   },
-  'the check against robots gives its pass inside the program': async (open) => {
+  'the check against robots gives its pass inside the program, and the terms open outside': async (open, data) => {
     const { email } = await newAccount(server);
     const s = await open();
+    rmSync(`${data}-link`, { force: true });
+    await s.page.click('#entrance .legal a'); // the terms, in the browser of the person
+    for (let i = 0; i < 30 && !existsSync(`${data}-link`); i++) await wait(100);
+    expect(readFileSync(`${data}-link`, 'utf8') === `${PAGE}condiciones.html`, 'the link of the terms');
     const passes = [];
     s.page.on('request', (r) => r.url().includes('/auth/v1/token') && r.method() === 'POST' && passes.push(JSON.parse(r.postData()).gotrue_meta_security?.captcha_token));
     robot.mode = 'real';

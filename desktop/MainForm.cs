@@ -1,6 +1,7 @@
 // The Windows window: hosts the built page in WebView2, keeps its data in %LOCALAPPDATA%\friends, waits on
 // close for the last changes to be sent, warns about unsaved ones and recovers from a crashed page.
 
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
@@ -79,7 +80,13 @@ sealed class MainForm : Form
             args.Cancel = !args.Uri.StartsWith(Origin);
             if (!args.Cancel) ForgetPage();
         };
-        core.NewWindowRequested += (_, args) => args.Handled = true;
+        // The links to the texts of the page open in the browser of the person.
+        core.NewWindowRequested += (_, args) =>
+        {
+            args.Handled = true;
+            if (args.IsUserInitiated && args.Uri.StartsWith("https://"))
+                Process.Start(new ProcessStartInfo(args.Uri) { UseShellExecute = true });
+        };
         core.NavigationCompleted += (_, args) =>
         {
             // A cancelled navigation leaves the page in place: it must not switch the close question off.

@@ -7,7 +7,7 @@ import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import puppeteer from 'puppeteer-core';
 import { PASSWORD, localServer, newAccount, sql } from '../supabase/tests/server.js';
-import { expect, handle, linkFor as linkOf, newEmail } from './accountPage.js';
+import { expect, handle, linkFor as linkOf, mailFor, newEmail } from './accountPage.js';
 import { CHECK_KEY, CHECK_URL, serveCheck } from './checkServer.js';
 
 const CHROME = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
@@ -30,7 +30,7 @@ const alone = build(`${OUT}-none`, '', ''); // without a project of accounts, at
 const guarded = build(`${OUT}-check`, server.url, server.key, { url: CHECK_URL, key: CHECK_KEY }); // with the check against robots, at /robot
 const robot = serveCheck();
 const linkFor = (email, after) => linkOf(server, email, after);
-const web = createServer((req, res) => res.setHeader('Content-Type', 'text/html; charset=utf-8').end({ '/alone': alone, '/robot': guarded }[req.url] ?? html)).listen(55399, '127.0.0.1');
+const web = createServer((req, res) => res.setHeader('Content-Type', 'text/html; charset=utf-8').end({ '/alone': alone, '/robot': guarded }[req.url] ?? (/^\/\w+\.html$/.test(req.url) ? readFileSync(OUT + req.url) : html))).listen(55399, '127.0.0.1');
 
 // A person: a browser context with one tab. `init` runs in the page before it loads.
 async function person(browser, { init, width = 1366 } = {}) {
@@ -406,6 +406,36 @@ const checks = {
     }
     expect(sql(`select count(*) from public.roles where owner = '${id}'`) === '0', 'a role came back');
     for (const p of [one, two]) expect(p.errors.length === 0, p.errors.join());
+  },
+  'the texts: privacy and terms are linked, and the emails are in Spanish': async (p) => {
+    const s = await p.tab();
+    expect(await s.page.$eval('#entrance', (e) => e.textContent.includes('Versión de pruebas')), 'it does not say it is of tests');
+    const links = (root) => s.page.$$eval(`${root} a`, (all) => all.map((a) => `${a.textContent} ${a.href} ${a.target} ${a.rel}`).join());
+    const both = ['condiciones', 'privacidad'].map((x) => `${x} ${PAGE}${x}.html _blank noopener`).join();
+    expect((await links('#entrance')) === both, await links('#entrance'));
+    for (const page of ['condiciones', 'privacidad']) {
+      const text = await (await fetch(`${PAGE}${page}.html`)).text();
+      expect(text.includes('Constelarol') && !text.includes('{{'), page);
+    }
+    await s.press('Crear cuenta', '#entrance');
+    expect(await s.page.$eval('#entrance', (e) => e.textContent.includes('Al crear la cuenta aceptas las condiciones y la privacidad')), 'it does not say what is accepted');
+    const email = newEmail();
+    await s.fill(email, PASSWORD, PASSWORD);
+    await s.says('te hemos enviado');
+    const confirm = await mailFor(server, email);
+    expect(confirm.subject === 'Confirma tu correo en Constelarol' && confirm.html.includes('Confirmar mi correo'), confirm.subject);
+    await (await p.tab(await linkFor(email))).says('Correo confirmado');
+    await s.page.bringToFront();
+    await s.press('He olvidado la contraseña', '#entrance');
+    await s.fill(email);
+    await s.says('Si hay una cuenta');
+    const recover = await mailFor(server, email, 1);
+    expect(recover.subject === 'Cambia tu contraseña de Constelarol' && recover.html.includes('Cambiar la contraseña'), recover.subject);
+    await s.logIn(email);
+    await s.press('Mi cuenta');
+    expect((await links('dialog[open]')) === both, 'not in "Mi cuenta"');
+    const none = await p.tab(`${PAGE}alone`);
+    expect(!(await none.page.$eval('#entrance', (e) => e.textContent)).includes('false'), 'a stray text without accounts');
   },
   'the check against robots: each form brings a pass, and without it says so and keeps what was typed': async (p) => {
     const { email } = await newAccount(server);
