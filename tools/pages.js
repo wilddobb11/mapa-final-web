@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { parseEnv } from 'node:util';
 
 const SITE = 'production-site';
-const NEEDED = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_KEY', 'VITE_PAGE_URL', 'VITE_CHECK_URL', 'VITE_CHECK_KEY', 'VITE_OWNER', 'VITE_CONTACT', 'VITE_DATA_PLACE'];
+const NEEDED = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_KEY', 'VITE_PAGE_URL', 'VITE_CHECK_URL', 'VITE_CHECK_KEY', 'VITE_OWNER', 'VITE_ADDRESS', 'VITE_CONTACT', 'VITE_DATA_PLACE'];
 const PROGRAM = 'https://friends.local'; // the page inside the Windows program
 
 const COMMON = `  X-Content-Type-Options: nosniff
@@ -36,6 +36,7 @@ function checkSite() {
 export function pagesBeside(mode, env) {
   const real = mode === SITE;
   const values = {
+    address: env.VITE_ADDRESS || '(se pondrá antes de abrirla al público)',
     owner: env.VITE_OWNER || '(la página está en pruebas: el nombre se pondrá antes de abrirla al público)',
     contact: env.VITE_CONTACT ? `<a href="mailto:${env.VITE_CONTACT}">${env.VITE_CONTACT}</a>` : '(la página está en pruebas: la dirección se pondrá antes de abrirla al público)',
     place: env.VITE_DATA_PLACE || '(la página está en pruebas)',

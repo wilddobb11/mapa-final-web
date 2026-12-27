@@ -330,6 +330,7 @@ The matrix still scrolls slower than on `master`: it shows about three times as 
 - All suites: 938 tests; 82/82 browser groups; 25/25 of the accounts; 24/24 of the server; 9/9 of the program; the backup.
 - Once, the check of the player view saw a hidden character. It was the check: a frame of the usual view, still to be painted, was counted. Looked at frame by frame, 12 times, the player view never paints it; the check now waits first.
 - After changing the name to Constelarol, all suites again, and the `.exe` built, not run itself.
+- Not explained: in one run of the accounts, "logging out with something not sent asks first" did not enter again in 8 s. 24 repetitions, 16 of them four at a time, passed.
 - Once, with the program being built at the same time, the real check did not end in 8 s. It takes about 2; the check now waits what the app does.
 
 ## Not tested (as of 2026-12-27)

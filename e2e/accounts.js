@@ -416,11 +416,11 @@ const checks = {
     for (const page of ['condiciones', 'privacidad']) {
       const text = await (await fetch(`${PAGE}${page}.html`)).text();
       expect(text.includes('Constelarol') && !text.includes('{{'), page);
-      const all = page === 'privacidad' ? ['Responsable', 'base legal', 'Supabase', 'Cloudflare', 'Resend', 'rectificar', 'oponerte', 'autoridad', '16 años', '72 horas'] : ['16 años', 'denunciar', 'motivo', 'exportar'];
+      const all = page === 'privacidad' ? ['Responsable', 'base legal', 'Supabase', 'Cloudflare', 'Resend', 'rectificar', 'oponerte', 'autoridad', '16 años', '72 horas', 'autorizas', 'revocar', 'diez días hábiles', 'Superintendencia de Industria y Comercio'] : ['16 años', 'denunciar', 'motivo', 'exportar'];
       for (const part of all) expect(text.includes(part), `${page} lacks "${part}"`);
     }
     await s.press('Crear cuenta', '#entrance');
-    expect(await s.page.$eval('#entrance', (e) => e.textContent.includes('aceptas las condiciones. Cómo tratamos tus datos: privacidad') && e.textContent.includes('16 años')), 'it does not say what is accepted');
+    expect(await s.page.$eval('#entrance', (e) => e.textContent.includes('aceptas las condiciones y autorizas el uso de tus datos que explica la privacidad.') && e.textContent.includes('16 años')), 'it does not say what is accepted');
     const email = newEmail();
     await s.fill(email, PASSWORD, PASSWORD);
     await s.says('te hemos enviado');

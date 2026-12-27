@@ -24,7 +24,9 @@ Current state and what is pending. The log of everything built up to 2026-12-24,
 - Decided on the way, not in the plan: the page of the check goes to an address of its own, since beside the page a frame could read the session; a computer that finds its account deleted closes the session and keeps what it had, out of sight; `VITE_CONTACT` and `VITE_DATA_PLACE` complete the texts, and the real page is not built without them; the program opens those texts in the normal browser.
 - The user pasted the third file of tables in the test project (2026-12-27); checked from outside: closed without an account.
 - The texts were made again after researching the rules ([privacy.md](privacy.md)): who is responsible, legal basis, companies, terms, rights, reports; and what has to be known before creating an account, under its button.
-- Waiting for the user: who is responsible and in which country; the contact email, a new one; whether to add the change of password from inside, the refusal of common passwords and a longer minimum.
+- The owner is in Colombia: its rules are in the texts too, with the authorization on creating the account. No notice of cookies: the page keeps none.
+- The minimum of the password stays at 8 (user, 2026-12-27).
+- Waiting for the user: name, address and telephone of who is responsible, being thought over; the minimum age, 16 or 18; the contact email, a new one; whether to add the change of password from inside and the refusal of common passwords.
 - Next: task 5, then the independent review and the closing.
 
 ## The Windows program with accounts (accounts and cloud, phase 4, 2026-12-27)

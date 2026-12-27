@@ -183,3 +183,4 @@ After an independent review of the design: deleting a layer leaves its character
 - The user wanted a name of maps and constellations and chose **Constelarol**. The contact email is left for later, a new one; the test project is their only one in Supabase. They approved the plan of phase 5; tasks 1 to 4 built.
 - The user pasted the third file of tables and asked for the name inside the app and the program too: "Constelarol".
 - The user asked for the code to be pushed (done) and for the rules on privacy and safety to be researched, wanting it complete and safe: texts made again, `docs/privacy.md` written.
+- The user is in Colombia, keeps the minimum of 8 characters and is thinking over the name of who is responsible. They asked what cookies are and whether the notice is needed: it is not. Texts adapted to the law of Colombia.

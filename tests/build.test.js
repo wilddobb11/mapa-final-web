@@ -15,6 +15,7 @@ const REAL = {
   VITE_CHECK_URL: 'https://check.example.test/',
   VITE_CHECK_KEY: '0xreal',
   VITE_OWNER: 'Persona de Prueba',
+  VITE_ADDRESS: 'Calle de Prueba 1, Bogotá. Teléfono 000',
   VITE_CONTACT: 'hola@example.test',
   VITE_DATA_PLACE: 'Fráncfort (Alemania)',
 };
@@ -42,6 +43,7 @@ describe('the real page', () => {
   it('brings its texts with whom to write to and where the data is', () => {
     const privacy = read('site', 'privacidad.html');
     expect(privacy).toContain('hola@example.test');
+    expect(privacy).toContain('Calle de Prueba 1, Bogotá');
     expect(privacy).toContain('Fráncfort (Alemania)');
     expect(read('site', 'condiciones.html')).toContain('hola@example.test');
     for (const page of ['privacidad', 'condiciones']) expect(read('site', `${page}.html`)).not.toMatch(/\{\{|<script/);
