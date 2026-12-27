@@ -1,5 +1,5 @@
-// The Windows window: hosts the built page in WebView2, keeps its data in %LOCALAPPDATA%\friends,
-// warns about unsaved changes on close and recovers from a crashed page.
+// The Windows window: hosts the built page in WebView2, keeps its data in %LOCALAPPDATA%\friends, waits on
+// close for the last changes to be sent, warns about unsaved ones and recovers from a crashed page.
 
 using System.Runtime.InteropServices;
 using Microsoft.Web.WebView2.Core;
@@ -14,7 +14,8 @@ sealed class MainForm : Form
 
     const string AppTitle = "Mapa de relaciones";
 
-    // Fixed origin: the stored lists (IndexedDB) stay the same wherever the exe is. Nothing is sent to the network.
+    // Fixed origin: the stored lists (IndexedDB) stay the same wherever the exe is. The page is not
+    // asked to the network, and it only connects to the project of the accounts.
     const string Origin = "https://friends.local/";
 
     readonly WebView2 webView = new() { Dock = DockStyle.Fill, AllowExternalDrop = false };
@@ -22,6 +23,8 @@ sealed class MainForm : Form
     bool checkingClose;
     bool closeConfirmed;
     bool unsaved; // what the page last said it has
+    bool account; // the page is in an account: it is given time to send before closing
+    TaskCompletionSource? ready; // completed when the page has nothing left to send
 
     public MainForm()
     {
@@ -82,7 +85,15 @@ sealed class MainForm : Form
 
         core.WebMessageReceived += (_, args) =>
         {
-            if (args.Source.StartsWith(Origin)) unsaved = args.TryGetWebMessageAsString() == "unsaved";
+            if (!args.Source.StartsWith(Origin)) return;
+            switch (args.TryGetWebMessageAsString())
+            {
+                case "unsaved": unsaved = true; break;
+                case "saved": unsaved = false; break;
+                case "account": account = true; break;
+                case "guest": account = false; break;
+                case "ready": ready?.TrySetResult(); break;
+            }
         };
 
         // The page counts a list as saved only when its file has been written; a cancelled or failed
@@ -156,11 +167,22 @@ sealed class MainForm : Form
         checkingClose = false;
     }
 
+    const string NotAnswering = "La aplicación no responde (puede que tenga un aviso abierto). ¿Cerrar de todos modos?";
+    string Unsaved => account ? "Hay cambios sin guardar." : "Hay cambios sin guardar en archivo.";
+
     // What to ask before closing, or null to close without asking.
     async Task<string?> CloseQuestionAsync()
     {
         try
         {
+            if (account)
+            {
+                // The page answers in 5 seconds at most, whatever the connection does.
+                ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                webView.CoreWebView2.PostWebMessageAsString("closing");
+                if (await Task.WhenAny(ready.Task, Task.Delay(TimeSpan.FromSeconds(7))) != ready.Task) return NotAnswering;
+            }
+
             // Leaving the field first applies what is still being typed in it.
             var script = webView.CoreWebView2.ExecuteScriptAsync(
                 "document.activeElement?.blur(); !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))");
@@ -168,10 +190,10 @@ sealed class MainForm : Form
             // A hung page never answers, and neither does one that is showing its own dialog.
             if (await Task.WhenAny(script, Task.Delay(TimeSpan.FromSeconds(5))) != script)
             {
-                return "La aplicación no responde (puede que tenga un aviso abierto). ¿Cerrar de todos modos?";
+                return NotAnswering;
             }
 
-            return await script == "true" ? "Hay cambios sin guardar en archivo. ¿Cerrar de todos modos?" : null;
+            return await script == "true" ? $"{Unsaved} ¿Cerrar de todos modos?" : null;
         }
         catch (Exception)
         {
@@ -186,7 +208,7 @@ sealed class MainForm : Form
         TaskDialog.ShowDialog(this, new TaskDialogPage
         {
             Caption = AppTitle,
-            Text = "Hay cambios sin guardar en archivo.",
+            Text = Unsaved,
             Icon = TaskDialogIcon.Warning,
             Buttons = { accept },
             AllowCancel = true, // Esc

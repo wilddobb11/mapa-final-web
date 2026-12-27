@@ -11,7 +11,7 @@ import { getAutosaveMinutes, setLayersPanel } from './model/settings.js';
 import { mountTopbar } from './ui/topbar.js';
 import { ignoreSecondClick } from './ui/dom.js';
 import { createRoleFiles } from './ui/roleFiles.js';
-import { CLOUD, RETURN_TO } from './cloud/config.js';
+import { CLOUD, IN_PROGRAM, RETURN_TO } from './cloud/config.js';
 import { connect } from './cloud/session.js';
 import { createServer } from './cloud/server.js';
 import { createSync } from './cloud/sync.js';
@@ -82,6 +82,7 @@ const accountDatabase = (id) => `friends-account-${id}`;
 const ACCOUNT_SAVE_MS = 2000;
 const LOOK_AGAIN_MS = 30000;
 const STAYED_MS = 3000;
+const CLOSING_MS = 5000; // what the window of the program waits for the last changes to be sent
 
 // What the synchronization of an account remembers between visits: the list of the cloud and little more.
 const cloudKey = (id) => `friends:cloud:${id}`;
@@ -313,6 +314,7 @@ async function main() {
   async function fitForAccount(image) {
     return fitImage(image, { maxBytes: sync.account().plan?.max_image_bytes ?? 2 * 1024 * 1024 });
   }
+  let closing = false; // the window of the .exe is closing
   const typing = () => document.activeElement?.matches('input:not([type=checkbox], [type=radio], [type=range]), textarea, select') ?? false;
   if (account) {
     sync = createSync(store, {
@@ -323,7 +325,7 @@ async function main() {
       tell: (text) => warn(text),
       openId: () => (home.isOpen() ? null : store.getState().activeId),
       // Not in the middle of something, nor in sight of the players.
-      free: (insist) => !document.querySelector('dialog[open]') && !isLoadingActive() && (home.isOpen() || !(document.body.classList.contains('players') || (typing() && !insist))),
+      free: (insist) => !closing && !document.querySelector('dialog[open]') && !isLoadingActive() && (home.isOpen() || !(document.body.classList.contains('players') || (typing() && !insist))),
       onLeave: (why) => {
         sheet.close();
         places.leaveMode();
@@ -395,7 +397,7 @@ async function main() {
     // Also what another tab left without sending: its only copy goes with the database.
     const left = [...new Set([...sync.pending(), ...((await storage?.unsent()) ?? [])])];
     const names = left.map((name) => `«${name}»`).join(', ');
-    if (left.length && !window.confirm(`Hay cambios que no están en la nube, en ${names}. Si cierras la sesión se perderán; para enviarlos, recarga la página con conexión. ¿Cerrarla de todos modos?`)) return false;
+    if (left.length && !window.confirm(`Hay cambios que no están en la nube, en ${names}. Si cierras la sesión se perderán; para enviarlos, ${IN_PROGRAM ? 'cierra el programa y vuelve a abrirlo' : 'recarga la página'} con conexión. ¿Cerrarla de todos modos?`)) return false;
     reloading = leaving = true;
     sync.stop();
     autosave?.stop();
@@ -437,6 +439,13 @@ async function main() {
     followAccount();
   }
 
+  // Whether closing would lose something. With an account it is enough that this computer has it, unless the
+  // session ended and its copy went away.
+  const unsafe = () => (account && autosave && sameAccount() ? autosave.pending() : store.isDirty());
+  // Inside the .exe the window is told whether there is anything to lose, so that a Windows shutdown can warn.
+  const host = window.chrome?.webview;
+  const report = () => host?.postMessage(unsafe() ? 'unsaved' : 'saved');
+
   // Deferred so the alert does not interrupt the event that caused it.
   const warn = (message) => setTimeout(() => window.alert(message), 0);
 
@@ -447,6 +456,7 @@ async function main() {
     autosave = createAutosave(store, storage, {
       getIntervalMs: () => (account ? ACCOUNT_SAVE_MS : getAutosaveMinutes() * 60000),
       onProblem: (kind) => reloading || warn(messages[kind]), // leaving, the browser itself asks if something would be lost
+      onWritten: () => report(),
       alreadyStored,
     });
   }
@@ -468,11 +478,13 @@ async function main() {
       looked = Date.now();
       return sync.refresh();
     };
+    const comeBack = () => Date.now() - looked > LOOK_AGAIN_MS && look();
     // Going away sends at once; coming back looks for what another computer did.
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) sync.sendNow();
-      else if (Date.now() - looked > LOOK_AGAIN_MS) look();
+      else comeBack();
     });
+    if (IN_PROGRAM) window.addEventListener('focus', comeBack); // a window is not hidden behind others, as a tab is
     window.addEventListener('online', look);
     look().then(() => {
       if (!home.isOpen() || !entrance.isHidden() || !sync.account().plan || localStorage.getItem(copyKey(account))) return;
@@ -481,19 +493,28 @@ async function main() {
     });
   }
 
-  // Inside the .exe the window is told whether there is anything to lose, so that a Windows shutdown
-  // can warn when there is. `window.chrome.webview` exists nowhere else.
-  const host = window.chrome?.webview;
   if (host) {
-    const report = () => host.postMessage(store.isDirty() ? 'unsaved' : 'saved');
+    host.postMessage(account ? 'account' : 'guest');
     store.subscribe(report);
     report();
   }
+  // The window of the .exe closes once this answers: everything on this computer and, if it can be, sent.
+  async function finish() {
+    closing = true; // asks nothing
+    document.activeElement?.blur(); // applies what was being typed
+    const send = async () => {
+      await autosave?.flush();
+      await sync.sendNow();
+      await autosave?.flush();
+    };
+    await Promise.race([send().catch(console.error), new Promise((done) => setTimeout(done, CLOSING_MS))]);
+    closing = false;
+    host.postMessage('ready');
+  }
+  if (account) host?.addEventListener('message', ({ data }) => data === 'closing' && finish());
 
   window.addEventListener('beforeunload', (e) => {
-    // With an account it is enough that this computer has it, unless the session ended and its copy went away.
-    const unsafe = account && autosave && sameAccount() ? autosave.pending() : store.isDirty();
-    if (leaving || !unsafe) return;
+    if (leaving || !unsafe()) return;
     e.preventDefault();
     e.returnValue = '';
   });
@@ -507,6 +528,6 @@ main().catch((error) => {
   const message = document.createElement('p');
   message.className = 'startup-error';
   message.setAttribute('role', 'alert');
-  message.textContent = 'No se ha podido iniciar la aplicación. Ciérrala o recarga la página y vuelve a intentarlo.';
+  message.textContent = 'No se ha podido iniciar la aplicación. ' + (IN_PROGRAM ? 'Cierra el programa y vuelve a abrirlo.' : 'Ciérrala o recarga la página y vuelve a intentarlo.');
   document.body.prepend(message);
 });

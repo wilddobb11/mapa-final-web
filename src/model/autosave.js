@@ -5,8 +5,8 @@
 // action of "Mis roles", so that a restart never shows an older version.
 
 // Timed writer of the store to storage: only what changed, never two saves at once, each kind
-// of problem reported once.
-export function createAutosave(store, storage, { getIntervalMs, onProblem, alreadyStored = false, timers = globalThis }) {
+// of problem reported once. `onWritten` runs after each write.
+export function createAutosave(store, storage, { getIntervalMs, onProblem, onWritten = () => {}, alreadyStored = false, timers = globalThis }) {
   let timer = null;
   let stopped = false;
   let inFlight = Promise.resolve(); // saves run one after another, never in parallel
@@ -52,6 +52,7 @@ export function createAutosave(store, storage, { getIntervalMs, onProblem, alrea
     last = result;
     if (result === 'saved') {
       written = now;
+      onWritten();
     } else if (result === 'conflict') {
       stop();
       problem('conflict');

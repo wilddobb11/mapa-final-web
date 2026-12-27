@@ -13,7 +13,8 @@
     "bench:browser": "npm run build && node bench/browser/run.js",
     "server": "supabase start",
     "test:server": "node supabase/tests/run.js",
-    "test:accounts": "node e2e/accounts.js"
+    "test:accounts": "node e2e/accounts.js",
+    "test:program": "node e2e/program.js"
   },
   "devDependencies": {
     "fake-indexeddb": "^6.2.9",

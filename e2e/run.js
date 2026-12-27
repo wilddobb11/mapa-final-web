@@ -333,26 +333,6 @@ group('entrance: as a guest, once', { entrance: true }, async (s) => {
   expect((await s.names()).length === 8, 'the role does not open with the mouse');
 });
 
-// The program for Windows, which has no accounts yet. With them, see accounts.js.
-const inProgram = () => void ((window.chrome ??= {}).webview = { postMessage() {}, addEventListener() {} });
-group('entrance: in the .exe the accounts are shown but not available', { entrance: true, init: inProgram }, async (s) => {
-  const labels = () => s.page.$$eval('#entrance label', (l) => l.map((e) => e.textContent).join());
-  const off = () => s.$('#entrance form', (f) => [...f.elements].every((e) => e.matches(':disabled')));
-  expect((await s.text('#entrance [role=status]')).includes('aún no están disponibles'), 'it does not say so');
-  expect((await labels()) === 'Correo,Contraseña' && (await off()), 'log in');
-  await s.press('Crear cuenta', '#entrance');
-  expect((await labels()) === 'Correo,Contraseña,Repite la contraseña' && (await off()), 'create an account');
-  await s.press('Ya tengo cuenta', '#entrance');
-  await s.press('He olvidado la contraseña', '#entrance');
-  expect((await labels()) === 'Correo' && (await off()), 'recover the password');
-  for (const width of [1366, 360]) {
-    await s.page.setViewport({ width, height: 600 });
-    await s.settle();
-    const wide = await s.page.evaluate(() => [...document.querySelectorAll('#entrance *')].filter((e) => e.offsetParent && e.getBoundingClientRect().right > innerWidth + 1).length);
-    expect(wide === 0, `out of the window at ${width}`);
-  }
-});
-
 group('my roles: first start', { fresh: true, home: true }, async (s) => {
   expect((await s.text('#home h1')) === 'Mis roles', 'another title');
   expect((await s.cards()).join() === 'Ejemplo', 'the example is not the only card');

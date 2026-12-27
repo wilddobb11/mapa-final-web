@@ -1,5 +1,7 @@
 // What went wrong with the server, in Spanish. The text of the server is never shown.
 
+import { IN_PROGRAM } from './config.js';
+
 const MESSAGES = {
   invalid_credentials: 'El correo o la contraseña no son correctos.',
   email_not_confirmed: 'Falta confirmar el correo: abre el enlace que te enviamos. Si no lo encuentras, crea la cuenta otra vez y te enviaremos otro.',
@@ -14,7 +16,7 @@ const MESSAGES = {
   offline: 'No hay conexión con el servidor.',
   conflict: 'Este rol ha cambiado en otro ordenador. Pulsa «Guardar» para decidir con cuál te quedas.',
   deleted: 'Este rol se ha eliminado en otro ordenador. Pulsa «Guardar» para decidir qué haces.',
-  newer_version: 'Este rol se guardó con una versión más nueva de la aplicación. Recarga la página para tenerla.',
+  newer_version: `Este rol se guardó con una versión más nueva de la aplicación. ${IN_PROGRAM ? 'Consigue la versión nueva del programa.' : 'Recarga la página para tenerla.'}`,
   unreadable: 'Este rol no se puede leer. Sigue guardado en la nube, sin cambios.',
   missing_image: 'Falta una imagen de este rol en la nube. Inténtalo otra vez dentro de un rato.',
   limit_name: 'El nombre del rol es demasiado largo: admite 200 caracteres.',

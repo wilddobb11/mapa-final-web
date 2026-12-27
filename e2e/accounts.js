@@ -7,6 +7,7 @@ import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import puppeteer from 'puppeteer-core';
 import { PASSWORD, localServer, newAccount, sql } from '../supabase/tests/server.js';
+import { expect, handle, linkFor as linkOf, newEmail } from './accountPage.js';
 
 const CHROME = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const PAGE = 'http://127.0.0.1:55399/'; // the address allowed in supabase/config.jsonc
@@ -19,31 +20,14 @@ if (!server) {
   console.error('The local server is not running: npm run server');
   process.exit(1);
 }
-execSync(`npx vite build --outDir ${OUT} --emptyOutDir --logLevel warn`, {
-  env: { ...process.env, VITE_SUPABASE_URL: server.url, VITE_SUPABASE_KEY: server.key, VITE_PAGE_URL: PAGE },
-  stdio: 'inherit',
-});
-const html = readFileSync(`${OUT}/index.html`);
-const web = createServer((_, res) => res.setHeader('Content-Type', 'text/html; charset=utf-8').end(html)).listen(55399, '127.0.0.1');
-
-function expect(condition, message) {
-  if (!condition) throw new Error(message);
+function build(folder, url, key) {
+  execSync(`npx vite build --outDir ${folder} --emptyOutDir --logLevel warn`, { env: { ...process.env, VITE_SUPABASE_URL: url, VITE_SUPABASE_KEY: key, VITE_PAGE_URL: PAGE }, stdio: 'inherit' });
+  return readFileSync(`${folder}/index.html`);
 }
-let made = 0;
-const newEmail = () => `w${process.pid}-${++made}@example.test`;
-
-// The link of the newest email to that address, waiting for it.
-async function linkFor(email, after = 0) {
-  for (let i = 0; i < 40; i++) {
-    const found = await (await fetch(`${server.mail}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`)).json();
-    if (found.messages.length > after) {
-      const text = (await (await fetch(`${server.mail}/api/v1/message/${found.messages[0].ID}`)).json()).HTML;
-      return /href="([^"]*verify[^"]*)"/.exec(text)[1].replaceAll('&amp;', '&');
-    }
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  throw new Error(`no email for ${email}`);
-}
+const html = build(OUT, server.url, server.key);
+const alone = build(`${OUT}-none`, '', ''); // without a project of accounts, at /alone
+const linkFor = (email, after) => linkOf(server, email, after);
+const web = createServer((req, res) => res.setHeader('Content-Type', 'text/html; charset=utf-8').end(req.url === '/alone' ? alone : html)).listen(55399, '127.0.0.1');
 
 // A person: a browser context with one tab. `init` runs in the page before it loads.
 async function person(browser, { init, width = 1366 } = {}) {
@@ -75,115 +59,8 @@ async function person(browser, { init, width = 1366 } = {}) {
     const requests = [];
     page.on('request', (r) => r.url().startsWith(server.url) && r.method() !== 'OPTIONS' && requests.push(r.url()));
     await page.goto(url);
-    const shown = (selector) => page.$eval(selector, (e) => !e.hidden);
-    const until = (selector, visible, what) =>
-      page.waitForFunction((q, v) => document.querySelector(q).hidden !== v, { timeout: 8000 }, selector, visible).catch(() => Promise.reject(new Error(what)));
     await page.waitForSelector('#home h1');
-    return {
-      page,
-      requests,
-      shown,
-      atHome: () => until('#entrance', false, 'it does not enter'),
-      // The names of the cards.
-      roles: () => page.$$eval('#home .role-open', (all) => all.map((b) => b.textContent)),
-      // Makes a role, named by the answer to the question, and leaves it open.
-      async create() {
-        await page.evaluate(() => [...document.querySelectorAll('#home button')].find((b) => b.textContent === 'Crear rol').click());
-        await until('#home', false, 'the role is not open');
-      },
-      async back() {
-        await page.$eval('[aria-label="Mis roles"]', (b) => b.click()); // not the mouse: two quick clicks at a point count as one
-        await until('#home', true, 'it does not go back');
-      },
-      atEntrance: () => until('#entrance', true, 'it does not show the entrance'),
-      press: (text, root = 'body') =>
-        page.evaluate(
-          (text, root) => {
-            const scope = document.querySelector('dialog[open]') ?? document.querySelector(root);
-            const b = [...scope.querySelectorAll('button')].find((x) => x.textContent.trim() === text && x.getClientRects().length);
-            if (!b) throw new Error(`no button ${text}`);
-            b.click();
-          },
-          text,
-          root,
-        ),
-      // Types in the fields in order and sends with Enter.
-      async fill(...values) {
-        const inputs = await page.$$('#entrance form input');
-        expect(inputs.length === values.length, `${inputs.length} fields`);
-        for (const [i, value] of values.entries()) {
-          await inputs[i].click({ count: 3 });
-          await page.keyboard.press('Backspace');
-          await page.keyboard.type(value);
-        }
-        await page.keyboard.press('Enter');
-      },
-      async says(text) {
-        await page
-          .waitForFunction((t) => document.querySelector('#entrance [role=status]').textContent.includes(t), { timeout: 20000 }, text)
-          .catch(async () => Promise.reject(new Error(`expected "${text}", says "${await page.$eval('#entrance [role=status]', (e) => e.textContent)}"`)));
-      },
-      account: () => page.$eval('#home .to-entrance', (b) => b.textContent),
-      // Goes in with an account, and says no to copying the roles of the guest.
-      async logIn(email) {
-        await this.fill(email, PASSWORD);
-        await this.atHome();
-        await until('#home', true, 'not in "Mis roles"');
-      },
-      openRole: async (name) => {
-        await page.waitForFunction((n) => [...document.querySelectorAll('#home .role-open')].some((b) => b.textContent === n), { timeout: 10000 }, name).catch(() => Promise.reject(new Error(`no card ${name}`)));
-        await page.evaluate((n) => [...document.querySelectorAll('#home .role-open')].find((b) => b.textContent === n).click(), name);
-        await until('#home', false, 'the role is not open');
-      },
-      async addCharacter(name) {
-        const input = await page.$('.add-row input');
-        if (!input || !(await input.isVisible())) await page.click('[title="Añadir personaje"]');
-        await page.waitForSelector('.add-row input', { visible: true, timeout: 5000 });
-        await page.type('.add-row input', name);
-        await page.keyboard.press('Enter');
-      },
-      characters: () => page.$$eval('.character-list li', (all) => all.map((li) => li.textContent.trim())),
-      state: () => page.$eval('#unsaved', (e) => e.textContent),
-      stateIs: (text) => page.waitForFunction((t) => document.querySelector('#unsaved').textContent === t, { timeout: 25000 }, text).catch(async () => Promise.reject(new Error(`expected "${text}", says "${await page.$eval('#unsaved', (e) => `${e.textContent}: ${e.title}`)}"`))),
-      dialog: (text) => page.waitForFunction((t) => document.querySelector('dialog[open]')?.textContent.includes(t), { timeout: 15000 }, text).catch(() => Promise.reject(new Error(`no dialog "${text}"`))),
-      // Looks at the cloud now, as when the connection comes back.
-      look: () => page.evaluate(() => void window.dispatchEvent(new Event('online'))),
-      async save() {
-        await this.press('Guardar', '#topbar');
-        await this.stateIs('Guardado');
-      },
-      // Imports a file in the page, made there by `make`.
-      importRole: async (make, ...args) => {
-        await page.evaluate(`(async () => {
-          const text = await (${make})(...${JSON.stringify(args)});
-          const input = document.querySelector('input[accept*=json]');
-          const files = new DataTransfer();
-          files.items.add(new File([text], 'x.json', { type: 'application/json' }));
-          input.files = files.files;
-          input.dispatchEvent(new Event('change'));
-        })()`);
-        await until('#home', false, 'the file is not open');
-      },
-      // The file "Exportar…" gives of the open role.
-      exported: () =>
-        page.evaluate(async () => {
-          const blobs = [];
-          const create = URL.createObjectURL;
-          URL.createObjectURL = (blob) => (blobs.push(blob), create.call(URL, blob));
-
-          [...document.querySelectorAll('.menu-bar button')].find((b) => b.textContent === 'Archivo').click();
-          [...document.querySelectorAll('.menu button')].filter((b) => b.textContent === 'Exportar…')[0].click();
-          for (let i = 0; i < 100 && !blobs.length; i++) await new Promise((r) => setTimeout(r, 50));
-          URL.createObjectURL = create;
-          return JSON.parse(await blobs[0].text());
-        }),
-      cardNote: (name) => page.evaluate((n) => [...document.querySelectorAll('.role-card')].find((c) => c.querySelector('.role-open').textContent === n)?.querySelector('.role-unsaved')?.textContent ?? '', name),
-      async menuOf(name, label) {
-        await page.evaluate((n) => [...document.querySelectorAll('.role-card')].find((c) => c.querySelector('.role-open').textContent === n).querySelector('.role-more').click(), name);
-        await page.evaluate((l) => [...document.querySelectorAll('.context-menu button')].find((b) => b.textContent === l).click(), label);
-      },
-      cards: (n) => page.waitForFunction((k) => document.querySelectorAll('.role-card').length === k, { timeout: 10000 }, n).catch(async () => Promise.reject(new Error(`expected ${n} cards, ${await page.$$eval('.role-card', (c) => c.length)}`))),
-    };
+    return { requests, ...handle(page) };
   }
   return Object.assign(self, { tab, errors, dialogs, pages: () => context.pages() });
 }
@@ -637,11 +514,24 @@ const checks = {
     await s.atHome();
     expect(p.errors.length === 0, p.errors.join());
   },
-  'in the Windows program the accounts are still disabled': async (browser) => {
-    const p = await person(browser, { init: () => { window.chrome = { webview: { postMessage() {}, addEventListener() {} } }; } });
-    const s = await p.tab();
+  'in a build without a project the accounts are shown but not available': async (p) => {
+    const s = await p.tab(`${PAGE}alone`);
+    const labels = () => s.page.$$eval('#entrance label', (l) => l.map((e) => e.textContent).join());
+    const off = () => s.page.$eval('#entrance form', (f) => [...f.elements].every((e) => e.matches(':disabled')));
     await s.says('aún no están disponibles');
-    expect(await s.page.$eval('#entrance form', (f) => [...f.elements].every((e) => e.matches(':disabled'))), 'enabled');
+    expect((await labels()) === 'Correo,Contraseña' && (await off()), 'log in');
+    await s.press('Crear cuenta', '#entrance');
+    expect((await labels()) === 'Correo,Contraseña,Repite la contraseña' && (await off()), 'create an account');
+    await s.press('Ya tengo cuenta', '#entrance');
+    await s.press('He olvidado la contraseña', '#entrance');
+    expect((await labels()) === 'Correo' && (await off()), 'recover the password');
+    for (const width of [1366, 360]) {
+      await s.page.setViewport({ width, height: 600 });
+      const wide = await s.page.evaluate(() => [...document.querySelectorAll('#entrance *')].filter((e) => e.offsetParent && e.getBoundingClientRect().right > innerWidth + 1).length);
+      expect(wide === 0, `out of the window at ${width}`);
+    }
+    await s.press('Entrar como invitado');
+    await s.atHome();
   },
 };
 
