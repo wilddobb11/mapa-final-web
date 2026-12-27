@@ -1,6 +1,6 @@
 # Accounts and roles in the cloud: design
 
-State: approved by the user 2026-12-26, with the limits and the Supabase library. Phase 1 is built and approved ([plan](../plans/2026-12-26-my-roles.md)); phase 2 has its [plan](../plans/2026-12-26-accounts.md), and the entrance of phase 2 is drawn with the accounts disabled.
+State: approved by the user 2026-12-26, with the limits and the Supabase library. Phase 1 is built and approved ([plan](../plans/2026-12-26-my-roles.md)); phase 2 too ([plan](../plans/2026-12-26-accounts.md)); phase 3 has its [plan](../plans/2026-12-27-cloud-roles.md).
 
 "Role" here is what the app calls a "lista" today. Lines marked *(call)* were decided by the builder, not by the user.
 
