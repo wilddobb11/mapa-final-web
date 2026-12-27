@@ -144,6 +144,7 @@ const checks = {
     await s.press('He olvidado la contraseña', '#entrance');
     await s.fill(email);
     await s.says('te hemos enviado un enlace');
+    await s.says('espera una hora y pídelo una sola vez');
     const c = await p.tab(await linkFor(email));
     await c.atEntrance();
     expect((await c.page.$$('#entrance form input')).length === 2, 'it does not ask for the new password');

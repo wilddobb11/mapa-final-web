@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-State: written 2026-12-27, waiting for the user's approval. Nothing is built.
+State: approved by the user 2026-12-27. In progress.
 
 **Goal:** With an account, "Mis roles" shows the roles of the cloud on any computer, and they save themselves, images included, without losing work when the connection fails or two computers change the same role.
 
