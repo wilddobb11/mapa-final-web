@@ -22,15 +22,20 @@ export function smallerImage(png, webp) {
   return webp.startsWith('data:image/webp') && webp.length < png.length ? webp : png;
 }
 
+// Any image drawn at a size, as the lightest data address.
+export function encodeImage(source, width, height) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  canvas.getContext('2d').drawImage(source, 0, 0, width, height);
+  return smallerImage(canvas.toDataURL('image/png'), canvas.toDataURL('image/webp', WEBP_QUALITY));
+}
+
 // Reads and resizes a background image.
 export async function readBackground(file) {
   const bitmap = await createImageBitmap(file);
   const [width, height] = fitSize(bitmap.width, bitmap.height);
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  canvas.getContext('2d').drawImage(bitmap, 0, 0, width, height);
+  const dataUrl = encodeImage(bitmap, width, height);
   bitmap.close();
-  const dataUrl = smallerImage(canvas.toDataURL('image/png'), canvas.toDataURL('image/webp', WEBP_QUALITY));
   return { dataUrl, width, height };
 }

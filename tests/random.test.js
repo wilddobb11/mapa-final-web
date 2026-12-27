@@ -12,6 +12,7 @@ import { addFog, coverAll, revealAll, applyFog, makeStroke } from '../src/model/
 import { addMark, eraseMarks, moveMark, removeMark, setFill, drawingOf } from '../src/model/drawing.js';
 import { planApply, applyChanges } from '../src/model/apply.js';
 import { serializeRole, parseRole } from '../src/model/fileFormat.js';
+import { toCloud, fromCloud } from '../src/cloud/roleContent.js';
 import { addAttribute, renameAttribute, removeAttribute, addCategory, updateCategory, removeCategory, assign } from '../src/model/attributes.js';
 import { addMission, updateMission, deleteMission, closeMission, reopenMission } from '../src/model/missions.js';
 
@@ -293,13 +294,18 @@ describe('random campaigns', () => {
     });
   }, 120000);
 
-  it.each(seeds(1001, 4))('the file gives back the same list (seed %i)', async (seed) => {
+  it.each(seeds(1001, 4))('the file and the cloud give back the same list (seed %i)', async (seed) => {
     await campaign(seed, 300, async (store) => {
       const role = store.activeRole();
       const file = snapshot(role);
       const loaded = parseRole(JSON.parse(file));
       expect(snapshot(loaded)).toBe(file);
       sound(loaded);
+      const { text, images } = toCloud(role);
+      const back = fromCloud(text, { id: role.id, revision: 1, modifiedAt: 0, images });
+      expect(serializeRole(back)).toEqual(serializeRole(role));
+      expect(toCloud(back).text).toBe(text);
+      sound(back);
     });
   }, 120000);
 

@@ -14,8 +14,10 @@ const isIndex = (x, length) => Number.isInteger(x) && x >= 0 && x < length;
 export const isId = (x) => typeof x === 'string' && ID.test(x) && !(x in {});
 const isName = (x) => typeof x === 'string' && x.trim() !== '';
 
+const wholeImage = (id, { dataUrl, width, height }) => ({ datos: dataUrl, ancho: width, alto: height });
+
 // What the file holds for the whole role, and a function giving the map fields of each scene.
-export function serializeMaps(role, characterIndex, drawings) {
+export function serializeMaps(role, characterIndex, drawings, imageData = wholeImage) {
   const mapIndex = new Map(role.maps.map((m, i) => [m.id, i]));
   const images = [];
   const imageIndex = new Map();
@@ -26,9 +28,8 @@ export function serializeMaps(role, characterIndex, drawings) {
   const writeImage = (id) => {
     if (id === null) return null;
     if (!imageIndex.has(id)) {
-      const { dataUrl, width, height } = role.images[id];
       imageIndex.set(id, images.length);
-      images.push({ datos: dataUrl, ancho: width, alto: height });
+      images.push(imageData(id, role.images[id]));
     }
     return imageIndex.get(id);
   };
@@ -90,11 +91,11 @@ export function parseMaps(role, data, characterIds, fail, drawingOfLayer) {
   const characters = (x, what) =>
     list(x, what).map((i) => (isIndex(i, characterIds.length) ? characterIds[i] : fail(`${what} tiene un personaje que no existe.`)));
 
+  // The cloud gives each image its id, to find its file; the exported file does not.
   const imageIds = list(data.imagenes, '"imagenes"').map((image, i) => {
-    const { datos, ancho, alto } = isObject(image) ? image : {};
+    const { id = crypto.randomUUID(), datos, ancho, alto } = isObject(image) ? image : {};
     const side = (n) => Number.isInteger(n) && n > 0 && n <= MAX_SIDE;
-    if (typeof datos !== 'string' || !IMAGE.test(datos) || !side(ancho) || !side(alto)) fail(`La imagen ${i + 1} no es válida.`);
-    const id = crypto.randomUUID();
+    if (typeof datos !== 'string' || !IMAGE.test(datos) || !side(ancho) || !side(alto) || !isId(id) || Object.hasOwn(role.images, id)) fail(`La imagen ${i + 1} no es válida.`);
     role.images[id] = { dataUrl: datos, width: ancho, height: alto };
     return id;
   });

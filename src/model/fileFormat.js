@@ -12,7 +12,7 @@ import { serializeAttributes, parseAttributes } from './fileAttributes.js';
 
 const FORMAT = 'matriz-relaciones';
 // Version 8 adds attributes; 7 gives each map layer an opacity, in place of "faded"; 6 adds missions; versions 1 (one matrix), 2 (timeline), 3 (maps), 4 (fog) and 5 (drawings) load too.
-const VERSION = 8;
+export const VERSION = 8;
 
 // A file that cannot be loaded; its message is shown to the user.
 export class FileFormatError extends Error {
@@ -24,14 +24,15 @@ export class FileFormatError extends Error {
 
 // Relations are written sparse, and a table shared by several scenes is written once.
 // Characters, tables and statuses are referred to by their index in the file.
-export function serializeRole(role) {
+// `imageData(id, image)` is how an image is written; the cloud keeps them apart.
+export function serializeRole(role, imageData) {
   const ids = role.characters.map((c) => c.id);
   const characterIndex = new Map(ids.map((id, i) => [id, i]));
   const statusIndex = new Map(role.statusDefs.map((d, i) => [d.id, i]));
   const tableIndex = new Map();
   const tables = [];
   const drawings = serializeDrawings();
-  const maps = serializeMaps(role, characterIndex, drawings);
+  const maps = serializeMaps(role, characterIndex, drawings, imageData);
   const fog = serializeFog(role, characterIndex, statusIndex);
   const attributes = serializeAttributes(role);
   const scenes = role.scenes.map((scene) => {
