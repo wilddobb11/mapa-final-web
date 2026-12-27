@@ -13,8 +13,8 @@ if (!server) {
 }
 
 const list = (n, make = () => ({})) => Array.from({ length: n }, (_, i) => make(i));
-const content = ({ name = 'Rol', characters = 1, scenes = 1, maps = 0, extra } = {}) =>
-  JSON.stringify({ formato: 'matriz-relaciones', version: 8, nombre: name, personajes: list(characters), escenas: list(scenes), mapas: list(maps), ...(extra && { extra }) });
+const content = ({ name = 'Rol', characters = 1, scenes = 1, maps = 0, images, extra } = {}) =>
+  JSON.stringify({ formato: 'matriz-relaciones', version: 8, nombre: name, personajes: list(characters), escenas: list(scenes), mapas: list(maps), ...(images && { imagenes: images.map((id) => ({ id, ancho: 1, alto: 1, bytes: 100 })) }), ...(extra && { extra }) });
 // A role whose text takes exactly `bytes`.
 const sized = (bytes) => {
   const base = content({ extra: 'x' }).length - 1;
@@ -58,13 +58,13 @@ const checks = {
     expect((await nobody.client.rpc('delete_role', { p_id: id })).error, 'delete');
     expect((await allow(nobody, id, 'x', 10)).error, 'allow');
     expect((await nobody.client.rpc('my_usage')).error, 'usage');
-    expect((await upload(nobody, `${a.id}/${id}/x.png`, png(100))).error, 'upload');
+    expect((await upload(nobody, `${a.id}/${id}/x`, png(100))).error, 'upload');
     expect(ok(await nobody.client.rpc('registration_open'), 'open') === true, 'registration');
   },
   'an account does not reach the other one': async () => {
     const { a, id } = await withRole(content({ name: 'Secreto' }));
     ok(await allow(a, id, 'fondo', 100), 'allow');
-    const path = `${a.id}/${id}/fondo.png`;
+    const path = `${a.id}/${id}/fondo`;
     ok(await upload(a, path, png(100)), 'upload');
     const b = await newAccount(server);
     for (const table of ['roles', 'images']) denied(await b.client.from(table).select('*'), table);
@@ -74,12 +74,11 @@ const checks = {
     ok(await save(b, id, content({ name: 'Mío' })), 'same id');
     ok(await b.client.rpc('delete_role', { p_id: id }), 'delete own');
     refused(await b.client.rpc('delete_role', { p_id: id }), 'not_found');
-    refused(await allow(b, id, 'otra', 100), 'not_found');
     const files = b.client.storage.from('images');
     expect((await files.download(path)).error, 'download');
     denied(await files.list(`${a.id}/${id}`), 'list');
     denied(await files.remove([path]), 'remove');
-    expect((await upload(b, `${a.id}/${id}/otra.png`, png(100))).error, 'upload');
+    expect((await upload(b, `${a.id}/${id}/otra`, png(100))).error, 'upload');
     expect((await upload(b, path, png(100), { upsert: true })).error, 'replace');
     expect((await files.createSignedUrl(path, 60)).error, 'signed address');
     const mine = ok(await a.client.from('roles').select('name,revision'), 'read');
@@ -106,7 +105,7 @@ const checks = {
   'only the functions of the app can be called': async () => {
     const names = sql(`select string_agg(p.proname, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute')`);
-    expect(names === 'allow_image,delete_role,image_allowed,my_usage,registration_open,save_role', names);
+    expect(names === 'allow_image,delete_role,image_allowed,image_unused,my_usage,registration_open,save_role,unused_files', names);
     const open = sql(`select string_agg(p.proname, ',') from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')`);
     expect(open === 'registration_open', open);
@@ -162,11 +161,11 @@ const checks = {
   },
   'images: only with permission, of the size and type said, never replaced': async () => {
     const { a, id } = await withRole();
-    const path = (name) => `${a.id}/${id}/${name}.png`;
+    const path = (name) => `${a.id}/${id}/${name}`;
     expect((await upload(a, path('sin'), png(100))).error, 'without permission');
     ok(await allow(a, id, 'uno', 100), 'allow');
-    expect((await upload(a, `${a.id}/uno.png`, png(100))).error, 'another folder');
-    expect((await upload(a, `${path('uno')}/x.png`, png(100))).error, 'below it');
+    expect((await upload(a, `${a.id}/uno`, png(100))).error, 'another folder');
+    expect((await upload(a, `${path('uno')}/x`, png(100))).error, 'below it');
     expect((await upload(a, path('uno'), new Blob(['<script>'], { type: 'text/html' }), { contentType: 'text/html' })).error, 'another type');
     expect((await upload(a, path('uno'), png(2 * MB + 1))).error, 'over 2 MB');
     ok(await upload(a, path('uno'), png(100)), 'upload');
@@ -177,12 +176,16 @@ const checks = {
     refused(await allow(a, id, 'grande', 2 * MB + 1), 'limit_image_bytes');
     for (const size of [0, -5, null]) refused(await allow(a, id, 'mal', size), 'bad_image');
     for (const name of ['', '../x', 'a/b', 'x'.repeat(65), null]) refused(await allow(a, id, name, 100), 'bad_image');
-    ok(await allow(a, id, 'uno', 100), 'asking again for one already there');
+    expect(ok(await allow(a, id, 'uno', 100), 'asking again') === false, 'it asks for one already there');
+    expect(ok(await allow(a, id, 'foto', 100), 'WebP') === true, 'it does not ask for a new one');
+    ok(await upload(a, path('foto'), new Blob(['RIFF'], { type: 'image/webp' }), { contentType: 'image/webp' }), 'WebP');
+    ok(await allow(a, id, 'gif', 100), 'allow');
+    expect((await upload(a, path('gif'), new Blob(['GIF89a'], { type: 'image/gif' }), { contentType: 'image/gif' })).error, 'GIF');
     ok(await upload(a, path('dos'), png(2 * MB)).then(async (r) => (r.error ? (ok(await allow(a, id, 'dos', 2 * MB), 'allow'), upload(a, path('dos'), png(2 * MB))) : r)), '2 MB');
   },
   'the space of the account counts the real size of the images': async () => {
     const { a, id } = await withRole();
-    const path = (name) => `${a.id}/${id}/${name}.png`;
+    const path = (name) => `${a.id}/${id}/${name}`;
     const usage = async () => ok(await a.client.rpc('my_usage'), 'usage').bytes;
     const start = await usage();
     ok(await allow(a, id, 'falsa', 1), 'allow');
@@ -201,10 +204,53 @@ const checks = {
     ok(await a.client.storage.from('images').remove(paths), 'remove');
     expect((await usage()) === 0, `after removing: ${await usage()}`);
   },
+  'images go before the role that names them, and a role cannot name one that is not there': async () => {
+    const a = await newAccount(server);
+    const id = randomUUID();
+    refused(await save(a, id, content({ images: ['mapa'] })), 'missing_image');
+    ok(await allow(a, id, 'mapa', 100), 'allow, without role');
+    refused(await save(a, id, content({ images: ['mapa'] })), 'missing_image', 'not uploaded yet:');
+    ok(await upload(a, `${a.id}/${id}/mapa`, png(100)), 'upload');
+    ok(await save(a, id, content({ images: ['mapa'] })), 'save');
+    const b = await newAccount(server);
+    refused(await save(b, id, content({ images: ['mapa'] })), 'missing_image', 'of another account:');
+  },
+  'only files that nothing uses are given to remove, and only those can be removed': async () => {
+    const a = await newAccount(server);
+    const b = await newAccount(server);
+    const id = randomUUID();
+    const path = (name) => `${a.id}/${id}/${name}`;
+    const unused = async (who = a) => ok(await who.client.rpc('unused_files'), 'unused').map((x) => x.split('/')[2]).sort().join();
+    const remove = (...names) => a.client.storage.from('images').remove(names.map(path));
+    const old = () => sql(`update public.images set created_at = now() - interval '2 hours' where owner = '${a.id}'`);
+    for (const name of ['usada', 'vieja']) {
+      ok(await allow(a, id, name, 100), 'allow');
+      ok(await upload(a, path(name), png(100)), 'upload');
+    }
+    expect((await unused()) === '', 'being uploaded, before the role');
+    ok(await save(a, id, content({ images: ['usada', 'vieja'] })), 'save');
+    old();
+    expect((await unused()) === '', 'in use');
+    denied(await remove('usada'), 'removing one in use');
+    ok(await save(a, id, content({ images: ['usada'] }), 1), 'one less');
+    ok(await allow(a, id, 'nueva', 100), 'allow');
+    ok(await upload(a, path('nueva'), png(100)), 'upload');
+    expect((await unused()) === 'vieja', await unused());
+    expect((await unused(b)) === '', 'those of another account');
+    denied(await b.client.storage.from('images').remove([path('vieja')]), 'removed by another account');
+    expect(ok(await remove('vieja', 'usada', 'nueva'), 'remove').length === 1, 'it removed more');
+    // Back with undo: it is asked for again.
+    refused(await save(a, id, content({ images: ['usada', 'vieja'] }), 2), 'missing_image');
+    expect(ok(await allow(a, id, 'vieja', 100), 'allow') === true, 'it says it is there');
+    const paths = ok(await a.client.rpc('delete_role', { p_id: id }), 'delete');
+    expect(paths.length === 2 && (await unused()) === 'nueva,usada', 'of a deleted role, at once');
+    ok(await a.client.storage.from('images').remove(paths), 'remove');
+    expect((await unused()) === '' && ok(await a.client.rpc('my_usage'), 'usage').bytes === 0, 'something was left');
+  },
   'an address to upload later, which would skip the rules, is not given': async () => {
     const { a, id } = await withRole();
     ok(await allow(a, id, 'luego', 1), 'allow');
-    expect((await a.client.storage.from('images').createSignedUploadUrl(`${a.id}/${id}/luego.png`)).error, 'given');
+    expect((await a.client.storage.from('images').createSignedUploadUrl(`${a.id}/${id}/luego`)).error, 'given');
   },
   'the text of the roles has its own total, and the name a maximum': async () => {
     const a = await newAccount(server);
@@ -222,7 +268,7 @@ const checks = {
     expect(results.filter((r) => !r.error).length === 10, `${results.filter((r) => !r.error).length} waiting`);
     refused(results.find((r) => r.error), 'too_many_images');
     sql(`update public.images set created_at = now() - interval '2 hours' where owner = '${a.id}'`);
-    expect((await upload(a, `${a.id}/${id}/w0.png`, png(10))).error, 'an expired permission');
+    expect((await upload(a, `${a.id}/${id}/w0`, png(10))).error, 'an expired permission');
     ok(await allow(a, id, 'nueva', 1), 'after they expire');
   },
   'signing up again does not tell that the email has an account': async () => {
