@@ -1,4 +1,4 @@
-// Attributes of a list ("bando") and their colored categories ("Aliado"), which character is in
+// Attributes of a role ("bando") and their colored categories ("Aliado"), which character is in
 // which category, and what the rest of the app reads from that: a character's color and properties.
 // `role.attributes` is [{ id, name, categories: [{ id, name, color }] }] and `character.categories` is
 // { attributeId: categoryId }; both are replaced on change, never mutated. `role.colorBy` is the attribute
@@ -23,7 +23,7 @@ function findCategory(attribute, id) {
   return category;
 }
 
-// The trimmed name, not empty and not used by another one of the list (ignoring case).
+// The trimmed name, not empty and not used by another one of the role (ignoring case).
 function validName(list, name, ignoreId, messages) {
   const trimmed = typeof name === 'string' ? name.trim() : '';
   if (!trimmed) throw new RoleError(messages.empty);

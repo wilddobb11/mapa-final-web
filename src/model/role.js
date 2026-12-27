@@ -1,4 +1,4 @@
-// A role (one list): characters, the relations between them, positions and statuses.
+// A role: characters, the relations between them, positions and statuses.
 // All edits go through here (and the sibling model files) so undo can record them.
 
 import { note } from './journal.js';

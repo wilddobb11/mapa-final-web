@@ -350,6 +350,11 @@ group('my roles: export and import', { home: true }, async (s) => {
   expect((await s.$('#home', (e) => e.hidden)) && (await s.names()).length === 8, 'the imported role is not open');
   await s.goHome();
   expect((await s.cards()).length === 3, 'the imported role has no card');
+  // Over 1 MB the loading screen shows at once, and gives back what it blocked.
+  await s.upload('.json', 'large.json', file + ' '.repeat(1100000));
+  await s.page.click('#tab-matrix');
+  await s.settle();
+  expect(await s.$('#matrix', (e) => !e.hidden), 'the mouse does not reach the app after a large file');
 });
 
 group('my roles: back and forth', {}, async (s) => {
@@ -2536,7 +2541,7 @@ group('attributes in the search, the missions and the CSV', {}, async (s) => {
   await s.press('Borrar el atributo bando');
   await s.press('Cerrar');
   const archived = await card();
-  expect(archived.replace(' (ya no existe en la lista)', '') === closed && archived !== closed, `archived: ${archived}`);
+  expect(archived.replace(' (ya no existe en el rol)', '') === closed && archived !== closed, `archived: ${archived}`);
   await s.press('Cerrar');
   await s.undo();
 

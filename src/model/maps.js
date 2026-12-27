@@ -10,7 +10,7 @@ const DEFAULT_COLOR = '#777777';
 // "Atenuada" is read at FADED_OPACITY.
 export const MIN_OPACITY = 0.1;
 export const FADED_OPACITY = 0.35;
-// All the backgrounds a list saves. Beyond this the file could pass the browser's limit for one text.
+// All the backgrounds a role saves. Beyond this the file could pass the browser's limit for one text.
 const IMAGE_BUDGET = 300 * 1024 * 1024;
 const emptyView = () => ({ activeLayerId: null, layers: {}, opacity: {}, hidden: [], showAll: false, always: [] });
 
@@ -158,13 +158,13 @@ export function addImage(role, { dataUrl, width, height }) {
   return id;
 }
 
-// Sets or removes (null) the background image of a layer, within the size limit per list.
+// Sets or removes (null) the background image of a layer, within the size limit per role.
 export function setBackground(role, mapId, layerId, imageId) {
   if (imageId !== null && !role.images[imageId]) throw new RoleError('La imagen no existe.');
   editLayer(role, mapId, layerId, () => ({ imageId }));
   // Checked after the change, so replacing a background counts the old one only if a scene still uses it.
   if (imageId !== null && usedImageSize(role) > IMAGE_BUDGET) {
-    throw new RoleError('Los fondos de la lista superan los 300 MB. Quita alguno o usa imágenes más ligeras.');
+    throw new RoleError('Los fondos del rol superan los 300 MB. Quita alguno o usa imágenes más ligeras.');
   }
 }
 

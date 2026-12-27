@@ -283,17 +283,19 @@ The matrix still scrolls slower than on `master`: it shows about three times as 
 
 Marca cada línea al probarla y anota lo que viste cuando algo sea distinto.
 
-**Estado (2026-12-26):** secciones 1 a 5 y 7 a 9 comprobadas. La sección 6 se omitió. La sección 10 (arreglos de la revisión), la 11 (atributos y colores), la 12 (sugerencias del buscador), la 13 (atenuar las líneas lejanas) la 14 (la nueva interfaz de dibujo) y la 15 (la interfaz con el mapa primero) están pendientes con el `.exe` reconstruido.
+**Estado (2026-12-26):** secciones 1 a 5 y 7 a 9 comprobadas. La sección 6 se omitió. La sección 10 (arreglos de la revisión), la 11 (atributos y colores), la 12 (sugerencias del buscador), la 13 (atenuar las líneas lejanas), la 14 (la nueva interfaz de dibujo), la 15 (la interfaz con el mapa primero) y la 16 («Mis roles») están pendientes.
 
 ### Antes de empezar
 
+Puedes probar en la página, <https://wilddobb11.github.io/mapa-final-web/>, que empieza con el ejemplo y guarda en ese navegador, o en el `.exe`, que abre tus roles. Lo que sigue es para el `.exe`.
+
 El nuevo `.exe` usa los mismos datos que el anterior y los actualiza. Después, un `.exe` antiguo ya no puede abrirlos.
 
-1. Antes de abrir el nuevo, abre el `.exe` que usas ahora, elige cada una de tus listas y pulsa **Guardar**. Conserva esos archivos `.json` en un lugar seguro.
-2. Abre el nuevo `.exe` y comprueba que están tus listas.
-3. Haz las pruebas con los archivos de ejemplo, no con tus listas.
+1. Antes de abrir el nuevo, abre el `.exe` que usas ahora, elige cada una de tus listas (ahora se llaman roles) y pulsa **Guardar**. Conserva esos archivos `.json` en un lugar seguro.
+2. Abre el nuevo `.exe` y comprueba que en **Mis roles** hay una tarjeta por cada una.
+3. Haz las pruebas con los archivos de ejemplo, no con tus roles.
 
-Archivos de ejemplo: `prueba-mapa.json` (se abre con **Archivo › Cargar**) y `prueba-personajes.csv` (se abre con **Archivo › Importar**).
+Archivos de ejemplo: `prueba-mapa.json` (se abre con **Mis roles › Importar…**) y `prueba-personajes.csv` (se abre dentro de un rol, con **Archivo › Importar…**). Las secciones ya comprobadas nombran los botones de entonces: «Archivo › Cargar» y «Archivo › Nueva» están ahora en **Mis roles**.
 
 ### 1. Los cuatro fallos recién corregidos
 
@@ -430,3 +432,16 @@ Guarda tus listas antes: lo que guardes con esta versión no lo abre una anterio
 - [ ] En **Niebla**, usa **Aplicar a las siguientes ▾** con la capa y con el mapa.
 - [ ] En **Matriz**, pulsa una casilla: la relación se edita a la derecha, sin tapar la tabla.
 - [ ] Haz la ventana estrecha: la lista, el mapa y la ficha quedan uno debajo de otro y todo se puede pulsar.
+
+### 16. «Mis roles»
+
+- [ ] Abre la aplicación: sale **Mis roles**, con una tarjeta por rol. Los que ya tenías no dicen cuándo cambiaron hasta que los edites.
+- [ ] Pulsa una tarjeta: se abre el rol, con su nombre arriba. La primera vez sale también el tutorial.
+- [ ] Cambia algo y pulsa **‹ Mis roles**: su tarjeta es la primera, con «Modificado hace un momento» y «Sin guardar en archivo».
+- [ ] **Crear rol**: escribe un nombre; se abre vacío. Vuelve: tiene su tarjeta.
+- [ ] En **⋯**: **Cambiar nombre…** y **Duplicar**. Edita la copia y comprueba que el original sigue igual.
+- [ ] En **⋯**, **Exportar…**: se descarga el `.json`. Con **Importar…**, ábrelo: entra como un rol más.
+- [ ] En **⋯**, **Eliminar…**: si cancelas, no pasa nada; si aceptas, desaparece.
+- [ ] Entra en **Dibujar** o en **Niebla** y pulsa **‹ Mis roles**. Al volver al rol, ya no estás en ese modo y lo dibujado sigue ahí.
+- [ ] Empieza a cambiar un nombre en la ficha y, sin pulsar Intro, pulsa **‹ Mis roles**: el cambio queda.
+- [ ] Cierra la aplicación y ábrela: están todos. En la página, recargar dentro de un rol te deja en ese rol.

@@ -16,7 +16,7 @@ export const IMMEDIATE_SAVE_CHARACTERS = 500;
 // The same for long timelines: the file holds one table per distinct scene table.
 const IMMEDIATE_SAVE_CHARACTER_TABLES = 30000;
 
-// Large lists show the loading overlay at once when saved.
+// Large roles show the loading overlay at once when saved.
 export function saveLoadingOptions(role) {
   const tables = new Set(role.scenes.map((scene) => scene.tableId)).size;
   const large = role.characters.length > IMMEDIATE_SAVE_CHARACTERS || role.characters.length * tables > IMMEDIATE_SAVE_CHARACTER_TABLES;
@@ -64,15 +64,17 @@ export function createRoleFiles(store, { loading, onSaved, onLoaded }) {
     }
   }
 
-  const input = filePicker('.json,application/json', (file) =>
-    withLoading(loading, { message: 'Cargando archivo…', ...(file.size > IMMEDIATE_OVERLAY_BYTES && { delay: 0 }) }, async (task) => {
+  const input = filePicker('.json,application/json', async (file) => {
+    const loaded = await withLoading(loading, { message: 'Cargando archivo…', ...(file.size > IMMEDIATE_OVERLAY_BYTES && { delay: 0 }) }, async (task) => {
       const role = parseRoleFile(decodeCsv(await file.arrayBuffer()));
       // Placed before it enters the store: no undo step, not an unsaved change.
       await layoutIfUnplacedAsync(role, { signal: task.signal });
       store.addLoadedRole(role);
-      onLoaded?.(role);
-    }),
-  );
+      return role;
+    });
+    // After the loading screen, which gives back to the page what was blocked when it came.
+    if (loaded) onLoaded?.(loaded);
+  });
   document.body.append(input);
 
   return { save, load: () => input.click() };

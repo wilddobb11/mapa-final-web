@@ -133,3 +133,12 @@ Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 
 - [ ] "Aspecto" on both maps.
 - [ ] "Niebla" and "Dibujar" with their new toolbox and strip; the player view.
 - [ ] The `.exe` rebuilt with it opens your lists.
+
+## "Mis roles" (phase 1 of accounts and cloud)
+
+Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 16. On the page <https://wilddobb11.github.io/mapa-final-web/>; code on the local branch `cloud`.
+
+- [ ] The cards: opening, creating, renaming, duplicating, exporting, importing, deleting.
+- [ ] "‹ Mis roles" from each view and mode; a reload inside a role.
+- [ ] The tutorial, with its texts on roles.
+- [ ] The `.exe` rebuilt with it shows a card for each of your lists.

@@ -50,7 +50,7 @@ const MESSAGES = {
   lostImages: 'No se ha encontrado alguno de los fondos de mapa guardados. Todo lo demás se ha cargado; vuelve a poner el fondo en «Mapas» › «Capas».',
   damaged: (names) =>
     `No se ha podido recuperar del autoguardado: ${names.map((n) => `«${n || 'sin nombre'}»`).join(', ')}. ` +
-    'Las demás listas se han cargado y se ha guardado una copia sin modificar en el navegador.',
+    'Los demás roles se han cargado y se ha guardado una copia sin modificar en el navegador.',
   unavailable: 'El autoguardado no está disponible en este navegador. Usa «Guardar» para no perder tus cambios.',
   failed: 'No se ha podido autoguardar. Usa «Guardar» para no perder tus cambios.',
   conflict:
@@ -127,7 +127,7 @@ async function main() {
   const loading = createLoading();
   let started;
   try {
-    started = await withLoading(loading, { message: 'Cargando tus listas…' }, startup);
+    started = await withLoading(loading, { message: 'Cargando tus roles…' }, startup);
   } catch (error) {
     console.error(error);
     started = { storage: null, initial: readLegacy(), alreadyStored: false, notice: 'unavailable' }; // read-only

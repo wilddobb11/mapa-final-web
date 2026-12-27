@@ -32,11 +32,11 @@ const STEPS = [
     ],
   },
   {
-    title: 'Crear una lista',
+    title: 'Tus roles',
     body: () => [
-      p('Cada lista tiene sus propios personajes y relaciones. En el menú «Archivo», elige «Nueva…» y escribe su nombre.'),
-      p('Con el selector «Lista» cambias de lista; «Renombrar…» y «Borrar…», también en «Archivo», actúan sobre la activa.'),
-      p('Los botones ↶ y ↷, o el menú «Editar», deshacen y rehacen los últimos cambios de la lista activa (Ctrl+Z y Ctrl+Y, si no estás escribiendo en un campo). No cambian su nombre ni deshacen crear o borrar listas.'),
+      p('Cada rol tiene sus propios personajes, relaciones y mapas. «‹ Mis roles», arriba a la derecha, te lleva a las tarjetas de todos: pulsa una para abrirla o «Crear rol» para empezar otro.'),
+      p('En «⋯», en cada tarjeta, puedes cambiar su nombre, duplicarlo, exportarlo o eliminarlo.'),
+      p('Los botones ↶ y ↷, o el menú «Editar», deshacen y rehacen los últimos cambios del rol abierto (Ctrl+Z y Ctrl+Y, si no estás escribiendo en un campo). No cambian su nombre ni deshacen crear o eliminar roles.'),
     ],
   },
   {
@@ -77,7 +77,7 @@ const STEPS = [
   {
     title: 'Escenas y estados',
     body: () => [
-      p('Cada lista tiene una línea de tiempo: la barra de abajo pasa de una escena a otra. Cada escena guarda sus relaciones y estados; lo que cambias en una no toca las demás.'),
+      p('Cada rol tiene una línea de tiempo: la barra de abajo pasa de una escena a otra. Cada escena guarda sus relaciones y estados; lo que cambias en una no toca las demás.'),
       p('En «Escenas», «Nueva» copia la última escena y «Duplicar» la que estás viendo; también puedes renombrarlas, moverlas y borrarlas.'),
       p('Los estados («Muerto», o los que crees en «Editar estados…») se marcan en la ficha del personaje. «Ver cambios» resalta lo distinto respecto a la escena anterior.'),
     ],
@@ -97,9 +97,9 @@ const STEPS = [
   {
     title: 'Guardar, cargar y exportar',
     body: () => [
-      p('El navegador autoguarda tu trabajo, pero la copia segura es el archivo: «Guardar» (o Ctrl+S) descarga la lista activa en un .json.'),
-      p('En «Archivo», «Cargar…» abre un .json y lo añade como una lista nueva, y «Exportar PNG…» crea una imagen del mapa que estás viendo. «Opciones…» tiene el tema claro u oscuro y el autoguardado.'),
-      p('El aviso «Sin guardar en archivo» indica que la lista tiene cambios que no están en ningún .json.'),
+      p('El navegador autoguarda tu trabajo, pero la copia segura es el archivo: «Guardar» (o Ctrl+S) descarga el rol abierto en un .json.'),
+      p('En «Mis roles», «Importar…» abre un .json y lo añade como un rol nuevo. En «Archivo», «Exportar PNG…» crea una imagen del mapa que estás viendo y «Opciones…» tiene el tema claro u oscuro y el autoguardado.'),
+      p('El aviso «Sin guardar en archivo» indica que el rol tiene cambios que no están en ningún .json.'),
     ],
   },
 ];

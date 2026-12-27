@@ -49,7 +49,7 @@ function openMembers(store, attributeId, categoryId, opener) {
     'form',
     {},
     make('p', { className: 'hint', textContent: `Marca quién es «${category.name}». A la derecha, la categoría que cada uno tiene ahora en «${attribute.name}».` }),
-    rows.length ? make('ul', { className: 'member-list' }, ...rows.map((r) => r.node)) : make('p', { className: 'empty', textContent: 'La lista no tiene personajes todavía.' }),
+    rows.length ? make('ul', { className: 'member-list' }, ...rows.map((r) => r.node)) : make('p', { className: 'empty', textContent: 'El rol no tiene personajes todavía.' }),
     make('div', { className: 'tutorial-actions' }, button('Cancelar', () => dialog.close()), make('button', { type: 'submit', textContent: 'Aceptar' })),
   );
   form.addEventListener('submit', (e) => {

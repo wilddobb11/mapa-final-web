@@ -135,7 +135,7 @@ describe('background budget and active layer', () => {
     setBackground(role, map.id, layer.id, first);
     const second = big();
     const undo = createJournal();
-    expect(() => recordInto(undo, () => setBackground(role, map.id, cellar.id, second))).toThrow('Los fondos de la lista superan los 300 MB.');
+    expect(() => recordInto(undo, () => setBackground(role, map.id, cellar.id, second))).toThrow('Los fondos del rol superan los 300 MB.');
     revert(role, undo.entries);
     expect(contentOf(role, map.id).layers[1].imageId).toBeNull();
     setBackground(role, map.id, layer.id, second); // replacing frees the old one

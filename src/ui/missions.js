@@ -188,7 +188,7 @@ export function openMissionCard(store, missionId, { returnFocus }) {
 
   // An ended mission is an archive: what it asked for stays, with a mark when the list no longer has it.
   const askedFor = (mission) => (r) =>
-    `${requirementText(r)}${mission.status === 'pending' || isKnownKey(store.activeRole(), r.key) ? '' : ' (ya no existe en la lista)'}`;
+    `${requirementText(r)}${mission.status === 'pending' || isKnownKey(store.activeRole(), r.key) ? '' : ' (ya no existe en el rol)'}`;
 
   function mark(character, requirement) {
     const met = meets(withAttributes(store.activeRole(), character), requirement);

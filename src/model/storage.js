@@ -191,7 +191,7 @@ function joinRole(record, sceneRecords, tableRecords, contentRecords, imageRecor
 }
 
 // Whether two stored values hold the same: plain objects, arrays and primitives, which is all the records
-// hold. Compared piece by piece, because a whole list as one string may not fit in memory.
+// hold. Compared piece by piece, because a whole role as one string may not fit in memory.
 function sameData(a, b) {
   if (Object.is(a, b)) return true; // NaN included
   if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
@@ -350,7 +350,7 @@ export async function openStorage({ name = 'friends' } = {}) {
     });
   }
 
-  // Reads everything. Status: "ok", "empty" or "unreadable"; damaged lists are left out and named.
+  // Reads everything. Status: "ok", "empty" or "unreadable"; damaged roles are left out and named.
   async function load() {
     let records;
     let scenes;
@@ -395,7 +395,7 @@ export async function openStorage({ name = 'friends' } = {}) {
         const markRecords = new Map(marks.map((x) => [keyOf(x.roleId, x.id), x]));
         const lost = { value: false };
         const joined = records.map((r) => joinRole(r, sceneRecords, tableRecords, contentRecords, imageRecords, fogRecords, strokeRecords, drawingRecords, markRecords, lost));
-        // A damaged list is left out and named; only with none left is the whole thing unreadable.
+        // A damaged role is left out and named; only with none left is the whole thing unreadable.
         const damaged = records.filter((_, i) => !joined[i]);
         const roles = joined.filter(Boolean);
         if (records.length && !roles.length) return { status: 'unreadable' };
@@ -468,7 +468,7 @@ export async function openStorage({ name = 'friends' } = {}) {
     );
   }
 
-  // Copies the raw stored records under a new key; never overwrites an earlier backup. A damaged list stays
+  // Copies the raw stored records under a new key; never overwrites an earlier backup. A damaged role stays
   // until the next write, so data equal to the newest copy is not copied again.
   function backupUnreadable() {
     const copy = {};
