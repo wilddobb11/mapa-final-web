@@ -74,7 +74,11 @@ sealed class MainForm : Form
         // The browser menu is only useful for editing and copying text.
         core.ContextMenuRequested += (_, args) =>
             args.Handled = !args.ContextMenuTarget.IsEditable && !args.ContextMenuTarget.HasSelection;
-        core.NavigationStarting += (_, args) => args.Cancel = !args.Uri.StartsWith(Origin);
+        core.NavigationStarting += (_, args) =>
+        {
+            args.Cancel = !args.Uri.StartsWith(Origin);
+            if (!args.Cancel) ForgetPage();
+        };
         core.NewWindowRequested += (_, args) => args.Handled = true;
         core.NavigationCompleted += (_, args) =>
         {
@@ -124,6 +128,13 @@ sealed class MainForm : Form
         core.Navigate(Origin);
     }
 
+    // The page that said it was in an account is gone: nobody would answer "closing".
+    void ForgetPage()
+    {
+        account = false;
+        ready?.TrySetResult();
+    }
+
     // A crashed page is loaded again; without the browser process there is nothing left to show.
     // A page that only stopped responding is handled when the window is closed.
     void Recover(CoreWebView2ProcessFailedKind kind)
@@ -132,6 +143,7 @@ sealed class MainForm : Form
             or CoreWebView2ProcessFailedKind.RenderProcessExited)) return;
 
         loaded = false;
+        ForgetPage();
         var reload = kind == CoreWebView2ProcessFailedKind.RenderProcessExited;
         MessageBox.Show(this,
             "La aplicación ha fallado y se va a " + (reload ? "recargar" : "cerrar") +

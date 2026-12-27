@@ -11,6 +11,7 @@ Summary of the tests carried out. The detail of each phase (commands, tables, ch
 | `npm run test:browser` | Builds and checks the page in headless Chrome (`e2e/run.js`), several groups at the same time, each on an empty page of its own; what they save is not written to disk. |
 | `npm run test:server` | Checks the server of this computer from outside: what each account can reach and every limit ([server.md](server.md)). |
 | `npm run test:accounts` | The entrance with real accounts in headless Chrome, against the same local server, emails included. |
+| `npm run test:program` | The real window of the Windows program, a copy with its own data, against the local server: closing, Windows shutdown, the same account in a browser. |
 | `npm run bench` | Times and memory of the model and layout on large generated roles (Node). |
 | `npm run bench:browser` | Builds the page and measures the same on it in headless Chrome, temporary profile. |
 
@@ -53,7 +54,8 @@ Until the audit of 2026-12-23, the browser checks of each screen were one-off sc
 | 2026-12-26 | Map-first interface | 819 to 820 | 71/71 browser groups; independent review; a copy of the `.exe` driven; section below. |
 | 2026-12-26 | "Mis roles" (accounts and cloud, phase 1) and the entrance screen | 825 to 840 | 83/83 browser groups; independent review; a copy of the `.exe` driven; section below. |
 | 2026-12-27 | Accounts (accounts and cloud, phase 2) | 858 | 83/83 browser groups; 20 checks of the server and 11 of the entrance; independent security review; a copy of the `.exe` driven; section below. |
-| 2026-12-27 | Roles in the cloud (accounts and cloud, phase 3) | 917 tests | 83/83 browser groups; 22 checks of the server; 22 of the accounts; independent review; a copy of the `.exe` driven; section below. |
+| 2026-12-27 | Roles in the cloud (accounts and cloud, phase 3) | 917 | 83/83 browser groups; 22 checks of the server; 22 of the accounts; independent review; a copy of the `.exe` driven; section below. |
+| 2026-12-27 | The `.exe` with accounts (accounts and cloud, phase 4) | 923 | 82/82 browser groups; 22 checks of the server, 22 of the accounts and 8 of the real window; independent review; section below. |
 
 ## Final stress tests, 2026-12-22
 
@@ -308,6 +310,15 @@ The matrix still scrolls slower than on `master`: it shows about three times as 
 - Left as it is: a guest with the autosave off who logs in gets the roles saved on the computer once, so as not to lose them when the page loads again.
 - Not explained: in one run a check of the server failed after a wait of 29 s, in which its logs show no request arriving. Which one was not noted. The next ten runs were 22/22.
 
+## The `.exe` with accounts (2026-12-27)
+
+- `npm run test:program`: 8 checks with the real window, three at a time. An account created in the program, confirmed in a browser and used in both; closing right after typing, with connection, without it and with a server that does not answer; pressing the X twice; closing with the question of two computers on screen; turning Windows off (its message sent to the window); minimizing and restoring; the lists of the guest after copying them to an account and logging out.
+- The last one also with data made by the program before the accounts: the same files exported before and after.
+- The date of the user's data folder is compared before and after each run.
+- Independent review: nothing critical nor important, and no way found of losing work. Its six minor findings are corrected: closing waited or asked without a reason in four cases (each reproduced or checked in `closing does not ask nor wait without a reason`; a crash of the page while closing was only corrected by reading), texts that spoke of the browser, and the check of the user's folder, which now looks at the dates of all its files.
+- The variables of WebView2 (`WEBVIEW2_USER_DATA_FOLDER`) do not win over the folder written in the program: tests must not rely on them.
+- All suites: 923 tests; 82/82 browser groups (one moved to the accounts); 22/22 of the accounts; 22/22 of the server. The `.exe` of `release/` itself has not been run.
+
 ## Not tested (as of 2026-12-27)
 
 - A real screen reader, Windows high contrast, 200 % text-only zoom.
@@ -320,7 +331,7 @@ The matrix still scrolls slower than on `master`: it shows about three times as 
 
 Marca cada línea al probarla y anota lo que viste cuando algo sea distinto.
 
-**Estado (2026-12-27):** secciones 1 a 5 y 7 a 9 comprobadas. La sección 6 se omitió. La sección 10 (arreglos de la revisión), la 11 (atributos y colores), la 12 (sugerencias del buscador), la 13 (atenuar las líneas lejanas), la 14 (la nueva interfaz de dibujo), la 15 (la interfaz con el mapa primero) y la 16 («Mis roles») están pendientes. De la 17 (cuentas) está comprobado crear la cuenta, entrar y cerrar sesión; al recuperar la contraseña no llegó el correo (en estudio). La 18 (roles en la nube) está comprobada.
+**Estado (2026-12-27):** secciones 1 a 5 y 7 a 9 comprobadas. La sección 6 se omitió. La sección 10 (arreglos de la revisión), la 11 (atributos y colores), la 12 (sugerencias del buscador), la 13 (atenuar las líneas lejanas), la 14 (la nueva interfaz de dibujo), la 15 (la interfaz con el mapa primero) y la 16 («Mis roles») están pendientes. De la 17 (cuentas) está comprobado crear la cuenta, entrar y cerrar sesión; al recuperar la contraseña no llegó el correo (en estudio). La 18 (roles en la nube) está comprobada. La 19 (el programa con cuentas) está pendiente.
 
 ### Antes de empezar
 
@@ -472,7 +483,7 @@ Guarda tus listas antes: lo que guardes con esta versión no lo abre una anterio
 
 ### 16. Entrada y «Mis roles»
 
-- [ ] La primera vez sale la página de entrada. En el `.exe` los formularios de las cuentas están desactivados. Pulsa **Entrar como invitado**.
+- [ ] La primera vez sale la página de entrada. Pulsa **Entrar como invitado**.
 - [ ] Cierra y abre: ya no pregunta. **Iniciar sesión**, arriba en **Mis roles**, vuelve a la entrada.
 - [ ] Sale **Mis roles**, con una tarjeta por rol. Los que ya tenías no dicen cuándo cambiaron hasta que los edites.
 - [ ] Pulsa una tarjeta: se abre el rol, con su nombre arriba. La primera vez sale también el tutorial.
@@ -486,7 +497,7 @@ Guarda tus listas antes: lo que guardes con esta versión no lo abre una anterio
 - [ ] Haz doble clic en una tarjeta: se abre el rol y nada más.
 - [ ] Cierra la aplicación y ábrela: están todos. En la página, recargar dentro de un rol te deja en ese rol.
 
-### 17. Cuentas (solo en la página)
+### 17. Cuentas
 
 Usa el correo con el que entras en Supabase: de momento no se envían a otros, y son 2 por hora.
 
@@ -496,9 +507,9 @@ Usa el correo con el que entras en Supabase: de momento no se envían a otros, y
 - [ ] Una contraseña equivocada lo dice, sin decir si la cuenta existe.
 - [ ] **He olvidado la contraseña**: llega el correo, el enlace pide la nueva y entras con ella.
 - [ ] Sin internet, entrar dice que no hay conexión, y **Entrar como invitado** funciona.
-- [ ] Tus roles son los mismos con cuenta y como invitado: de momento están en este equipo.
+- [ ] Los roles de la cuenta y los de invitado van por separado (sección 18).
 
-### 18. Roles en la nube (solo en la página, con cuenta)
+### 18. Roles en la nube (con cuenta)
 
 1. Si tienes roles como invitado, entra con tu cuenta: pregunta cuáles copiar. Cópialos; al salir de la cuenta, los de invitado siguen donde estaban.
 2. Crea un rol, añade personajes y espera unos 10 segundos: junto al nombre pasa de «Guardando…» a «Guardado».
@@ -506,3 +517,14 @@ Usa el correo con el que entras en Supabase: de momento no se envían a otros, y
 4. Quita la conexión, cambia algo y recarga la pestaña solo cuando vuelva: el cambio sigue ahí y se envía.
 5. Abre el mismo rol en los dos sitios, cambia algo distinto en cada uno y pulsa «Guardar» en los dos: el segundo pregunta con cuál te quedas.
 6. «Mi cuenta» dice el espacio usado. «Cerrar sesión» y volver a entrar: tus roles están.
+
+### 19. El programa de Windows con cuentas
+
+Cierra antes el programa si lo tienes abierto.
+
+1. Abre el nuevo `.exe`. Como invitado deben salir tus listas de siempre.
+2. Pulsa «Iniciar sesión» y entra con tu cuenta: salen los mismos roles que en la página. Si te ofrece copiar tus listas, elige las que quieras.
+3. Cambia algo en el programa y espera a «Guardado». Ábrelo en la página: el cambio está.
+4. Cambia algo y cierra el programa enseguida con la X. Mira en la página: el cambio también está.
+5. Quita la conexión, cambia algo y cierra: no pregunta. Vuelve a conectarte y abre el programa: el cambio se envía.
+6. «Cerrar sesión» y entra como invitado: tus listas siguen ahí.

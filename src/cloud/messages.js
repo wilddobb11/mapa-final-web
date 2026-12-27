@@ -22,7 +22,7 @@ const MESSAGES = {
   limit_name: 'El nombre del rol es demasiado largo: admite 200 caracteres.',
   too_many_images: 'Se están subiendo demasiadas imágenes a la vez. Se intentará otra vez dentro de un rato.',
   server_full: 'El servidor está lleno por ahora. Tus cambios siguen guardados en este equipo.',
-  storage_blocked: 'Este navegador no deja guardar datos, y una cuenta los necesita. Puedes entrar como invitado.',
+  storage_blocked: `${IN_PROGRAM ? 'No se pueden guardar datos en este equipo' : 'Este navegador no deja guardar datos'}, y una cuenta los necesita. Puedes entrar como invitado.`,
   over_request_rate_limit: 'Demasiados intentos seguidos. Espera unos minutos.',
   bad_link: 'El enlace ha caducado o ya se ha usado. Si ya confirmaste el correo, prueba a entrar; si no, pide otro.',
 };

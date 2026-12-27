@@ -4,7 +4,7 @@
 
 import { execFileSync, execSync, spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { cpSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import puppeteer from 'puppeteer-core';
 import { PASSWORD, localServer, newAccount, sql } from '../supabase/tests/server.js';
@@ -15,7 +15,7 @@ const PORT = 9377; // and the next ones
 const WORKERS = 3;
 const PAGE = 'http://127.0.0.1:55399/'; // the address allowed in supabase/config.jsonc
 const OUT = resolve('node_modules/.cache/program');
-const MINE = `${process.env.LOCALAPPDATA}/friends`; // the data of the user: only its date is looked at
+const MINE = `${process.env.LOCALAPPDATA}/friends`; // the data of the user: only its dates are looked at
 
 if (execSync(`tasklist /fi "imagename eq ${NAME}" /fo csv /nh`, { encoding: 'utf8' }).includes(NAME)) {
   console.error('The program is open: close it first.');
@@ -26,7 +26,8 @@ if (!server) {
   console.error('The local server is not running: npm run server');
   process.exit(1);
 }
-const dateOfMine = () => statSync(MINE, { throwIfNoEntry: false })?.mtimeMs;
+// The newest date in it: a second check, since the copy has another folder. Nothing is read.
+const dateOfMine = () => (existsSync(MINE) ? Math.max(...['', ...readdirSync(MINE, { recursive: true })].map((f) => statSync(`${MINE}/${f}`).mtimeMs)) : 0);
 const before = dateOfMine();
 
 // The same sources, with another folder and open to puppeteer.
@@ -79,6 +80,7 @@ async function openIn(place) {
     ...handle(page),
     errors,
     dialogs,
+    isOpen: () => child.exitCode === null,
     // null, 'cut' or 'silent', for the server.
     async net(how) {
       await cdp.send('Network.enable');
@@ -291,6 +293,47 @@ const checks = {
     await s.atEntrance();
     await s.press('Entrar como invitado');
     expect((await all()) === at, 'the lists of the guest have changed');
+  },
+  'closing does not ask nor wait without a reason': async (open) => {
+    const { email } = await newAccount(server);
+    let s = await open();
+    await s.logIn(email);
+    await s.create();
+    await s.save();
+    await s.back();
+    await s.net('silent');
+    await s.look(); // the server does not answer, and there is nothing to send
+    let end = await s.close();
+    expect(end.closed && !end.asked && end.ms < 3000, `nothing to send: ${JSON.stringify(end)}`);
+    s = await open();
+    await s.openRole('Rol 1');
+    await s.net('silent');
+    await s.addCharacter('Uno');
+    const closing = s.close();
+    for (let i = 0; i < 80 && s.isOpen(); i++) {
+      await s.addCharacter(`Otro${i}`).catch(() => {}); // goes on writing while it closes
+      await wait(80);
+    }
+    end = await closing;
+    expect(end.closed && !end.asked && end.ms < 7000, `writing meanwhile: ${JSON.stringify(end)}`);
+    s = await open();
+    await s.openRole('Rol 1');
+    await s.page.evaluate(() => (IDBObjectStore.prototype.put = () => { throw new Error('full'); }));
+    await s.addCharacter('Dos');
+    await s.save();
+    end = await s.close();
+    expect(end.closed && !end.asked, `in the cloud but not here: ${JSON.stringify(end)}`);
+    s = await open();
+    await s.page.evaluateOnNewDocument(() => {
+      const find = Document.prototype.getElementById;
+      Document.prototype.getElementById = function (id) {
+        return id === 'topbar' ? null : find.call(this, id);
+      };
+    });
+    await s.page.reload();
+    await s.page.waitForSelector('.startup-error');
+    end = await s.close();
+    expect(end.closed && !end.asked && end.ms < 3000, `a page that did not start: ${JSON.stringify(end)}`);
   },
   'coming back to the window looks for what another computer did': async (open) => {
     const { email } = await newAccount(server);

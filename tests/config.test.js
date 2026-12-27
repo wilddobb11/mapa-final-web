@@ -35,11 +35,17 @@ describe('where the links of the emails lead', () => {
   });
 });
 
-describe('a role of a newer version', () => {
+describe('the texts of the program', () => {
   const said = async (program) => (await load({ env: project, program })).cloudMessage({ code: 'newer_version' });
   it('asks to reload the page, or to get the new program', async () => {
     expect(await said(false)).toContain('Recarga la página');
     expect(await said(true)).toContain('Consigue la versión nueva del programa');
     expect(await said(true)).not.toContain('página');
+  });
+  it('do not speak of the browser', async () => {
+    const blocked = async (program) => (await load({ env: project, program })).cloudMessage({ code: 'storage_blocked' });
+    expect(await blocked(false)).toContain('Este navegador');
+    expect(await blocked(true)).toContain('este equipo');
+    expect(await blocked(true)).not.toContain('navegador');
   });
 });

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-State: waiting for the user's approval. Nothing built.
+State: approved by the user 2026-12-27 and built; waits for the user's review. What differs is in [progress.md](../../progress.md).
 
 **Goal:** The `.exe` logs in and has the roles of the cloud, the same as the page, and a guest finds their lists as they were.
 

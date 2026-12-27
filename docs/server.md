@@ -31,6 +31,7 @@ Needs Docker running. Emails are not sent: they stay in the mailbox at <http://1
 npm run server        # starts it (the first time downloads some GB)
 npm run test:server   # the checks, from outside, with the public key
 npm run test:accounts # the entrance in a browser, against this server
+npm run test:program  # the Windows program, a copy with its own data (needs the .NET SDK)
 npx supabase db reset --local   # empties it and applies the files again
 npx supabase stop     # stops it
 ```
@@ -47,7 +48,7 @@ There will be two: one for tests, connected to the page while it is built, and t
    - email: confirmation on, minimum password of 8 characters;
    - phone: confirmation on, without turning on access by phone (see "The accounts");
    - anonymous access off, and the limits of requests looked at: those of `config.jsonc` are high only for the tests.
-3. Put in `.env` the address (`VITE_SUPABASE_URL`), the public key that starts with `sb_publishable_` (`VITE_SUPABASE_KEY`) and the address of the page (`VITE_PAGE_URL`), and build. Those three are public. `.env.local` is ignored by git, for anything else. The key that starts with `sb_secret_` and the password of the database never go in the repository, the page nor a chat.
+3. Put in `.env` the address (`VITE_SUPABASE_URL`), the public key that starts with `sb_publishable_` (`VITE_SUPABASE_KEY`) and the address of the page (`VITE_PAGE_URL`), and build. Those three are public. The `.exe` takes them in the same way: it speaks to the project it was built with, and has to be built again when that changes. `.env.local` is ignored by git, for anything else. The key that starts with `sb_secret_` and the password of the database never go in the repository, the page nor a chat.
 
 A free project is paused after a week without use; it is started again from its panel. The page shares its address with every other page of `wilddobb11.github.io`, which could read the session and the roles kept in the browser: none that is not trusted should be published there, and the public opening needs its own domain.
 

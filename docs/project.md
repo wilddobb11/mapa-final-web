@@ -6,7 +6,7 @@ What the app is and how it works today. It replaces reading the designs one afte
 
 "Mapa de relaciones": a local app to keep the characters of a tabletop RPG (or any cast), how they relate, where they are and what is pending. The interface is in Spanish; code and documents are in English.
 
-It is delivered as a single `dist/index.html` that opens by double click, and as a Windows `.exe`. As a guest it needs no server and no network. On the page there can also be an account ([server.md](server.md)), whose roles are kept in the cloud. PC first; a phone layout is postponed.
+It is delivered as a single `dist/index.html` that opens by double click, and as a Windows `.exe`. As a guest it needs no server and no network. There can also be an account, on the page and in the `.exe` ([server.md](server.md)), whose roles are kept in the cloud. PC first; a phone layout is postponed.
 
 ## Features
 
@@ -46,7 +46,7 @@ It is delivered as a single `dist/index.html` that opens by double click, and as
 
 The entrance comes first: log in, create an account, recover the password, or "Entrar como invitado". What is wrong is said before asking the server, and the answers do not tell whether an email has an account. The link of an email comes back to the page: one confirms the account and does not log in, the other asks for the new password. A guest, or somebody logged in, is not asked again on that computer; in "Mis roles" the button at the top says "Iniciar sesión" or "Mi cuenta" (email, plan, space used, copying the roles of the guest, "Cerrar sesión"). Entering or leaving an account loads the page again, so that nothing of one is in memory with the other.
 
-The page is built with or without a project of accounts ([server.md](server.md)). Without one, and in the `.exe`, their forms are shown disabled, with a notice.
+The page is built with or without a project of accounts ([server.md](server.md)). Without one their forms are shown disabled, with a notice.
 
 "Mis roles" covers the window while no role is open. The app stays below at its size, because the maps are measured, but `inert`: neither the keys nor the focus reach it. "‹ Mis roles" goes back to it, applying what was being typed in the sheet or in the matrix (what is refused, like a repeated name, keeps the role open), leaving the drawing or the fog and closing the sheet. A reload inside a role comes back to it.
 
@@ -77,12 +77,14 @@ The "Mapas y capas" panel, at the right of the map, lists the maps and their lay
 - **From guest to account.** The roles of the guest are offered once per account and computer, and later in "Mi cuenta". They are copies.
 - **Logging out** sends what is left, asks if it cannot (also about what another tab left unsent), and removes the copy of the account from the computer. A session that ends by itself removes nothing.
 
+**In the `.exe`** it is the same page in a window of its own. What differs: the links of the emails open the published page in the normal browser, and then one logs in in the program; program and browser count as two computers; coming back to the window looks at the cloud, at most every 30 s. On closing it applies what is being typed, writes it on the computer and sends it, waiting 5 s at most: what could not go is sent the next time. It only asks if something could not be written on the computer. Turning Windows off does not wait. It does not update itself: a role of a newer version asks for the new program.
+
 How it works inside: the store marks what is not in the cloud, and that mark is stored in the same operation as the change, so a cut never leaves one without the other. `cloud/sync.js` sends and brings; `role.cloudRevision` is the revision a role comes from. Before each save it notes a mark of the text, so that a save whose answer was lost is recognized as one's own and not taken for another computer's. Images go before the role that names them.
 
 ## Where the data lives
 
 - Autosave to IndexedDB (database `friends`, version 5) on a timer: 1 minute by default, adjustable or off in "Opciones", only when something changed, never on close; also after "Guardar", on opening and leaving a role and after each action of "Mis roles". Opening a role alone is not a change to write, so that looking in a second tab does not stop the autosave of the first. Data of the first versions in `localStorage` is read once and never deleted. Each role keeps the date of its last change (`modifiedAt`), which the `.json` does not hold.
-- The `.exe` keeps its data in `%LOCALAPPDATA%\friends`, apart from the browser's.
+- The `.exe` keeps its data in `%LOCALAPPDATA%\friends`, apart from the browser's, the session included.
 - An account has a database of its own, `friends-account-<id>`, with the same form, and in `localStorage` the list of its cards and its limits (`friends:cloud:<id>`). Both go on logging out.
 - The session of the account is in `localStorage` (`friends:session`): the email and the keys of the session, never the password. Logging out removes it.
 - The `.json` file is the safe copy, above all for a guest.
@@ -125,7 +127,7 @@ Every source file (tests aside) starts with a comment that says what it does; th
 | Screen: characters and relations | `ui/characters.js`, `characterSheet.js`, `leftPanel.js`, `characterDialogs.js`, `statuses.js`, `attributes.js`, `matrix.js`, `map.js`, `aspectBox.js`, `changeView.js` |
 | Screen: maps tab | `ui/places.js`, `placesPaint.js`, `placesExport.js`, `layersPanel.js`, `placeTools.js`, `placeList.js`, `groups.js`, `drawTools.js`, `drawToolbox.js`, `drawPaint.js`, `fogTools.js`, `fogPaint.js`, `playerView.js`, `missions.js`, `applyDialog.js`, `imageImport.js`, `exportPng.js` |
 | Server | `supabase/migrations/` (tables, rules and functions), `config.jsonc` (the one of this computer), `tests/`; explained in [server.md](server.md) |
-| Outside the web app | `desktop/` (.exe), `tests/` (one file per module or topic), `e2e/run.js` (the app) and `accounts.js` (the entrance with real accounts), `bench/` |
+| Outside the web app | `desktop/` (.exe), `tests/` (one file per module or topic), `e2e/run.js` (the app), `accounts.js` (the accounts, in a browser), `program.js` with `closeWindow.ps1` (the real window of the `.exe`) and `accountPage.js` (what the last two share), `bench/` |
 
 ## Build and test
 

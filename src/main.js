@@ -57,13 +57,14 @@ function rememberedOpen() {
   }
 }
 
+const KEPT_IN = IN_PROGRAM ? 'este equipo' : 'el navegador';
 const MESSAGES = {
-  kept: 'No se han podido recuperar los datos del autoguardado. Se ha guardado una copia sin modificar en el navegador.',
+  kept: `No se han podido recuperar los datos del autoguardado. Se ha guardado una copia sin modificar en ${KEPT_IN}.`,
   lostImages: 'No se ha encontrado alguno de los fondos de mapa guardados. Todo lo demás se ha cargado; vuelve a poner el fondo en «Mapas» › «Capas».',
   damaged: (names) =>
     `No se ha podido recuperar del autoguardado: ${names.map((n) => `«${n || 'sin nombre'}»`).join(', ')}. ` +
-    'Los demás roles se han cargado y se ha guardado una copia sin modificar en el navegador.',
-  unavailable: 'El autoguardado no está disponible en este navegador. Usa «Guardar» para no perder tus cambios.',
+    `Los demás roles se han cargado y se ha guardado una copia sin modificar en ${KEPT_IN}.`,
+  unavailable: `El autoguardado no está disponible en este ${IN_PROGRAM ? 'equipo' : 'navegador'}. Usa «Guardar» para no perder tus cambios.`,
   failed: 'No se ha podido autoguardar. Usa «Guardar» para no perder tus cambios.',
   conflict:
     'Otra pestaña ha cambiado los datos guardados, así que esta ya no autoguarda. ' +
@@ -72,7 +73,7 @@ const MESSAGES = {
 
 // The same problems with an account, whose roles are also in the cloud.
 const ACCOUNT_MESSAGES = {
-  unavailable: 'Este navegador no deja guardar en el equipo: tus cambios solo estarán en la nube.',
+  unavailable: `${IN_PROGRAM ? 'No se puede guardar en este equipo' : 'Este navegador no deja guardar en el equipo'}: tus cambios solo estarán en la nube.`,
   failed: 'No se ha podido guardar en este equipo. Tus cambios solo estarán en la nube.',
   conflict: 'Otra pestaña ha cambiado tus roles, así que esta ya no guarda. Recárgala; si quieres conservar lo que hiciste aquí, usa antes «Exportar…».',
 };
@@ -439,9 +440,9 @@ async function main() {
     followAccount();
   }
 
-  // Whether closing would lose something. With an account it is enough that this computer has it, unless the
-  // session ended and its copy went away.
-  const unsafe = () => (account && autosave && sameAccount() ? autosave.pending() : store.isDirty());
+  // Whether closing would lose something. With an account it is enough that the cloud or this computer has it,
+  // unless the session ended and its copy went away.
+  const unsafe = () => store.isDirty() && !(account && autosave && sameAccount() && !autosave.pending());
   // Inside the .exe the window is told whether there is anything to lose, so that a Windows shutdown can warn.
   const host = window.chrome?.webview;
   const report = () => host?.postMessage(unsafe() ? 'unsaved' : 'saved');
@@ -502,12 +503,14 @@ async function main() {
   async function finish() {
     closing = true; // asks nothing
     document.activeElement?.blur(); // applies what was being typed
+    const atMost = (ms, work) => Promise.race([work.catch(console.error), new Promise((done) => setTimeout(done, ms))]);
     const send = async () => {
       await autosave?.flush();
-      await sync.sendNow();
-      await autosave?.flush();
+      if (store.isDirty()) await sync.sendNow();
     };
-    await Promise.race([send().catch(console.error), new Promise((done) => setTimeout(done, CLOSING_MS))]);
+    // A screen of its own: another long task may be under way. It also stops the typing.
+    await withLoading(createLoading(), { message: 'Guardando y cerrando…' }, () => atMost(CLOSING_MS, send()));
+    await atMost(1000, Promise.resolve(autosave?.flush())); // what was written before that screen, and what the sending changed
     closing = false;
     host.postMessage('ready');
   }

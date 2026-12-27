@@ -161,3 +161,12 @@ Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 
 - [x] Going on without connection, and "Guardado" on coming back (user, 2026-12-27).
 - [x] The same role changed in two places: the question (user, 2026-12-27).
 - [x] Logging out and in again: the roles are there (user, 2026-12-27).
+
+## The `.exe` with accounts (phase 4)
+
+Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 19.
+
+- [ ] The new `.exe` opens and your lists are there as a guest.
+- [ ] Logging in shows the roles of the page, and a change made in one appears in the other.
+- [ ] Closing right after a change: it is on the page.
+- [ ] Logging out: the lists of the guest are still there.

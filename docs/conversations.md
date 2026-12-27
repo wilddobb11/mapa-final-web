@@ -179,3 +179,4 @@ After an independent review of the design: deleting a layer leaves its character
 - The user approved phase 2 and asked for phase 3, saying they have no roles of their own at stake yet. Its plan is written.
 - The user found that logging out works and that the email to recover the password did not arrive: probably the limit of Supabase, which the notice of the page now tells. They approved the plan of phase 3; built, reviewed and, once they pasted the second file of tables, published.
 - The user tried it step by step (everything worked; they had to ask how to set the background of a map) and approved phase 3. The plan of phase 4 is written.
+- The user asked whether the program only works in their Windows (in any, 10 or 11, 64 bits) and whether all runs from the cloud (it does; only the code was on the computer). They asked to push the code, branch `cloud`, and to build phase 4.
