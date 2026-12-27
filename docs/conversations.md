@@ -164,3 +164,9 @@ After an independent review of the design: deleting a layer leaves its character
 - The user asked for everything to be uploaded to a new repository named "mapa final": `wilddobb11/mapa-final`, private.
 - Then they asked for all the local files there too: the older branches were pushed, and the ignored files and their list went to the release.
 - To go on working without touching the backup, the user asked for a public repository with the local project as it is, not packed: `mapa-final-web`.
+
+## Session 11 - 2026-12-26: accounts and cloud, design
+
+- The user wants a web page, open to anybody who plays, with accounts or as a guest, and the same in the program; roles saved in the cloud. Personal only for now, ready to add links for players later.
+- Chosen: Supabase. Mockups of the entrance, "Mis roles" and an open role approved. The user asked for limits, to widen later with a paid plan.
+- Design in [superpowers/specs](superpowers/specs/2026-12-26-cloud-accounts-design.md), waiting for approval; branch `cloud`.
