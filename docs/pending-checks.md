@@ -126,7 +126,7 @@ Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 
 
 ## Map-first interface
 
-Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 15. On the local branch `map-first`, not on GitHub until the user has evaluated it.
+Steps: [test guide](testing.md#guía-de-pruebas-de-mapa-de-relaciones), section 15. On the branch `map-first`, in the repository `mapa-final`; not in `friends`.
 
 - [ ] The three views, the left panel ("+", folding, the eye) and the search.
 - [ ] The character sheet: opening, typing and closing at once, "Fijar", with the layers panel.
